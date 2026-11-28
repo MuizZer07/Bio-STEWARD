@@ -5,6 +5,7 @@
 // fields are allowed, so a later CLI that adds one still reads). Every word, number and date shown is the CLI's.
 // Pure: no `vscode` import.
 import Ajv, { type ValidateFunction } from 'ajv';
+import { REVIEW_ROUND_ID } from '../cli/commands';
 import { parseJson } from '../cli/output';
 
 // One read of a full-form document: not read yet, reading, read, or why there is nothing to show.
@@ -419,6 +420,213 @@ const validatePlans = ajv.compile<PlansDocument>(object(['schema', 'plans', 'his
 }));
 
 export const parsePlans = (stdout: string): PlansDocument | undefined => valid(stdout, validatePlans);
+
+export interface ValidationRecord {
+  readonly id: string;
+  readonly path: string;
+  readonly dated: string;
+  readonly claim: { readonly text: string; readonly where: string };
+  readonly outcome: 'planned' | 'running' | 'supports' | 'contradicts' | 'inconclusive';
+  readonly current: boolean;
+}
+
+export interface ValidationsDocument {
+  readonly schema: 'steward.validations/0.1';
+  readonly records: readonly ValidationRecord[];
+  readonly invalid: readonly { readonly path: string; readonly error: string }[];
+}
+
+const validateValidations = ajv.compile<ValidationsDocument>(object(['schema', 'records', 'invalid'], {
+  ...tagged('steward.validations/0.1'),
+  records: list(object(['id', 'path', 'dated', 'claim', 'outcome', 'current'], {
+    id: text, path: text, dated: text, current: bool,
+    claim: object(['text', 'where'], { text, where: text }),
+    outcome: { enum: ['planned', 'running', 'supports', 'contradicts', 'inconclusive'] },
+  })),
+  invalid: list(object(['path', 'error'], { path: text, error: text })),
+}));
+
+export const parseValidations = (stdout: string): ValidationsDocument | undefined => valid(stdout, validateValidations);
+// W02: the documented Path and review round JSON forms.
+interface PathRule {
+  readonly id: string; readonly state: string; readonly summary: string; readonly path: string | null;
+}
+
+export interface PathStage {
+  readonly id: string; readonly label: string; readonly state: string; readonly summary: string; readonly next: string;
+  readonly areas: readonly string[]; readonly rules: readonly PathRule[]; readonly records: readonly string[];
+  readonly contradictions: readonly { readonly path: string; readonly claim: string }[];
+}
+
+export interface PathDocument {
+  readonly stages: readonly PathStage[];
+}
+
+const validatePath = ajv.compile<PathDocument>(object(['schema', 'stages'], {
+  ...tagged('steward.path/0.1'),
+  stages: list(object(['id', 'label', 'state', 'summary', 'next', 'areas', 'rules', 'records', 'contradictions'], {
+    id: text, label: text, state: text, summary: text, next: text, areas: texts, records: texts,
+    rules: list(object(['id', 'state', 'summary', 'path'], { id: text, state: text, summary: text, path: nullableText })),
+    contradictions: list(object(['path', 'claim'], { path: text, claim: text })),
+  })),
+}));
+export const parsePublicationPath = (stdout: string) => valid(stdout, validatePath);
+
+export interface ReviewComment {
+  readonly id: string; readonly path: string; readonly reviewer: string; readonly comment: string;
+  readonly disposition: string | null; readonly reason: string | null; readonly response: string;
+  readonly missing: readonly string[];
+}
+
+export interface ReviewRound {
+  readonly id: string; readonly path: string; readonly paper: string; readonly title: string | null;
+  readonly received: string; readonly manifest: string;
+  readonly comments: readonly ReviewComment[];
+  readonly counts: { readonly answered: number; readonly comments: number };
+  readonly gate: { readonly eligible: boolean; readonly notes: readonly string[] };
+  readonly invalid: readonly { readonly path: string; readonly error: string }[];
+}
+
+export interface ReviewRoundsDocument {
+  readonly rounds: readonly ReviewRound[];
+}
+
+const reviewId = { type: 'string', pattern: REVIEW_ROUND_ID.source };
+const longText = { type: 'string' };
+const validateReviews = ajv.compile<ReviewRoundsDocument>(object(['schema', 'rounds'], {
+  ...tagged('steward.review_round/0.1'),
+  rounds: list(object(['id', 'path', 'paper', 'title', 'received', 'manifest', 'comments', 'counts', 'gate', 'invalid'], {
+    id: reviewId, path: text, paper: text, title: nullableText, received: text, manifest: text,
+    comments: list(object(['id', 'path', 'reviewer', 'comment', 'disposition', 'reason', 'response', 'missing'], {
+      id: text, path: text, reviewer: text, comment: longText,
+      disposition: { enum: [null, 'accepted', 'partly', 'declined'] },
+      reason: { type: ['string', 'null'] }, response: longText, missing: texts,
+    })),
+    counts: object(['answered', 'comments'], { answered: count, comments: count }),
+    gate: object(['eligible', 'notes'], { eligible: bool, notes: texts }),
+    invalid: list(object(['path', 'error'], { path: text, error: text })),
+  })),
+}));
+export const parseReviewRounds = (stdout: string) => valid(stdout, validateReviews);
+
+export interface ReviewImpactDocument {
+  readonly round: string; readonly paper: string; readonly manifest: string; readonly numbers_from: string;
+  readonly unexplained: number; readonly notes: readonly string[];
+  readonly linked_but_unchanged: readonly { readonly comment: string; readonly change: string }[];
+  readonly changes: readonly {
+    readonly kind: string; readonly ref: string; readonly path: string | null; readonly state: string;
+    readonly before: string | null; readonly after: string | null;
+    readonly explained_by: readonly string[]; readonly unexplained: boolean;
+  }[];
+}
+
+const validateReviewImpact = ajv.compile<ReviewImpactDocument>(
+  object(['schema', 'round', 'paper', 'manifest', 'numbers_from', 'unexplained', 'notes', 'linked_but_unchanged', 'changes'], {
+    ...tagged('steward.review_impact/0.1'), round: reviewId, paper: text, manifest: text, numbers_from: text,
+    unexplained: count, notes: texts,
+    linked_but_unchanged: list(object(['comment', 'change'], { comment: text, change: text })),
+    changes: list(object(['kind', 'ref', 'path', 'state', 'before', 'after', 'explained_by', 'unexplained'], {
+      kind: text, ref: text, path: nullableText, state: text,
+      before: { type: ['string', 'null'] }, after: { type: ['string', 'null'] },
+      explained_by: texts, unexplained: bool,
+    })),
+  }));
+export const parseReviewImpact = (stdout: string) => valid(stdout, validateReviewImpact);
+// ── steward paper status / talk status --format json (steward.paper_status/0.1, steward.talk_status/0.1) ────────
+// W01 (RELEASE_v0.25.0_SPEC): the fields the Papers and Talks panels show. The records' other fields are allowed and
+// not read. Both lists come newest first (by the spec's or the plan's modification time); a result list keeps the
+// order the CLI evaluated it in.
+
+export type PublicationStatus = 'PASS' | 'FAIL' | 'INCOMPLETE' | 'UNKNOWN' | 'NOT_APPLICABLE';
+
+export interface PublicationResult {
+  readonly rule: string;
+  readonly name: string;
+  readonly subject: string;
+  readonly status: PublicationStatus;
+  readonly reason: string;
+}
+
+export interface PaperEntry {
+  readonly name: string;
+  readonly spec: { readonly path: string; readonly record: { readonly type?: string; readonly title_candidates?: unknown } | null };
+  readonly venue: { readonly path: string; readonly record: { readonly name?: string } | null };
+  readonly build: { readonly state: 'built' | 'missing' | string; readonly pdf: string | null };
+  readonly readiness: {
+    readonly summary: { readonly worst: PublicationStatus | null; readonly counts: Readonly<Record<string, number>> };
+    readonly results: readonly PublicationResult[];
+    readonly submission_manifest: { readonly state: 'complete' | 'incomplete' | string; readonly not_present: readonly string[] };
+  };
+}
+
+export interface PaperStatusDocument {
+  readonly schema: 'steward.paper_status/0.1';
+  readonly papers: readonly PaperEntry[];
+}
+
+export interface TalkPlanRecord {
+  readonly stage?: string;
+  readonly purpose?: string;
+  readonly audience?: string;
+  readonly duration_min?: number | string;
+  readonly format?: string;
+}
+
+export interface TalkEntry {
+  readonly name: string;
+  readonly engine: string;
+  readonly plan: { readonly path: string; readonly record: TalkPlanRecord | null };
+  readonly export: { readonly state: 'available' | 'missing' | string; readonly path: string | null };
+  readonly layout_checks: readonly PublicationResult[];
+}
+
+export interface TalkStatusDocument {
+  readonly schema: 'steward.talk_status/0.1';
+  readonly talks: readonly TalkEntry[];
+}
+
+// A path inside the project, as the CLI writes it: relative, with forward slashes, no drive letter.
+const projectPath = { type: 'string', maxLength: 4000, pattern: String.raw`^(?![A-Za-z]:)[^/\\\x00\r\n]+(?:/[^/\\\x00\r\n]+)*$` };
+const nullablePath = { anyOf: [projectPath, nil] };
+const resultStatus = { enum: ['PASS', 'FAIL', 'INCOMPLETE', 'UNKNOWN', 'NOT_APPLICABLE'] };
+const publicationResult = object(['rule', 'name', 'subject', 'status', 'reason'], {
+  rule: text, name: text, subject: text, status: resultStatus, reason: text,
+});
+const recordRef = (record: object) => object(['path', 'record'], { path: projectPath, record: { anyOf: [record, nil] } });
+const optionalText = (keys: readonly string[]) => Object.fromEntries(keys.map((key) => [key, text]));
+
+const validatePaperStatus = ajv.compile<PaperStatusDocument>(object(['schema', 'papers'], {
+  ...tagged('steward.paper_status/0.1'),
+  papers: list(object(['name', 'spec', 'venue', 'build', 'readiness'], {
+    name: text,
+    spec: recordRef(object([], optionalText(['type']))),
+    venue: recordRef(object([], optionalText(['name']))),
+    build: object(['state', 'pdf'], { state: text, pdf: nullablePath }),
+    readiness: object(['summary', 'results', 'submission_manifest'], {
+      summary: object(['worst', 'counts'], {
+        worst: { anyOf: [resultStatus, nil] }, counts: { type: 'object', additionalProperties: count },
+      }),
+      results: list(publicationResult),
+      submission_manifest: object(['state', 'not_present'], { state: text, not_present: list(projectPath) }),
+    }),
+  }), 1000),
+}));
+
+const validateTalkStatus = ajv.compile<TalkStatusDocument>(object(['schema', 'talks'], {
+  ...tagged('steward.talk_status/0.1'),
+  talks: list(object(['name', 'engine', 'plan', 'export', 'layout_checks'], {
+    name: text, engine: text,
+    plan: recordRef(object([], {
+      ...optionalText(['stage', 'purpose', 'audience', 'format']),
+      duration_min: { anyOf: [{ type: 'number' }, text] },
+    })),
+    export: object(['state', 'path'], { state: text, path: nullablePath }),
+    layout_checks: list(publicationResult),
+  }), 1000),
+}));
+
+export const parsePaperStatus = (stdout: string): PaperStatusDocument | undefined => valid(stdout, validatePaperStatus);
+export const parseTalkStatus = (stdout: string): TalkStatusDocument | undefined => valid(stdout, validateTalkStatus);
 
 function valid<T>(stdout: string, validate: ValidateFunction<T>): T | undefined {
   const parsed = parseJson(stdout, validate);

@@ -1,0 +1,84 @@
+{
+  "$defs": {
+    "ChartEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "argv": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Argv",
+          "type": "array"
+        },
+        "available": {
+          "title": "Available",
+          "type": "boolean"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "source": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "argv",
+        "available",
+        "reason",
+        "source"
+      ],
+      "title": "ChartEntry",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The SVG charts this CLI draws for the project (`steward charts`). Each chart has an `id`, a `title`, `argv`\n(the exact `steward` command, run in the project, that prints the SVG to standard output), `available` (false\nwith a `reason` when the project has no records to draw it from, or this CLI cannot draw it; `reason` is null\nwhen available) and `source` (the repository-relative records it is drawn from; for tokens per task,\nsteward.toml, whose [tokens] table names the agents' logs). Order: `charts` newest first by the release that\nfirst drew the chart (then by ID, highest first); `source` of the research schedule newest first (each path at\nits newest event), else in the order the chart reads them.",
+  "properties": {
+    "charts": {
+      "items": {
+        "$ref": "#/$defs/ChartEntry"
+      },
+      "title": "Charts",
+      "type": "array"
+    },
+    "project": {
+      "title": "Project",
+      "type": "string"
+    },
+    "schema": {
+      "const": "steward.charts/0.1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "project",
+    "charts"
+  ],
+  "title": "Charts",
+  "type": "object"
+}

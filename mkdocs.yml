@@ -42,6 +42,7 @@ nav:
       - Sign ahead, or sign later: guides/signing-ahead.md
       - Clean up a project's storage: guides/storage-cleanup.md
       - Retire a pinned dependency: guides/pins.md
+      - Map the research record: guides/research-map.md
       - Keep the research record: guides/research-records.md
       - Work with public data: guides/public-data.md
       - Record and publish model cards: guides/model-records.md
@@ -58,6 +59,7 @@ nav:
       - Upgrade the CLI: guides/upgrade.md
       - Report a toolkit defect: guides/report-a-defect.md
       - Plan to a deadline: guides/timeline.md
+      - Find the charts a project can draw: guides/charts.md
       - Run a supervised sprint: guides/sprint.md
       - Track tokens per task: guides/tokens.md
       - Progress Audit: guides/progress-audit.md

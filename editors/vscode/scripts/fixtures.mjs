@@ -733,6 +733,30 @@ const COCKPIT = {
     about: 'Plans: the cockpit milestones (with a moved date and drift) and the planned sprint' },
   'full/plans/geo-sprint': { workspace: 'geo-sprint', format: 'json', volatile: volatilePlans,
     argv: ['plans', '--format', 'json'], about: 'Plans: the recorded sprint, every task done or failed' },
+  // W01 (CLI 0.25): the Papers and Talks panels' documents, on both worked examples. The GEO paper has no PDF yet and
+  // an incomplete submission manifest; the toy paper is built, and the toy talk has its PDF export and a layout check.
+  'full/paper-status/geo': { workspace: 'geo', format: 'json', argv: ['paper', 'status', '--format', 'json'],
+    about: 'Papers: the GEO example as published (no PDF yet, the manifest incomplete)' },
+  'full/paper-status/toy': { workspace: 'toy', format: 'json', argv: ['paper', 'status', '--format', 'json'],
+    about: 'Papers: the toy benchmark example as published (the PDF built, the manifest complete)' },
+  'full/talk-status/geo': { workspace: 'geo', format: 'json', argv: ['talk', 'status', '--format', 'json'],
+    about: 'Talks: the GEO example as published, which declares no talk' },
+  'full/talk-status/toy': { workspace: 'toy', format: 'json', argv: ['talk', 'status', '--format', 'json'],
+    about: 'Talks: the toy benchmark example as published (a Beamer talk, its PDF export, the layout check)' },
+  // W04 (CLI 0.25): the Path, Review Rounds and Validation panels' documents, on both worked examples (for the
+  // Publication figure and a parity test).
+  'full/path/geo': { workspace: 'geo', format: 'json', argv: ['path', '--format', 'json'],
+    about: 'Path: the GEO example as published, its publication stages' },
+  'full/path/toy': { workspace: 'toy', format: 'json', argv: ['path', '--format', 'json'],
+    about: 'Path: the toy benchmark example as published, its publication stages' },
+  'full/review-status/geo': { workspace: 'geo', format: 'json', argv: ['review', 'status', '--format', 'json'],
+    about: 'Review Rounds: the GEO example as published' },
+  'full/review-status/toy': { workspace: 'toy', format: 'json', argv: ['review', 'status', '--format', 'json'],
+    about: 'Review Rounds: the toy benchmark example as published' },
+  'full/validation-list/geo': { workspace: 'geo', format: 'json', argv: ['validation', 'list', '--format', 'json'],
+    about: 'Validation: the GEO example as published' },
+  'full/validation-list/toy': { workspace: 'toy', format: 'json', argv: ['validation', 'list', '--format', 'json'],
+    about: 'Validation: the toy benchmark example as published' },
 };
 
 const roundDays = (due) => Math.round(((Date.parse(due) - Date.parse(COCKPIT_NOW)) / 86400000) * 10) / 10;

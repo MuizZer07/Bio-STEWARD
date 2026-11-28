@@ -35,12 +35,14 @@ const notifications = model('notifications');
 const panelsModel = model('panels');
 const events = model('events');
 const plans = model('plans');
+const publication = model('publication');
+const pathReview = model('pathReview');
 const signing = require(join(here, 'out', 'src', 'cli', 'signing.js'));
 const outDir = join(here, 'media', 'readme');
 const verify = process.argv.includes('--verify');
 
 const report = (name) => JSON.parse(readFileSync(join(here, 'test', 'fixtures', 'reports', `${name}.json`), 'utf8'));
-const READY = { kind: 'ready', version: '0.24.0', mode: 'full', newerThanTested: false };
+const READY = { kind: 'ready', version: report('geo').envelope.tool_version, mode: 'full', newerThanTested: false };
 const ready = (extra = {}) => ({ ...views.initialState(true), cli: READY, ...extra });
 
 // ── Drawing ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -437,6 +439,58 @@ function plansFigure() {
     'Drawing of the Plans panel with two projects open, rendered by its view model from the fixture outputs of steward plans --format json (not a screenshot): each plan with its kind, state, progress and drift in the CLI\'s order, newest first. A row opens its file at its line; Show Plan Tasks and Hand to Agent are its other actions.');
 }
 
+// W01: the Papers and Talks panels with both worked examples open, the toy paper pinned, drawn by their view models
+// from the fixture outputs of steward paper status / talk status --format json.
+function publicationFigure() {
+  // Wider than the other panel figures, so Review Rounds' empty state reads to its end ("No review rounds recorded.").
+  const width = 1000;
+  const toy = ROOT.replace(/geo-cockpit$/, 'toy');
+  const geo = ROOT.replace(/geo-cockpit$/, 'geo');
+  const papersDoc = (name) => ({ kind: 'ready', doc: full.parsePaperStatus(cockpit(`full/paper-status/${name}.json`)) });
+  const talksDoc = (name) => ({ kind: 'ready', doc: full.parseTalkStatus(cockpit(`full/talk-status/${name}.json`)) });
+  const pinned = (key) => key === publication.pinKey(toy, 'main');
+  const papers = publication.papersNodes([
+    { root: toy, name: 'toy', supported: true, papers: papersDoc('toy'), pinned },
+    { root: geo, name: 'geo', supported: true, papers: papersDoc('geo'), pinned },
+  ]);
+  const talks = publication.talksNodes([
+    { root: toy, name: 'toy', supported: true, talks: talksDoc('toy') },
+    { root: geo, name: 'geo', supported: true, talks: talksDoc('geo') },
+  ]);
+  // W04: Path and Review Rounds from the same examples' steward path and steward review status, so the figure shows
+  // the whole group in its order.
+  const pathDoc = (name) => ({ kind: 'ready', doc: full.parsePublicationPath(cockpit(`full/path/${name}.json`)) });
+  const reviewsDoc = (name) => ({ kind: 'ready', doc: full.parseReviewRounds(cockpit(`full/review-status/${name}.json`)) });
+  const path = pathReview.pathNodes([
+    { root: toy, name: 'toy', supported: true, path: pathDoc('toy') },
+    { root: geo, name: 'geo', supported: true, path: pathDoc('geo') },
+  ]);
+  const reviews = pathReview.reviewsNodes([
+    { root: toy, name: 'toy', supported: true, impactSupported: true, reviews: reviewsDoc('toy') },
+    { root: geo, name: 'geo', supported: true, impactSupported: true, reviews: reviewsDoc('geo') },
+  ]);
+  // Open: each project, each paper and talk, the manifest and the layout checks; the readiness lists stay closed.
+  // In Path, only the toy example's Submission stage is open (its records and the rules behind it).
+  const expand = (node) => node.kind === 'path-stage' ? node.id === `${JSON.stringify([toy, 'path'])}/submission`
+    : node.kind !== 'paper-readiness';
+  const panels = [
+    ['PUBLICATION · PATH', path, '⟳  ?'],
+    ['PUBLICATION · PAPERS', papers, '⟳  ?'],
+    ['PUBLICATION · REVIEW ROUNDS', reviews, '⟳  ?'],
+    ['PUBLICATION · TALKS', talks, '⟳  ?'],
+  ];
+  let y = 0;
+  const bodies = [];
+  for (const [title, nodes, actions] of panels) {
+    const p = panel({ x: 0, y, width, title, nodes, expand, actions });
+    bodies.push(p.body);
+    y += p.height + 8;
+  }
+  const height = y - 8;
+  return svg(width, height, `<rect width="${width}" height="${height}" rx="10" fill="${C.side}"/>\n${bodies.join('\n')}`,
+    'Drawing of the Publication group with both worked examples open, rendered by its view models from the fixture outputs of steward path, steward paper status, steward review status and steward talk status --format json (not a screenshot). Path lists each stage from review back to prior work with the CLI\'s state; the toy example\'s Submission stage is open, with the records and rules behind it. The toy paper is pinned and built; the GEO paper has no PDF yet and its submission manifest names three files that are not there. Neither example records a review round. The toy talk is exported and its layout check passed; the GEO example declares no talk. Open PDF, Pin, Build Letter and Open Export are the rows\' inline actions.');
+}
+
 // V01: the Schedule page's image is the CLI's own SVG; this is the fixture output of steward timeline --events
 // --format svg on geo-cockpit, byte for byte.
 const scheduleFigure = () => cockpit('full/timeline-schedule/geo-cockpit.svg');
@@ -613,7 +667,7 @@ function icon() {
 const FIGURES = {
   'how-it-works': [howItWorks], overview: [overview], results: [results], 'status-bar': [statusBar], freshness: [freshness],
   panels: [panelsFigure], today: [todayFigure], cockpit: [cockpitFigure], approvals: [approvalsFigure], 'sign-flow': [signFlowFigure],
-  timeline: [timelineFigure], schedule: [scheduleFigure], plans: [plansFigure],
+  timeline: [timelineFigure], schedule: [scheduleFigure], plans: [plansFigure], publication: [publicationFigure],
   icon: [icon, 'media/icon.svg', 'icon.png', 1],
 };
 

@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1380" viewBox="0 0 1000 1380" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+<rect width="1000" height="1380" rx="10" fill="#1f1f1f"/>
+<rect width="1000" height="1282" rx="10" fill="#181818"/>
+<rect x="0" y="0" width="1000" height="518" fill="#181818"/>
+<text x="8" y="17" fill="#bbbbbb" font-size="11" font-weight="700">⌄  PUBLICATION · PATH</text>
+<text x="988" y="17" fill="#9d9d9d" font-size="12" text-anchor="end">⟳  ?</text>
+<text x="8" y="41" fill="#9d9d9d" font-size="12">⌄</text><text x="22" y="41" fill="#cccccc">toy</text>
+<text x="36" y="63" fill="#cccccc">Review<tspan dx="7" fill="#9d9d9d">NOT_APPLICABLE</tspan></text>
+<text x="22" y="85" fill="#9d9d9d" font-size="12">⌄</text><text x="36" y="85" fill="#cccccc">Submission<tspan dx="7" fill="#9d9d9d">INCOMPLETE</tspan></text>
+<text x="50" y="107" fill="#cccccc">paper/venue.toml</text>
+<text x="50" y="129" fill="#cccccc">paper/main.log</text>
+<text x="50" y="151" fill="#cccccc">R-13<tspan dx="7" fill="#9d9d9d">PASS</tspan></text>
+<text x="50" y="173" fill="#cccccc">R-12<tspan dx="7" fill="#9d9d9d">PASS</tspan></text>
+<text x="22" y="195" fill="#9d9d9d" font-size="12">›</text><text x="36" y="195" fill="#cccccc">Manuscript<tspan dx="7" fill="#9d9d9d">PASS</tspan></text>
+<text x="36" y="217" fill="#cccccc">Validation<tspan dx="7" fill="#9d9d9d">NOT_APPLICABLE</tspan></text>
+<text x="36" y="239" fill="#cccccc">Runs and results<tspan dx="7" fill="#9d9d9d">NOT_APPLICABLE</tspan></text>
+<text x="22" y="261" fill="#9d9d9d" font-size="12">›</text><text x="36" y="261" fill="#cccccc">Benchmark<tspan dx="7" fill="#9d9d9d">PASS</tspan></text>
+<text x="36" y="283" fill="#cccccc">Data and studies<tspan dx="7" fill="#9d9d9d">NOT_APPLICABLE</tspan></text>
+<text x="22" y="305" fill="#9d9d9d" font-size="12">›</text><text x="36" y="305" fill="#cccccc">Prior work<tspan dx="7" fill="#9d9d9d">PASS</tspan></text>
+<text x="8" y="327" fill="#9d9d9d" font-size="12">⌄</text><text x="22" y="327" fill="#cccccc">geo</text>
+<text x="36" y="349" fill="#cccccc">Review<tspan dx="7" fill="#9d9d9d">NOT_APPLICABLE</tspan></text>
+<text x="22" y="371" fill="#9d9d9d" font-size="12">›</text><text x="36" y="371" fill="#cccccc">Submission<tspan dx="7" fill="#9d9d9d">INCOMPLETE</tspan></text>
+<text x="22" y="393" fill="#9d9d9d" font-size="12">›</text><text x="36" y="393" fill="#cccccc">Manuscript<tspan dx="7" fill="#9d9d9d">PASS</tspan></text>
+<text x="36" y="415" fill="#cccccc">Validation<tspan dx="7" fill="#9d9d9d">NOT_APPLICABLE</tspan></text>
+<text x="36" y="437" fill="#cccccc">Runs and results<tspan dx="7" fill="#9d9d9d">NOT_APPLICABLE</tspan></text>
+<text x="36" y="459" fill="#cccccc">Benchmark<tspan dx="7" fill="#9d9d9d">NOT_APPLICABLE</tspan></text>
+<text x="22" y="481" fill="#9d9d9d" font-size="12">›</text><text x="36" y="481" fill="#cccccc">Data and studies<tspan dx="7" fill="#9d9d9d">PASS</tspan></text>
+<text x="22" y="503" fill="#9d9d9d" font-size="12">›</text><text x="36" y="503" fill="#cccccc">Prior work<tspan dx="7" fill="#9d9d9d">NOT_APPLICABLE</tspan></text>
+<rect x="0" y="526" width="1000" height="408" fill="#181818"/>
+<text x="8" y="543" fill="#bbbbbb" font-size="11" font-weight="700">⌄  PUBLICATION · PAPERS</text>
+<text x="988" y="543" fill="#9d9d9d" font-size="12" text-anchor="end">⟳  ?</text>
+<text x="8" y="567" fill="#9d9d9d" font-size="12">⌄</text><text x="22" y="567" fill="#cccccc">toy</text>
+<text x="22" y="589" fill="#9d9d9d" font-size="12">⌄</text><text x="37" y="589.5" fill="#9d9d9d" font-weight="700" font-size="12.5">•</text><text x="54" y="589" fill="#cccccc">main · Generic preprint server (example)<tspan dx="7" fill="#9d9d9d">pinned · PDF built · readiness PASS · manifest complete</tspan></text>
+<text x="51" y="611.5" fill="#9d9d9d" font-weight="700" font-size="12.5">•</text><text x="68" y="611" fill="#cccccc">Build<tspan dx="7" fill="#9d9d9d">PDF built · paper/main.pdf</tspan></text>
+<text x="36" y="633" fill="#9d9d9d" font-size="12">›</text><text x="51" y="633.5" fill="#89d185" font-weight="700" font-size="12.5">✓</text><text x="68" y="633" fill="#cccccc">Readiness<tspan dx="7" fill="#9d9d9d">PASS · 9 PASS · 2 NOT APPLICABLE</tspan></text>
+<text x="51" y="655.5" fill="#89d185" font-weight="700" font-size="12.5">✓</text><text x="68" y="655" fill="#cccccc">Submission manifest<tspan dx="7" fill="#9d9d9d">complete</tspan></text>
+<text x="50" y="677" fill="#cccccc">Spec<tspan dx="7" fill="#9d9d9d">paper/spec.toml · preprint</tspan></text>
+<text x="50" y="699" fill="#cccccc">Venue<tspan dx="7" fill="#9d9d9d">paper/venue.toml · Generic preprint server (example)</tspan></text>
+<text x="8" y="721" fill="#9d9d9d" font-size="12">⌄</text><text x="22" y="721" fill="#cccccc">geo</text>
+<text x="22" y="743" fill="#9d9d9d" font-size="12">⌄</text><text x="37" y="743.5" fill="#89d185" font-weight="700" font-size="12.5">✓</text><text x="54" y="743" fill="#cccccc">main · Generic preprint server (example)<tspan dx="7" fill="#9d9d9d">no PDF built yet · readiness PASS · manifest incomplete · 3 not present</tspan></text>
+<text x="51" y="765.5" fill="#9d9d9d" font-weight="700" font-size="12.5">•</text><text x="68" y="765" fill="#cccccc">Build<tspan dx="7" fill="#9d9d9d">no PDF built yet</tspan></text>
+<text x="36" y="787" fill="#9d9d9d" font-size="12">›</text><text x="51" y="787.5" fill="#89d185" font-weight="700" font-size="12.5">✓</text><text x="68" y="787" fill="#cccccc">Readiness<tspan dx="7" fill="#9d9d9d">PASS · 6 PASS · 5 NOT APPLICABLE</tspan></text>
+<text x="36" y="809" fill="#9d9d9d" font-size="12">⌄</text><text x="51" y="809.5" fill="#cca700" font-weight="700" font-size="12.5">◐</text><text x="68" y="809" fill="#cccccc">Submission manifest<tspan dx="7" fill="#9d9d9d">incomplete · 3 not present</tspan></text>
+<text x="64" y="831" fill="#cccccc">paper/main.pdf<tspan dx="7" fill="#9d9d9d">not present</tspan></text>
+<text x="64" y="853" fill="#cccccc">paper/displays.toml<tspan dx="7" fill="#9d9d9d">not present</tspan></text>
+<text x="64" y="875" fill="#cccccc">paper/displays.lock<tspan dx="7" fill="#9d9d9d">not present</tspan></text>
+<text x="50" y="897" fill="#cccccc">Spec<tspan dx="7" fill="#9d9d9d">paper/spec.toml · preprint</tspan></text>
+<text x="50" y="919" fill="#cccccc">Venue<tspan dx="7" fill="#9d9d9d">paper/venue.toml · Generic preprint server (example)</tspan></text>
+<rect x="0" y="942" width="1000" height="122" fill="#181818"/>
+<text x="8" y="959" fill="#bbbbbb" font-size="11" font-weight="700">⌄  PUBLICATION · REVIEW ROUNDS</text>
+<text x="988" y="959" fill="#9d9d9d" font-size="12" text-anchor="end">⟳  ?</text>
+<text x="8" y="983" fill="#9d9d9d" font-size="12">⌄</text><text x="22" y="983" fill="#cccccc">toy</text>
+<text x="36" y="1005" fill="#cccccc">Review Rounds helps you and your agents track responses to reviewers and see what changed since submission. No review rounds recorded.</text>
+<text x="8" y="1027" fill="#9d9d9d" font-size="12">⌄</text><text x="22" y="1027" fill="#cccccc">geo</text>
+<text x="36" y="1049" fill="#cccccc">Review Rounds helps you and your agents track responses to reviewers and see what changed since submission. No review rounds recorded.</text>
+<rect x="0" y="1072" width="1000" height="210" fill="#181818"/>
+<text x="8" y="1089" fill="#bbbbbb" font-size="11" font-weight="700">⌄  PUBLICATION · TALKS</text>
+<text x="988" y="1089" fill="#9d9d9d" font-size="12" text-anchor="end">⟳  ?</text>
+<text x="8" y="1113" fill="#9d9d9d" font-size="12">⌄</text><text x="22" y="1113" fill="#cccccc">toy</text>
+<text x="22" y="1135" fill="#9d9d9d" font-size="12">⌄</text><text x="37" y="1135.5" fill="#89d185" font-weight="700" font-size="12.5">✓</text><text x="54" y="1135" fill="#cccccc">progress-update<tspan dx="7" fill="#9d9d9d">beamer · progress-update · technical · 10 min · stage development · export available · layout PASS</tspan></text>
+<text x="50" y="1157" fill="#cccccc">Plan<tspan dx="7" fill="#9d9d9d">talks/progress-update/talk.toml · progress-update · technical · 10 min · stage development</tspan></text>
+<text x="51" y="1179.5" fill="#9d9d9d" font-weight="700" font-size="12.5">•</text><text x="68" y="1179" fill="#cccccc">Export<tspan dx="7" fill="#9d9d9d">talks/progress-update/slides.pdf</tspan></text>
+<text x="36" y="1201" fill="#9d9d9d" font-size="12">⌄</text><text x="51" y="1201.5" fill="#89d185" font-weight="700" font-size="12.5">✓</text><text x="68" y="1201" fill="#cccccc">Layout checks<tspan dx="7" fill="#9d9d9d">PASS · 1 check</tspan></text>
+<text x="65" y="1223.5" fill="#89d185" font-weight="700" font-size="12.5">✓</text><text x="82" y="1223" fill="#cccccc">R-28 talk.visual<tspan dx="7" fill="#9d9d9d">PASS · talks/progress-update</tspan></text>
+<text x="8" y="1245" fill="#9d9d9d" font-size="12">⌄</text><text x="22" y="1245" fill="#cccccc">geo</text>
+<text x="36" y="1267" fill="#cccccc">No talks: steward.toml declares no [talk.NAME] table.</text>
+<text x="16" y="1304" font-size="11.5" fill="#8b949e">Drawing of the Publication group with both worked examples open, rendered by its view models from the fixture outputs of steward path, steward paper status,</text>
+<text x="16" y="1320" font-size="11.5" fill="#8b949e">steward review status and steward talk status --format json (not a screenshot). Path lists each stage from review back to prior work with the CLI's state;</text>
+<text x="16" y="1336" font-size="11.5" fill="#8b949e">the toy example's Submission stage is open, with the records and rules behind it. The toy paper is pinned and built; the GEO paper has no PDF yet and its</text>
+<text x="16" y="1352" font-size="11.5" fill="#8b949e">submission manifest names three files that are not there. Neither example records a review round. The toy talk is exported and its layout check passed; the</text>
+<text x="16" y="1368" font-size="11.5" fill="#8b949e">GEO example declares no talk. Open PDF, Pin, Build Letter and Open Export are the rows' inline actions.</text>
+</svg>

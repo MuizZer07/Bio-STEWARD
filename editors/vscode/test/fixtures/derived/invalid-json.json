@@ -10,7 +10,7 @@
       "python": "fixture"
     },
     "tool": "steward",
-    "tool_version": "0.24.0"
+    "tool_version": "0.25.0"
   },
   "schema": "steward.report/0.1",
   "verdict": {
@@ -58,7 +58,8 @@
           "licence",
           "compare",
           "models",
-          "tidy"
+          "tidy",
+          "validation"
         ],
         "nothing_recorded": []
       },
@@ -560,3 +561,10 @@
         "evidence": [],
         "name": "evidence.claims",
         "reason": "[evidence] is not configured",
+        "rule": "R-40",
+        "rule_version": 1,
+        "status": "NOT_APPLICABLE",
+        "subject": "."
+      },
+      {
+        "area"

@@ -1,0 +1,202 @@
+{
+  "schema": "steward.path/0.1",
+  "stages": [
+    {
+      "areas": [
+        "review"
+      ],
+      "contradictions": [],
+      "id": "review",
+      "label": "Review",
+      "next": "Record the reviewer comments when they arrive.",
+      "records": [],
+      "rules": [],
+      "state": "NOT_APPLICABLE",
+      "summary": "No applicable checks or stage records."
+    },
+    {
+      "areas": [
+        "paper"
+      ],
+      "contradictions": [],
+      "id": "submission",
+      "label": "Submission",
+      "next": "Check the final paper and save its submission manifest.",
+      "records": [
+        "paper/venue.toml"
+      ],
+      "rules": [
+        {
+          "id": "R-13",
+          "path": "paper/venue.toml",
+          "state": "PASS",
+          "summary": "machine-checkable venue rules are met"
+        }
+      ],
+      "state": "INCOMPLETE",
+      "summary": "A configured paper has no recorded submission manifest."
+    },
+    {
+      "areas": [
+        "paper"
+      ],
+      "contradictions": [],
+      "id": "manuscript",
+      "label": "Manuscript",
+      "next": "Continue to the next applicable stage.",
+      "records": [
+        "paper/venue.toml",
+        "paper/values.toml",
+        "paper/spec.toml",
+        "paper/main.md",
+        "paper/data-availability.md"
+      ],
+      "rules": [
+        {
+          "id": "R-13",
+          "path": "paper/venue.toml",
+          "state": "PASS",
+          "summary": "machine-checkable venue rules are met"
+        },
+        {
+          "id": "R-08",
+          "path": "paper/venue.toml",
+          "state": "PASS",
+          "summary": "paper 'main' venue profile is consistent with its schema"
+        },
+        {
+          "id": "R-10",
+          "path": "paper/values.toml",
+          "state": "PASS",
+          "summary": "5 value(s) match their sources; 7 reference(s) resolve"
+        },
+        {
+          "id": "R-08",
+          "path": "paper/spec.toml",
+          "state": "PASS",
+          "summary": "paper 'main' spec is consistent with its schema"
+        },
+        {
+          "id": "R-85",
+          "path": "paper/data-availability.md",
+          "state": "PASS",
+          "summary": "paper 'main': names all 1 accession(s)"
+        },
+        {
+          "id": "R-09",
+          "path": null,
+          "state": "PASS",
+          "summary": "no placeholder markers (2 file(s), draft mode)"
+        }
+      ],
+      "state": "PASS",
+      "summary": "machine-checkable venue rules are met"
+    },
+    {
+      "areas": [
+        "validation"
+      ],
+      "contradictions": [],
+      "id": "validation",
+      "label": "Validation",
+      "next": "Record a validation outcome for the claim.",
+      "records": [],
+      "rules": [],
+      "state": "NOT_APPLICABLE",
+      "summary": "No applicable checks or stage records."
+    },
+    {
+      "areas": [
+        "run",
+        "evidence"
+      ],
+      "contradictions": [],
+      "id": "runs-and-results",
+      "label": "Runs and results",
+      "next": "Record the run and link its results to the claims.",
+      "records": [],
+      "rules": [],
+      "state": "NOT_APPLICABLE",
+      "summary": "No applicable checks or stage records."
+    },
+    {
+      "areas": [
+        "benchmark",
+        "contract"
+      ],
+      "contradictions": [],
+      "id": "benchmark",
+      "label": "Benchmark",
+      "next": "Record the benchmark contract, splits and results.",
+      "records": [],
+      "rules": [],
+      "state": "NOT_APPLICABLE",
+      "summary": "No applicable checks or stage records."
+    },
+    {
+      "areas": [
+        "studies",
+        "data"
+      ],
+      "contradictions": [],
+      "id": "data-and-studies",
+      "label": "Data and studies",
+      "next": "Continue to the next applicable stage.",
+      "records": [
+        "development/studies/pd-substantia-nigra.toml",
+        "results/top_genes.tsv",
+        "results/de.tsv",
+        "paper/data-availability.md"
+      ],
+      "rules": [
+        {
+          "id": "R-75",
+          "path": "development/studies/pd-substantia-nigra.toml",
+          "state": "PASS",
+          "summary": "7 recorded file(s) present and unchanged"
+        },
+        {
+          "id": "R-83",
+          "path": "results/top_genes.tsv",
+          "state": "PASS",
+          "summary": "table meets the declared contract"
+        },
+        {
+          "id": "R-83",
+          "path": "results/de.tsv",
+          "state": "PASS",
+          "summary": "table meets the declared contract"
+        },
+        {
+          "id": "R-85",
+          "path": "paper/data-availability.md",
+          "state": "PASS",
+          "summary": "paper 'main': names all 1 accession(s)"
+        }
+      ],
+      "state": "PASS",
+      "summary": "7 recorded file(s) present and unchanged"
+    },
+    {
+      "areas": [
+        "prior-work",
+        "research"
+      ],
+      "contradictions": [],
+      "id": "prior-work",
+      "label": "Prior work",
+      "next": "Record the closest prior work and your differences.",
+      "records": [],
+      "rules": [
+        {
+          "id": "R-76",
+          "path": null,
+          "state": "PASS",
+          "summary": "no research records yet"
+        }
+      ],
+      "state": "NOT_APPLICABLE",
+      "summary": "No applicable checks or stage records."
+    }
+  ]
+}

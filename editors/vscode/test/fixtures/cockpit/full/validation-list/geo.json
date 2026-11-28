@@ -1,0 +1,8 @@
+{
+  "claims": [],
+  "contradictions": [],
+  "dir": "development/validation",
+  "invalid": [],
+  "records": [],
+  "schema": "steward.validations/0.1"
+}

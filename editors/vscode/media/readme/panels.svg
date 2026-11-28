@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="860" height="767" viewBox="0 0 860 767" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
-<rect width="860" height="767" rx="10" fill="#1f1f1f"/>
-<rect width="860" height="717" rx="10" fill="#181818"/>
-<text x="20" y="24" fill="#bbbbbb" font-size="11" font-weight="700">BIO-STEWARD · ONE CONTAINER, FIVE GROUPS, TWELVE PANELS</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="1006" viewBox="0 0 860 1006" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+<rect width="860" height="1006" rx="10" fill="#1f1f1f"/>
+<rect width="860" height="956" rx="10" fill="#181818"/>
+<text x="20" y="24" fill="#bbbbbb" font-size="11" font-weight="700">BIO-STEWARD · ONE CONTAINER, SIX GROUPS, 17 PANELS</text>
 <text x="36" y="66" fill="#ffffff" font-size="14" font-weight="700">Now</text>
 <text x="52" y="88" fill="#cccccc" font-size="12.5" font-weight="700">Now · Today</text>
 <text x="824" y="88" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
@@ -52,13 +52,35 @@
 <text x="824" y="593" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
 <text x="270" y="593" fill="#9d9d9d" font-size="12.5">Timeline puts everything your records date on one axis, newest first, so you and</text>
 <text x="270" y="610" fill="#9d9d9d" font-size="12.5">your agents see what happened when.</text>
-<rect x="20" y="434" width="820" height="190" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
-<text x="36" y="654" fill="#ffffff" font-size="14" font-weight="700">Agents</text>
-<text x="52" y="676" fill="#cccccc" font-size="12.5" font-weight="700">Agents · Agent Skills</text>
-<text x="824" y="676" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="676" fill="#9d9d9d" font-size="12.5">Agent Skills shows whether every agent in this project reads the same working</text>
-<text x="270" y="693" fill="#9d9d9d" font-size="12.5">rules.</text>
-<rect x="20" y="634" width="820" height="73" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
-<text x="16" y="739" font-size="11.5" fill="#8b949e">The twelve panels grouped by the job they help with, each header named with its group, and the sentence each panel's empty state and</text>
-<text x="16" y="755" font-size="11.5" fill="#8b949e">? help open with (from the extension's panel list). Every panel has a refresh button (⟳) and a ? help in its title bar.</text>
+<text x="52" y="632" fill="#cccccc" font-size="12.5" font-weight="700">Direction · Validation</text>
+<text x="824" y="632" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="632" fill="#9d9d9d" font-size="12.5">Validation shows how claims held up to independent checks, so you and your</text>
+<text x="270" y="649" fill="#9d9d9d" font-size="12.5">agents can see what still needs work.</text>
+<rect x="20" y="434" width="820" height="229" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
+<text x="36" y="693" fill="#ffffff" font-size="14" font-weight="700">Publication</text>
+<text x="52" y="715" fill="#cccccc" font-size="12.5" font-weight="700">Publication · Path</text>
+<text x="824" y="715" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="715" fill="#9d9d9d" font-size="12.5">Path shows which records and checks support each publication stage so you can</text>
+<text x="270" y="732" fill="#9d9d9d" font-size="12.5">direct your agents to the next step.</text>
+<text x="52" y="754" fill="#cccccc" font-size="12.5" font-weight="700">Publication · Papers</text>
+<text x="824" y="754" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="754" fill="#9d9d9d" font-size="12.5">Papers shows whether each paper your agents write is built and ready to submit,</text>
+<text x="270" y="771" fill="#9d9d9d" font-size="12.5">with its PDF one click away.</text>
+<text x="52" y="793" fill="#cccccc" font-size="12.5" font-weight="700">Publication · Review Rounds</text>
+<text x="824" y="793" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="793" fill="#9d9d9d" font-size="12.5">Review Rounds helps you and your agents track responses to reviewers and see</text>
+<text x="270" y="810" fill="#9d9d9d" font-size="12.5">what changed since submission.</text>
+<text x="52" y="832" fill="#cccccc" font-size="12.5" font-weight="700">Publication · Talks</text>
+<text x="824" y="832" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="832" fill="#9d9d9d" font-size="12.5">Talks shows each talk's plan, its exported deck and its layout checks, so you</text>
+<text x="270" y="849" fill="#9d9d9d" font-size="12.5">know what is ready to present.</text>
+<rect x="20" y="673" width="820" height="190" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
+<text x="36" y="893" fill="#ffffff" font-size="14" font-weight="700">Agents</text>
+<text x="52" y="915" fill="#cccccc" font-size="12.5" font-weight="700">Agents · Agent Skills</text>
+<text x="824" y="915" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="915" fill="#9d9d9d" font-size="12.5">Agent Skills shows whether every agent in this project reads the same working</text>
+<text x="270" y="932" fill="#9d9d9d" font-size="12.5">rules.</text>
+<rect x="20" y="873" width="820" height="73" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
+<text x="16" y="978" font-size="11.5" fill="#8b949e">The 17 panels grouped by the job they help with, each header named with its group, and the sentence each panel's empty state and ?</text>
+<text x="16" y="994" font-size="11.5" fill="#8b949e">help open with (from the extension's panel list). Every panel has a refresh button (⟳) and a ? help in its title bar.</text>
 </svg>

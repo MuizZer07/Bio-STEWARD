@@ -35,6 +35,7 @@ TAGGED_COMMANDS = {
 
 # 0.21.0 (W02): documents of commands that have no legacy --json flag, and the error document (C6).
 OTHER_SCHEMAS = {
+    "research map": "steward.research_map/0.1",
     "path": "steward.path/0.1",
     "paper status": "steward.paper_status/0.1",
     "talk status": "steward.talk_status/0.1",
@@ -62,6 +63,8 @@ OTHER_SCHEMAS = {
     # 0.25.0 (Q03, C16): validation records
     "validation list": "steward.validations/0.1",
     "validation show": "steward.validations/0.1",
+    # 0.26.0 (M02): the chart index
+    "charts": "steward.charts/0.1",
 }
 # Read commands without a legacy --json option (W05, STW-050).
 READ_COMMANDS = {
@@ -133,6 +136,7 @@ def describe() -> dict[str, Any]:
         for name, schema in TAGGED_COMMANDS.items()
     }
     commands.update({
+        "research map": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["research map"]},
         "path": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["path"]},
         "paper status": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["paper status"]},
         "talk status": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["talk status"]},
@@ -156,6 +160,7 @@ def describe() -> dict[str, Any]:
         "review impact": {"argv": ["ROUND", "--format", "json"], "schema": OTHER_SCHEMAS["review impact"]},
         "validation list": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["validation list"]},
         "validation show": {"argv": ["ID", "--format", "json"], "schema": OTHER_SCHEMAS["validation show"]},
+        "charts": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["charts"]},
         "interface": {"argv": ["--format", "json"], "schema": INTERFACE_SCHEMA},
         "licence notices": {"argv": ["--format", "cyclonedx"], "schema": "CycloneDX/1.5"},
         "paper manifest": {"argv": [], "schema": "steward.submission_manifest/0.1"},

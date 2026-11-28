@@ -7,7 +7,7 @@ import { homedir } from 'node:os';
 import { lstat, mkdir, open, realpath } from 'node:fs/promises';
 import { basename, join, relative } from 'node:path';
 import * as vscode from 'vscode';
-import { commands, isRuleId, type Area, type Invocation, type Rule } from './cli/commands';
+import { commands, isRuleId, type Area, type Invocation, type Rule, type ValidationDraft } from './cli/commands';
 import { FeatureDetector } from './cli/features';
 import { reportIgnored } from './cli/git';
 import { locateCli } from './cli/locator';
@@ -19,7 +19,9 @@ import { handoffSetting } from './model/handoff';
 import { reportValidator, type Report } from './model/report';
 import { parseTimeline, type TimelineState } from './model/timeline';
 import {
-  parseBoard, parseDecisions, parseDrift, parseNext, parsePending, parsePlans, parseSprintStatus, type FullRead,
+  parseBoard, parseDecisions, parseDrift, parseNext, parsePaperStatus, parsePending, parsePlans, parseSprintStatus, parseValidations,
+  parseTalkStatus, type FullRead,
+  parsePublicationPath, parseReviewImpact, parseReviewRounds, type ReviewImpactDocument,
   type PendingDocument, type SprintStatusDocument,
 } from './model/full';
 import { NO_CAPABILITIES, type Capabilities } from './cli/features';
@@ -78,6 +80,7 @@ export class Project implements vscode.Disposable {
   #summaryRunner: CliRunner | undefined;
   #auditRunner: CliRunner | undefined;
   #auditGeneration = 0;
+  #reviewsGeneration = 0;
   #tokensRunner: CliRunner | undefined;
   #tokensGeneration = 0;
   #approvalsRunner: CliRunner | undefined;
@@ -272,6 +275,7 @@ export class Project implements vscode.Disposable {
     this.#tokensRunner = undefined;
     this.#approvalsRunner = undefined;
     this.#fullRunners.clear();
+    this.#reviewsGeneration++;
     this.#cliPath = undefined;
     this.#notificationsRunner = undefined;
     this.#upgradeRunner = undefined;
@@ -280,7 +284,7 @@ export class Project implements vscode.Disposable {
       this.#set({ ...this.#state, trusted: false });
       return;
     }
-    this.#set({ ...this.#state, trusted: true, plans: undefined, cli: { kind: 'detecting' } });
+    this.#set({ ...this.#state, trusted: true, plans: undefined, validations: undefined, papers: undefined, talks: undefined, publicationPath: undefined, reviews: undefined, reviewImpacts: undefined, cli: { kind: 'detecting' } });
     const { log } = this.options;
     const config = vscode.workspace.getConfiguration('bioSteward', vscode.Uri.file(this.root));
     try {
@@ -343,6 +347,11 @@ export class Project implements vscode.Disposable {
       void this.refreshAudit();
       void this.refreshTasks();
       void this.refreshPlans();
+      void this.refreshValidation();
+      void this.refreshPublicationPath();
+      void this.refreshReviews();
+      void this.refreshPapers();
+      void this.refreshTalks();
       void this.refreshApprovals();
       void this.refreshDecisions();
       void this.refreshNext();
@@ -579,7 +588,8 @@ export class Project implements vscode.Disposable {
 
   // E04: one read of a full-form document on its own flight. Undefined when the read was superseded by a later one,
   // cancelled, or the workspace is not trusted (the state is then left as it is).
-  async #readDocument<T>(flight: string, invocation: Invocation, parse: (stdout: string) => T | undefined):
+  async #readDocument<T>(flight: string, invocation: Invocation, parse: (stdout: string) => T | undefined,
+    allowFindings = false):
     Promise<FullRead<T> | undefined> {
     const cli = this.#cliPath;
     if (!cli || this.#state.cli.kind !== 'ready' || !this.#trusted()) return undefined;
@@ -598,7 +608,7 @@ export class Project implements vscode.Disposable {
     else if (result.kind !== 'completed') read = { kind: 'failed' };
     // 78: not configured (CLI 0.21 and later); 64: a usage error, which is how 0.20.6 says it.
     else if (result.exitCode === 78 || result.exitCode === 64) read = { kind: 'not-configured' };
-    else if (result.exitCode !== 0) read = { kind: 'failed' };
+    else if (result.exitCode !== 0 && !(allowFindings && result.exitCode === 1)) read = { kind: 'failed' };
     else {
       const doc = parse(result.stdout);
       read = doc === undefined ? { kind: 'unreadable' } : { kind: 'ready', doc };
@@ -747,6 +757,80 @@ export class Project implements vscode.Disposable {
     const plans = await this.#readDocument('plans', commands.plans(), parsePlans);
     if (plans) this.#set({ ...this.#state, plans });
     return this.#state.plans;
+  }
+
+  async refreshValidation(): Promise<ProjectState['validations']> {
+    if (!this.capabilities.validationList) return undefined;
+    if (!this.#state.validations) this.#set({ ...this.#state, validations: { kind: 'loading' } });
+    const validations = await this.#readDocument('validation-list', commands.validationList(), parseValidations);
+    if (validations) this.#set({ ...this.#state, validations });
+    return this.#state.validations;
+  }
+
+  async newValidation(draft: ValidationDraft,
+    confirm: (cli: string, args: readonly string[]) => Promise<boolean>): Promise<RunResult> {
+    const runner = this.#runner;
+    if (!runner || !this.capabilities.validationList || !this.#trusted()) return { kind: 'cancelled' };
+    const result = await this.#runnerFor(runner.cliPath, 'validation-new').run(commands.validationNew(draft), {
+      signal: this.#lifetime.signal,
+      confirm: async (cli, args) => await confirm(cli, args) && runner === this.#runner,
+    });
+    if (result.kind !== 'unconfirmed') {
+      this.options.log.info(`[${this.name}] steward validation new · ${result.kind === 'completed' ? `exit ${result.exitCode}` : result.kind}`);
+    }
+    return result;
+  }
+
+  async refreshPublicationPath(): Promise<void> {
+    if (!this.capabilities.publicationPath || !this.#trusted()) return;
+    if (!this.#state.publicationPath) this.#set({ ...this.#state, publicationPath: { kind: 'loading' } });
+    const publicationPath = await this.#readDocument('path', commands.path(), parsePublicationPath);
+    if (publicationPath) this.#set({ ...this.#state, publicationPath });
+  }
+
+  async refreshReviews(): Promise<void> {
+    if (!this.capabilities.reviewStatus || !this.#trusted()) return;
+    const generation = ++this.#reviewsGeneration;
+    if (!this.#state.reviews) this.#set({ ...this.#state, reviews: { kind: 'loading' } });
+    const reviews = await this.#readDocument('review-status', commands.reviewStatus(), parseReviewRounds, true);
+    if (!reviews || generation !== this.#reviewsGeneration || !this.#trusted()) return;
+    this.#set({ ...this.#state, reviews, reviewImpacts: undefined });
+    if (reviews.kind !== 'ready' || !this.capabilities.reviewImpact) return;
+    // Compare one round at a time. A newer refresh supersedes the remaining comparisons.
+    const impacts = new Map<string, FullRead<ReviewImpactDocument>>();
+    for (const round of reviews.doc.rounds) {
+      const impact = await this.#readDocument('review-impact', commands.reviewImpact(round.id), (stdout) => {
+        const doc = parseReviewImpact(stdout);
+        return doc?.round === round.id && doc.paper === round.paper && doc.manifest === round.manifest ? doc : undefined;
+      }, true);
+      if (generation !== this.#reviewsGeneration || !this.#trusted()) return;
+      if (impact) impacts.set(round.id, impact);
+      this.#set({ ...this.#state, reviewImpacts: new Map(impacts) });
+    }
+  }
+
+  async buildReviewLetter(id: string): Promise<FullRead<string> | undefined> {
+    const reviews = this.#state.reviews;
+    if (!this.capabilities.reviewStatus || reviews?.kind !== 'ready' || !reviews.doc.rounds.some((round) => round.id === id)) return;
+    return this.#readDocument('review-letter', commands.reviewLetter(id), (stdout) => stdout.trim() ? stdout : undefined);
+  }
+
+  // W01: the Papers and Talks panels, from `paper status` / `talk status --format json` (CLI 0.25 and later).
+  // Read-only: the CLI reads the records and the files on disk; nothing is built or exported.
+  async refreshPapers(): Promise<ProjectState['papers']> {
+    if (!this.capabilities.paperStatus) return undefined;
+    if (!this.#state.papers) this.#set({ ...this.#state, papers: { kind: 'loading' } });
+    const papers = await this.#readDocument('paper-status', commands.paperStatus(), parsePaperStatus);
+    if (papers) this.#set({ ...this.#state, papers });
+    return this.#state.papers;
+  }
+
+  async refreshTalks(): Promise<ProjectState['talks']> {
+    if (!this.capabilities.talkStatus) return undefined;
+    if (!this.#state.talks) this.#set({ ...this.#state, talks: { kind: 'loading' } });
+    const talks = await this.#readDocument('talk-status', commands.talkStatus(), parseTalkStatus);
+    if (talks) this.#set({ ...this.#state, talks });
+    return this.#state.talks;
   }
 
   // P6: the decisions logs steward.toml names, found on disk. No CLI call; the logs are not read.

@@ -369,6 +369,18 @@ def cmd_research(args: argparse.Namespace) -> int:
     root, cfg = _cfg(args)
     if cfg is None:
         return EXIT_USAGE
+    if args.research_command == "map":
+        from . import charts, research_map
+        from .interface import OTHER_SCHEMAS, write_document
+
+        doc = research_map.document(root, cfg)
+        if args.format == "json":
+            write_document({"schema": OTHER_SCHEMAS["research map"], **doc})
+        elif args.format == "svg":
+            sys.stdout.write(charts.research_map(doc))
+        else:
+            sys.stdout.write(research_map.render(doc))
+        return EXIT_OK
     if cfg.research is None:
         print("steward: add a [research] table to steward.toml (dir = \"development/research\")", file=sys.stderr)
         return EXIT_USAGE
@@ -784,6 +796,13 @@ def cmd_diff_runs(args: argparse.Namespace, root: Path, cfg: Any) -> int:
     except ValueError as e:
         print(f"steward: {e}", file=sys.stderr)
         return EXIT_DATAERR
+    metric = {"duration": ("duration_s", "s", "Run duration"), "memory": ("peak_rss_mb", "MB", "Peak memory")}[args.metric]
+    if args.svg is not None and str(args.svg) == "-":  # 0.26.0 (M02): the chart alone, on stdout
+        if wants_json(args):
+            print("steward: `--svg -` prints the chart alone; drop --json and --format json", file=sys.stderr)
+            return EXIT_USAGE
+        sys.stdout.write(charts.bars(rows, metric[0], metric[2], metric[1]))
+        return EXIT_OK
     if wants_json(args):
         write_json(args, {"runs": rows})
     else:
@@ -795,7 +814,6 @@ def cmd_diff_runs(args: argparse.Namespace, root: Path, cfg: Any) -> int:
             m = f"{r['peak_rss_mb']:.0f}" if isinstance(r["peak_rss_mb"], (int, float)) else "—"
             print(f"{(r['label'] or '—')[:28]:<28} {r['status']:<11} {d:>11} {m:>9}  {r['run']}")
     if args.svg:
-        metric = {"duration": ("duration_s", "s", "Run duration"), "memory": ("peak_rss_mb", "MB", "Peak memory")}[args.metric]
         why = _write_out(root, args.svg, charts.bars(rows, metric[0], metric[2], metric[1]))
         if why:
             print(f"steward: {why}; nothing written", file=sys.stderr)

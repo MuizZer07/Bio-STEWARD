@@ -67,7 +67,20 @@ if (example === 'restricted') {
       assert.deepEqual(api.decisions.view.tree.nodes, []);
       assert.deepEqual(api.drift.tree.nodes, []);
       assert.deepEqual(api.plans.tree.nodes, []);
+      assert.deepEqual(api.validation.view.tree.nodes, []);
       assert.equal(api.project.state.plans, undefined);
+      assert.equal(api.project.state.validations, undefined);
+      assert.deepEqual(api.path.tree.nodes, []);
+      assert.deepEqual(api.reviews.tree.nodes, []);
+      assert.equal(api.project.state.publicationPath, undefined);
+      assert.equal(api.project.state.reviews, undefined);
+      assert.equal(api.project.state.plans, undefined);
+      // W01: Papers and Talks show and read nothing, and no pin is kept, in Restricted Mode.
+      assert.deepEqual(api.papers.view.tree.nodes, []);
+      assert.deepEqual(api.talks.tree.nodes, []);
+      assert.equal(api.project.state.papers, undefined);
+      assert.equal(api.project.state.talks, undefined);
+      assert.equal(api.papers.pins.has(JSON.stringify([api.project.root, 'main'])), false);
       assert.equal(api.project.state.decisions, undefined, 'the decisions log was not looked for');
       assert.equal(await api.decisions.open(api.project.root), undefined);
       assert.equal(vscode.window.visibleTextEditors.some((e) => e.document.uri.scheme === 'file'), false, 'no file was opened');
@@ -181,6 +194,10 @@ if (example?.startsWith('offline-')) {
         assert.match(api.statusBar.view?.accessibility ?? '', /gate default (?:NOT )?ELIGIBLE, .*fresh/);
         await vscode.commands.executeCommand('bioSteward.explainRule', 'R-60');
         assert.match(api.explain.html ?? '', /Copy CLI command/);
+        await vscode.commands.executeCommand('bioSteward.path.refresh');
+        await vscode.commands.executeCommand('bioSteward.reviews.refresh');
+        assert.equal(api.project.state.publicationPath?.kind, 'ready');
+        assert.equal(api.project.state.reviews?.kind, 'ready');
         const calls = process.env.BIO_STEWARD_TEST_CLI_CALLS;
         assert.ok(calls);
         assert.equal(existsSync(calls), false, 'the workspace-configured executable was ignored');

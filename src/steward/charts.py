@@ -272,3 +272,136 @@ def schedule(doc: dict[str, Any], title: str = "Research schedule", width: int =
     out.append(f'<text class="today-ink" x="{xt:.1f}" y="{top - 8}" text-anchor="middle">today</text>')
     out.append("</svg>")
     return "\n".join(out) + "\n"
+
+
+# ---------------------------------------------------------------- the research map (M01)
+MAP_COLUMNS = (
+    ("Questions and research", ("question", "research record", "prior work")),
+    ("Studies", ("study",)),
+    ("Benchmarks and runs", ("benchmark", "run")),
+    ("Results and validations", ("result", "validation")),
+    ("Papers and talks", ("paper", "talk")),
+)
+MAP_LIMIT = 8
+MAP_STYLE = """<style>
+  .map-node { fill: #f7f9fc; stroke: #8995aa; }
+  .map-title { font-size: 19px; }
+  .map-heading { font-size: 15px; }
+  .map-card-title { font-size: 14px; }
+  .map-link { fill: none; stroke: #66768e; stroke-opacity: .8; }
+  .map-arrow { fill: #66768e; }
+  .map-warning { fill: #fff2ed; stroke: #ae4025; }
+  .map-warning-label { fill: #9e341f; }
+  .map-dead-end { stroke-dasharray: 5 3; }
+  @media (prefers-color-scheme: dark) {
+    .map-node { fill: #222a38; stroke: #8f9bb0; }
+    .map-link { stroke: #a3abba; }
+    .map-arrow { fill: #a3abba; }
+    .map-warning { fill: #402723; stroke: #ffa995; }
+    .map-warning-label { fill: #ffb5a5; }
+  }
+</style>"""
+
+
+def _map_xml(text: str) -> str:
+    # User-supplied text can contain characters outside XML 1.0's character repertoire.
+    return escape("".join(c if c in "\t\r\n" or
+                          32 <= ord(c) <= 0xD7FF or 0xE000 <= ord(c) <= 0xFFFD or ord(c) >= 0x10000
+                          else "�" for c in text))
+
+
+def _map_link(start: tuple[int, int], end: tuple[int, int], card_width: int, index: int) -> str:
+    x1, y1 = start
+    x2, y2 = end
+    if x1 == x2:
+        x1 += card_width
+        x2 += card_width
+        bend = x1 + 14 + 5 * (index % 4)
+        y1 -= 6
+        y2 += 6
+        curve = f"C {bend} {y1}, {bend} {y2}, {x2} {y2}"
+    elif abs(x1 - x2) > card_width + 50:
+        # Route long links above the cards so intermediate cards cannot cover them.
+        step = 10 if x1 < x2 else -10
+        x1 += card_width if step > 0 else 0
+        x2 += card_width if step < 0 else 0
+        rail = 77 + 4 * (index % 4)
+        curve = f"H {x1 + step} V {rail} H {x2 - step} V {y2} H {x2}"
+    else:
+        x1 += card_width if x1 < x2 else 0
+        x2 += card_width if x1 > x2 else 0
+        bend = (x1 + x2) // 2
+        curve = f"C {bend} {y1}, {bend} {y2}, {x2} {y2}"
+    return f'<path class="map-link" d="M {x1} {y1} {curve}" marker-end="url(#map-arrow)"/>'
+
+
+def research_map(doc: dict[str, Any]) -> str:
+    """Draw the graph with a bounded visual layout and a complete text alternative."""
+    from textwrap import wrap
+
+    nodes, edges = doc["nodes"], doc["edges"]
+    columns = [[node for node in nodes if node["kind"] in kinds] for _, kinds in MAP_COLUMNS]
+    visible = []
+    for column in columns:
+        # Give marked findings space first, then keep the original order of the selected nodes.
+        ranked = sorted(column, key=lambda n: not bool({"dead-end", "contradicts"} & set(n["marks"])))
+        selected = {node["id"] for node in ranked[:MAP_LIMIT]}
+        visible.append([node for node in column if node["id"] in selected])
+    omitted = len(nodes) - sum(map(len, visible))
+    card_width, step, padding = 272, 312, 16
+    width = step * len(columns) - (step - card_width) + 2 * padding
+    height = 104 + 86 * max(1, *map(len, visible)) + (32 if omitted else 0)
+    title = "Research map"
+    info = f"{len(nodes)} nodes · {len(edges)} edges · {len(doc['dangling'])} dangling references"
+    limit_note = f"{omitted} nodes omitted from the drawing to keep columns readable. The text alternative includes them."
+    desc = [info]
+    if omitted:
+        desc.append(limit_note)
+    desc += [f"{n['id']} — {n['title']} ({n['state']})"
+             + (f" [{', '.join(n['marks'])}]" if n["marks"] else "") for n in nodes]
+    desc += [f"{edge['from']} → {edge['to']} ({edge['relation']})" for edge in edges]
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" '
+        'aria-labelledby="map-title map-desc">',
+        f'<title id="map-title">{title}</title>',
+        f'<desc id="map-desc">{_map_xml(chr(10).join(desc))}</desc>',
+        STYLE,
+        MAP_STYLE,
+        '<defs><marker id="map-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" '
+        'orient="auto"><path class="map-arrow" d="M 0 0 L 8 4 L 0 8 Z"/></marker></defs>',
+        f'<rect class="bg" width="{width}" height="{height}" rx="10"/>',
+        '<text class="ink map-title" x="16" y="26" font-weight="700">Research map</text>',
+        f'<text class="muted" x="16" y="46">{info}</text>',
+    ]
+    positions = {node["id"]: (padding + i * step, 100 + j * 86 + 36)
+                 for i, column in enumerate(visible) for j, node in enumerate(column)}
+    for i, edge in enumerate(edges):
+        if edge["from"] in positions and edge["to"] in positions:
+            out.append(_map_link(positions[edge["from"]], positions[edge["to"]], card_width, i))
+    for i, ((label, _), column) in enumerate(zip(MAP_COLUMNS, visible)):
+        x = padding + i * step
+        out.append(f'<text class="ink map-heading" x="{x}" y="67" font-weight="700">{label}</text>')
+        for node in column:
+            y = positions[node["id"]][1] - 36
+            marks = node["marks"]
+            box = "map-node"
+            if "contradicts" in marks:
+                box += " map-warning"
+            if "dead-end" in marks:
+                box += " map-dead-end"
+            full_title = _map_xml(node["title"])
+            out.append(f'<g><title>{full_title}</title>')
+            out.append(f'<rect class="{box}" x="{x}" y="{y}" width="{card_width}" height="72" rx="6"/>')
+            caption = node["kind"] + (" · " + " · ".join(marks) if marks else "")
+            ink = "map-warning-label" if "contradicts" in marks else "muted"
+            out.append(f'<text class="{ink}" x="{x + 10}" y="{y + 17}">{_map_xml(caption)}</text>')
+            for line_no, line in enumerate(wrap(" ".join(node["title"].split()), width=33, max_lines=3,
+                                                placeholder="…")):
+                out.append(f'<text class="ink map-card-title" x="{x + 10}" y="{y + 34 + 15 * line_no}">{_map_xml(line)}</text>')
+            out.append("</g>")
+    if not nodes:
+        out.append('<text class="muted" x="16" y="115">No research records to map.</text>')
+    if omitted:
+        out.append(f'<text class="muted" x="16" y="{height - 15}">{limit_note}</text>')
+    out.append("</svg>")
+    return "\n".join(out) + "\n"

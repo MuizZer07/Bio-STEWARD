@@ -83,7 +83,7 @@ QUIET_BREAKERS = {"R-75.sample_imbalance", "R-53.undelivered", "R-53.upgrade_ava
 
 HELP_GROUPS = """Commands by what you do:
   Start            init · example · check · explain · report · interface · skills · next
-  Plan             plans · benchmark · study · research · timeline · sprint
+  Plan             plans · benchmark · study · research · timeline · charts · sprint
   Run              run · diff · compare · shards · stage · tokens
   Data and records data · freeze · amend · seal · unseal · integrity · frozen · storage · pins · licence · decisions
   Papers and talks path · paper · review · validation · talk · docs
@@ -310,7 +310,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_json_options(dr, "diff run")
     dns = dsub.add_parser("runs", parents=[common], help="recorded runs side by side; --svg draws them")
     dns.add_argument("--label", metavar="GLOB", help="only runs whose label matches")
-    dns.add_argument("--svg", type=Path, metavar="FILE", help="also write a bar chart (SVG)")
+    dns.add_argument("--svg", type=Path, metavar="FILE",
+                     help="also write a bar chart (SVG); `--svg -` prints the chart alone to stdout")
     dns.add_argument("--metric", choices=["duration", "memory"], default="duration")
     add_json_options(dns, "diff runs")
     di = dsub.add_parser("impact", parents=[common], help="results made stale by changed inputs or code")
@@ -605,6 +606,9 @@ def build_parser() -> argparse.ArgumentParser:
     rsn.add_argument("kind", choices=["review", "novelty", "gaps", "dead-end"])
     rsn.add_argument("id")
     rsn.add_argument("--title", required=True)
+    rsm = rssub.add_parser("map", parents=[common], help="map research records and their references")
+    rsm.add_argument("--format", choices=["text", "json", "svg"], default="text",
+                     help="print text, versioned JSON or an SVG")
     rsl = rssub.add_parser("list", parents=[common], help="every record, newest first, with what needs attention")
     add_json_options(rsl, "research list")
     cmp = sub.add_parser("compare", parents=[common], help="compare two recorded pipeline runs")
@@ -697,6 +701,10 @@ def build_parser() -> argparse.ArgumentParser:
                           "research records, sprints and their tasks")
     ptl.add_argument("--all-projects", action="store_true",
                      help="with --events: add the projects the exchange names that are present on disk")
+    # 0.26.0 (M02): the chart index
+    pch = sub.add_parser("charts", parents=[common],
+                         help="the SVG charts this project can draw, each with the command that prints it")
+    pch.add_argument("--format", choices=["text", "json"], default="text", help="print text or versioned JSON")
     pde = sub.add_parser("decisions", parents=[common], help="recorded decisions and open questions with their options")
     pde.add_argument("--format", choices=["text", "json"], default="text", help="print text or versioned JSON")
 
@@ -1026,6 +1034,8 @@ def _dispatch(args: argparse.Namespace) -> int:
             return cmd_timeline(args)
         if args.command == "decisions":
             return cmd_decisions(args)
+        if args.command == "charts":
+            return cmd_charts(args)
         if args.command in ("next", "tidy", "notifications"):
             return cmd_cockpit(args)
         if args.command == "sprint":
@@ -3737,6 +3747,21 @@ def _timeline_events(args: argparse.Namespace, root: Path, cfg: Any, now: Any) -
         sys.stdout.write(charts.schedule(doc, title=f"Research schedule: {cfg.steward.project}"))
     else:
         print(te.render(doc))
+    return EXIT_OK
+
+
+def cmd_charts(args: argparse.Namespace) -> int:
+    """`steward charts` (0.26.0, M02): the SVG charts this CLI draws for the project."""
+    from . import chart_index
+
+    root, cfg = _config(args)
+    if cfg is None:
+        return EXIT_USAGE
+    doc = chart_index.document(root, cfg)
+    if args.format == "json":
+        write_document(doc)
+    else:
+        print(chart_index.render(doc))
     return EXIT_OK
 
 

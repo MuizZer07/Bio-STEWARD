@@ -141,6 +141,16 @@ Usage and input errors can report a diagnostic on stderr and leave stdout empty.
 Discovery and the default read commands use local data. To query configured
 remote peers explicitly, use `steward exchange status --fetch --format json`.
 
+## More JSON documents (0.26.0)
+
+| Command | Schema | What it holds |
+|---|---|---|
+| `steward charts --format json` | `steward.charts/0.1` | The SVG charts the CLI draws for the project, newest first: each with its `id`, `title`, the `argv` that prints the SVG to standard output, `available` (with a `reason` when not) and the records it is drawn from (`source`). No network call. See [Find the charts a project can draw](guides/charts.md). |
+| `steward research map --format json` | `steward.research_map/0.1` | The research map: nodes by kind (questions, research records, prior work, studies, benchmarks, runs, results, validations, papers, talks), newest first within a kind, each with its repository-relative `path`, `state` and `marks` (`dead-end`, `contradicts`, `superseded`, `stale`); the `edges` the records hold; and `dangling`, each reference to a missing file with the file that names it. `--format svg` draws it. No network call. See [Map the research record](guides/research-map.md). |
+
+`steward diff runs --svg -` prints the run chart alone to standard output (no table), so a script can capture it;
+with `--json` or `--format json` it exits 64. `--svg FILE` is unchanged.
+
 ## More JSON documents (0.25.0)
 
 | Command | Schema | What it holds |

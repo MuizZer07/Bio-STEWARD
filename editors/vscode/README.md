@@ -7,8 +7,8 @@ computational-biology repository against its declared rules. This extension show
 your repository (the gate verdict, every result, the files they name and the rule behind each one) inside VS Code,
 and, in its **cockpit** panels, what waits for you: signatures, open tasks, token costs, decisions and deadlines.
 
-> **0.4.0 development build, tested with CLI 0.24.0.** Not on the Marketplace: install the `.vsix` with **Extensions: Install
-> from VSIX…**. It is sideloaded in the adopting projects until the Marketplace step after v1.0.
+> **0.5.0 development build, tested with CLI 0.25.0.** Not on the Marketplace: install the `.vsix` with **Extensions:
+> Install from VSIX…**. It is sideloaded in the adopting projects until the Marketplace step after v1.0.
 
 | | |
 |---|---|
@@ -26,15 +26,15 @@ and, in its **cockpit** panels, what waits for you: signatures, open tasks, toke
 
 | Needs | |
 |---|---|
-| The CLI | the `bio-steward` package, **0.20.6 or newer** (tested with 0.24.0). The extension uses the `steward` program you installed; **Upgrade CLI** runs `steward upgrade --to VERSION` in a visible terminal only after you confirm the exact command |
+| The CLI | the `bio-steward` package, **0.20.6 or newer** (tested with 0.25.0). The extension uses the `steward` program you installed; **Upgrade CLI** runs `steward upgrade --to VERSION` in a visible terminal only after you confirm the exact command |
 | VS Code | 1.100 or newer: desktop, Remote-SSH, WSL and dev containers (the CLI runs where the files are). Not vscode.dev or github.dev. On Windows, use WSL |
 | A project | a folder with a `steward.toml`; without one, the **Set up a Bio-STEWARD project** walkthrough runs `steward init` with a preview first |
 
 Install the CLI (until it is on PyPI, from the release tag):
 
 ```bash
-uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.24.0"   # or pipx install "git+…@v0.24.0"
-steward --version                                                          # steward 0.24.0
+uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.25.0"   # or pipx install "git+…@v0.25.0"
+steward --version                                                          # steward 0.25.0
 ```
 
 The extension looks for `steward` on `PATH`, then in the pipx and uv tool folders, or uses `bioSteward.cliPath` from
@@ -73,14 +73,29 @@ The word **current** is never used: this version of the extension cannot show th
 
 ## The cockpit
 
-The panels are grouped by the job they help with: **Now**, **Quality**, **Work**, **Direction** and **Agents**. With
+The panels are grouped by the job they help with: **Now**, **Quality**, **Work**, **Direction**, **Publication** and
+**Agents**. With
 several projects open, each panel has one block per project, the most urgent first, except **Timeline**, which shows
 one timeline across them. Every panel has a **refresh**
 button in its title bar (it runs that panel's CLI commands again at once, with a progress bar), and every list shows
 the **newest entry first** (latest change, then the highest ID; milestones by the latest due date, while the
 countdown names the nearest). Each panel's first row names its source.
 
-![The panels grouped as Now, Quality, Work, Direction and Agents, each with the sentence its empty state and ? help open with](media/readme/panels.png)
+![The panels grouped as Now, Quality, Work, Direction, Publication and Agents, each with the sentence its empty state and ? help open with](media/readme/panels.png)
+
+A Markdown file opens in **preview** from every panel, Plans and **Where am I?** included; **Open as Text** on the row
+gives the source.
+
+**Publication** (CLI 0.25 or newer) follows the work on its way to publication: **Path** lists each stage from review
+back to prior work with the CLI's state and next step; **Papers** shows each paper's build, readiness and submission
+manifest, with **Open PDF** and **Pin**; **Review Rounds** shows each round's comments, dispositions and responses and
+what changed since submission, with **Build Letter**; **Talks** shows each talk's plan, export and layout checks.
+**Validation** (Direction) lists how claims held up, newest first, and starts a record with **New validation…**.
+
+![The Publication group with both worked examples open: Path's stages with the toy example's Submission stage open, the toy paper pinned and built, the GEO paper with three submission files not present, no review rounds yet, and the toy talk exported with its layout check passed](media/readme/publication.png)
+
+**Open PDF** needs a PDF viewer extension (VS Code has none built in). A `.pptx` export is revealed in the Explorer,
+since VS Code cannot show it.
 
 **Timeline** (Direction, CLI 0.24 or newer) puts every dated record on one axis, newest first and grouped by month;
 each event opens its source at its line. **Show Schedule** shows the chart the CLI draws, as an image, with its text
@@ -108,6 +123,11 @@ a newer one.
 | Direction | **Milestones and Drift** | each milestone's state in the CLI's words, the latest due first, then moved dates, scope, order and changes without a decision | `steward timeline --format json` |
 | Direction | **Decisions** | **Open DECISIONS.md**, the open questions with their options, and every decision, newest first | `steward decisions --format json` and the log `steward.toml` names |
 | Direction | **Timeline** | every dated record on one axis, newest first by month, each opening its source; one timeline across open projects; **Show Schedule** | `steward timeline --events --format json` (`--all-projects` with several projects; the Schedule: `--format svg`; CLI 0.24) |
+| Direction | **Validation** | claim outcomes newest first, with contradictions marked and a file behind each row. **New validation…** creates a planned record after confirmation | `steward validation list --format json` (CLI 0.25) |
+| Publication | **Path** | publication stages with their state, supporting records and next step | `steward path --format json` (CLI 0.25) |
+| Publication | **Papers** | each paper's venue, build state, readiness and submission manifest; pinned papers first, then newest first; **Open PDF** and **Pin** | `steward paper status --format json` (CLI 0.25) |
+| Publication | **Review Rounds** | reviewer comments, dispositions and responses, changes since submission, and **Build Letter** | `steward review status`, `steward review impact` and `steward review letter` (CLI 0.25) |
+| Publication | **Talks** | each talk's plan, export and layout checks, newest first; **Open Export** | `steward talk status --format json` (CLI 0.25) |
 
 Overview and Results (Quality), Sprint (Work) and Agent Skills (Agents) are described [above](#what-you-see). Every
 row opens something: Markdown in preview, other files in the editor, and a record that is not a file a read-only
@@ -158,7 +178,7 @@ repository can choose them; use 0.20.7 or later for signing.
 
 ### With a newer CLI
 
-This version is tested with CLI 0.24.0 and works from 0.20.6 on. It reads the interface a CLI publishes
+This version is tested with CLI 0.25.0 and works from 0.20.6 on. It reads the interface a CLI publishes
 (`steward interface`) to choose each panel's form, and names a CLI newer than the tested one in the log ("CLI newer
 than tested"). When a newer release notice is on this machine, the bell and Overview offer **Upgrade CLI**.
 Explain, Agent Skills, Initialize Project and freshness work the same way on every version. Their richer forms (structured explanations, a skills inventory, an init file list, *current* by digest), which CLI 0.22.0 can

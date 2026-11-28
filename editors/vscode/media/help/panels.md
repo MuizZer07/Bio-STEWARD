@@ -18,11 +18,16 @@ The panels are grouped by the job they help with, in one Bio-STEWARD container:
 | **Direction** | **Milestones and Drift** | am I on plan? | `steward timeline` |
 | **Direction** | **Decisions** | why did we decide what we did? | `steward decisions` and the log `steward.toml` names |
 | **Direction** | **Timeline** | what happened when, and what is coming? | `steward timeline --events` (the Schedule page: `--format svg`) |
+| **Direction** | **Validation** | which claims have been checked, and what were the outcomes? | `steward validation list --format json` |
+| **Publication** | **Path** | which publication stages need attention? | `steward path` |
+| **Publication** | **Papers** | is each paper built and ready to submit, and where is its PDF? | `steward paper status --format json` |
+| **Publication** | **Review Rounds** | which reviewer comments are answered, and what changed? | `steward review status` and `steward review impact` |
+| **Publication** | **Talks** | is each talk planned, exported and within its layout limits? | `steward talk status --format json` |
 | **Agents** | **Agent Skills** | do my agents work by this project's rules? | the skill folders and rule R-60 |
 
 With steward 0.21 or newer each panel shows its **full form**, from the versioned documents the CLI publishes. With
 an older CLI each panel shows what that CLI offers, and a row says what needs a newer one. This help belongs to
-extension 0.4.0, tested with steward 0.24.0.
+extension 0.5.0, tested with steward 0.25.0.
 
 **Every panel has a refresh button** (⟳) in its title bar. It runs that panel's CLI commands again at once, without
 waiting for the panel's own timers, and shows a progress bar in the panel while they run.
@@ -32,8 +37,8 @@ first (`T10` comes before `T9`). Milestones are listed with the latest due date 
 bar still names the nearest one. The dates and IDs are the CLI's (or a file's); the order is only how the list is
 shown.
 
-Click a Markdown file to preview it or another file to open it in the editor. Markdown rows offer **Open as Text**
-and **Copy Path**. Other file rows offer **Reveal in Explorer**. Click a record to open its read-only details, with
+Click a Markdown file to preview it or another file to open it in the editor. Markdown opens in preview from every
+panel, Plans and **Where am I?** included. Markdown rows offer **Open as Text** (the source) and **Copy Path**. Other file rows offer **Reveal in Explorer**. Click a record to open its read-only details, with
 its source, what it means and what to do next. Hover a row to see its inline buttons. More actions are available in
 the row's context menu.
 
@@ -251,6 +256,21 @@ first), by **gate**, or by **file**.
 
 **Use it:** to work through the problems one by one, or to hand a single rule to your agent.
 
+### Review Rounds
+
+Review Rounds helps you and your agents track responses to reviewers and see what changed since submission.
+
+Rounds appear newest first by received date from `steward review status --format json`. Expand a round for
+its comments, impact, round record and submitted manifest. Click a comment for its text, disposition, reason
+and response. Expand it to open the comment file. The impact list comes from
+`steward review impact ROUND --format json` and flags changes the CLI says no comment explains.
+
+**Build Letter** on the round runs `steward review letter ROUND` and shows its Markdown source in a read-only
+preview. If the CLI refuses because the round is ineligible, resolve the missing fields shown on the comments
+and refresh the panel before trying again.
+
+This panel requires steward 0.25 or newer. With several open projects, each has its own group.
+
 ## Work
 
 ### Tasks
@@ -372,6 +392,16 @@ each task cost.
 
 ## Direction
 
+### Path
+
+Path shows which records and checks support each publication stage so you can direct your agents to the next step.
+
+`steward path --format json` lists the visible stages from review back to prior work. Click a stage to read
+its state, supporting records and next step. Expand it to open the records, contradictions and check results
+the CLI lists. The CLI applies the project's hidden-stage setting and orders the dated records newest first.
+
+This panel requires steward 0.25 or newer. With several open projects, each has its own group.
+
 ### Plans
 
 Plans shows the state, progress and drift of each plan, with a link to its source.
@@ -487,6 +517,69 @@ computes nothing.
 
 **Use it:** to see in one place what happened when and what is coming, before you plan the next step or hand an
 agent its brief.
+
+### Validation
+
+Validation shows how claims held up to independent checks, so you and your agents can see what still needs work.
+
+Open **Direction · Validation** with steward 0.25 or newer. Each project shows its records newest first, as
+`steward validation list --format json` returns them. Each row names the claim and its outcome, and says whether
+the record is current or superseded. **Contradicts claim** marks a contradictory outcome. Click a row to open its
+TOML file. Use **Refresh Validation** to read the CLI again.
+
+Choose **New validation…**, select a project if prompted, and enter the claim, its source, study, method and
+recorder. The confirmation shows the exact `steward validation new` command. After you confirm, the CLI writes
+a planned record and the extension opens its file. Record a later outcome in a new record that supersedes it.
+## Publication
+
+The Publication group answers a question of its own: is this paper or talk ready to submit or present, and where is
+it? Overview and Results answer whether the whole project's work passes its checks; these panels follow one paper or
+talk at a time.
+
+### Papers
+
+Papers shows whether each paper your agents write is built and ready to submit, with its PDF one click away.
+
+**What it is:** every paper `steward.toml` declares (`[paper.NAME]`), as `steward paper status --format json` gives it
+(steward 0.25 or newer). The states, counts and words are the CLI's; the extension computes nothing.
+
+- **Each row** shows the paper's name and venue, then: *PDF built* or *no PDF built yet*, its **readiness** (the worst
+  status of the paper area's results) and whether its **submission manifest** is complete.
+- **Expand a paper** for its **Build** (the built PDF's path), its **Readiness** (each paper-area result with its
+  status and reason; a result opens its details page), its **Submission manifest** (each file the manifest names that
+  is not there yet), and its **Spec** and **Venue** files.
+- **Open PDF** (the PDF button on a built paper, or a click on its Build row) opens the built PDF in VS Code. The
+  extension only shows it and never writes to it. VS Code shows a PDF through the PDF viewer you installed (an
+  extension); without one, VS Code says it cannot display the file.
+- **Pin** (the pin button) puts a paper on top. Pinned papers come first, then the others; each group keeps the CLI's
+  order, newest first (by when the paper's spec last changed). Pins are kept on this machine only, in VS Code's own
+  storage: nothing is written to the repository, and pins are not synchronised. **Unpin** puts the paper back in
+  order.
+- Click a paper to open its spec (Markdown in preview; **Open as Text** gives the source). **Show Details** opens a
+  page with the paper's state in words. **Hand to Agent** copies the paper's state and `steward next --brief`.
+- With several projects open, each project has its own group. Use **Refresh Papers** after you build a paper.
+- With steward older than 0.25, the panel says that Papers needs steward 0.25 or newer, with **Upgrade CLI**.
+
+**Use it:** to see which paper is ready to submit, open its PDF, and hand what is missing to an agent.
+
+### Talks
+
+Talks shows each talk's plan, its exported deck and its layout checks, so you know what is ready to present.
+
+**What it is:** every talk `steward.toml` declares (`[talk.NAME]`), as `steward talk status --format json` gives it
+(steward 0.25 or newer), newest first (by when the talk's plan last changed).
+
+- **Each row** shows the talk's engine (Beamer, Quarto, PPTX, Keynote), its plan (purpose, audience, length, stage),
+  whether it is exported, and the worst status of its **layout checks** (rule R-28: slide count, contrast, fonts and
+  bounds where the CLI can assess them).
+- **Expand a talk** for its **Plan** (opens the plan file), its **Export** and its **Layout checks**, each with its
+  status and reason.
+- Click a talk to open its plan. **Open Export** (the preview button) opens an exported PDF in VS Code, as Open PDF
+  does for a paper; an export VS Code cannot show, such as a `.pptx`, is revealed in the Explorer instead.
+- **Show Details** and **Hand to Agent** work as in Papers. Use **Refresh Talks** after you export a talk.
+- With steward older than 0.25, the panel says that Talks needs steward 0.25 or newer, with **Upgrade CLI**.
+
+**Use it:** to check that a talk is exported and within its layout limits before you present it.
 
 ## Agents
 

@@ -2,6 +2,70 @@
 
 Pre-release. Not published on PyPI. Versions follow semantic versioning once released.
 
+## 0.26.0 (2026-11-28): the research map and the chart index
+Per development/design/RELEASE_v0.26.0_SPEC.md (sprint `2026-11-28-s5`, M01 and M02 side by side, then M03).
+`steward research map` puts a project's questions, research records, prior work, studies, benchmarks, runs, results,
+validations, papers and talks in one graph, with the references the records already hold, and draws it as an SVG.
+Dead ends and contradicting validations stay in the map, marked. `steward charts` lists the SVG charts the CLI draws
+for a project, each with the exact command that prints it. `steward diff runs --svg -` prints its chart to standard
+output. Every existing `--json` output is byte-identical to 0.25.0, and so is the check report (no rule is added).
+No command opens a network connection unless asked.
+
+### Added
+- **`steward charts [--format text|json]`** (M02; `steward.charts/0.1`): the charts the CLI draws, newest first by
+ the release that first drew each one. They are the research map, the research schedule, observed tokens by task,
+ runs compared (peak memory) and run duration. Each entry has its `id`, `title`, `argv` (the `steward` command, as
+ a list, that prints the SVG to standard output), `available`, a `reason` when not available (for example "no runs
+ yet"), and `source`, the records it is drawn from. It draws nothing itself. See
+ [Find the charts a project can draw](docs/guides/charts.md).
+- **`steward diff runs --svg -`** (M02) prints the run chart alone to standard output, with no table and nothing on
+ standard error, so a script or the chart index can capture it. It exits 64 with `--json` or `--format json`.
+- **`steward research map [--format text|json|svg]`** (M01, C18; `steward.research_map/0.1`):
+ - **Nodes** have `id`, `kind`, `title`, a repository-relative `path` that exists, `state` and `marks`. They are
+ ordered by kind (question, research record, prior work, study, benchmark, run, result, validation, paper,
+ talk), newest first within a kind; an undated node goes by its ID, highest first.
+ - **Edges** (`from`, `to`, `relation`) come only from references the records hold: a study's inputs, results and
+ papers, a run's contract and outputs, a validation's claim, study, evidence and supersession, a paper's values
+ and displays, a talk's paper and plan evidence, and the links of research and prior-work records.
+ - **`dangling`** lists each reference to a missing local file with the file that names it, instead of drawing
+ the edge.
+ - **Marks:** `dead-end` (a dead-end research record), `contradicts` (a validation with a contradicting outcome),
+ `superseded` (a validation a newer record supersedes) and `stale` (a fingerprinted file that changed or is
+ missing).
+ - **The SVG** is drawn by the CLI with no dependency, no script and no external reference, in five columns by kind,
+ light and dark colours, a title and a text alternative that lists every node and edge. Dead ends are dashed and
+ contradictions in the warning colour, each with a text label. A column shows up to eight nodes and says how many
+ it left out.
+
+ See [Map the research record](docs/guides/research-map.md).
+- Guides with figures: the research map of the worked public-data reanalysis, and the chart index; a CI page section
+ for the 0.26.0 JSON documents (M01 – M03).
+
+### Changed
+- `steward interface` lists `research map` and `charts` with their schemas. Its document gains these two entries, by
+ addition only.
+- `steward diff runs --svg FILE` is unchanged, byte for byte: the same table, the same file and the same line on
+ standard error.
+
+### Upgrade notes (from 0.25.0)
+- **Nothing to migrate.** No configuration or record changes are required. The research map reads the record
+ locations `steward.toml` already names, and it needs no `[research]` table.
+- **`diff runs --svg -` no longer writes a file named `-`.** Before 0.26.0 it wrote one in the working directory;
+ it now prints the chart to standard output. A script that relied on that file should name a real path.
+- **The map draws only references a record holds.** A benchmark contract has no field that names its study or its
+ prior work. The map links them through a prior-work record's `contract:` evidence and the contract's registered
+ baseline citations, and links a study to a benchmark only when a record names it. A matching name alone draws no
+ edge. A DOI, URL or accession with no local record is not a node.
+- **A large map is cut, and says so.** The SVG shows up to eight nodes per column and names how many it left out; the
+ text and JSON views list every node.
+- **The chart index reads the records, not the charts.** `available` says the records to draw a chart exist (for
+ example a run that records its peak memory); `tokens-per-task` is available once `steward.toml` names agent logs
+ under `[tokens]`, and its `source` is `steward.toml`, since the logs may lie outside the repository.
+- **Two run charts, one command.** `runs-compared` (peak memory) and `run-duration` are both `steward diff runs
+ --svg -`, with `--metric memory` and `--metric duration`. The duration chart covers every recorded run, while the
+ project site's runs page draws the last 25.
+- **The research schedule's command needs `--events`:** `steward timeline --events --format svg`, as in 0.24.0.
+
 ## 0.25.0 (2026-11-28): the path to publication, review rounds and validation records
 Per development/design/RELEASE_v0.25.0_SPEC.md (sprint `2026-11-28-s4`, Q01 – Q06 side by side, then Q07).
 `steward path` shows a project's path to publication in eight stages, each with its state and next step. `steward

@@ -109,6 +109,10 @@ const legacy = Object.freeze({
   next: false,
   taskBoard: false,
   plans: false,
+  validationList: false,
+  publicationPath: false,
+  reviewStatus: false,
+  reviewImpact: false,
   pendingJson: false,
   decisionsJson: false,
   timelineJson: false,
@@ -120,6 +124,9 @@ const legacy = Object.freeze({
   // V01: `timeline --events` (CLI 0.24 and later), which also draws the schedule (`--format svg`) and reads the
   // exchange's projects (`--all-projects`).
   timelineEvents: false,
+  // W01: `paper status` and `talk status` as JSON (CLI 0.25 and later), for the Papers and Talks panels.
+  paperStatus: false,
+  talkStatus: false,
 });
 
 export type Capabilities = Readonly<Record<keyof typeof legacy, boolean>>;
@@ -203,6 +210,10 @@ export class FeatureDetector {
             next: offers('next', '--format', 'json'),
             taskBoard: offers('task', 'board', '--format', 'json'),
             plans: offers('plans', '--format', 'json'),
+            validationList: offers('validation', 'list', '--format', 'json'),
+            publicationPath: offers('path', '--format', 'json'),
+            reviewStatus: offers('review', 'status', '--format', 'json'),
+            reviewImpact: offers('review', 'impact', 'ROUND', '--format', 'json'),
             pendingJson: offers('authorize', 'pending', '--format', 'json'),
             decisionsJson: offers('decisions', '--format', 'json'),
             timelineJson: offers('timeline', '--format', 'json'),
@@ -212,6 +223,8 @@ export class FeatureDetector {
             upgradeCheck: offers('upgrade', '--check'),
             nextBrief: offers('next'),
             timelineEvents: offers('timeline', '--events'),
+            paperStatus: offers('paper', 'status', '--format', 'json'),
+            talkStatus: offers('talk', 'status', '--format', 'json'),
           }),
         };
       }

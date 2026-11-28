@@ -1,0 +1,91 @@
+{
+  "dangling": [],
+  "edges": [
+    {
+      "from": "paper:main",
+      "relation": "contract",
+      "to": "benchmark:expr-clf"
+    },
+    {
+      "from": "paper:main",
+      "relation": "value",
+      "to": "benchmark:expr-clf"
+    },
+    {
+      "from": "paper:main",
+      "relation": "question",
+      "to": "question:paper:main:Q1"
+    },
+    {
+      "from": "prior work:expr-clf",
+      "relation": "evidence",
+      "to": "benchmark:expr-clf"
+    },
+    {
+      "from": "prior work:expr-clf",
+      "relation": "question",
+      "to": "question:prior work:expr-clf"
+    },
+    {
+      "from": "talk:progress-update",
+      "relation": "contract",
+      "to": "benchmark:expr-clf"
+    },
+    {
+      "from": "talk:progress-update",
+      "relation": "paper",
+      "to": "paper:main"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "question:prior work:expr-clf",
+      "kind": "question",
+      "marks": [],
+      "path": "development/prior_work/expr-clf.prior.toml",
+      "state": "recorded",
+      "title": "Does a donor-aware classifier predict responders from expression better than logistic regression?"
+    },
+    {
+      "id": "question:paper:main:Q1",
+      "kind": "question",
+      "marks": [],
+      "path": "paper/spec.toml",
+      "state": "draft",
+      "title": "Does a donor-aware classifier exceed logistic regression by at least 0.05 AUROC under donor-level splits?"
+    },
+    {
+      "id": "prior work:expr-clf",
+      "kind": "prior work",
+      "marks": [],
+      "path": "development/prior_work/expr-clf.prior.toml",
+      "state": "recorded",
+      "title": "Does a donor-aware classifier predict responders from expression better than logistic regression?"
+    },
+    {
+      "id": "benchmark:expr-clf",
+      "kind": "benchmark",
+      "marks": [],
+      "path": "benchmarks/expr-clf.contract.toml",
+      "state": "confirmatory",
+      "title": "Responder classification from synthetic expression profiles"
+    },
+    {
+      "id": "paper:main",
+      "kind": "paper",
+      "marks": [],
+      "path": "paper/spec.toml",
+      "state": "draft",
+      "title": "Donor-level splits for a synthetic responder benchmark"
+    },
+    {
+      "id": "talk:progress-update",
+      "kind": "talk",
+      "marks": [],
+      "path": "talks/progress-update/talk.toml",
+      "state": "development",
+      "title": "progress-update"
+    }
+  ],
+  "schema": "steward.research_map/0.1"
+}

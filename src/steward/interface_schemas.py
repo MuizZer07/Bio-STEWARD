@@ -14,6 +14,7 @@ from .milestones import Outcome
 from .models import Hex64, PaperSpec, PathStageId, PinDeprecation, Venue
 from .records import Study as StudyRecord
 from .report import ResultItem, Summary
+from .research_map import Kind as ResearchMapKind
 from .sprint import Limits, Window
 from .status import Status
 from .talk import TalkPlan
@@ -497,6 +498,23 @@ Plan = Annotated[RoadmapPlan | ReleasePlan | SprintPlan | MilestonePlan, Field(d
 def _add_tag(tag, name, **fields):
     stem, version = tag.split("/")
     SCHEMAS[f"{stem}-{version}.schema.json"] = _document(name, tag, **fields)
+
+
+class ResearchMapNode(TypedDict):
+    id: str
+    kind: ResearchMapKind
+    title: str
+    path: str
+    state: str
+    marks: list[Literal["dead-end", "contradicts", "superseded", "stale"]]
+
+
+ResearchMapEdge = TypedDict("ResearchMapEdge", {"from": str, "to": str, "relation": str})
+ResearchMapDangling = TypedDict("ResearchMapDangling", {
+    "from": str, "reference": str, "relation": str, "path": str, "reason": Literal["missing", "ambiguous"],
+})
+_add_tag(OTHER_SCHEMAS["research map"], "ResearchMap", nodes=list[ResearchMapNode], edges=list[ResearchMapEdge],
+         dangling=list[ResearchMapDangling])
 
 
 class PaperSpecRef(TypedDict):
@@ -1284,6 +1302,34 @@ class TimelineEvents(BaseModel):
 SCHEMAS[OTHER_SCHEMAS["timeline --events"].replace("/", "-") + ".schema.json"] = TimelineEvents
 
 
+class ChartEntry(TypedDict):
+    id: str
+    title: str
+    argv: list[str]
+    available: bool
+    reason: str | None
+    source: list[str]
+
+
+class Charts(BaseModel):
+    """The SVG charts this CLI draws for the project (`steward charts`). Each chart has an `id`, a `title`, `argv`
+    (the exact `steward` command, run in the project, that prints the SVG to standard output), `available` (false
+    with a `reason` when the project has no records to draw it from, or this CLI cannot draw it; `reason` is null
+    when available) and `source` (the repository-relative records it is drawn from; for tokens per task,
+    steward.toml, whose [tokens] table names the agents' logs). Order: `charts` newest first by the release that
+    first drew the chart (then by ID, highest first); `source` of the research schedule newest first (each path at
+    its newest event), else in the order the chart reads them."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_: Literal["steward.charts/0.1"] = Field(alias="schema")
+    project: str
+    charts: list[ChartEntry]
+
+
+SCHEMAS[OTHER_SCHEMAS["charts"].replace("/", "-") + ".schema.json"] = Charts
+
+
 class PathRule(TypedDict):
     id: str
     state: Status
@@ -1342,6 +1388,8 @@ ORDER = {
     "plans": "Order: plans by recorded date, newest first, then by natural ID, highest first. Undated plans come last. "
              "Sprint tasks use their latest ledger event, with natural ID as a fallback. Milestone progress retains "
              "the order used by timeline.",
+    "research_map": "Order: nodes by kind, then by recorded date newest first, then by natural ID highest first. "
+                    "Edges by from, to and relation. Dangling references by from, reference, relation and path.",
     "research_list": "Order: records newest first (by date).",
     "review_round": "Order: rounds newest first (by the date the reviews came, then by natural ID, highest first); "
                     "within a round, comments in reviewer order (natural ID order, as the letter answers them).",
@@ -1372,7 +1420,7 @@ ORDER = {
 def _describe_order() -> None:
     for name, model in SCHEMAS.items():
         stem = name.removesuffix(".schema.json").rsplit("-", 1)[0].removeprefix("steward.")
-        if stem in ("agents_list", "agents_status", "timeline_events"):  # its docstring already says its order
+        if stem in ("agents_list", "agents_status", "timeline_events", "charts"):  # its docstring already says its order
             continue
         own = (model.__doc__ or "").strip() if model in (ProgressAudit, LastError) else ""
         text = ORDER.get(stem, _UNDATED)

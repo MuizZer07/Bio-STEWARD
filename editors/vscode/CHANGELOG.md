@@ -4,6 +4,58 @@ The extension has its own version numbers and tags (`vscode-vX.Y.Z`). The builds
 numbered 0.0.x. Since then each extension version names the CLI it was tested with and is built as a `.vsix` that is
 sideloaded in the adopting projects; it goes to the Marketplace only after v1.0. Newest first.
 
+## 0.5.0 (to publication, 2026-11-28)
+
+The S4 step of the roadmap to v1.0 (sprint 2026-11-28-s4, tasks W01 – W04): a **Publication** group with Path,
+Papers, Review Rounds and Talks, Validation in the Direction group, and Markdown in preview by default from every
+panel. Tested with `bio-steward` 0.25.0 (`testedWithCli`); it still works from 0.20.6 on (`minimumCli`), where the
+new panels say which CLI version they need. Not published: install the `.vsix`.
+
+### Added
+- **The Publication group** (W01, W02), a sixth group between Direction and Agents. It answers its own question: is
+  this paper or talk ready to submit or present, and where is the work on its way to publication? Seventeen panels in
+  all, in six groups.
+- **Path** (W02), from `steward path --format json`: each publication stage, from review back to prior work, with
+  the CLI's state, summary and next step. Expand a stage for the records, contradictions and check results behind it;
+  each record opens its file.
+- **Papers** (W01), from `steward paper status --format json`: each paper with its venue, build state, readiness
+  (each result) and submission manifest (each file not present). **Open PDF** opens the built PDF in a VS Code tab;
+  nothing writes to it. **Pin** puts a paper first; pins are kept on this machine only, in VS Code's own storage,
+  never in the repository and never synchronised. Pinned papers come first, then the rest newest first.
+- **Review Rounds** (W02), from `steward review status --format json` and `steward review impact ROUND --format json`:
+  each round newest first by its received date, with its comments, their dispositions, reasons and responses, and the
+  changes since submission (the ones no comment explains are flagged). **Build Letter** runs
+  `steward review letter ROUND` and shows the letter in a read-only Markdown preview.
+- **Talks** (W01), from `steward talk status --format json`: each talk with its plan, export and layout checks,
+  newest first. A click opens the plan; **Open Export** opens the exported deck.
+- **Validation** (W03), in the Direction group, from `steward validation list --format json`: each validation record
+  newest first, naming the claim, its outcome and whether the record is current or superseded. A contradicting
+  outcome is marked **Contradicts claim**. Each row opens its record. **New validation…** asks for the claim, where
+  it is made, the study, the method and who records it, shows the exact `steward validation new` command, and after
+  your confirmation the CLI writes a planned record, which the extension opens.
+- ⟳ and ? in the title bar of each new panel; every new panel's bundled help opens with how it helps when developing
+  with agents.
+- Figures for the guide and this README: the Publication group (Path, Papers, Review Rounds, Talks), the panels
+  grouped in six groups, and Overview and Results redrawn from the 0.25.0 reports.
+
+### Changed
+- **Markdown opens in preview by default from every panel** (Muiz, 2026-11-28), including Plans (which opened the
+  source before) and **Where am I?** (now shown as a preview). **Open as Text** on the row gives the source.
+- The Direction group has five panels: Plans, Milestones and Drift, Decisions, Timeline, Validation.
+- `testedWithCli` is 0.25.0.
+
+### Known limits
+- **Open PDF needs a PDF viewer extension.** VS Code has no built-in PDF viewer: the PDF is handed to VS Code's own
+  open command, so it shows in the viewer you installed. Without one, VS Code says it cannot display the binary file.
+- **A `.pptx` export is revealed in the Explorer**, not opened: VS Code cannot show it, and the extension does not
+  launch an outside program. A PDF export opens in VS Code like Open PDF.
+- Papers, Talks, Path, Review Rounds and Validation read the CLI after it is detected and when you press ⟳, not on
+  every file change: after building a paper or exporting a talk in a terminal, refresh the panel.
+
+### Development
+- New fixtures from CLI 0.25.0 on both worked examples: `paper status`, `talk status`, `path`, `review status` and
+  `validation list`, with parity tests for each panel.
+
 ## 0.4.0 (plans and time, 2026-11-28)
 
 The S3 step of the roadmap to v1.0 (sprint 2026-11-28-s3, tasks V01 – V04): a research timeline with the CLI's

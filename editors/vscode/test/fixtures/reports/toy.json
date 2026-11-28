@@ -10,7 +10,7 @@
       "python": "fixture"
     },
     "tool": "steward",
-    "tool_version": "0.24.0"
+    "tool_version": "0.25.0"
   },
   "schema": "steward.report/0.1",
   "verdict": {
@@ -58,7 +58,8 @@
           "data",
           "compare",
           "models",
-          "tidy"
+          "tidy",
+          "validation"
         ],
         "nothing_recorded": []
       },
@@ -1357,6 +1358,17 @@
         "rule_version": 1,
         "status": "NOT_APPLICABLE",
         "subject": "."
+      },
+      {
+        "area": "validation",
+        "details": [],
+        "evidence": [],
+        "name": "validation.records",
+        "reason": "no validation records",
+        "rule": "R-90",
+        "rule_version": 1,
+        "status": "NOT_APPLICABLE",
+        "subject": "development/validation"
       }
     ],
     "scope": {
@@ -1368,7 +1380,7 @@
       "counts": {
         "FAIL": 0,
         "INCOMPLETE": 0,
-        "NOT_APPLICABLE": 56,
+        "NOT_APPLICABLE": 57,
         "PASS": 28,
         "UNKNOWN": 0
       },

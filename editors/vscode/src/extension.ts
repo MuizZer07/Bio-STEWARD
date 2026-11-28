@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { isRuleId } from './cli/commands';
+import { isRuleId, type ValidationDraft } from './cli/commands';
 import { FeatureDetector } from './cli/features';
 import { isWithin } from './cli/paths';
 import { printedSkillsTable } from './model/skills';
@@ -33,7 +33,10 @@ import { OPEN_TASK_FILE_COMMAND, openTaskFile, TASKS_REFRESH_COMMAND, TasksView 
 import { DECISIONS_REFRESH_COMMAND, DecisionsView, OPEN_DECISIONS_COMMAND, openDecisions } from './ui/decisions';
 import { DRIFT_REFRESH_COMMAND, DriftView } from './ui/drift';
 import { SchedulePages, SHOW_SCHEDULE_COMMAND, TIMELINE_REFRESH_COMMAND, TimelineView, type ScheduleShown } from './ui/timeline';
+import { PublicationView } from './ui/pathReview';
 import { PlansView } from './ui/plans';
+import { confirmValidation, NEW_VALIDATION_COMMAND, pickValidationDraft, pickValidationProject, ValidationView } from './ui/validation';
+import { PaperPins, PapersView, TalksView } from './ui/publication';
 import {
   DONE_WINDOW_COMMAND, START_WINDOW_COMMAND, taskWindow, TOKENS_REFRESH_COMMAND, TokensView, type Confirm, USE_FOLDER_COMMAND,
   useFolder,
@@ -112,6 +115,15 @@ export interface TestApi {
     showSchedule(root?: string): Promise<ScheduleShown | undefined>;
   };
   readonly plans: PlansView;
+  readonly validation: {
+    readonly view: ValidationView;
+    create(root: string, draft: ValidationDraft, confirm: Confirm): Promise<vscode.Uri | undefined>;
+  };
+  readonly path: PublicationView;
+  readonly reviews: PublicationView;
+  // W01: the Papers panel with its per-machine pins, and the Talks panel.
+  readonly papers: { readonly view: PapersView; readonly pins: PaperPins };
+  readonly talks: TalksView;
   // S9 (T13): the live sprint view of the active project, its status bar item and the notifications shown.
   readonly sprint: {
     readonly view: SprintView;
@@ -192,6 +204,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   const timeline = new TimelineView();
   const schedules = new SchedulePages();
   const plans = new PlansView();
+  const validation = new ValidationView();
+  const paperPins = new PaperPins(context.globalState);
+  const papers = new PapersView(paperPins);
+  const talks = new TalksView();
+  const path = new PublicationView('path');
+  const reviews = new PublicationView('reviews');
   const tokens = new TokensView(() => session?.projects ?? [], isTrusted);
   const lastSeen = new LastSeen(context.globalState, () => (session?.projects ?? []).map((project) => project.root));
   const whereAmI = new WhereAmIView({
@@ -244,7 +262,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   });
   context.subscriptions.push(overview, results, statusBar, countdown, explain, resume, init, skills, skillsInstall,
     sprintView, sprintStatusBar, onSave, today, whereAmI, lastSeen, tasks, tokens, approvals,
-    payloadDocuments, decisions, drift, timeline, schedules, plans, dimmedDecorations, notificationsReadStore, notificationDetails, notificationsBell, details);
+    payloadDocuments, decisions, drift, timeline, schedules, plans, validation, paperPins, papers, talks, path, reviews, dimmedDecorations, notificationsReadStore, notificationDetails, notificationsBell, details);
 
   let session: Session | undefined;
   let initProject: Project | undefined;
@@ -283,12 +301,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       drift.update(session?.projects ?? [], isTrusted());
       void timeline.update(session?.projects ?? [], isTrusted());
       plans.update(session?.projects ?? [], isTrusted());
+      validation.update(session?.projects ?? [], isTrusted());
+      path.update(session?.projects ?? [], isTrusted());
+      reviews.update(session?.projects ?? [], isTrusted());
+      papers.update(session?.projects ?? [], isTrusted());
+      talks.update(session?.projects ?? [], isTrusted());
     }, 100);
   };
   context.subscriptions.push({ dispose: () => clearTimeout(todayTimer) }, notificationsReadStore.onDidChange(() => {
     notificationsBell.update(session?.projects ?? [], isTrusted());
     void today.update(session?.projects ?? [], isTrusted());
-  }));
+  }), paperPins.onDidChange(() => papers.update(session?.projects ?? [], isTrusted())));
   // P5: the terminals ✍ Sign opened, and the project each belongs to.
   const signingTerminals = new Map<vscode.Terminal, Project>();
   // E03: the terminals Upgrade CLI opened, and the last post-upgrade contract check result.
@@ -318,13 +341,43 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
 
   const rows = new RowActions({
     overview: overview.tree, results: results.tree, today: today.tree, tasks: tasks.tree, tokens: tokens.tree,
-    decisions: decisions.tree, drift: drift.tree, timeline: timeline.tree, plans: plans.tree, skills: skills.tree, sprint: sprintView.tree,
+    decisions: decisions.tree, drift: drift.tree, timeline: timeline.tree, plans: plans.tree, validation: validation.tree, path: path.tree, reviews: reviews.tree, skills: skills.tree, sprint: sprintView.tree,
+    papers: papers.tree, talks: talks.tree,
   }, () => session?.projects ?? [], (project) => session?.sprints.get(project), (project) => session?.selection.select(project),
   details, resume, context.workspaceState, () => today.update(session?.projects ?? [], isTrusted()), isTrusted);
+  const createValidation = async (project: Project | undefined, draft: ValidationDraft, confirm: Confirm) => {
+    if (!isTrusted() || !project || !session?.projects.includes(project)) return;
+    const result = await project.newValidation(draft, confirm);
+    if (result.kind === 'unconfirmed' || result.kind === 'cancelled' || !isTrusted() || !session?.projects.includes(project)) return;
+    if (result.kind !== 'completed' || result.exitCode !== 0) {
+      const reason = result.kind === 'completed' ? result.stderr.trim() : '';
+      void vscode.window.showWarningMessage(`Bio-STEWARD: Could not create the validation record. ${reason || 'See the output log.'}`);
+      return;
+    }
+    await project.refreshValidation();
+    validation.update(session?.projects ?? [], isTrusted());
+    const recordPath = /^([^\r\n]+\.toml): created;/.exec(result.stdout)?.[1];
+    if (recordPath) return rows.projectFile(project, recordPath);
+    void vscode.window.showWarningMessage('Bio-STEWARD: Validation was created. Open the record from the Validation panel.');
+    return undefined;
+  };
+  // W01: Pin / Unpin a paper: only one the project's current paper status names; kept per machine (PaperPins).
+  const pinPaper = async (row: NonNullable<ReturnType<RowActions['resolve']>>, pinned: boolean) => {
+    const paper = row.node.kind === 'paper' ? rows.paperFor(row) : undefined;
+    if (!paper || !row.project) return false;
+    return paperPins.set(row.project.root, paper.name, pinned);
+  };
   const rowCommands: Record<string, (row: NonNullable<ReturnType<RowActions['resolve']>>) => unknown> = {
     [OPEN_ROW_COMMAND]: (row) => rows.open(row),
+    'bioSteward.row.buildReviewLetter': (row) => rows.buildReviewLetter(row),
     'bioSteward.row.openPlan': (row) => rows.openPlan(row),
     'bioSteward.row.planTasks': (row) => rows.showPlanTasks(row),
+    // W01: Papers and Talks.
+    'bioSteward.row.openPdf': (row) => rows.openPdf(row),
+    'bioSteward.row.openExport': (row) => rows.openExport(row),
+    'bioSteward.row.publicationDetails': (row) => rows.showPublication(row),
+    'bioSteward.row.pinPaper': (row) => pinPaper(row, true),
+    'bioSteward.row.unpinPaper': (row) => pinPaper(row, false),
     'bioSteward.row.resume': (row) => rows.open(row),
     'bioSteward.row.openText': (row) => rows.open(row, true),
     'bioSteward.row.copyPath': (row) => rows.useFile(row, 'copy'),
@@ -483,7 +536,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
         });
     }),
     ...(['overview', 'results', 'skills', 'sprint', 'today', 'whereAmI', 'tasks', 'tokens', 'approvals', 'decisions',
-      'drift', 'timeline', 'plans'] as const).map((panel) =>
+      'drift', 'timeline', 'plans', 'validation', 'papers', 'talks', 'path', 'reviews'] as const).map((panel) =>
       vscode.commands.registerCommand(`bioSteward.help.${panel}`, () => showPanelHelp(context, panel))),
     vscode.commands.registerCommand('bioSteward.redetect', () =>
       Promise.all((session?.projects ?? []).map((project) => project.detect()))),
@@ -616,9 +669,37 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     })),
     vscode.commands.registerCommand(OPEN_DECISIONS_COMMAND, (input?: unknown) =>
       isTrusted() && session ? openDecisions(session.projects, input) : undefined),
+    vscode.commands.registerCommand(PANELS.path.refresh, () => refreshes.run('path', isTrusted(), async () => {
+      await Promise.all((session?.projects ?? []).map((project) => project.refreshPublicationPath()));
+      path.update(session?.projects ?? [], isTrusted());
+    })),
+    vscode.commands.registerCommand(PANELS.reviews.refresh, () => refreshes.run('reviews', isTrusted(), async () => {
+      await Promise.all((session?.projects ?? []).map((project) => project.refreshReviews()));
+      reviews.update(session?.projects ?? [], isTrusted());
+    })),
     vscode.commands.registerCommand(PANELS.plans.refresh, () => refreshes.run('plans', isTrusted(), async () => {
       await Promise.all((session?.projects ?? []).map((project) => project.refreshPlans()));
       plans.update(session?.projects ?? [], isTrusted());
+    })),
+    vscode.commands.registerCommand(PANELS.validation.refresh, () => refreshes.run('validation', isTrusted(), async () => {
+      await Promise.all((session?.projects ?? []).map((project) => project.refreshValidation()));
+      validation.update(session?.projects ?? [], isTrusted());
+    })),
+    vscode.commands.registerCommand(NEW_VALIDATION_COMMAND, async () => {
+      if (!isTrusted() || !session) return;
+      const project = await pickValidationProject(session.projects);
+      if (!project) return;
+      const draft = await pickValidationDraft();
+      return draft ? createValidation(project, draft, confirmValidation) : undefined;
+    }),
+    // W01: Papers and Talks read `paper status` / `talk status` again for every project.
+    vscode.commands.registerCommand(PANELS.papers.refresh, () => refreshes.run('papers', isTrusted(), async () => {
+      await Promise.all((session?.projects ?? []).map((project) => project.refreshPapers()));
+      papers.update(session?.projects ?? [], isTrusted());
+    })),
+    vscode.commands.registerCommand(PANELS.talks.refresh, () => refreshes.run('talks', isTrusted(), async () => {
+      await Promise.all((session?.projects ?? []).map((project) => project.refreshTalks()));
+      talks.update(session?.projects ?? [], isTrusted());
     })),
     vscode.commands.registerCommand(DRIFT_REFRESH_COMMAND, () => refreshes.run('drift', isTrusted(), async () => {
       await Promise.all((session?.projects ?? []).map((project) => project.refreshTimeline()));
@@ -787,7 +868,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     decisions: { view: decisions, open: async (root) => isTrusted() ? openDecisions(current().projects, root) : undefined },
     drift,
     timeline: { view: timeline, showSchedule: async (root) => isTrusted() ? schedules.show(current().projects, root) : undefined },
-    plans,
+    plans, path, reviews,
+    validation: { view: validation, create: (root, draft, confirm) => createValidation(projectAt(root), draft, confirm) },
+    papers: { view: papers, pins: paperPins },
+    talks,
     tokens: {
       view: tokens,
       window: (action, root, id, confirm) => taskWindow(action, current().projects, tokens, root, id, confirm),
@@ -851,7 +935,7 @@ export function deactivate(): void {
 const HELP_SECTIONS = {
   overview: 'overview', results: 'results', skills: 'agent-skills', sprint: 'sprint', today: 'today', whereAmI: 'where-am-i',
   tasks: 'tasks', tokens: 'tokens', approvals: 'approvals', decisions: 'decisions', drift: 'milestones-and-drift',
-  timeline: 'timeline', plans: 'plans',
+  timeline: 'timeline', plans: 'plans', validation: 'validation', papers: 'papers', talks: 'talks', path: 'path', reviews: 'review-rounds',
 } as const;
 
 export function panelHelpUri(extensionUri: vscode.Uri, panel: keyof typeof HELP_SECTIONS): vscode.Uri {

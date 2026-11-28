@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1552 362" role="img" aria-labelledby="map-title map-desc">
+<title id="map-title">Research map</title>
+<desc id="map-desc">6 nodes · 6 edges · 0 dangling references
+question:paper:main:Q1 — Which probe sets differ between Parkinson&#x27;s disease and control substantia nigra in GSE7621? (draft)
+study:pd-substantia-nigra — Parkinson&#x27;s disease substantia nigra expression (GSE7621) (active)
+result:results/top_genes.tsv — top_genes.tsv (recorded)
+result:results/summary.toml — summary.toml (recorded)
+result:results/de.tsv — de.tsv (recorded)
+paper:main — A provenance-checked reanalysis of Parkinson&#x27;s disease substantia nigra expression (GSE7621) (draft)
+paper:main → question:paper:main:Q1 (question)
+paper:main → result:results/summary.toml (value)
+result:results/de.tsv → study:pd-substantia-nigra (study)
+result:results/summary.toml → study:pd-substantia-nigra (study)
+result:results/top_genes.tsv → study:pd-substantia-nigra (study)
+study:pd-substantia-nigra → paper:main (paper)</desc>
+<style>
+  .bg { fill: #ffffff; } .ink { fill: #1d2330; } .muted { fill: #5b6475; } .grid { stroke: #e3e6ec; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #14171f; } .ink { fill: #e8ebf2; } .muted { fill: #a3abba; } .grid { stroke: #2a2f3b; }
+  }
+  text { font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 12px; }
+</style>
+<style>
+  .map-node { fill: #f7f9fc; stroke: #8995aa; }
+  .map-title { font-size: 19px; }
+  .map-heading { font-size: 15px; }
+  .map-card-title { font-size: 14px; }
+  .map-link { fill: none; stroke: #66768e; stroke-opacity: .8; }
+  .map-arrow { fill: #66768e; }
+  .map-warning { fill: #fff2ed; stroke: #ae4025; }
+  .map-warning-label { fill: #9e341f; }
+  .map-dead-end { stroke-dasharray: 5 3; }
+  @media (prefers-color-scheme: dark) {
+    .map-node { fill: #222a38; stroke: #8f9bb0; }
+    .map-link { stroke: #a3abba; }
+    .map-arrow { fill: #a3abba; }
+    .map-warning { fill: #402723; stroke: #ffa995; }
+    .map-warning-label { fill: #ffb5a5; }
+  }
+</style>
+<defs><marker id="map-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path class="map-arrow" d="M 0 0 L 8 4 L 0 8 Z"/></marker></defs>
+<rect class="bg" width="1552" height="362" rx="10"/>
+<text class="ink map-title" x="16" y="26" font-weight="700">Research map</text>
+<text class="muted" x="16" y="46">6 nodes · 6 edges · 0 dangling references</text>
+<path class="map-link" d="M 1264 136 H 1254 V 77 H 298 V 136 H 288" marker-end="url(#map-arrow)"/>
+<path class="map-link" d="M 1264 136 C 1244 136, 1244 222, 1224 222" marker-end="url(#map-arrow)"/>
+<path class="map-link" d="M 952 308 H 942 V 85 H 610 V 136 H 600" marker-end="url(#map-arrow)"/>
+<path class="map-link" d="M 952 222 H 942 V 89 H 610 V 136 H 600" marker-end="url(#map-arrow)"/>
+<path class="map-link" d="M 952 136 H 942 V 77 H 610 V 136 H 600" marker-end="url(#map-arrow)"/>
+<path class="map-link" d="M 600 136 H 610 V 81 H 1254 V 136 H 1264" marker-end="url(#map-arrow)"/>
+<text class="ink map-heading" x="16" y="67" font-weight="700">Questions and research</text>
+<g><title>Which probe sets differ between Parkinson&#x27;s disease and control substantia nigra in GSE7621?</title>
+<rect class="map-node" x="16" y="100" width="272" height="72" rx="6"/>
+<text class="muted" x="26" y="117">question</text>
+<text class="ink map-card-title" x="26" y="134">Which probe sets differ between</text>
+<text class="ink map-card-title" x="26" y="149">Parkinson&#x27;s disease and control</text>
+<text class="ink map-card-title" x="26" y="164">substantia nigra in GSE7621?</text>
+</g>
+<text class="ink map-heading" x="328" y="67" font-weight="700">Studies</text>
+<g><title>Parkinson&#x27;s disease substantia nigra expression (GSE7621)</title>
+<rect class="map-node" x="328" y="100" width="272" height="72" rx="6"/>
+<text class="muted" x="338" y="117">study</text>
+<text class="ink map-card-title" x="338" y="134">Parkinson&#x27;s disease substantia</text>
+<text class="ink map-card-title" x="338" y="149">nigra expression (GSE7621)</text>
+</g>
+<text class="ink map-heading" x="640" y="67" font-weight="700">Benchmarks and runs</text>
+<text class="ink map-heading" x="952" y="67" font-weight="700">Results and validations</text>
+<g><title>top_genes.tsv</title>
+<rect class="map-node" x="952" y="100" width="272" height="72" rx="6"/>
+<text class="muted" x="962" y="117">result</text>
+<text class="ink map-card-title" x="962" y="134">top_genes.tsv</text>
+</g>
+<g><title>summary.toml</title>
+<rect class="map-node" x="952" y="186" width="272" height="72" rx="6"/>
+<text class="muted" x="962" y="203">result</text>
+<text class="ink map-card-title" x="962" y="220">summary.toml</text>
+</g>
+<g><title>de.tsv</title>
+<rect class="map-node" x="952" y="272" width="272" height="72" rx="6"/>
+<text class="muted" x="962" y="289">result</text>
+<text class="ink map-card-title" x="962" y="306">de.tsv</text>
+</g>
+<text class="ink map-heading" x="1264" y="67" font-weight="700">Papers and talks</text>
+<g><title>A provenance-checked reanalysis of Parkinson&#x27;s disease substantia nigra expression (GSE7621)</title>
+<rect class="map-node" x="1264" y="100" width="272" height="72" rx="6"/>
+<text class="muted" x="1274" y="117">paper</text>
+<text class="ink map-card-title" x="1274" y="134">A provenance-checked reanalysis</text>
+<text class="ink map-card-title" x="1274" y="149">of Parkinson&#x27;s disease substantia</text>
+<text class="ink map-card-title" x="1274" y="164">nigra expression (GSE7621)</text>
+</g>
+</svg>

@@ -154,6 +154,38 @@ describe('a refresh button on every panel (E01)', () => {
     assert.equal(api.projects[0].state.events?.kind, 'ready');
   });
 
+  it('Publication · Papers runs steward paper status (W01)', async function () {
+    this.timeout(60000);
+    assert.ok(api);
+    const { runs } = await refresh('papers');
+    assert.deepEqual(runs, ['paper status --format json'], 'the panel\'s one command');
+    assert.equal(api.projects[0].state.papers?.kind, 'ready');
+  });
+
+  it('Publication · Talks runs steward talk status (W01)', async function () {
+    this.timeout(60000);
+    assert.ok(api);
+    const { runs } = await refresh('talks');
+    assert.deepEqual(runs, ['talk status --format json'], 'the panel\'s one command');
+    assert.equal(api.projects[0].state.talks?.kind, 'ready');
+  });
+
+  it('Publication · Path runs steward path (W02)', async function () {
+    this.timeout(60000);
+    assert.ok(api);
+    const { runs } = await refresh('path');
+    assert.deepEqual(runs, ['path --format json'], 'the panel\'s one command');
+    assert.equal(api.projects[0].state.publicationPath?.kind, 'ready');
+  });
+
+  it('Publication · Review Rounds runs steward review status (W02)', async function () {
+    this.timeout(60000);
+    assert.ok(api);
+    const { runs } = await refresh('reviews');
+    assert.ok(ran(runs, 'review status --format json'), runs.join(' | '));
+    assert.equal(api.projects[0].state.reviews?.kind, 'ready');
+  });
+
   it('Agents · Agent Skills lists the skill folders again', async function () {
     this.timeout(60000);
     assert.ok(api);

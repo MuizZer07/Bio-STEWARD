@@ -102,6 +102,8 @@ export class NodeTree implements vscode.TreeDataProvider<ViewNode>, vscode.Dispo
     // A plain string tooltip is never rendered as markdown.
     item.tooltip = node.tooltip;
     item.contextValue = node.kind;
+    // W01: the row's own words (pinned, unpinned, pdf, export) come right after its kind; the file words stay last.
+    if (node.contexts?.length) item.contextValue += ` ${node.contexts.join(' ')}`;
     if (node.icon) {
       item.iconPath = new vscode.ThemeIcon(node.icon.codicon,
         node.icon.tone ? new vscode.ThemeColor(TONE_COLOURS[node.icon.tone]) : undefined);
@@ -116,7 +118,8 @@ export class NodeTree implements vscode.TreeDataProvider<ViewNode>, vscode.Dispo
     if (node.path && node.command && ['openFile', 'openTaskFile', 'openDecisionLog', 'resume'].includes(node.command)) {
       item.contextValue += isMarkdown(node.path) ? ' markdown-file' : ' editor-file';
     }
-    if (node.kind === 'plan' && node.anchor?.path) {
+    // A plan, a paper (its spec) and a talk (its plan) open their source file on click.
+    if ((node.kind === 'plan' || node.kind === 'paper' || node.kind === 'talk') && node.anchor?.path) {
       item.contextValue += isMarkdown(node.anchor.path) ? ' markdown-file' : ' editor-file';
     }
     item.command = { command: OPEN_ROW_COMMAND, title: 'Open', arguments: [node] };

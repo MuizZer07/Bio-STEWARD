@@ -1,0 +1,165 @@
+{
+  "$defs": {
+    "ResearchMapDangling": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "title": "From",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "reason": {
+          "enum": [
+            "missing",
+            "ambiguous"
+          ],
+          "title": "Reason",
+          "type": "string"
+        },
+        "reference": {
+          "title": "Reference",
+          "type": "string"
+        },
+        "relation": {
+          "title": "Relation",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "reference",
+        "relation",
+        "path",
+        "reason"
+      ],
+      "title": "ResearchMapDangling",
+      "type": "object"
+    },
+    "ResearchMapEdge": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "title": "From",
+          "type": "string"
+        },
+        "relation": {
+          "title": "Relation",
+          "type": "string"
+        },
+        "to": {
+          "title": "To",
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "relation"
+      ],
+      "title": "ResearchMapEdge",
+      "type": "object"
+    },
+    "ResearchMapNode": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "question",
+            "research record",
+            "prior work",
+            "study",
+            "benchmark",
+            "run",
+            "result",
+            "validation",
+            "paper",
+            "talk"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "marks": {
+          "items": {
+            "enum": [
+              "dead-end",
+              "contradicts",
+              "superseded",
+              "stale"
+            ],
+            "type": "string"
+          },
+          "title": "Marks",
+          "type": "array"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "state": {
+          "title": "State",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title",
+        "path",
+        "state",
+        "marks"
+      ],
+      "title": "ResearchMapNode",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: nodes by kind, then by recorded date newest first, then by natural ID highest first. Edges by from, to and relation. Dangling references by from, reference, relation and path.",
+  "properties": {
+    "dangling": {
+      "items": {
+        "$ref": "#/$defs/ResearchMapDangling"
+      },
+      "title": "Dangling",
+      "type": "array"
+    },
+    "edges": {
+      "items": {
+        "$ref": "#/$defs/ResearchMapEdge"
+      },
+      "title": "Edges",
+      "type": "array"
+    },
+    "nodes": {
+      "items": {
+        "$ref": "#/$defs/ResearchMapNode"
+      },
+      "title": "Nodes",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.research_map/0.1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "nodes",
+    "edges",
+    "dangling"
+  ],
+  "title": "ResearchMap",
+  "type": "object"
+}

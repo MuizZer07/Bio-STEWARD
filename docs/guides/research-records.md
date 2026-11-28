@@ -62,6 +62,9 @@ R-76 is advisory: the default gate never requires it (a gate you name can). It s
 work, and when a dead end has no decision. New records start as `status = "draft"` and R-76 says so until the template's examples are replaced. The
 **research-review** skill tells an agent how to fill them; the human decides.
 
+To see these records with the studies, runs, results, validations and papers they connect to, run `steward research
+map` (0.26.0): dead ends stay in the map, marked. See [Map the research record](research-map.md).
+
 ## Hand the work to another agent: briefs
 ```bash
 steward task template analysis-review > development/tasks/AR-001.md     # or review, reverification, literature-review, novelty-check, figure-check
@@ -73,6 +76,7 @@ the agent's own conventions. It passes your term lists before it is printed.
 ## Compare runs, and see them
 ```bash
 steward diff runs --label "model-*" --svg runs.svg     # a table, and a chart of duration (or --metric memory)
+steward diff runs --label "model-*" --svg - > runs.svg # 0.26.0: the chart alone, on standard output
 ```
 The project site's **Runs** page draws the same chart; **Studies** and **Research records** pages show the cards.
 Add them with `[docs] publish = ["overview", "runs", "studies", "research"]`.

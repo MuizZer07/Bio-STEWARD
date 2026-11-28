@@ -1,0 +1,333 @@
+{
+  "papers": [
+    {
+      "build": {
+        "pdf": "paper/main.pdf",
+        "state": "built"
+      },
+      "name": "main",
+      "readiness": {
+        "results": [
+          {
+            "details": [],
+            "evidence": [
+              {
+                "path": "paper/spec.toml",
+                "sha256": "e148198672bc9af97489c17ee65ed41e42226b84bd5d3c3e03035fad8e0dd619"
+              }
+            ],
+            "name": "paper.spec_valid",
+            "reason": "paper 'main' spec is consistent with its schema",
+            "rule": "R-08",
+            "rule_version": 1,
+            "status": "PASS",
+            "subject": "paper/spec.toml"
+          },
+          {
+            "details": [],
+            "evidence": [
+              {
+                "path": "paper/venue.toml",
+                "sha256": "d69d740576eb0447c312d4c98a363f4e1bed81bfbd07c2cced5a57fc5a6e9493"
+              }
+            ],
+            "name": "paper.spec_valid",
+            "reason": "paper 'main' venue profile is consistent with its schema",
+            "rule": "R-08",
+            "rule_version": 1,
+            "status": "PASS",
+            "subject": "paper/venue.toml"
+          },
+          {
+            "details": [
+              {
+                "code": "R-09.mode",
+                "value": "draft"
+              }
+            ],
+            "evidence": [],
+            "name": "paper.placeholders",
+            "reason": "no placeholder markers (5 file(s), draft mode)",
+            "rule": "R-09",
+            "rule_version": 1,
+            "status": "PASS",
+            "subject": "paper"
+          },
+          {
+            "details": [
+              {
+                "code": "R-10.unused",
+                "field": "values.n_samples"
+              },
+              {
+                "code": "R-10.unused",
+                "field": "values.n_test_donors"
+              },
+              {
+                "code": "R-10.unused",
+                "field": "values.n_test_samples"
+              },
+              {
+                "code": "R-10.unused",
+                "field": "values.n_train_donors"
+              },
+              {
+                "code": "R-10.unused",
+                "field": "values.n_train_samples"
+              },
+              {
+                "code": "R-10.unused",
+                "field": "values.n_val_donors"
+              },
+              {
+                "code": "R-10.unused",
+                "field": "values.n_val_samples"
+              }
+            ],
+            "evidence": [
+              {
+                "path": "paper/values.toml",
+                "sha256": "0254965925a63ccd90bd8e0c6f6bda7c483605a467d5438bb5b1633454527921"
+              }
+            ],
+            "name": "paper.values",
+            "reason": "12 value(s) match their sources; 5 reference(s) resolve",
+            "rule": "R-10",
+            "rule_version": 1,
+            "status": "PASS",
+            "subject": "paper/values.toml"
+          },
+          {
+            "details": [
+              {
+                "code": "R-11.fingerprints_compared",
+                "value": 2
+              }
+            ],
+            "evidence": [
+              {
+                "path": "paper/displays.toml",
+                "sha256": "de9f74a4e74c0d30e9dc4c75a1c21ea34d9269ca9fa456d2b625c05b93c7a927"
+              }
+            ],
+            "name": "paper.displays",
+            "reason": "2 display(s) built from declared scripts and inputs, cited and current",
+            "rule": "R-11",
+            "rule_version": 1,
+            "status": "PASS",
+            "subject": "paper/displays.toml"
+          },
+          {
+            "details": [
+              {
+                "code": "R-12.mode",
+                "value": "draft"
+              }
+            ],
+            "evidence": [
+              {
+                "path": "paper/main.log",
+                "sha256": "5af6e5d05f0153cf08eac08fd186b21a8c0fc20c8f802bb54f05eed439818721"
+              }
+            ],
+            "name": "paper.build",
+            "reason": "build log clean",
+            "rule": "R-12",
+            "rule_version": 1,
+            "status": "PASS",
+            "subject": "paper/main.log"
+          },
+          {
+            "details": [
+              {
+                "code": "R-13.mode",
+                "value": "draft"
+              },
+              {
+                "code": "R-13.abstract_words",
+                "value": 54
+              }
+            ],
+            "evidence": [
+              {
+                "path": "paper/venue.toml",
+                "sha256": "d69d740576eb0447c312d4c98a363f4e1bed81bfbd07c2cced5a57fc5a6e9493"
+              }
+            ],
+            "name": "paper.venue",
+            "reason": "machine-checkable venue rules are met",
+            "rule": "R-13",
+            "rule_version": 1,
+            "status": "PASS",
+            "subject": "paper/venue.toml"
+          },
+          {
+            "details": [
+              {
+                "code": "R-14.verification",
+                "message": "verified 0, unverified 2, unavailable 0; online verification is not part of this version"
+              }
+            ],
+            "evidence": [
+              {
+                "path": "paper/refs.bib",
+                "sha256": "7c3af3814a6edcaae4143720d9b9e469549b2216d049a73ce52b540a2ec61415"
+              }
+            ],
+            "name": "paper.citations",
+            "reason": "2 cited key(s) resolve; 2 entr(ies) well-formed (existence not verified)",
+            "rule": "R-14",
+            "rule_version": 1,
+            "status": "PASS",
+            "subject": "paper"
+          },
+          {
+            "details": [],
+            "evidence": [
+              {
+                "path": "paper/values.toml",
+                "sha256": "0254965925a63ccd90bd8e0c6f6bda7c483605a467d5438bb5b1633454527921"
+              }
+            ],
+            "name": "paper.consistency",
+            "reason": "2 assertion(s) hold",
+            "rule": "R-15",
+            "rule_version": 1,
+            "status": "PASS",
+            "subject": "paper/values.toml"
+          },
+          {
+            "details": [],
+            "evidence": [],
+            "name": "paper.citations_verified",
+            "reason": "no paper declares a citations record",
+            "rule": "R-77",
+            "rule_version": 1,
+            "status": "NOT_APPLICABLE",
+            "subject": "."
+          },
+          {
+            "details": [],
+            "evidence": [],
+            "name": "paper.data_availability",
+            "reason": "[studies] is not configured",
+            "rule": "R-85",
+            "rule_version": 1,
+            "status": "NOT_APPLICABLE",
+            "subject": "."
+          }
+        ],
+        "submission_manifest": {
+          "not_present": [],
+          "state": "complete"
+        },
+        "summary": {
+          "counts": {
+            "FAIL": 0,
+            "INCOMPLETE": 0,
+            "NOT_APPLICABLE": 2,
+            "PASS": 9,
+            "UNKNOWN": 0
+          },
+          "worst": "PASS"
+        }
+      },
+      "spec": {
+        "path": "paper/spec.toml",
+        "record": {
+          "contributions": [
+            {
+              "evidence": [
+                "contract:expr-clf"
+              ],
+              "id": "C1",
+              "strength": "explores",
+              "text": "A frozen, donor-level benchmark design for the responder task"
+            }
+          ],
+          "data_availability": null,
+          "limitations": [
+            "Synthetic data only",
+            "Results are not reported at this stage"
+          ],
+          "names": {
+            "donor-level split": "a split in which all samples of one donor are in the same partition"
+          },
+          "never_claim": [
+            "any biological finding (the data are synthetic)",
+            "that the candidate model outperforms the baselines (no results yet)"
+          ],
+          "questions": [
+            {
+              "id": "Q1",
+              "text": "Does a donor-aware classifier exceed logistic regression by at least 0.05 AUROC under donor-level splits?"
+            }
+          ],
+          "schema": "steward.paper_spec/0.1",
+          "sections": [
+            {
+              "id": "intro",
+              "purpose": "Motivate donor-level splitting",
+              "title": "Introduction"
+            },
+            {
+              "id": "methods",
+              "purpose": "State data, splits, baselines, metric and comparison",
+              "title": "Benchmark design"
+            },
+            {
+              "id": "limits",
+              "purpose": "State every limitation",
+              "title": "Limitations"
+            }
+          ],
+          "story": "Repeated samples per donor can inflate benchmark scores when donors cross splits. This example fixes a donor-level evaluation design before any model is trained, so later results can be compared against a declared plan.",
+          "title_candidates": [
+            "Donor-level splits for a synthetic responder benchmark"
+          ],
+          "type": "preprint"
+        }
+      },
+      "venue": {
+        "path": "paper/venue.toml",
+        "record": {
+          "anonymity": {
+            "double_blind": false
+          },
+          "checklist": [
+            {
+              "item": "All authors approved the final version",
+              "kind": "human"
+            }
+          ],
+          "figures": {
+            "formats": [
+              "pdf"
+            ],
+            "min_dpi": 300
+          },
+          "kind": "preprint",
+          "limits": {
+            "abstract_words": 250,
+            "pages_main": "none",
+            "pages_total": "none",
+            "title_words": "none"
+          },
+          "name": "Generic preprint server (example)",
+          "required": {
+            "declarations": [
+              "Competing interests"
+            ],
+            "sections": [
+              "Limitations"
+            ]
+          },
+          "retrieved": "2026-01-15",
+          "schema": "steward.venue/0.1",
+          "source_url": "url:https://example.org/fictional/preprint-guidelines"
+        }
+      }
+    }
+  ],
+  "schema": "steward.paper_status/0.1"
+}

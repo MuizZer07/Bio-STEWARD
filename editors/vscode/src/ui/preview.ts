@@ -36,6 +36,14 @@ export class DetailsView implements vscode.TextDocumentContentProvider, vscode.D
       '# Record details', '## Item', literalBlock(title), '## Source', literalBlock(source),
       '## What it means', literalBlock(meaning), '## Next step', literalBlock(next),
     ].join('\n\n') + '\n';
+    return this.#preview(title, markdown);
+  }
+
+  showReviewLetter(round: string, letter: string): Promise<vscode.Uri> {
+    return this.#preview(`Response letter ${round}`, `# Response letter\n\n${literalBlock(letter)}\n`);
+  }
+
+  #preview(title: string, markdown: string): Promise<vscode.Uri> {
     const key = createHash('sha256').update(markdown).digest('hex');
     const name = title.replace(/[^\p{L}\p{N} ._-]/gu, ' ').trim().slice(0, 80) || 'Details';
     const uri = vscode.Uri.from({ scheme: DETAILS_SCHEME, path: `/${name}.md`, query: key });

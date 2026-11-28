@@ -121,6 +121,19 @@ interface InitOptions {
 
 export type GuidedInitOptions = Pick<InitOptions, 'profile' | 'goals' | 'skills' | 'kits'>;
 
+export const VALIDATION_KINDS = [
+  'orthogonal_assay', 'independent_cohort', 'replication', 'perturbation', 'literature', 'simulation', 'other',
+] as const;
+
+export type ValidationDraft = {
+  claim: string;
+  location: { kind: 'claim-map' | 'value'; ref: string } | { kind: 'paper'; ref: string; section: string };
+  study: string;
+  kind: typeof VALIDATION_KINDS[number];
+  by: string;
+  note?: string;
+};
+
 export function guidedInitCommands(options: GuidedInitOptions) {
   return {
     preview: commands.init({ ...options, preview: 'text' }),
@@ -138,6 +151,13 @@ export function skillsInstallCommands(options: SkillsInstallOptions) {
     preview: commands.init({ ...init, preview: 'text' }),
     apply: commands.init(init),
   };
+}
+
+export const REVIEW_ROUND_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+
+function reviewRoundId(id: string): string {
+  if (typeof id !== 'string' || !REVIEW_ROUND_ID.test(id)) throw new Error('Invalid review round ID');
+  return argument(id);
 }
 
 export const commands = Object.freeze({
@@ -223,6 +243,33 @@ export const commands = Object.freeze({
     return spec.finish();
   },
   plans: () => jsonCommand(['plans']),
+  validationList: () => jsonCommand(['validation', 'list']),
+  validationNew(draft: ValidationDraft): Invocation {
+    const spec = command(['validation', 'new']);
+    const { location } = draft;
+    spec.args.push('--claim', argument(draft.claim),
+      `--${choice(location.kind, ['claim-map', 'value', 'paper'])}`, argument(location.ref));
+    if (location.kind === 'paper') spec.args.push('--section', argument(location.section));
+    spec.args.push('--study', argument(draft.study), '--kind', choice(draft.kind, VALIDATION_KINDS), '--by', argument(draft.by));
+    if (draft.kind === 'other' || draft.note !== undefined) spec.args.push('--note', argument(draft.note ?? ''));
+    return spec.finish(true);
+  },
+  path: () => jsonCommand(['path']),
+  reviewStatus: () => jsonCommand(['review', 'status']),
+  reviewImpact(id: string): Invocation {
+    const spec = command(['review', 'impact']);
+    spec.args.push(reviewRoundId(id), '--format', 'json');
+    return spec.finish();
+  },
+  reviewLetter(id: string): Invocation {
+    const spec = command(['review', 'letter']);
+    spec.args.push(reviewRoundId(id));
+    return spec.finish();
+  },
+  // W01 (CLI 0.25 and later): each paper's spec, venue, build state, built PDF and readiness, and each talk's plan,
+  // export and layout checks. Read-only: neither builds nor exports anything.
+  paperStatus: () => jsonCommand(['paper', 'status']),
+  talkStatus: () => jsonCommand(['talk', 'status']),
   authorizePendingJson(): Invocation {
     const spec = command(['authorize', 'pending']);
     spec.args.push('--all-projects', '--format', 'json');

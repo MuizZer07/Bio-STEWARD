@@ -18,18 +18,18 @@ describe('manifest', () => {
   it('names the extension and the CLI it was tested with', () => {
     assert.equal(manifest.name, 'bio-steward');
     assert.equal(manifest.publisher, 'MuizZer07');
-    // V01 (RELEASE_v0.24.0_SPEC): tested with the CLI release 0.24.0, the first with `timeline --events`.
-    assert.deepEqual(manifest.bioSteward, { minimumCli: '0.20.6', testedWithCli: '0.24.0' });
+    // W01 (RELEASE_v0.25.0_SPEC): tested with the CLI release 0.25.0, the first with `paper status` and `talk status`.
+    // W02: CLI 0.25.0 adds Path and Review Rounds.
+    assert.deepEqual(manifest.bioSteward, { minimumCli: '0.20.6', testedWithCli: '0.25.0' });
   });
 
   // F5 numbered the builds before the first public release 0.0.x; the roadmap to v1.0 made 0.3.0 the MVP. Each
   // version is sideloaded, not published, until the Marketplace step after v1.0.
-  it('is version 0.4.0, plans and time, with a CHANGELOG entry for it on top (V04)', () => {
-    assert.equal(manifest.version, '0.4.0');
+  it('is version 0.5.0, to publication, with a CHANGELOG entry for it on top (W04)', () => {
+    assert.equal(manifest.version, '0.5.0');
     const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
     const entries = [...changelog.matchAll(/^## (\d+\.\d+\.\d+) \(/gm)].map((m) => m[1]);
-    assert.equal(entries[0], '0.4.0', 'the newest entry comes first');
-    assert.ok(entries.includes('0.3.0'));
+    assert.deepEqual(entries.slice(0, 3), ['0.5.0', '0.4.0', '0.3.0'], 'the newest entry comes first');
     const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
     assert.equal(lock.version, manifest.version);
     assert.equal(lock.packages[''].version, manifest.version);
@@ -100,13 +100,13 @@ describe('manifest', () => {
   it('gives every panel a help button that opens the bundled plain-language help (0.0.3)', () => {
     const titles: { command: string; when: string }[] = manifest.contributes.menus['view/title'];
     for (const panel of ['today', 'approvals', 'overview', 'results', 'skills', 'sprint', 'tasks', 'tokens', 'decisions', 'drift',
-      'timeline']) {
+      'timeline', 'validation', 'path', 'reviews']) {
       assert.ok(titles.some((m) => m.command === `bioSteward.help.${panel}` && m.when === `view == bioSteward.${panel}`), panel);
       assert.ok(manifest.contributes.commands.some((c: { command: string }) => c.command === `bioSteward.help.${panel}`), panel);
     }
     const help = readFileSync(join(root, 'media', 'help', 'panels.md'), 'utf8');
     for (const heading of ['### Today', '### Where am I?', '### Approvals', '### Tasks', '### Tokens', '### Decisions',
-      '### Milestones and Drift', '### Timeline', '### Overview', '### Results', '### Agent Skills', '### Sprint']) {
+      '### Milestones and Drift', '### Timeline', '### Validation', '### Overview', '### Results', '### Agent Skills', '### Sprint', '### Path', '### Review Rounds']) {
       assert.ok(help.includes(heading), heading);
     }
     assert.match(readFileSync(join(root, '.vscodeignore'), 'utf8'), /^!media\/help\/panels\.md$/m);
@@ -233,13 +233,35 @@ describe('manifest', () => {
 
   // E01 (RELEASE_vscode_0.3.0_SPEC): the panels by job, a refresh button in every title bar, no "reduced" left,
   // and every empty state and help section opening with the panel's sentence on how it helps.
-  it('groups the panels as Now, Quality, Work, Direction and Agents, in that order (E01)', () => {
+  // W01 adds Publication (Papers, Talks) between Direction and Agents.
+  it('groups the panels as Now, Quality, Work, Direction, Publication and Agents, in that order (E01, W01)', () => {
     const views: { id: string; name: string }[] = manifest.contributes.views.bioSteward;
     const panels = Object.values(PANELS);
     assert.deepEqual(views.map((v) => v.id), panels.map((p) => p.view));
     assert.deepEqual(views.map((v) => v.name), panels.map(panelTitle));
     const groups = panels.map((p) => p.group).filter((g, i, all) => all.indexOf(g) === i);
-    assert.deepEqual(groups, ['Now', 'Quality', 'Work', 'Direction', 'Agents']);
+    assert.deepEqual(groups, ['Now', 'Quality', 'Work', 'Direction', 'Publication', 'Agents']);
+    assert.deepEqual(panels.filter((p) => p.group === 'Publication').map((p) => p.name), ['Path', 'Papers', 'Review Rounds', 'Talks']);
+  });
+
+  it('offers Open PDF, Pin / Unpin and Open Export only on the rows that have them (W01)', () => {
+    const items: { command: string; when: string }[] = manifest.contributes.menus['view/item/context'];
+    const when = (command: string) => items.find((m) => m.command === command)?.when ?? '';
+    const regex = (command: string) => new RegExp(/viewItem =~ \/(.+?)\/ &&/.exec(when(command))![1]);
+    const pdf = regex('bioSteward.row.openPdf');
+    assert.ok(pdf.test('paper unpinned pdf editor-file') && pdf.test('paper pinned pdf markdown-file') && pdf.test('paper-build pdf'));
+    assert.ok(!pdf.test('paper unpinned editor-file') && !pdf.test('paper-build') && !pdf.test('paper-result'));
+    assert.ok(regex('bioSteward.row.pinPaper').test('paper unpinned pdf editor-file'));
+    assert.ok(!regex('bioSteward.row.pinPaper').test('paper pinned pdf editor-file'));
+    assert.ok(regex('bioSteward.row.unpinPaper').test('paper pinned editor-file'));
+    assert.ok(!regex('bioSteward.row.unpinPaper').test('paper unpinned editor-file'));
+    const exported = regex('bioSteward.row.openExport');
+    assert.ok(exported.test('talk export editor-file') && exported.test('talk-export export'));
+    assert.ok(!exported.test('talk editor-file') && !exported.test('talk-export'));
+    for (const command of ['bioSteward.row.openPdf', 'bioSteward.row.pinPaper', 'bioSteward.row.unpinPaper']) {
+      assert.match(when(command), /^view == bioSteward\.papers && .* && isWorkspaceTrusted$/, command);
+    }
+    assert.match(when('bioSteward.row.openExport'), /^view == bioSteward\.talks && /);
   });
 
   it('has a refresh button in the title bar of every panel, only in trusted workspaces (E01)', () => {

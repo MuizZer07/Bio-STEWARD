@@ -13,9 +13,14 @@ import type { TokensState } from './tokens';
 import type { ApprovalsState } from './approvals';
 import type { DecisionsState } from './decisions';
 import type { Capabilities } from '../cli/features';
-import type { BoardDocument, DecisionsDocument, FullRead, NextDocument, PendingDocument, PlansDocument } from './full';
+import type {
+  BoardDocument, DecisionsDocument, FullRead, NextDocument, PaperStatusDocument, PendingDocument, PlansDocument,
+  TalkStatusDocument, ValidationsDocument,
+} from './full';
 import type { NotificationsState } from './notifications';
 import type { UpgradeState } from './upgrade';
+import type { PathDocument, ReviewRoundsDocument } from './full';
+import type { ReviewImpacts } from './pathReview';
 import type { TimelineEventsDocument } from './events';
 import { formatArgv } from '../cli/upgrade';
 
@@ -74,6 +79,10 @@ export interface ProjectState {
   readonly next?: FullRead<NextDocument>;
   readonly board?: FullRead<BoardDocument>;
   readonly plans?: FullRead<PlansDocument>;
+  readonly validations?: FullRead<ValidationsDocument>;
+  readonly publicationPath?: FullRead<PathDocument>;
+  readonly reviews?: FullRead<ReviewRoundsDocument>;
+  readonly reviewImpacts?: ReviewImpacts;
   readonly pending?: FullRead<PendingDocument>;
   // `steward decisions --format json` for the Decisions panel.
   readonly decisionsDoc?: FullRead<DecisionsDocument>;
@@ -84,6 +93,10 @@ export interface ProjectState {
   // V01: `steward timeline --events --format json` for the Timeline panel (with --all-projects when several projects
   // are open); absent when the CLI does not offer it.
   readonly events?: FullRead<TimelineEventsDocument>;
+  // W01: `steward paper status --format json` and `steward talk status --format json` for the Papers and Talks
+  // panels (CLI 0.25 and later); absent when the CLI does not offer them.
+  readonly papers?: FullRead<PaperStatusDocument>;
+  readonly talks?: FullRead<TalkStatusDocument>;
 }
 
 export function initialState(trusted: boolean): ProjectState {
@@ -176,8 +189,14 @@ export type NodeKind =
   | 'tokens-item' | 'tokens-issue' | 'tokens-use-folder' | 'tokens-empty'
   | 'decisions-note' | 'decisions-project' | 'decisions-log' | 'decisions-missing' | 'decisions-group' | 'decisions-entry'
   | 'plans-project' | 'plans-note' | 'plan'
+  | 'validation-project' | 'validation-note' | 'validation-record'
+  | 'publication-project' | 'publication-note' | 'path-stage' | 'publication-file' | 'publication-detail'
+  | 'review-round' | 'review-comment' | 'review-impact'
   | 'drift-note' | 'drift-project' | 'drift-milestone' | 'drift-group' | 'drift-item'
-  | 'timeline-note' | 'timeline-month' | 'timeline-event';
+  | 'timeline-note' | 'timeline-month' | 'timeline-event'
+  | 'papers-note' | 'papers-project' | 'paper' | 'paper-build' | 'paper-readiness' | 'paper-result' | 'paper-manifest'
+  | 'paper-missing' | 'paper-file'
+  | 'talks-note' | 'talks-project' | 'talk' | 'talk-plan' | 'talk-export' | 'talk-layout' | 'talk-result';
 
 export interface ViewNode {
   // Unique within its tree and stable across refreshes of the same report.
@@ -187,6 +206,7 @@ export interface ViewNode {
   readonly description?: string;
   // Plain text; the UI never renders it as markdown or HTML.
   readonly tooltip?: string;
+  readonly details?: string;
   readonly icon?: { readonly codicon: string; readonly tone?: Tone };
   // Dim the row label (used for read notifications, alongside the word "read" in description and accessibility).
   readonly dimmed?: boolean;
@@ -208,6 +228,9 @@ export interface ViewNode {
   readonly source?: string;
   readonly anchor?: Readonly<{ path: string; line?: number }>;
   readonly ref?: { readonly rule: string; readonly subject: string; readonly status: Status; readonly index?: number };
+  // W01: words added to the row's context value after its kind, for the row actions its menus offer (Papers: pinned
+  // or unpinned, pdf; Talks: export).
+  readonly contexts?: readonly string[];
 }
 
 const statusIcon = (status: Status) => ({ codicon: STATUS_LOOK[status].codicon, tone: STATUS_LOOK[status].tone });

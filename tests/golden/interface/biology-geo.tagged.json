@@ -260,6 +260,13 @@
           ],
           "schema": "steward.channel_status/0.1"
         },
+        "charts": {
+          "argv": [
+            "--format",
+            "json"
+          ],
+          "schema": "steward.charts/0.1"
+        },
         "check": {
           "argv": [
             "--format",
@@ -464,6 +471,13 @@
             "--json"
           ],
           "schema": "steward.research_list/0.1"
+        },
+        "research map": {
+          "argv": [
+            "--format",
+            "json"
+          ],
+          "schema": "steward.research_map/0.1"
         },
         "review impact": {
           "argv": [
@@ -685,6 +699,7 @@
         "steward.benchmark_results/0.1": "steward.benchmark_results-0.1.schema.json",
         "steward.benchmark_splits/0.1": "steward.benchmark_splits-0.1.schema.json",
         "steward.channel_status/0.1": "steward.channel_status-0.1.schema.json",
+        "steward.charts/0.1": "steward.charts-0.1.schema.json",
         "steward.claims/0.1": "steward.claims-0.1.schema.json",
         "steward.contract/0.1": "steward.contract-0.1.schema.json",
         "steward.datasets/0.1": "steward.datasets-0.1.schema.json",
@@ -721,6 +736,7 @@
         "steward.release_status/0.1": "steward.release_status-0.1.schema.json",
         "steward.report/0.1": "steward.report-0.1.schema.json",
         "steward.research_list/0.1": "steward.research_list-0.1.schema.json",
+        "steward.research_map/0.1": "steward.research_map-0.1.schema.json",
         "steward.review_comment/0.1": "steward.review_comment-0.1.schema.json",
         "steward.review_impact/0.1": "steward.review_impact-0.1.schema.json",
         "steward.review_round/0.1": "steward.review_round-0.1.schema.json",

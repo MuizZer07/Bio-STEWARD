@@ -5,12 +5,17 @@ import { commands } from '../cli/commands';
 import { unlinkedFile } from '../cli/paths';
 import { MILESTONES_FILE } from '../model/drift';
 import { projectFiles, resultAnchors } from '../model/findings';
+import { PATH_SOURCE, REVIEW_SOURCE } from '../model/pathReview';
 import type { ResultItem } from '../model/report';
 import type { PanelId } from '../model/panels';
 import { planRowId, planSummary, planTasks, PLANS_SOURCE } from '../model/plans';
+import {
+  isPdf, PAPERS_SOURCE, paperRowId, paperSummary, TALKS_SOURCE, talkRowId, talkSummary,
+} from '../model/publication';
 import { skillsResult } from '../model/skills';
 import { tasksNewestFirst, waitsForOrder } from '../model/sprint';
 import { nextMilestone, progressLines } from '../model/timeline';
+import { VALIDATION_SOURCE } from '../model/validation';
 import type { ViewNode } from '../model/views';
 import type { Project } from '../project';
 import { copyForAgent } from './agent';
@@ -35,6 +40,11 @@ const SOURCES: Record<TreePanel, string> = {
   drift: 'steward timeline',
   timeline: 'steward timeline --events',
   plans: PLANS_SOURCE,
+  validation: VALIDATION_SOURCE,
+  path: PATH_SOURCE,
+  reviews: REVIEW_SOURCE,
+  papers: PAPERS_SOURCE,
+  talks: TALKS_SOURCE,
   sprint: 'Sprint plan and ledger under development/sprints',
   skills: 'Skill folders and the R-60 result from steward check',
 };
@@ -98,6 +108,11 @@ export class RowActions {
   async open(row: Row, asText = false): Promise<vscode.Uri | undefined> {
     const { node, project } = row;
     if (node.kind === 'plan') return this.openPlan(row, asText);
+    // W01: a paper opens its spec, a talk its plan (Markdown in preview, Open as text for the source); the Build row
+    // opens the built PDF and the Export row the exported deck.
+    if (node.kind === 'paper' || node.kind === 'talk') return this.openPublicationSource(row, asText);
+    if (node.kind === 'paper-build' && !asText && this.paperFor(row)?.build.pdf) return this.openPdf(row);
+    if (node.kind === 'talk-export' && !asText && this.talkFor(row)?.export.path) return this.openExport(row);
     switch (node.command) {
       case 'openTaskFile': return openTaskFile(this.projects(), node, asText);
       case 'openDecisionLog': return openDecisions(this.projects(), node, asText);
@@ -130,8 +145,21 @@ export class RowActions {
       return this.exchange(row, 'details');
     }
     const model = row.node.kind === 'tokens-task' ? this.modelSplit(row.node) : '';
-    const meaning = [...new Set([node.description, node.tooltip, model].filter(Boolean))].join('\n') || node.label;
+    const meaning = [...new Set([node.description, node.details ?? node.tooltip, model].filter(Boolean))].join('\n') || node.label;
     return this.details.show(node.label, node.source ?? SOURCES[row.panel], meaning, nextStep(row));
+  }
+
+  async buildReviewLetter({ node, project, panel }: Row): Promise<vscode.Uri | undefined> {
+    if (panel !== 'reviews' || node.kind !== 'review-round' || !project || !node.code) return;
+    const round = node.code;
+    const letter = await vscode.window.withProgress(
+      { location: { viewId: 'bioSteward.reviews' }, title: 'Building response letter' },
+      () => project.buildReviewLetter(round),
+    );
+    if (!letter || !this.trusted() || !this.projects().includes(project)) return;
+    if (letter.kind === 'ready') return this.details.showReviewLetter(round, letter.doc);
+    void vscode.window.showWarningMessage('Bio-STEWARD: steward review letter could not build the letter. See the log for the CLI response.');
+    return undefined;
   }
 
   async useFile(row: Row, action: 'copy' | 'reveal'): Promise<vscode.Uri | undefined> {
@@ -139,6 +167,10 @@ export class RowActions {
       const handoff = await row.project.readHandoff();
       return handoff.kind === 'found' ? this.projectFile(row.project, handoff.path, false, action) : undefined;
     }
+    // W01: a paper's row stands for its spec, a talk's for its plan.
+    const source = row.node.kind === 'paper' ? this.paperFor(row)?.spec.path
+      : row.node.kind === 'talk' ? this.talkFor(row)?.plan.path : undefined;
+    if (source && row.project) return this.projectFile(row.project, source, false, action);
     if (!row.project || !row.node.path) return;
     return this.projectFile(row.project, row.node.path, false, action);
   }
@@ -152,8 +184,89 @@ export class RowActions {
     const uri = vscode.Uri.joinPath(vscode.Uri.file(project.root), rel);
     if (action === 'copy') await copyText(uri.fsPath);
     else if (action === 'reveal') await vscode.commands.executeCommand('revealInExplorer', uri);
+    // W01: a PDF goes to the editor VS Code has for it (a viewer; nothing in the extension writes to it).
+    else if (action === 'view') await vscode.commands.executeCommand('vscode.open', uri, { preview: true });
     else await openFile(uri, asText, line);
     return uri;
+  }
+
+  // ── W01: Papers and Talks ───────────────────────────────────────────────────────────────────────────────────
+
+  // The paper (or talk) a row belongs to, in the document the project holds now; nothing when it has gone.
+  paperFor({ node, project }: Row) {
+    const papers = project?.state.papers;
+    if (!project?.capabilities.paperStatus || papers?.kind !== 'ready' || !node.kind.startsWith('paper')) return;
+    return papers.doc.papers.find((paper) => {
+      const id = paperRowId(project.root, paper.name);
+      return node.id === id || node.id.startsWith(`${id}/`);
+    });
+  }
+
+  talkFor({ node, project }: Row) {
+    const talks = project?.state.talks;
+    if (!project?.capabilities.talkStatus || talks?.kind !== 'ready' || !node.kind.startsWith('talk')) return;
+    return talks.doc.talks.find((talk) => {
+      const id = talkRowId(project.root, talk.name);
+      return node.id === id || node.id.startsWith(`${id}/`);
+    });
+  }
+
+  async openPublicationSource(row: Row, asText = false): Promise<vscode.Uri | undefined> {
+    if (!row.project) return;
+    const path = row.node.kind === 'paper' ? this.paperFor(row)?.spec.path : this.talkFor(row)?.plan.path;
+    return path ? this.projectFile(row.project, path, asText) : undefined;
+  }
+
+  // Open PDF: the built PDF the CLI names, in VS Code's viewer. Only a path inside the project, not through a link.
+  async openPdf(row: Row): Promise<vscode.Uri | undefined> {
+    const pdf = this.paperFor(row)?.build.pdf;
+    if (!row.project || !pdf) {
+      void vscode.window.showInformationMessage('Bio-STEWARD: This paper has no built PDF yet. Build it, then refresh Papers.');
+      return;
+    }
+    return this.projectFile(row.project, pdf, false, 'view');
+  }
+
+  // Open the exported deck: a PDF in VS Code's viewer; a deck VS Code cannot show (a .pptx) is revealed in Explorer.
+  async openExport(row: Row): Promise<vscode.Uri | undefined> {
+    const path = this.talkFor(row)?.export.path;
+    if (!row.project || !path) {
+      void vscode.window.showInformationMessage('Bio-STEWARD: This talk has no export yet. Export it, then refresh Talks.');
+      return;
+    }
+    return this.projectFile(row.project, path, false, isPdf(path) ? 'view' : 'reveal');
+  }
+
+  // The details page of a paper or a talk: what the CLI reports about it, in words.
+  async showPublication(row: Row): Promise<vscode.Uri | undefined> {
+    const paper = this.paperFor(row);
+    if (paper) {
+      return this.details.show(paper.name, PAPERS_SOURCE, paperSummary(paper).join('\n'),
+        paper.build.pdf ? 'Open the PDF, or open the spec to work on the paper.' : 'Build the paper, then refresh Papers.');
+    }
+    const talk = this.talkFor(row);
+    if (talk) {
+      return this.details.show(talk.name, TALKS_SOURCE, talkSummary(talk).join('\n'),
+        talk.export.path ? 'Open the exported deck, or open the plan.' : 'Export the talk, then refresh Talks.');
+    }
+    return undefined;
+  }
+
+  // Hand to agent: the paper's or talk's status (from the CLI) and the project's next-step brief, as one bounded text.
+  async handPublicationToAgent(row: Row): Promise<string | undefined> {
+    const { project } = row;
+    const paper = this.paperFor(row);
+    const talk = paper ? undefined : this.talkFor(row);
+    if (!project || (!paper && !talk)) return;
+    const context = (paper ? paperSummary(paper) : talkSummary(talk!)).join('\n');
+    const source = paper ? 'steward paper status' : 'steward talk status';
+    if (!project.supportsNextBrief) return copyBriefText(source, context);
+    const result = await project.rowRead(commands.nextBrief());
+    if ((paper && this.paperFor(row) !== paper) || (talk && this.talkFor(row) !== talk)) return;
+    if (result?.kind === 'completed' && result.exitCode === 0 && result.stdout.trim()) {
+      return copyBriefText(`${source} and steward next --brief`, `${context}\n\nProject brief:\n${result.stdout}`);
+    }
+    return copyBriefText(source, context);
   }
 
   async openFinding({ project, node, panel }: Row): Promise<vscode.Uri | undefined> {
@@ -201,6 +314,7 @@ export class RowActions {
   async handToAgent(row: Row): Promise<string | undefined> {
     const { node, project } = row;
     if (!project) return;
+    if (node.kind === 'paper' || node.kind === 'talk') return this.handPublicationToAgent(row);
     const plan = this.planFor(row);
     if (node.kind === 'plan' && !plan) return;
     if (node.ref) return copyForAgent(project, node);

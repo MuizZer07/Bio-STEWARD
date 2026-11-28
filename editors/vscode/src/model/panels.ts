@@ -1,9 +1,14 @@
-// The panels by job (design v0.9 §3; RELEASE_vscode_0.3.0_SPEC E01; Timeline and Plans: RELEASE_v0.24.0_SPEC V01, V02),
-// in one activity-bar container: each
+// The panels by job (design v0.9 §3; RELEASE_vscode_0.3.0_SPEC E01; Timeline and Plans: RELEASE_v0.24.0_SPEC V01, V02;
+// Papers and Talks: RELEASE_v0.25.0_SPEC W01), in one activity-bar container: each
 // panel's view, group, name, refresh command and the one sentence on how it helps when developing with agents.
 // Pure: no `vscode` import (the approvals page and the unit tests read it).
+//
+// W01 adds a sixth group, Publication. Design v0.9 §3 groups the panels by the developer's job and the question each
+// group answers. Quality answers "is this project's work checkable and eligible to move on?" for the whole project;
+// Papers and Talks answer another job's question, "is this paper or talk ready to submit or give, and where is it?",
+// and the rest of S4 (path to publication, review rounds) belongs with them, not with the check verdict.
 
-export type PanelGroup = 'Now' | 'Quality' | 'Work' | 'Direction' | 'Agents';
+export type PanelGroup = 'Now' | 'Quality' | 'Work' | 'Direction' | 'Publication' | 'Agents';
 
 export interface Panel {
   readonly view: string;
@@ -60,6 +65,26 @@ export const PANELS = Object.freeze({
   timeline: {
     view: 'bioSteward.timeline', group: 'Direction', name: 'Timeline', refresh: 'bioSteward.timeline.refresh',
     helps: 'Timeline puts everything your records date on one axis, newest first, so you and your agents see what happened when.',
+  },
+  validation: {
+    view: 'bioSteward.validation', group: 'Direction', name: 'Validation', refresh: 'bioSteward.validation.refresh',
+    helps: 'Validation shows how claims held up to independent checks, so you and your agents can see what still needs work.',
+  },
+  path: {
+    view: 'bioSteward.path', group: 'Publication', name: 'Path', refresh: 'bioSteward.path.refresh',
+    helps: 'Path shows which records and checks support each publication stage so you can direct your agents to the next step.',
+  },
+  papers: {
+    view: 'bioSteward.papers', group: 'Publication', name: 'Papers', refresh: 'bioSteward.papers.refresh',
+    helps: 'Papers shows whether each paper your agents write is built and ready to submit, with its PDF one click away.',
+  },
+  reviews: {
+    view: 'bioSteward.reviews', group: 'Publication', name: 'Review Rounds', refresh: 'bioSteward.reviews.refresh',
+    helps: 'Review Rounds helps you and your agents track responses to reviewers and see what changed since submission.',
+  },
+  talks: {
+    view: 'bioSteward.talks', group: 'Publication', name: 'Talks', refresh: 'bioSteward.talks.refresh',
+    helps: 'Talks shows each talk\'s plan, its exported deck and its layout checks, so you know what is ready to present.',
   },
   skills: {
     view: 'bioSteward.skills', group: 'Agents', name: 'Agent Skills', refresh: 'bioSteward.refreshSkills',

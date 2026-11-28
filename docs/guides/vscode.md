@@ -4,8 +4,8 @@ The Bio-STEWARD extension for VS Code shows what `steward check` says about your
 code: the gate verdict in the status bar, every result in a tree, the files they name in **Problems**, and the rule
 behind each one a click away. It uses the `steward` program you installed; it decides nothing itself.
 
-!!! note "Version 0.4.0, sideloaded"
-    This is extension 0.4.0 development build, tested with CLI 0.24.0. It is installed from a `.vsix` file and is not on the
+!!! note "Version 0.5.0, sideloaded"
+    This is extension 0.5.0 development build, tested with CLI 0.25.0. It is installed from a `.vsix` file and is not on the
     VS Code Marketplace or Open VSX: it goes there after v1.0, when both the CLI and the extension are stable.
 
 <p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/overview.png" alt="The Overview and the status bar for the GEO example with a seeded fault: gate default NOT ELIGIBLE, 2 blocking results" width="92%"></p>
@@ -17,6 +17,18 @@ behind each one a click away. It uses the `steward` program you installed; it de
 | 🛡️ **The CLI decides** | every status, count and gate is read off the report |
 | 🔒 **Restricted Mode runs nothing** | in an untrusted workspace no CLI command runs |
 | ✍️ **It never signs for you** | no command signs, approves, publishes or spends by itself. **✍ Sign** in the Approvals panel asks you first, then starts the CLI's own signing in a terminal, where the CLI asks again and your key completes it |
+
+**New in 0.5.0** (to publication, with CLI 0.25)
+
+| | |
+|---|---|
+| 📚 **The Publication group** | Path, Papers, Review Rounds and Talks in a sixth group ([the cockpit](#the-cockpit)) |
+| 🧭 **Path** | each publication stage, from review back to prior work, with its state, records and next step ([Path and Review Rounds](#path-and-review-rounds)) |
+| 📄 **Papers** | build, readiness and submission manifest; **Open PDF** (needs a PDF viewer extension) and **Pin**, kept on this machine ([Papers and Talks](#papers-and-talks)) |
+| ✉️ **Review Rounds** | comments, dispositions, responses and what changed since submission; **Build Letter** previews `steward review letter` |
+| 🎤 **Talks** | plan, export and layout checks; **Open Export** (a `.pptx` is revealed in the Explorer) |
+| 🔬 **Validation** | how claims held up, newest first, contradictions marked; **New validation…** after a confirmation ([Validation](#validation)) |
+| 👁️ **Markdown in preview** | every panel opens Markdown in preview, Plans and Where am I? included; **Open as Text** gives the source |
 
 **New in 0.4.0** (plans and time, with CLI 0.24)
 
@@ -62,8 +74,8 @@ number on screen is a number in the report.
 
 | Step | Do |
 |---|---|
-| 1. The CLI | `uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.24.0"` (or `pipx install …` with the same address). The package is `bio-steward`; its `--version` must read 0.20.6 or newer (this extension is tested with 0.24.0) |
-| 2. The extension | in VS Code, **Extensions: Install from VSIX…** and pick `bio-steward-0.4.0.vsix` (built from `editors/vscode` with `npm run package`; the same commit gives the same bytes) |
+| 1. The CLI | `uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.25.0"` (or `pipx install …` with the same address). The package is `bio-steward`; its `--version` must read 0.20.6 or newer (this extension is tested with 0.25.0) |
+| 2. The extension | in VS Code, **Extensions: Install from VSIX…** and pick `bio-steward-0.5.0.vsix` (built from `editors/vscode` with `npm run package`; the same commit gives the same bytes) |
 | 3. A project | open a folder with a `steward.toml`. Without one, the **Set up a Bio-STEWARD project** walkthrough runs `steward init` for you, after showing the CLI's dry run |
 | 4. Trust | trust the workspace when VS Code asks. In Restricted Mode the extension runs nothing |
 
@@ -163,7 +175,7 @@ File changes only ever downgrade. Changes under `.steward/` and git's own bookke
 does. The word *current* is not used: this version of the extension cannot show that a report still matches the
 files.
 
-**The CLI version.** The extension is tested with CLI 0.24.0 and works from 0.20.6 on. It reads the interface a CLI
+**The CLI version.** The extension is tested with CLI 0.25.0 and works from 0.20.6 on. It reads the interface a CLI
 publishes (`steward interface`) to choose each panel's form, and says "CLI newer than tested" in the log for a newer
 one. When a newer release notice is on this machine, **Upgrade CLI** offers the upgrade (see
 [Today](#today-and-where-am-i)). Explain, Agent Skills,
@@ -184,14 +196,15 @@ attention?*
 **Panels by job.** The panels sit in one Bio-STEWARD container, grouped by the job they help with; each panel's
 header names its group (*Work · Tasks*, for example).
 
-<p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/panels.png" alt="The panels grouped as Now, Quality, Work, Direction and Agents, each with the sentence its empty state and ? help open with, and a refresh and ? button in every title bar" width="92%"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/panels.png" alt="The panels grouped as Now, Quality, Work, Direction, Publication and Agents, each with the sentence its empty state and ? help open with, and a refresh and ? button in every title bar" width="92%"></p>
 
 | Group | Panels | The question it answers |
 |---|---|---|
 | **Now** | Today, Approvals | What needs me, and what changed since I looked? |
 | **Quality** | Overview, Results | Is this project's work checkable and eligible to move on? |
 | **Work** | Tasks, Sprint, Tokens | What are my agents doing, what did it cost, and what's next? |
-| **Direction** | Plans, Milestones and Drift, Decisions, Timeline | Am I on plan, why did we decide what we did, and what happened when? |
+| **Direction** | Plans, Milestones and Drift, Decisions, Timeline, Validation | Am I on plan, why did we decide what we did, and what happened when? |
+| **Publication** | Path, Papers, Review Rounds, Talks | Where is this work on its way to publication, is each paper or talk ready, and are reviewers answered? |
 | **Agents** | Agent Skills (with **Copy as Agent Brief**) | Do my agents work by this project's rules? |
 
 **Newest first.** Every list puts the newest entry on top: by its latest change, then by its ID, highest first
@@ -200,9 +213,8 @@ nearest. The dates and IDs are the CLI's (or a file's); the order is only how th
 
 Each panel's first row names its source, and each row says where it comes from. Nothing is guessed to fill a gap.
 
-With steward 0.21 or newer every panel shows its **full form**, read from the versioned documents the CLI publishes
-(`steward interface` lists them). An older CLI still works: each panel then reads what that CLI offers, and a row says
-what needs a newer one.
+Each panel reads the versioned documents it needs when they appear in `steward interface`. If a command is missing,
+the panel uses the available output or tells you which CLI version to install.
 
 | Panel | Answers | Reads (steward 0.21 or newer) | With an older CLI |
 |---|---|---|---|
@@ -212,10 +224,15 @@ what needs a newer one.
 | **Tasks** | which tasks are open, and what changed last? | `steward task board --format json`: each task's status in the CLI's words, owner, implementer, window, stale mark (0.24+), closed, archived | the task files' `Status:` lines, as written |
 | **Sprint** | what are my agents doing now? | the sprint file and ledger, plus each task's step, commits, changed files and logs from `steward sprint status --format json` | the sprint file and ledger |
 | **Tokens** | what did each task cost? | `steward tokens report --format json`: each task's windows from the records, its total, its tokens by model, the estimated cost where given | `steward tokens report --json` |
+| **Review Rounds** | which reviewer comments are answered, and what changed? | `steward review status --format json` and `steward review impact ROUND --format json` | requires steward 0.25 or newer |
+| **Path** | which publication stages need attention? | `steward path --format json` | requires steward 0.25 or newer |
 | **Milestones and Drift** | am I on plan? | `steward timeline --format json`: each milestone's state, then moved dates, scope, order and changes without a decision | `steward timeline --json`: each milestone's state |
 | **Decisions** | why did we decide what we did? | the log `steward.toml` names, plus the open questions and every decision, newest first, from `steward decisions --format json` | the log, opened as it is |
 | **Plans** | how is each plan progressing, and where has it drifted? | `steward plans --format json` (steward 0.24 or newer): each roadmap row, release specification, sprint and milestone with its state, progress and drift, newest first | a row says it needs steward 0.24, with **Upgrade CLI** |
 | **Timeline** | what happened when, and what is coming? | `steward timeline --events --format json` (steward 0.24 or newer): every dated record, newest first, by month; **Show Schedule** shows the chart `--format svg` draws | a row says it needs steward 0.24, with **Upgrade CLI** |
+| **Validation** | which claims have been checked, and what were the outcomes? | `steward validation list --format json` (steward 0.25 or newer): claim outcomes newest first, with links to their records | a row says it needs steward 0.25 |
+| **Papers** | is each paper built and ready to submit, and where is its PDF? | `steward paper status --format json` (steward 0.25 or newer): each paper's venue, build state, built PDF, readiness and submission manifest; pinned papers first, then newest first | a row says it needs steward 0.25, with **Upgrade CLI** |
+| **Talks** | is each talk planned, exported and within its layout limits? | `steward talk status --format json` (steward 0.25 or newer): each talk's engine, plan, export and layout checks, newest first | a row says it needs steward 0.25, with **Upgrade CLI** |
 
 With several projects open, every panel except Timeline shows one block per project and never mixes their rows.
 Timeline is one time axis, so it shows one timeline across the projects, each row naming its project. Projects come in
@@ -371,6 +388,20 @@ the repository's own `.git/config` included; use 0.20.7 or later for signing.
 
 <p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/schedule.png" alt="The schedule the CLI draws for the cockpit example: lanes for milestones, sprints, decisions, and papers and reviews on a time axis from 2000 to 2100, with today marked; the Schedule page shows this image and its text alternative" width="92%"></p>
 
+### Path and Review Rounds
+
+In **Publication · Path**, click a stage to see its state, supporting records and next step. Expand the stage to
+open the records and check results the CLI lists. The CLI supplies the stage order, from review back to prior
+work, and respects the project's hidden-stage setting.
+
+In **Publication · Review Rounds**, the latest received round comes first. Expand it to inspect comments and
+changes since submission. Click a comment to see its disposition, reason and response. Expand it to open
+the source file. The impact rows show which changes the CLI flags as unexplained.
+
+Use **Build Letter** on a round to run `steward review letter ROUND`. The read-only preview shows the Markdown
+source from stdout. If the CLI refuses the build, check the round's missing fields and the Bio-STEWARD log.
+Use the panel's refresh button after updating the comments or manuscript.
+
 ### Plans
 
 **Direction · Plans** shows roadmaps, release specifications, sprints and milestones, newest first within each
@@ -388,6 +419,47 @@ to read the CLI again.
 Click a plan or choose **Open Plan Source** to open its file at the reported line. **Show Plan Tasks** displays
 the task data returned for that plan. For milestones, this is the task totals and open or unknown IDs. **Hand to
 Agent** copies the selected plan context and the project-wide brief from `steward next --brief` to the clipboard.
+
+### Validation
+
+**Direction · Validation** shows each project's validation records newest first. Each row names the claim,
+its outcome and whether the record is current or superseded. A contradictory outcome is marked
+**Contradicts claim**. Click a row to open its TOML file, or use **Refresh Validation** to reread
+`steward validation list --format json`.
+
+**New validation…** asks where the claim is made, which study it comes from, how it will be checked and who is
+recording it. The confirmation shows the exact `steward validation new` command. After confirmation, the CLI
+writes a planned record and the extension opens it. Record a later outcome by superseding the earlier record.
+### Papers and Talks
+
+The **Publication** group follows one paper or talk at a time: is it ready to submit or present, and where is it?
+Overview and Results answer a different question, whether the whole project's work passes its checks, so the two
+panels have a group of their own. Both read the CLI (steward 0.25 or newer) and compute nothing.
+
+<p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/publication.png" alt="The Publication group with both worked examples open: Path's stages from review back to prior work, the toy example's Submission stage open with its records and rules; the toy paper pinned and built, readiness PASS, manifest complete; the GEO paper with no PDF yet and three files its submission manifest names not present; no review round recorded in either; the toy talk exported with its layout check passed; the GEO example with no talk" width="88%"></p>
+
+**Publication · Papers** reads `steward paper status --format json`: every `[paper.NAME]` in `steward.toml`.
+
+| What you see | In plain words |
+|---|---|
+| **A row** | the paper's name and venue, then *PDF built* or *no PDF built yet*, its **readiness** (the worst status of the paper area's results) and its **submission manifest** (*complete*, or how many files it names are not there yet) |
+| **Expanded** | **Build** (the built PDF's path), **Readiness** (each paper-area result with its status and reason), **Submission manifest** (each missing file), **Spec** and **Venue** (each opens its file) |
+| **Open PDF** | the PDF button on a built paper, or a click on its Build row: the built PDF opens in VS Code, which shows it with the PDF viewer you installed (an extension). The extension never writes to it |
+| **Pin / Unpin** | a pinned paper comes first. Pinned papers keep the CLI's order between them, as do the others: newest first, by when the spec last changed. Pins are kept on this machine only, in VS Code's own storage; nothing is written to the repository and nothing is synchronised |
+| **Click** | opens the paper's spec. **Show Details** opens a page with its state in words; **Hand to Agent** copies that state and `steward next --brief` |
+
+**Publication · Talks** reads `steward talk status --format json`: every `[talk.NAME]` in `steward.toml`, newest
+first by when its plan last changed.
+
+| What you see | In plain words |
+|---|---|
+| **A row** | the talk's engine (Beamer, Quarto, PPTX, Keynote), its plan (purpose, audience, length, stage), whether it is exported, and the worst status of its layout checks (rule R-28) |
+| **Expanded** | **Plan** (opens the plan file), **Export** (the exported deck's path) and **Layout checks** (each with its status and reason) |
+| **Open Export** | an exported PDF opens in VS Code as Open PDF does; an export VS Code cannot show, such as a `.pptx`, is revealed in the Explorer |
+| **Click** | opens the talk's plan; **Show Details** and **Hand to Agent** work as in Papers |
+
+Use **Refresh Papers** after you build a paper and **Refresh Talks** after you export a talk. With several projects
+open, each project has its own block.
 
 ## 5. Working with agents
 

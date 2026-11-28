@@ -1,0 +1,265 @@
+{
+  "papers": [
+    {
+      "build": {
+        "pdf": null,
+        "state": "missing"
+      },
+      "name": "main",
+      "readiness": {
+        "results": [
+          {
+            "details": [],
+            "evidence": [
+              {
+                "path": "paper/spec.toml",
+                "sha256": "9d27ee0592b314fa509edfa708e38d9f91b80d2f573c3c7c569e85c659a23a73"
+              }
+            ],
+            "name": "paper.spec_valid",
+            "reason": "paper 'main' spec is consistent with its schema",
+            "rule": "R-08",
+            "rule_version": 1,
+            "status": "PASS",
+            "subject": "paper/spec.toml"
+          },
+          {
+            "details": [],
+            "evidence": [
+              {
+                "path": "paper/venue.toml",
+                "sha256": "6c5346fdaa0986f72c59631065d32f7e05d2767f4b8add5963e427a39323d321"
+              }
+            ],
+            "name": "paper.spec_valid",
+            "reason": "paper 'main' venue profile is consistent with its schema",
+            "rule": "R-08",
+            "rule_version": 1,
+            "status": "PASS",
+            "subject": "paper/venue.toml"
+          },
+          {
+            "details": [
+              {
+                "code": "R-09.mode",
+                "value": "draft"
+              }
+            ],
+            "evidence": [],
+            "name": "paper.placeholders",
+            "reason": "no placeholder markers (2 file(s), draft mode)",
+            "rule": "R-09",
+            "rule_version": 1,
+            "status": "PASS",
+            "subject": "paper"
+          },
+          {
+            "details": [],
+            "evidence": [
+              {
+                "path": "paper/values.toml",
+                "sha256": "0672d343a76149c411dbbf4083276fdd4815af6c0a0cbb1dd0f116b9d2843236"
+              }
+            ],
+            "name": "paper.values",
+            "reason": "5 value(s) match their sources; 7 reference(s) resolve",
+            "rule": "R-10",
+            "rule_version": 1,
+            "status": "PASS",
+            "subject": "paper/values.toml"
+          },
+          {
+            "details": [],
+            "evidence": [],
+            "name": "paper.displays",
+            "reason": "paper 'main': no display manifest",
+            "rule": "R-11",
+            "rule_version": 1,
+            "status": "NOT_APPLICABLE",
+            "subject": "paper/displays.toml"
+          },
+          {
+            "details": [],
+            "evidence": [],
+            "name": "paper.build",
+            "reason": "paper 'main': main is .md; build-log checks are LaTeX-only in v0.2",
+            "rule": "R-12",
+            "rule_version": 1,
+            "status": "NOT_APPLICABLE",
+            "subject": "paper"
+          },
+          {
+            "details": [
+              {
+                "code": "R-13.mode",
+                "value": "draft"
+              }
+            ],
+            "evidence": [
+              {
+                "path": "paper/venue.toml",
+                "sha256": "6c5346fdaa0986f72c59631065d32f7e05d2767f4b8add5963e427a39323d321"
+              }
+            ],
+            "name": "paper.venue",
+            "reason": "machine-checkable venue rules are met",
+            "rule": "R-13",
+            "rule_version": 1,
+            "status": "PASS",
+            "subject": "paper/venue.toml"
+          },
+          {
+            "details": [],
+            "evidence": [],
+            "name": "paper.citations",
+            "reason": "paper 'main': citation checks are LaTeX/BibTeX-only in this version",
+            "rule": "R-14",
+            "rule_version": 1,
+            "status": "NOT_APPLICABLE",
+            "subject": "paper"
+          },
+          {
+            "details": [],
+            "evidence": [],
+            "name": "paper.consistency",
+            "reason": "paper 'main': no assertions declared",
+            "rule": "R-15",
+            "rule_version": 1,
+            "status": "NOT_APPLICABLE",
+            "subject": "paper/values.toml"
+          },
+          {
+            "details": [],
+            "evidence": [],
+            "name": "paper.citations_verified",
+            "reason": "no paper declares a citations record",
+            "rule": "R-77",
+            "rule_version": 1,
+            "status": "NOT_APPLICABLE",
+            "subject": "."
+          },
+          {
+            "details": [],
+            "evidence": [],
+            "name": "paper.data_availability",
+            "reason": "paper 'main': names all 1 accession(s)",
+            "rule": "R-85",
+            "rule_version": 1,
+            "status": "PASS",
+            "subject": "paper/data-availability.md"
+          }
+        ],
+        "submission_manifest": {
+          "not_present": [
+            "paper/main.pdf",
+            "paper/displays.toml",
+            "paper/displays.lock"
+          ],
+          "state": "incomplete"
+        },
+        "summary": {
+          "counts": {
+            "FAIL": 0,
+            "INCOMPLETE": 0,
+            "NOT_APPLICABLE": 5,
+            "PASS": 6,
+            "UNKNOWN": 0
+          },
+          "worst": "PASS"
+        }
+      },
+      "spec": {
+        "path": "paper/spec.toml",
+        "record": {
+          "contributions": [
+            {
+              "evidence": [
+                "value:n_significant"
+              ],
+              "id": "C1",
+              "strength": "explores",
+              "text": "A reanalysis whose inputs, samples, method and numbers are each checked"
+            }
+          ],
+          "data_availability": "data-availability.md",
+          "limitations": [
+            "No processing batch is recorded for the series",
+            "Postmortem interval and age are not modelled",
+            "MAS 5.0 signals are used as deposited"
+          ],
+          "names": {},
+          "never_claim": [
+            "a new biological finding (this reproduces the workflow on published data)",
+            "a causal role for any gene"
+          ],
+          "questions": [
+            {
+              "id": "Q1",
+              "text": "Which probe sets differ between Parkinson's disease and control substantia nigra in GSE7621?"
+            }
+          ],
+          "schema": "steward.paper_spec/0.1",
+          "sections": [
+            {
+              "id": "methods",
+              "purpose": "State the data, the samples and the test",
+              "title": "Methods"
+            },
+            {
+              "id": "results",
+              "purpose": "Report the numbers the plan names",
+              "title": "Results"
+            },
+            {
+              "id": "limits",
+              "purpose": "State every limitation",
+              "title": "Limitations"
+            }
+          ],
+          "story": "A public microarray series is fetched with its checksum, its samples are checked against their metadata, and a pre-written differential-expression plan is run; every number in the text comes from a recorded file.",
+          "title_candidates": [
+            "A provenance-checked reanalysis of Parkinson's disease substantia nigra expression (GSE7621)"
+          ],
+          "type": "preprint"
+        }
+      },
+      "venue": {
+        "path": "paper/venue.toml",
+        "record": {
+          "anonymity": {
+            "double_blind": false
+          },
+          "checklist": [],
+          "figures": {
+            "formats": [
+              "pdf",
+              "svg"
+            ],
+            "min_dpi": 300
+          },
+          "kind": "preprint",
+          "limits": {
+            "abstract_words": "none",
+            "pages_main": "none",
+            "pages_total": "none",
+            "title_words": "none"
+          },
+          "name": "Generic preprint server (example)",
+          "required": {
+            "declarations": [
+              "Competing interests"
+            ],
+            "sections": [
+              "Limitations",
+              "Data availability"
+            ]
+          },
+          "retrieved": "2026-11-25",
+          "schema": "steward.venue/0.1",
+          "source_url": "url:https://example.org/fictional/preprint-guidelines"
+        }
+      }
+    }
+  ],
+  "schema": "steward.paper_status/0.1"
+}

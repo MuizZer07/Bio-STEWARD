@@ -2,7 +2,7 @@
   "name": "bio-steward",
   "displayName": "Bio-STEWARD",
   "description": "See the Bio-STEWARD check verdict, results and rule explanations of a computational-biology repository inside VS Code. Uses the steward CLI you installed.",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "publisher": "MuizZer07",
   "license": "MIT",
   "icon": "icon.png",
@@ -31,7 +31,7 @@
   ],
   "bioSteward": {
     "minimumCli": "0.20.6",
-    "testedWithCli": "0.24.0"
+    "testedWithCli": "0.25.0"
   },
   "extensionKind": [
     "workspace"
@@ -363,6 +363,32 @@
         "icon": "$(question)"
       },
       {
+        "command": "bioSteward.papers.refresh",
+        "title": "Refresh Papers",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.help.papers",
+        "title": "What does the Papers panel show?",
+        "category": "Bio-STEWARD",
+        "icon": "$(question)"
+      },
+      {
+        "command": "bioSteward.talks.refresh",
+        "title": "Refresh Talks",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.help.talks",
+        "title": "What does the Talks panel show?",
+        "category": "Bio-STEWARD",
+        "icon": "$(question)"
+      },
+      {
         "command": "bioSteward.drift.refresh",
         "title": "Refresh Milestones and Drift",
         "category": "Bio-STEWARD",
@@ -482,6 +508,41 @@
         "title": "Show Plan Tasks",
         "category": "Bio-STEWARD",
         "icon": "$(tasklist)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.row.openPdf",
+        "title": "Open PDF",
+        "category": "Bio-STEWARD",
+        "icon": "$(file-pdf)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.row.pinPaper",
+        "title": "Pin Paper",
+        "category": "Bio-STEWARD",
+        "icon": "$(pin)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.row.unpinPaper",
+        "title": "Unpin Paper",
+        "category": "Bio-STEWARD",
+        "icon": "$(pinned)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.row.openExport",
+        "title": "Open Export",
+        "category": "Bio-STEWARD",
+        "icon": "$(preview)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.row.publicationDetails",
+        "title": "Show Details",
+        "category": "Bio-STEWARD",
+        "icon": "$(info)",
         "enablement": "isWorkspaceTrusted"
       },
       {
@@ -629,6 +690,59 @@
         "category": "Bio-STEWARD",
         "icon": "$(history)",
         "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.reviews.refresh",
+        "title": "Refresh Review Rounds",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.help.reviews",
+        "title": "What does the Review Rounds panel show?",
+        "category": "Bio-STEWARD",
+        "icon": "$(question)"
+      },
+      {
+        "command": "bioSteward.path.refresh",
+        "title": "Refresh Path",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.help.path",
+        "title": "What does the Path panel show?",
+        "category": "Bio-STEWARD",
+        "icon": "$(question)"
+      },
+      {
+        "command": "bioSteward.row.buildReviewLetter",
+        "title": "Build Letter",
+        "category": "Bio-STEWARD",
+        "icon": "$(mail)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.validation.new",
+        "title": "New validation…",
+        "category": "Bio-STEWARD",
+        "icon": "$(new-file)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.validation.refresh",
+        "title": "Refresh Validation",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.help.validation",
+        "title": "Help: Validation",
+        "category": "Bio-STEWARD",
+        "icon": "$(question)"
       }
     ],
     "viewsContainers": {
@@ -696,6 +810,31 @@
         {
           "id": "bioSteward.timeline",
           "name": "Direction · Timeline",
+          "contextualTitle": "Bio-STEWARD"
+        },
+        {
+          "id": "bioSteward.validation",
+          "name": "Direction · Validation",
+          "contextualTitle": "Bio-STEWARD"
+        },
+        {
+          "id": "bioSteward.path",
+          "name": "Publication · Path",
+          "contextualTitle": "Bio-STEWARD"
+        },
+        {
+          "id": "bioSteward.papers",
+          "name": "Publication · Papers",
+          "contextualTitle": "Bio-STEWARD"
+        },
+        {
+          "id": "bioSteward.reviews",
+          "name": "Publication · Review Rounds",
+          "contextualTitle": "Bio-STEWARD"
+        },
+        {
+          "id": "bioSteward.talks",
+          "name": "Publication · Talks",
           "contextualTitle": "Bio-STEWARD"
         },
         {
@@ -897,6 +1036,26 @@
         "when": "bioSteward.plansEmpty == 'untrusted'"
       },
       {
+        "view": "bioSteward.papers",
+        "contents": "Papers shows whether each paper your agents write is built and ready to submit, with its PDF one click away.\nOpen a folder that holds a steward.toml to see its papers.",
+        "when": "bioSteward.papersEmpty == 'none'"
+      },
+      {
+        "view": "bioSteward.papers",
+        "contents": "Papers shows whether each paper your agents write is built and ready to submit, with its PDF one click away.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
+        "when": "bioSteward.papersEmpty == 'untrusted'"
+      },
+      {
+        "view": "bioSteward.talks",
+        "contents": "Talks shows each talk's plan, its exported deck and its layout checks, so you know what is ready to present.\nOpen a folder that holds a steward.toml to see its talks.",
+        "when": "bioSteward.talksEmpty == 'none'"
+      },
+      {
+        "view": "bioSteward.talks",
+        "contents": "Talks shows each talk's plan, its exported deck and its layout checks, so you know what is ready to present.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
+        "when": "bioSteward.talksEmpty == 'untrusted'"
+      },
+      {
         "view": "bioSteward.drift",
         "contents": "Milestones and Drift shows whether the work your agents do keeps to the plan, the latest target first.\nOpen a folder that holds a steward.toml to see the state of its milestones.",
         "when": "bioSteward.driftEmpty == 'none'"
@@ -925,6 +1084,36 @@
         "view": "bioSteward.tokens",
         "contents": "Tokens shows what each agent task cost, counted from the agents' own logs on this machine.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.tokensEmpty == 'untrusted'"
+      },
+      {
+        "view": "bioSteward.reviews",
+        "contents": "Review Rounds helps you and your agents track responses to reviewers and see what changed since submission.\nOpen a Bio-STEWARD project to see its records.",
+        "when": "bioSteward.reviewsEmpty == 'none'"
+      },
+      {
+        "view": "bioSteward.reviews",
+        "contents": "Review Rounds helps you and your agents track responses to reviewers and see what changed since submission.\nTrust this workspace to read its records.",
+        "when": "bioSteward.reviewsEmpty == 'untrusted'"
+      },
+      {
+        "view": "bioSteward.path",
+        "contents": "Path shows which records and checks support each publication stage so you can direct your agents to the next step.\nOpen a Bio-STEWARD project to see its records.",
+        "when": "bioSteward.pathEmpty == 'none'"
+      },
+      {
+        "view": "bioSteward.path",
+        "contents": "Path shows which records and checks support each publication stage so you can direct your agents to the next step.\nTrust this workspace to read its records.",
+        "when": "bioSteward.pathEmpty == 'untrusted'"
+      },
+      {
+        "view": "bioSteward.validation",
+        "contents": "Validation shows how claims held up to independent checks, so you and your agents can see what still needs work.\nOpen a folder that holds a steward.toml to see its validations.",
+        "when": "bioSteward.validationEmpty == 'none'"
+      },
+      {
+        "view": "bioSteward.validation",
+        "contents": "Validation shows how claims held up to independent checks, so you and your agents can see what still needs work.\nTrust this workspace to see validation records.",
+        "when": "bioSteward.validationEmpty == 'untrusted'"
       }
     ],
     "menus": {
@@ -1040,8 +1229,33 @@
           "group": "inline@2"
         },
         {
+          "command": "bioSteward.row.openPdf",
+          "when": "view == bioSteward.papers && viewItem =~ /^paper(?:-build)? (?:.* )?pdf(?: |$)/ && isWorkspaceTrusted",
+          "group": "inline@1"
+        },
+        {
+          "command": "bioSteward.row.pinPaper",
+          "when": "view == bioSteward.papers && viewItem =~ /^paper unpinned(?: |$)/ && isWorkspaceTrusted",
+          "group": "inline@2"
+        },
+        {
+          "command": "bioSteward.row.unpinPaper",
+          "when": "view == bioSteward.papers && viewItem =~ /^paper pinned(?: |$)/ && isWorkspaceTrusted",
+          "group": "inline@2"
+        },
+        {
+          "command": "bioSteward.row.openExport",
+          "when": "view == bioSteward.talks && viewItem =~ /^talk(?:-export)? (?:.* )?export(?: |$)/ && isWorkspaceTrusted",
+          "group": "inline@1"
+        },
+        {
+          "command": "bioSteward.row.publicationDetails",
+          "when": "isWorkspaceTrusted && ((view == bioSteward.papers && viewItem =~ /^paper(?: |$)/) || (view == bioSteward.talks && viewItem =~ /^talk(?: |$)/))",
+          "group": "details@1"
+        },
+        {
           "command": "bioSteward.row.handToAgent",
-          "when": "isWorkspaceTrusted && (viewItem == result || viewItem == ref || viewItem == detail || viewItem == skills-detail || viewItem =~ /^task-file(?: |$)/ || viewItem == gate || (view == bioSteward.plans && viewItem =~ /^plan(?: |$)/))",
+          "when": "isWorkspaceTrusted && (viewItem == result || viewItem == ref || viewItem == detail || viewItem == skills-detail || viewItem =~ /^task-file(?: |$)/ || viewItem == gate || (view == bioSteward.plans && viewItem =~ /^plan(?: |$)/) || (view == bioSteward.papers && viewItem =~ /^paper(?: |$)/) || (view == bioSteward.talks && viewItem =~ /^talk(?: |$)/))",
           "group": "inline@3"
         },
         {
@@ -1142,6 +1356,11 @@
         {
           "command": "bioSteward.row.resume",
           "when": "viewItem =~ /^today-resume(?: |$)/ && isWorkspaceTrusted",
+          "group": "inline@1"
+        },
+        {
+          "command": "bioSteward.row.buildReviewLetter",
+          "when": "view == bioSteward.reviews && viewItem == review-round && isWorkspaceTrusted",
           "group": "inline@1"
         }
       ],
@@ -1312,6 +1531,26 @@
           "group": "navigation@99"
         },
         {
+          "command": "bioSteward.papers.refresh",
+          "when": "view == bioSteward.papers && isWorkspaceTrusted",
+          "group": "navigation@90"
+        },
+        {
+          "command": "bioSteward.help.papers",
+          "when": "view == bioSteward.papers",
+          "group": "navigation@99"
+        },
+        {
+          "command": "bioSteward.talks.refresh",
+          "when": "view == bioSteward.talks && isWorkspaceTrusted",
+          "group": "navigation@90"
+        },
+        {
+          "command": "bioSteward.help.talks",
+          "when": "view == bioSteward.talks",
+          "group": "navigation@99"
+        },
+        {
           "command": "bioSteward.drift.refresh",
           "when": "view == bioSteward.drift && isWorkspaceTrusted",
           "group": "navigation@90"
@@ -1360,6 +1599,41 @@
           "command": "bioSteward.notifications.markAllRead",
           "when": "view == bioSteward.today && isWorkspaceTrusted",
           "group": "navigation@3"
+        },
+        {
+          "command": "bioSteward.reviews.refresh",
+          "when": "view == bioSteward.reviews && isWorkspaceTrusted",
+          "group": "navigation@90"
+        },
+        {
+          "command": "bioSteward.help.reviews",
+          "when": "view == bioSteward.reviews",
+          "group": "navigation@99"
+        },
+        {
+          "command": "bioSteward.path.refresh",
+          "when": "view == bioSteward.path && isWorkspaceTrusted",
+          "group": "navigation@90"
+        },
+        {
+          "command": "bioSteward.help.path",
+          "when": "view == bioSteward.path",
+          "group": "navigation@99"
+        },
+        {
+          "command": "bioSteward.validation.new",
+          "when": "view == bioSteward.validation && isWorkspaceTrusted",
+          "group": "navigation@10"
+        },
+        {
+          "command": "bioSteward.validation.refresh",
+          "when": "view == bioSteward.validation && isWorkspaceTrusted",
+          "group": "navigation@90"
+        },
+        {
+          "command": "bioSteward.help.validation",
+          "when": "view == bioSteward.validation",
+          "group": "navigation@99"
         }
       ],
       "commandPalette": [
@@ -1417,6 +1691,26 @@
         },
         {
           "command": "bioSteward.row.planTasks",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.row.openPdf",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.row.pinPaper",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.row.unpinPaper",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.row.openExport",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.row.publicationDetails",
           "when": "false"
         },
         {
@@ -1501,6 +1795,10 @@
         },
         {
           "command": "bioSteward.row.resume",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.row.buildReviewLetter",
           "when": "false"
         }
       ],

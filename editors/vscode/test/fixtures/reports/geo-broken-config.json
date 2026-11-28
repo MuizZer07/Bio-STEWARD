@@ -10,7 +10,7 @@
       "python": "fixture"
     },
     "tool": "steward",
-    "tool_version": "0.24.0"
+    "tool_version": "0.25.0"
   },
   "schema": "steward.report/0.1",
   "verdict": {
@@ -57,7 +57,8 @@
           "studies",
           "talk",
           "tasks",
-          "tidy"
+          "tidy",
+          "validation"
         ],
         "nothing_recorded": []
       },
@@ -481,16 +482,21 @@
             "rule": "R-89",
             "status": "UNKNOWN",
             "subject": "."
+          },
+          {
+            "rule": "R-90",
+            "status": "UNKNOWN",
+            "subject": "."
           }
         ],
         "eligible": false,
         "evaluated": true,
-        "evaluated_count": 83,
+        "evaluated_count": 84,
         "name": "default",
         "not_applicable_count": 0,
         "pass_count": 0,
         "reason": "blocking results",
-        "required_count": 83,
+        "required_count": 84,
         "waived": []
       }
     ],
@@ -1427,6 +1433,17 @@
         "rule_version": 1,
         "status": "UNKNOWN",
         "subject": "."
+      },
+      {
+        "area": "validation",
+        "details": [],
+        "evidence": [],
+        "name": "validation.records",
+        "reason": "not evaluated: config is not valid (R-01)",
+        "rule": "R-90",
+        "rule_version": 1,
+        "status": "UNKNOWN",
+        "subject": "."
       }
     ],
     "scope": {
@@ -1440,7 +1457,7 @@
         "INCOMPLETE": 0,
         "NOT_APPLICABLE": 0,
         "PASS": 0,
-        "UNKNOWN": 82
+        "UNKNOWN": 83
       },
       "worst": "FAIL"
     },

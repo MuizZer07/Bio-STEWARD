@@ -12,6 +12,7 @@ Every `steward` command with its one-line purpose. `steward COMMAND --help` list
 | `steward authorize` | signed human authorizations (git tags signed with SSH keys) |
 | `steward benchmark` | benchmark contract checks (v0.7) |
 | `steward channel` | switch a tool between its stable and dev source (0.19.0) |
+| `steward charts` | the SVG charts this project can draw, each with the command that prints it |
 | `steward check` | evaluate the rules; read-only |
 | `steward compare` | compare two recorded pipeline runs |
 | `steward constitution` | print the Bio-STEWARD constitution (C-1) |

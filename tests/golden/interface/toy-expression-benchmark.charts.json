@@ -1,0 +1,94 @@
+{
+  "charts": [
+    {
+      "argv": [
+        "steward",
+        "research",
+        "map",
+        "--format",
+        "svg"
+      ],
+      "available": true,
+      "id": "research-map",
+      "reason": null,
+      "source": [
+        "benchmarks/expr-clf.contract.toml",
+        "development/runs.jsonl",
+        "paper",
+        "talks/progress-update"
+      ],
+      "title": "Research map"
+    },
+    {
+      "argv": [
+        "steward",
+        "timeline",
+        "--events",
+        "--format",
+        "svg"
+      ],
+      "available": true,
+      "id": "research-schedule",
+      "reason": null,
+      "source": [
+        "development/milestones.toml",
+        "paper/venue.toml",
+        "development/DECISIONS.md"
+      ],
+      "title": "Research schedule"
+    },
+    {
+      "argv": [
+        "steward",
+        "tokens",
+        "report",
+        "--svg"
+      ],
+      "available": false,
+      "id": "tokens-per-task",
+      "reason": "no agent logs named in steward.toml [tokens]",
+      "source": [
+        "steward.toml"
+      ],
+      "title": "Observed tokens by task"
+    },
+    {
+      "argv": [
+        "steward",
+        "diff",
+        "runs",
+        "--metric",
+        "memory",
+        "--svg",
+        "-"
+      ],
+      "available": true,
+      "id": "runs-compared",
+      "reason": null,
+      "source": [
+        "development/runs.jsonl"
+      ],
+      "title": "Runs compared: peak memory"
+    },
+    {
+      "argv": [
+        "steward",
+        "diff",
+        "runs",
+        "--metric",
+        "duration",
+        "--svg",
+        "-"
+      ],
+      "available": true,
+      "id": "run-duration",
+      "reason": null,
+      "source": [
+        "development/runs.jsonl"
+      ],
+      "title": "Run duration"
+    }
+  ],
+  "project": "toy-expression-benchmark",
+  "schema": "steward.charts/0.1"
+}
