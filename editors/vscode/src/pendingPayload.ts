@@ -18,7 +18,8 @@ import { createHash } from 'node:crypto';
 import { constants, type Stats } from 'node:fs';
 import { lstat, open, readdir, readFile, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
-import { bindCard, isNonce, isPrefix, queueCode, type ApprovalsState, type PayloadRead } from './model/approvals';
+import { bindApprovalsCard, isNonce, isPrefix, queueCode, type ApprovalsState, type PayloadRead } from './model/approvals';
+import type { PendingDocument } from './model/full';
 import { parseToml } from './model/toml';
 
 export const PAYLOAD_LIMIT_BYTES = 1 << 20;
@@ -162,12 +163,14 @@ export async function readQueueCode(root: string): Promise<string | undefined> {
   }
 }
 
-// What a card shows of its payload: the full nonce, the SHA-256 and whether the queue line binds to it, never the
-// text. `state` is the queue read the card is drawn from.
-export async function payloadRead(root: string, prefix: string, state?: ApprovalsState, code?: string): Promise<PayloadRead | undefined> {
+// What a card shows of its payload: the full nonce, the SHA-256 and whether the queue binds to it, never the
+// text. `state` and `pending` are the queue reads the card is drawn from.
+export async function payloadRead(root: string, prefix: string, state?: ApprovalsState, code?: string,
+  pending?: PendingDocument): Promise<PayloadRead | undefined> {
   const read = await readPendingPayload(root, prefix);
   if (read.kind === 'read') {
-    return { kind: 'read', nonce: read.nonce, sha256: read.sha256, binding: bindCard(state, code, read.nonce, read.text) };
+    return { kind: 'read', nonce: read.nonce, sha256: read.sha256,
+      binding: bindApprovalsCard(state, pending, code, read.nonce, read.sha256, read.text) };
   }
   return read.reason === 'is not in this project\'s queue' || read.reason === 'is missing' ? undefined : read;
 }

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="298" viewBox="0 0 760 298" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+<rect width="760" height="298" rx="10" fill="#1f1f1f"/>
+<rect width="760" height="232" rx="10" fill="#181818"/>
+<rect x="0" y="0" width="760" height="232" fill="#181818"/>
+<text x="8" y="17" fill="#bbbbbb" font-size="11" font-weight="700">⌄  DIRECTION · PLANS</text>
+<text x="748" y="17" fill="#9d9d9d" font-size="12" text-anchor="end">⟳  ?</text>
+<text x="8" y="41" fill="#9d9d9d" font-size="12">⌄</text><text x="22" y="41" fill="#cccccc">geo-cockpit</text>
+<text x="36" y="63" fill="#cccccc">release · Data release<tspan dx="7" fill="#9d9d9d">milestone · ready · 1/1 tasks done · Drift: 2 order findings</tspan></text>
+<text x="36" y="85" fill="#cccccc">review · Internal review<tspan dx="7" fill="#9d9d9d">milestone · on track · 0/3 tasks done · 1 signature actions waiting · Drift: …</tspan></text>
+<text x="36" y="107" fill="#cccccc">fixture-sprint<tspan dx="7" fill="#9d9d9d">sprint · not open · 0/5 tasks done · Drift unavailable</tspan></text>
+<text x="36" y="129" fill="#cccccc">preprint · Preprint<tspan dx="7" fill="#9d9d9d">milestone · late · 0/2 tasks done · Drift: 2 order findings</tspan></text>
+<text x="36" y="151" fill="#cccccc">abstract · Conference abstract<tspan dx="7" fill="#9d9d9d">milestone · due (record its outcome) · 1/1 tasks done · No drift report…</tspan></text>
+<text x="36" y="173" fill="#cccccc">kickoff · Kick-off<tspan dx="7" fill="#9d9d9d">milestone · met · No progress recorded · No drift reported</tspan></text>
+<text x="8" y="195" fill="#9d9d9d" font-size="12">⌄</text><text x="22" y="195" fill="#cccccc">geo-sprint</text>
+<text x="36" y="217" fill="#cccccc">2026-11-27-vscode-0.1<tspan dx="7" fill="#9d9d9d">sprint · open · 6/12 tasks done · No drift reported</tspan></text>
+<text x="16" y="254" font-size="11.5" fill="#8b949e">Drawing of the Plans panel with two projects open, rendered by its view model from the fixture outputs of steward</text>
+<text x="16" y="270" font-size="11.5" fill="#8b949e">plans --format json (not a screenshot): each plan with its kind, state, progress and drift in the CLI's order, newest</text>
+<text x="16" y="286" font-size="11.5" fill="#8b949e">first. A row opens its file at its line; Show Plan Tasks and Hand to Agent are its other actions.</text>
+</svg>

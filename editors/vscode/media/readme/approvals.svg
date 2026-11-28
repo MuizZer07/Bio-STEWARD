@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="820" height="1296" viewBox="0 0 820 1296" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
-<rect width="820" height="1296" rx="10" fill="#1f1f1f"/>
-<rect width="820" height="1198" rx="10" fill="#181818"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="1336" viewBox="0 0 820 1336" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+<rect width="820" height="1336" rx="10" fill="#1f1f1f"/>
+<rect width="820" height="1238" rx="10" fill="#181818"/>
 <text x="20" y="24" fill="#bbbbbb" font-size="11" font-weight="700">NOW · APPROVALS</text>
 <text x="800" y="24" fill="#9d9d9d" font-size="12" text-anchor="end">↺  ?</text>
 <text x="24" y="50" fill="#9d9d9d" font-size="12">Source. The text of steward authorize pending --all-projects, as the CLI printed it (newest first), one card</text>
-<text x="24" y="68" fill="#9d9d9d" font-size="12">per payload line, with each payload's scope, budget, object, who asked and hashes from authorize pending</text>
-<text x="24" y="86" fill="#9d9d9d" font-size="12">--format json. The payload and the SHA-256 that ✍ Sign shows are read from the file</text>
-<text x="24" y="104" fill="#9d9d9d" font-size="12">.steward/pending/&lt;nonce&gt;.txt.</text>
+<text x="24" y="68" fill="#9d9d9d" font-size="12">per payload line, with each payload's scope, budget, object, who asked, hashes and signing command from</text>
+<text x="24" y="86" fill="#9d9d9d" font-size="12">authorize pending --format json. With steward 0.24 or newer, ✍ Sign binds to the JSON item (full nonce,</text>
+<text x="24" y="104" fill="#9d9d9d" font-size="12">--expect-sha256 and the CLI's command line), verified against .steward/pending/&lt;nonce&gt;.txt.</text>
 <text x="40" y="152" fill="#ffffff" font-size="15" font-weight="700"><tspan fill="#cca700">¤</tspan> spend<tspan dx="8" fill="#9d9d9d" font-size="12" font-weight="400">· GEO 06e95f82fc4a · expired</tspan></text>
 <text x="40" y="178" fill="#cccccc" font-size="13">Spend for the first rerun</text>
 <text x="40" y="198" fill="#cccccc" font-size="13">expires 2000-01-02T00:00:00Z</text>
@@ -33,32 +33,34 @@
 <text x="40" y="646" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Baseline: 0000000000000000000000000000000000000000</text>
 <text x="40" y="666" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Payload SHA-256 (steward authorize pending): 0000000000000000000000000000000000000000000000000000000…</text>
 <text x="40" y="686" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Signed tag: steward/auth/d3e83e998137f78c0c7e973875d6e77e</text>
-<text x="40" y="706" fill="#cccccc" font-size="13">Payload SHA-256 (read from the file):</text>
-<text x="40" y="726" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">‹the SHA-256 of .steward/pending/d3e83e998137f78c0c7e973875d6e77e.txt›</text>
-<text x="40" y="746" fill="#75beff" font-size="13" text-decoration="underline">View exactly what you are approving</text>
-<rect x="36" y="757" width="78" height="22" rx="4" fill="#0078d4"/>
-<text x="40" y="772" fill="#ffffff" font-size="13" font-weight="700">✍ Sign</text>
-<text x="40" y="798" fill="#9d9d9d" font-size="11" font-family="'SF Mono', Menlo, Consolas, monospace">As printed: GEO  d3e83e998137  waiting  spend          expires 2099-01-01T00:00:00Z  Spend for the model compar…</text>
-<rect x="24" y="476" width="772" height="338" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.5"/>
-<text x="24" y="836" fill="#9d9d9d" font-size="12">GONE: no-such-project: not a steward project here; skipped</text>
-<text x="40" y="884" fill="#ffffff" font-size="15" font-weight="700"><tspan fill="#cca700">¤</tspan> spend<tspan dx="8" fill="#9d9d9d" font-size="12" font-weight="400">· PEER 7b274a7e9224 · waiting</tspan></text>
-<text x="40" y="910" fill="#cccccc" font-size="13">Spend for the peer rerun</text>
-<text x="40" y="930" fill="#cccccc" font-size="13">expires 2099-01-01T00:00:00Z</text>
-<text x="40" y="950" fill="#cccccc" font-size="13">Scope: -</text>
-<text x="40" y="970" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Budget: none</text>
-<text x="40" y="990" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Object: sha256:e256768e7aa71f79ed23f42a005c9697e431bc760d2e06b3150c77ab96d39ad2</text>
-<text x="40" y="1010" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Asked by: not recorded</text>
-<text x="40" y="1030" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Peer: PEER</text>
-<text x="40" y="1050" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Baseline: 0000000000000000000000000000000000000000</text>
-<text x="40" y="1070" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Payload SHA-256 (steward authorize pending): 0000000000000000000000000000000000000000000000000000000…</text>
-<text x="40" y="1090" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Signed tag: steward/auth/7b274a7e92249e37ac57dd488e04c43a</text>
-<text x="40" y="1110" fill="#cccccc" font-size="13">This payload is in PEER's checkout. Open that project to view and sign it.</text>
-<text x="40" y="1130" fill="#9d9d9d" font-size="11" font-family="'SF Mono', Menlo, Consolas, monospace">As printed: PEER  7b274a7e9224  waiting  spend          expires 2099-01-01T00:00:00Z  Spend for the peer rerun</text>
-<rect x="24" y="860" width="772" height="286" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.5"/>
-<text x="24" y="1168" fill="#9d9d9d" font-size="12">2 waiting; sign them with: steward authorize sign-pending --all-projects</text>
-<text x="16" y="1220" font-size="11.5" fill="#8b949e">Drawing of the Approvals panel: the page its view model builds from the fixture text of steward authorize pending</text>
-<text x="16" y="1236" font-size="11.5" fill="#8b949e">--all-projects, one card per payload line, with the fields of authorize pending --format json (not a screenshot). The baselines</text>
-<text x="16" y="1252" font-size="11.5" fill="#8b949e">and the CLI's payload hashes are normalised to zeros in the fixture, which has no payload files, so the hash read from the file</text>
-<text x="16" y="1268" font-size="11.5" fill="#8b949e">is a placeholder naming the file the panel hashes; each action's colour icon is drawn as a plain mark (¤ for spend). The peer's</text>
-<text x="16" y="1284" font-size="11.5" fill="#8b949e">payload has no buttons.</text>
+<text x="40" y="706" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Sign command (steward authorize pending): steward authorize sign d3e83e998137f78c0c7e973875d6e77e --…</text>
+<text x="40" y="726" fill="#cccccc" font-size="13">Payload SHA-256 (read from the file):</text>
+<text x="40" y="746" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">‹the SHA-256 of .steward/pending/d3e83e998137f78c0c7e973875d6e77e.txt›</text>
+<text x="40" y="766" fill="#75beff" font-size="13" text-decoration="underline">View exactly what you are approving</text>
+<rect x="36" y="777" width="78" height="22" rx="4" fill="#0078d4"/>
+<text x="40" y="792" fill="#ffffff" font-size="13" font-weight="700">✍ Sign</text>
+<text x="40" y="818" fill="#9d9d9d" font-size="11" font-family="'SF Mono', Menlo, Consolas, monospace">As printed: GEO  d3e83e998137  waiting  spend          expires 2099-01-01T00:00:00Z  Spend for the model compar…</text>
+<rect x="24" y="476" width="772" height="358" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.5"/>
+<text x="24" y="856" fill="#9d9d9d" font-size="12">GONE: no-such-project: not a steward project here; skipped</text>
+<text x="40" y="904" fill="#ffffff" font-size="15" font-weight="700"><tspan fill="#cca700">¤</tspan> spend<tspan dx="8" fill="#9d9d9d" font-size="12" font-weight="400">· PEER 7b274a7e9224 · waiting</tspan></text>
+<text x="40" y="930" fill="#cccccc" font-size="13">Spend for the peer rerun</text>
+<text x="40" y="950" fill="#cccccc" font-size="13">expires 2099-01-01T00:00:00Z</text>
+<text x="40" y="970" fill="#cccccc" font-size="13">Scope: -</text>
+<text x="40" y="990" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Budget: none</text>
+<text x="40" y="1010" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Object: sha256:e256768e7aa71f79ed23f42a005c9697e431bc760d2e06b3150c77ab96d39ad2</text>
+<text x="40" y="1030" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Asked by: not recorded</text>
+<text x="40" y="1050" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Peer: PEER</text>
+<text x="40" y="1070" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Baseline: 0000000000000000000000000000000000000000</text>
+<text x="40" y="1090" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Payload SHA-256 (steward authorize pending): 0000000000000000000000000000000000000000000000000000000…</text>
+<text x="40" y="1110" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Signed tag: steward/auth/7b274a7e92249e37ac57dd488e04c43a</text>
+<text x="40" y="1130" fill="#9d9d9d" font-size="11.5" font-family="'SF Mono', Menlo, Consolas, monospace">Sign command (steward authorize pending): steward authorize sign 7b274a7e92249e37ac57dd488e04c43a --…</text>
+<text x="40" y="1150" fill="#cccccc" font-size="13">This payload is in PEER's checkout. Open that project to view and sign it.</text>
+<text x="40" y="1170" fill="#9d9d9d" font-size="11" font-family="'SF Mono', Menlo, Consolas, monospace">As printed: PEER  7b274a7e9224  waiting  spend          expires 2099-01-01T00:00:00Z  Spend for the peer rerun</text>
+<rect x="24" y="880" width="772" height="306" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.5"/>
+<text x="24" y="1208" fill="#9d9d9d" font-size="12">2 waiting; sign them with: steward authorize sign-pending --all-projects</text>
+<text x="16" y="1260" font-size="11.5" fill="#8b949e">Drawing of the Approvals panel: the page its view model builds from the fixture text of steward authorize pending</text>
+<text x="16" y="1276" font-size="11.5" fill="#8b949e">--all-projects, one card per payload line, with the fields of authorize pending --format json (not a screenshot). The baselines</text>
+<text x="16" y="1292" font-size="11.5" fill="#8b949e">and the CLI's payload hashes are normalised to zeros in the fixture, which has no payload files, so the hash read from the file</text>
+<text x="16" y="1308" font-size="11.5" fill="#8b949e">is a placeholder naming the file the panel hashes; each action's colour icon is drawn as a plain mark (¤ for spend). The peer's</text>
+<text x="16" y="1324" font-size="11.5" fill="#8b949e">payload has no buttons.</text>
 </svg>

@@ -18,15 +18,18 @@ describe('manifest', () => {
   it('names the extension and the CLI it was tested with', () => {
     assert.equal(manifest.name, 'bio-steward');
     assert.equal(manifest.publisher, 'MuizZer07');
-    assert.deepEqual(manifest.bioSteward, { minimumCli: '0.20.6', testedWithCli: '0.22.0' });
+    // V01 (RELEASE_v0.24.0_SPEC): tested with the CLI release 0.24.0, the first with `timeline --events`.
+    assert.deepEqual(manifest.bioSteward, { minimumCli: '0.20.6', testedWithCli: '0.24.0' });
   });
 
-  // F5 numbered the builds before the first public release 0.0.x; the roadmap to v1.0 made 0.3.0 the MVP, which is
-  // sideloaded, not published, until the Marketplace step after v1.0.
-  it('is version 0.3.0, the MVP, with a CHANGELOG entry for it (E05)', () => {
-    assert.equal(manifest.version, '0.3.0');
+  // F5 numbered the builds before the first public release 0.0.x; the roadmap to v1.0 made 0.3.0 the MVP. Each
+  // version is sideloaded, not published, until the Marketplace step after v1.0.
+  it('is version 0.4.0, plans and time, with a CHANGELOG entry for it on top (V04)', () => {
+    assert.equal(manifest.version, '0.4.0');
     const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
-    assert.match(changelog, /^## 0\.3\.0 \(/m);
+    const entries = [...changelog.matchAll(/^## (\d+\.\d+\.\d+) \(/gm)].map((m) => m[1]);
+    assert.equal(entries[0], '0.4.0', 'the newest entry comes first');
+    assert.ok(entries.includes('0.3.0'));
     const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
     assert.equal(lock.version, manifest.version);
     assert.equal(lock.packages[''].version, manifest.version);
@@ -96,13 +99,14 @@ describe('manifest', () => {
 
   it('gives every panel a help button that opens the bundled plain-language help (0.0.3)', () => {
     const titles: { command: string; when: string }[] = manifest.contributes.menus['view/title'];
-    for (const panel of ['today', 'approvals', 'overview', 'results', 'skills', 'sprint', 'tasks', 'tokens', 'decisions', 'drift']) {
+    for (const panel of ['today', 'approvals', 'overview', 'results', 'skills', 'sprint', 'tasks', 'tokens', 'decisions', 'drift',
+      'timeline']) {
       assert.ok(titles.some((m) => m.command === `bioSteward.help.${panel}` && m.when === `view == bioSteward.${panel}`), panel);
       assert.ok(manifest.contributes.commands.some((c: { command: string }) => c.command === `bioSteward.help.${panel}`), panel);
     }
     const help = readFileSync(join(root, 'media', 'help', 'panels.md'), 'utf8');
     for (const heading of ['### Today', '### Where am I?', '### Approvals', '### Tasks', '### Tokens', '### Decisions',
-      '### Milestones and Drift', '### Overview', '### Results', '### Agent Skills', '### Sprint']) {
+      '### Milestones and Drift', '### Timeline', '### Overview', '### Results', '### Agent Skills', '### Sprint']) {
       assert.ok(help.includes(heading), heading);
     }
     assert.match(readFileSync(join(root, '.vscodeignore'), 'utf8'), /^!media\/help\/panels\.md$/m);
@@ -120,7 +124,9 @@ describe('manifest', () => {
     }
     const help = readFileSync(join(root, 'media', 'help', 'panels.md'), 'utf8');
     const today = help.slice(help.indexOf('### Today'), help.indexOf('### Where am I?'));
-    for (const source of ['the session handoff', '`steward timeline`', '`steward audit progress`']) assert.ok(today.includes(source), source);
+    for (const source of ['the session handoff', '`steward timeline`', '`steward audit progress`', '**Since then**']) {
+      assert.ok(today.includes(source), source);
+    }
   });
 
   it('has the Tasks and Tokens panels, Tasks read from the files, and window buttons only in trusted workspaces (U03)', () => {
@@ -141,6 +147,7 @@ describe('manifest', () => {
     const help = readFileSync(join(root, 'media', 'help', 'panels.md'), 'utf8');
     const tasks = help.slice(help.indexOf('### Tasks'), help.indexOf('### Sprint'));
     assert.match(tasks, /\*read from\s+the file\*/);
+    for (const word of ['**owner**', '**implementer**', '**stale**']) assert.ok(tasks.includes(word), word);
     const tokens = help.slice(help.indexOf('### Tokens'), help.indexOf('## Direction'));
     for (const key of ['bioSteward.tokens.claudeLogs', 'bioSteward.tokens.codexLogs', 'bioSteward.tokens.geminiLogs', '`steward task start ID`']) {
       assert.ok(tokens.includes(key), key);
@@ -165,7 +172,7 @@ describe('manifest', () => {
     const approvals = help.slice(help.indexOf('### Approvals'), help.indexOf('## Quality')).replace(/\s+/g, ' ');
     for (const words of ['`steward authorize pending --all-projects`', '**View exactly what you are approving**', '**✍ Sign**',
       '**✓ Signed**', '*read from the file*', 'type the action\'s name', '`steward authorize sign-pending --repo ROOT`',
-      'asks *Sign …? [y/N]* before each']) {
+      '`steward authorize sign NONCE --expect-sha256 HASH --repo ROOT`', 'asks *Sign …? [y/N]* before each']) {
       assert.ok(approvals.includes(words), words);
     }
   });
@@ -195,9 +202,38 @@ describe('manifest', () => {
     }
   });
 
-  // E01 (RELEASE_vscode_0.3.0_SPEC): the ten panels by job, a refresh button in every title bar, no "reduced" left,
+  it('has the Timeline panel in Direction, Show Schedule and refresh only in trusted workspaces, and its help (V01)', () => {
+    const views: { id: string; name: string }[] = manifest.contributes.views.bioSteward;
+    const at = views.findIndex((v) => v.id === 'bioSteward.timeline');
+    assert.equal(views[at - 1]?.id, 'bioSteward.decisions');
+    assert.equal(views[at].name, 'Direction · Timeline');
+    const commands: { command: string; enablement?: string; icon?: string }[] = manifest.contributes.commands;
+    for (const command of ['bioSteward.timeline.refresh', 'bioSteward.timeline.showSchedule']) {
+      assert.equal(commands.find((c) => c.command === command)?.enablement, 'isWorkspaceTrusted', command);
+    }
+    const titles: { command: string; when: string }[] = manifest.contributes.menus['view/title'];
+    for (const command of ['bioSteward.timeline.showSchedule', 'bioSteward.timeline.refresh']) {
+      assert.ok(titles.some((m) => m.command === command && m.when === 'view == bioSteward.timeline && isWorkspaceTrusted'), command);
+    }
+    assert.ok(titles.some((m) => m.command === 'bioSteward.help.timeline' && m.when === 'view == bioSteward.timeline'));
+    const welcome: { view: string; when: string }[] = manifest.contributes.viewsWelcome;
+    for (const key of ['none', 'untrusted']) {
+      assert.ok(welcome.some((w) => w.view === 'bioSteward.timeline' && w.when === `bioSteward.timelineEmpty == '${key}'`), key);
+    }
+    const help = readFileSync(join(root, 'media', 'help', 'panels.md'), 'utf8');
+    const timeline = help.slice(help.indexOf('### Timeline'), help.indexOf('## Agents')).replace(/\s+/g, ' ');
+    for (const words of ['`steward timeline --events --format json`', '**Newest first, grouped by month:**',
+      '**Each event opens its source:**', '**one timeline across them**', '`--all-projects`', '**Show Schedule**',
+      '`steward timeline --events --format svg`', 'as an image, so nothing in it can run', 'text alternative',
+      'steward 0.24 or newer']) {
+      assert.ok(timeline.includes(words), words);
+    }
+    assert.ok(help.includes('| **Direction** | **Timeline** |'));
+  });
+
+  // E01 (RELEASE_vscode_0.3.0_SPEC): the panels by job, a refresh button in every title bar, no "reduced" left,
   // and every empty state and help section opening with the panel's sentence on how it helps.
-  it('groups the ten panels as Now, Quality, Work, Direction and Agents, in that order (E01)', () => {
+  it('groups the panels as Now, Quality, Work, Direction and Agents, in that order (E01)', () => {
     const views: { id: string; name: string }[] = manifest.contributes.views.bioSteward;
     const panels = Object.values(PANELS);
     assert.deepEqual(views.map((v) => v.id), panels.map((p) => p.view));

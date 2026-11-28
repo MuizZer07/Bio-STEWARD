@@ -1,5 +1,26 @@
 {
   "$defs": {
+    "DoneCommand": {
+      "additionalProperties": false,
+      "description": "A done command written as a table (0.25.0), `{ command = \"...\", serial = true }`. A serial command takes the\nsprint's serial lock while it runs, so parallel tasks run such checks one at a time (for example, checks that\nstart an editor host, which aborts when several start together).",
+      "properties": {
+        "command": {
+          "minLength": 1,
+          "title": "Command",
+          "type": "string"
+        },
+        "serial": {
+          "default": false,
+          "title": "Serial",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "command"
+      ],
+      "title": "DoneCommand",
+      "type": "object"
+    },
     "Limits": {
       "additionalProperties": false,
       "properties": {
@@ -148,7 +169,14 @@
         },
         "done": {
           "items": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/DoneCommand"
+              }
+            ]
           },
           "title": "Done",
           "type": "array"

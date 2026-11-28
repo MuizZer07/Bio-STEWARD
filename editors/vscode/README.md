@@ -7,7 +7,7 @@ computational-biology repository against its declared rules. This extension show
 your repository (the gate verdict, every result, the files they name and the rule behind each one) inside VS Code,
 and, in its **cockpit** panels, what waits for you: signatures, open tasks, token costs, decisions and deadlines.
 
-> **0.3.0, the MVP, tested with CLI 0.22.0.** Not on the Marketplace: install the `.vsix` with **Extensions: Install
+> **0.4.0 development build, tested with CLI 0.24.0.** Not on the Marketplace: install the `.vsix` with **Extensions: Install
 > from VSIX…**. It is sideloaded in the adopting projects until the Marketplace step after v1.0.
 
 | | |
@@ -26,15 +26,15 @@ and, in its **cockpit** panels, what waits for you: signatures, open tasks, toke
 
 | Needs | |
 |---|---|
-| The CLI | the `bio-steward` package, **0.20.6 or newer** (tested with 0.22.0). The extension uses the `steward` program you installed; **Upgrade CLI** runs `steward upgrade --to VERSION` in a visible terminal only after you confirm the exact command |
+| The CLI | the `bio-steward` package, **0.20.6 or newer** (tested with 0.24.0). The extension uses the `steward` program you installed; **Upgrade CLI** runs `steward upgrade --to VERSION` in a visible terminal only after you confirm the exact command |
 | VS Code | 1.100 or newer: desktop, Remote-SSH, WSL and dev containers (the CLI runs where the files are). Not vscode.dev or github.dev. On Windows, use WSL |
 | A project | a folder with a `steward.toml`; without one, the **Set up a Bio-STEWARD project** walkthrough runs `steward init` with a preview first |
 
 Install the CLI (until it is on PyPI, from the release tag):
 
 ```bash
-uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.22.0"   # or pipx install "git+…@v0.22.0"
-steward --version                                                          # steward 0.22.0
+uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.24.0"   # or pipx install "git+…@v0.24.0"
+steward --version                                                          # steward 0.24.0
 ```
 
 The extension looks for `steward` on `PATH`, then in the pipx and uv tool folders, or uses `bioSteward.cliPath` from
@@ -74,12 +74,24 @@ The word **current** is never used: this version of the extension cannot show th
 ## The cockpit
 
 The panels are grouped by the job they help with: **Now**, **Quality**, **Work**, **Direction** and **Agents**. With
-several projects open, each panel has one block per project, the most urgent first. Every panel has a **refresh**
+several projects open, each panel has one block per project, the most urgent first, except **Timeline**, which shows
+one timeline across them. Every panel has a **refresh**
 button in its title bar (it runs that panel's CLI commands again at once, with a progress bar), and every list shows
 the **newest entry first** (latest change, then the highest ID; milestones by the latest due date, while the
 countdown names the nearest). Each panel's first row names its source.
 
-![The ten panels grouped as Now, Quality, Work, Direction and Agents, each with the sentence its empty state and ? help open with](media/readme/panels.png)
+![The panels grouped as Now, Quality, Work, Direction and Agents, each with the sentence its empty state and ? help open with](media/readme/panels.png)
+
+**Timeline** (Direction, CLI 0.24 or newer) puts every dated record on one axis, newest first and grouped by month;
+each event opens its source at its line. **Show Schedule** shows the chart the CLI draws, as an image, with its text
+alternative.
+
+![The Timeline panel with two projects open: one timeline across them, months newest first, each event with its project, date, kind and state](media/readme/timeline.png)
+
+**Plans** (Direction, CLI 0.24 or newer) lists each roadmap row, release specification, sprint and milestone with
+its state, progress and drift, in the CLI's order; a row opens its file at its line.
+
+![The Plans panel with two projects open: each plan with its kind, state, progress and drift in the CLI's order, newest first](media/readme/plans.png)
 
 With CLI 0.21 or newer each panel shows its **full form**, read from the versioned documents the CLI publishes
 (`steward interface` lists them). With an older CLI each panel reads what that CLI offers, and a row says what needs
@@ -87,13 +99,15 @@ a newer one.
 
 | Group | Panel | Answers | Reads |
 |---|---|---|---|
-| Now | **Today** | what waits, and for whom? **Notifications** at the top (unread first, read ones dimmed), then Resume, the next milestone and what blocks it, what waits on you and on your agents (each with its next step), what needs tidying | `steward notifications --format json`, `steward next --format json` (older CLI: `steward audit progress --json`, `steward timeline --json`, the session handoff) |
+| Now | **Today** | what waits, and for whom? **Notifications** at the top (unread first, read ones dimmed), then Resume, **Since then** (commits, decisions, exchange items, sprint events and releases since the last handoff, newest first; CLI 0.24), the next milestone and what blocks it, what waits on you and on your agents (each with its next step), what needs tidying | `steward notifications --format json`, `steward next --format json` (older CLI: `steward audit progress --json`, `steward timeline --json`, the session handoff) |
 | Now | **Where am I?** | the same as one page, shown once when you reopen a project after 3 days; **Copy as Agent Brief** | the same |
 | Now | **Approvals** | what waits for your signature: one card per payload, with scope, budget, object and who asked, **View exactly what you are approving** and **✍ Sign** | `steward authorize pending --all-projects` (text and `--format json`) and `.steward/pending/<nonce>.txt` |
-| Work | **Tasks** | every task with its status in the CLI's words, open first, then Closed and Archived, the latest change first; **Hand to Agent** copies its brief | `steward task board --format json` (older CLI: the task files' `Status:` lines, as written) |
+| Work | **Tasks** | every task with its status in the CLI's words, its owner, implementer and window, and a stale mark with the CLI's reason (CLI 0.24), open first, then Closed and Archived, the latest change first; **Hand to Agent** copies its brief | `steward task board --format json` (older CLI: the task files' `Status:` lines, as written) |
 | Work | **Tokens** | each task's total, its tokens by model (input, output, cache read, cache write) and the estimated cost where the CLI gives one; windows from the sprint and run records; **Use this folder** where a log setting is empty | `steward tokens report --format json` over the agent logs you select |
+| Direction | **Plans** | plan state, progress and drift, newest first, with source, tasks and a brief for your agent | `steward plans --format json` (CLI 0.24) |
 | Direction | **Milestones and Drift** | each milestone's state in the CLI's words, the latest due first, then moved dates, scope, order and changes without a decision | `steward timeline --format json` |
 | Direction | **Decisions** | **Open DECISIONS.md**, the open questions with their options, and every decision, newest first | `steward decisions --format json` and the log `steward.toml` names |
+| Direction | **Timeline** | every dated record on one axis, newest first by month, each opening its source; one timeline across open projects; **Show Schedule** | `steward timeline --events --format json` (`--all-projects` with several projects; the Schedule: `--format svg`; CLI 0.24) |
 
 Overview and Results (Quality), Sprint (Work) and Agent Skills (Agents) are described [above](#what-you-see). Every
 row opens something: Markdown in preview, other files in the editor, and a record that is not a file a read-only
@@ -104,7 +118,7 @@ showed as read; **Mark Read**, **Mark Unread** and **Mark All Read** do it by ha
 only, by each notification's ID and content hash, so an item is news again only when the CLI reports a change to it.
 Toasts appear only for the three urgent kinds (a gate turned not eligible, an approval waiting, a task failed).
 
-![The Today panel and the status-bar bell on CLI 0.22: Notifications at the top, then steward next's Resume, next milestone, what waits on you and what needs tidying](media/readme/today.png)
+![The Today panel and the status-bar bell on CLI 0.24: Notifications at the top, then steward next's Resume, next milestone, what waits on you and what needs tidying](media/readme/today.png)
 
 ### Approvals and ✍ Sign
 
@@ -121,10 +135,13 @@ Toasts appear only for the three urgent kinds (a gate turned not eligible, an ap
    person can answer it (**Sign in a Terminal** or **Cancel**).
 3. For `unseal`, `freeze.confirmatory`, `policy.change`, `waive`, `pin.retire` and `amend` you also **type the
    action's name**. Any other text stops here.
-4. A new terminal runs the CLI's own `steward authorize sign-pending --repo ROOT`, with an environment Bio-STEWARD
-   gives in full: yours, as VS Code started, without a workspace's `terminal.integrated.env.*` settings or any
-   extension's additions. **The CLI still prints the exact bytes** of each waiting payload of the project, not only
-   this card's, and asks *Sign …? [y/N]* before each signature. Read them there.
+4. A new terminal runs the CLI's own signing command, with an environment Bio-STEWARD gives in full: yours, as VS
+   Code started, without a workspace's `terminal.integrated.env.*` settings or any extension's additions. With CLI
+   0.24 or newer it is the command the CLI gives in `authorize pending --format json`, checked word for word:
+   `steward authorize sign NONCE --expect-sha256 HASH --repo ROOT`, so **the CLI refuses to sign if the payload's
+   bytes are not the ones the card showed**. With an older CLI it is `steward authorize sign-pending --repo ROOT`,
+   which prints the exact bytes of each waiting payload of the project and asks *Sign …? [y/N]* before each
+   signature. Read them there.
 5. **Your key's own prompt** (a passphrase, an agent confirmation or a hardware touch) completes it. When the
    terminal closes, the card turns ✓ Signed if the CLI says so.
 
@@ -137,11 +154,11 @@ repository can choose them; use 0.20.7 or later for signing.
 
 ### Tasks, Tokens, Milestones and Drift, Decisions
 
-![The Tasks, Tokens, Decisions, and Milestones and Drift panels in their full forms on CLI 0.22: the task board, tokens per task and model with the estimated cost, open questions and decisions newest first, and the drift groups](media/readme/cockpit.png)
+![The Tasks, Tokens, Decisions, and Milestones and Drift panels in their full forms on CLI 0.24: the task board, tokens per task and model with the estimated cost, open questions and decisions newest first, and the drift groups](media/readme/cockpit.png)
 
 ### With a newer CLI
 
-This version is tested with CLI 0.22.0 and works from 0.20.6 on. It reads the interface a CLI publishes
+This version is tested with CLI 0.24.0 and works from 0.20.6 on. It reads the interface a CLI publishes
 (`steward interface`) to choose each panel's form, and names a CLI newer than the tested one in the log ("CLI newer
 than tested"). When a newer release notice is on this machine, the bell and Overview offer **Upgrade CLI**.
 Explain, Agent Skills, Initialize Project and freshness work the same way on every version. Their richer forms (structured explanations, a skills inventory, an init file list, *current* by digest), which CLI 0.22.0 can
@@ -165,14 +182,18 @@ give, come in a later release of the extension.
 | **Refresh Tasks** | `steward task board --format json` (older CLI: reads the task files; runs nothing) |
 | **Refresh Tokens** | `steward tokens report --format json --claude …` with the logs you selected |
 | **Use this folder** (Tokens) | writes one empty log setting in your user settings to the folder the panel names for that agent and project; nothing is read before the click |
-| **Hand to Agent** | copies `steward check --rule … --summary` (a result), `steward task brief … --for codex` (a task) or `steward next --brief` (a milestone), at most 16 KiB, and says its size |
+| **Hand to Agent** | copies `steward check --rule … --summary` (a result), `steward task brief … --for codex` (a task) or `steward next --brief` (a milestone; a plan, with the plan's own context), at most 16 KiB, and says its size |
 | **Start Task Window…** / **Done Task Window…** | `steward task start ID` / `steward task done ID`, after you confirm the exact command |
 | **Refresh Approvals** | `steward authorize pending --all-projects` |
 | **View Exactly What You Are Approving** (card) | opens `.steward/pending/<nonce>.txt` read-only, unchanged |
-| **✍ Sign…** (card) | a modal dialog, then `steward authorize sign-pending --repo ROOT` in a new terminal (see above) |
+| **✍ Sign…** (card) | a modal dialog, then `steward authorize sign NONCE --expect-sha256 HASH --repo ROOT` (older CLI: `steward authorize sign-pending --repo ROOT`) in a new terminal (see above) |
 | **Open DECISIONS.md** | opens the decisions log in the editor; runs nothing |
 | **Refresh Decisions** | `steward decisions --format json` |
 | **Refresh Drift** | `steward timeline --format json` (older CLI: `--json`) |
+| **Refresh Plans** | `steward plans --format json` |
+| **Open Plan Source** / **Show Plan Tasks** | opens the plan's file at its line / its tasks as a details page; runs nothing |
+| **Refresh Timeline** | `steward timeline --events --format json` (with several projects open: `--all-projects` in each) |
+| **Show Schedule** | `steward timeline --events --format svg`, shown as an image with its text alternative |
 | ⟳ in any panel's title bar | runs that panel's CLI commands again at once, past the debounce, with a progress bar in the panel |
 | **Notifications** (status-bar bell) | opens the feed of `steward notifications --format json` and marks every item it showed as read; read items stay dimmed under unread ones, newest first, keyed locally by ID and content hash |
 | **Mark Read** / **Mark Unread** / **Mark All Read** | updates local per-machine read state for one notification or all shown notifications |

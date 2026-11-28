@@ -14,13 +14,15 @@ The panels are grouped by the job they help with, in one Bio-STEWARD container:
 | **Work** | **Tasks** | which tasks are open, and what changed last? | `steward task board` (older CLI: the task files' `Status:` lines) |
 | **Work** | **Sprint** | what are the agents doing now? | the sprint file and its ledger, and `steward sprint status` |
 | **Work** | **Tokens** | what did each task cost? | `steward tokens report` |
+| **Direction** | **Plans** | how is each plan progressing, and where has it drifted? | `steward plans --format json` |
 | **Direction** | **Milestones and Drift** | am I on plan? | `steward timeline` |
 | **Direction** | **Decisions** | why did we decide what we did? | `steward decisions` and the log `steward.toml` names |
+| **Direction** | **Timeline** | what happened when, and what is coming? | `steward timeline --events` (the Schedule page: `--format svg`) |
 | **Agents** | **Agent Skills** | do my agents work by this project's rules? | the skill folders and rule R-60 |
 
 With steward 0.21 or newer each panel shows its **full form**, from the versioned documents the CLI publishes. With
 an older CLI each panel shows what that CLI offers, and a row says what needs a newer one. This help belongs to
-extension 0.3.0, tested with steward 0.22.0.
+extension 0.4.0, tested with steward 0.24.0.
 
 **Every panel has a refresh button** (⟳) in its title bar. It runs that panel's CLI commands again at once, without
 waiting for the panel's own timers, and shows a progress bar in the panel while they run.
@@ -71,6 +73,10 @@ what is due next, and what waits for you. Each row names its source; the first r
 **With steward 0.21 or newer** (the full form), every row comes from `steward next`:
 - **Resume**: your last session handoff, how old it is, and whether it is committed; open it for its *Next* and *Open
   decisions* lines. Click it to read the handoff as written.
+- **Since then** (with steward 0.24 or newer): what changed since the last session handoff (commits, decisions
+  recorded, exchange items received, sprint events and releases), **newest first**, each naming its source. Click a
+  decision, an exchange item or a sprint event to open its source file at the line the CLI names; a commit or a
+  release names its ID and time in the tooltip.
 - **Next milestone**: the next milestone, its days and state, and what blocks it (rules, tasks, exchange items,
   signatures), each with the command that moves it.
 - **Waiting on you** (signatures, decisions, exchange items, sprint tasks waiting for your order) and **Waiting on
@@ -125,7 +131,7 @@ Each part of the page names where it comes from:
 | You left off | the session handoff, quoted as written |
 | Next target | `steward timeline` |
 | Waiting on you, waiting on others, sprints, milestones | `steward audit progress` (older CLI) |
-| Waiting on you, waiting on agents, needs tidying, notes | `steward next` (steward 0.21 or newer), each with its next step |
+| Since then, waiting on you, waiting on agents, needs tidying, notes | `steward next` (steward 0.21 or newer; Since then from 0.24), each with its next step or source |
 
 **Copy as Agent Brief** copies the same page for a new agent session, with the handoff cut to its first 40 lines.
 The page is read-only, and making it runs only read commands.
@@ -163,15 +169,18 @@ run `steward authorize sign-pending` yourself if you mean to sign it.
    those bytes. The button's link carries only the nonce, the project's place in the window and the page it is on;
    it is never trusted.
 2. A **modal** dialog, *Sign spend in geo?* for example, shows the action, the summary, the expiry and the payload's
-   SHA-256 (all from that one read of the file) and the exact command it will run. The dialog is a snapshot: **the
+   SHA-256 (all from that one read of the file) and the exact command it will run. The dialog is a snapshot: with
+   steward 0.24 or newer the CLI's hash check binds the signature to the bytes it showed; with an older CLI **the
    CLI's own prompt in the terminal is the review of record**. Only a person can answer it: **Sign in a Terminal** or
    **Cancel**.
    For unseal, freeze.confirmatory, policy.change, waive, pin.retire and amend a box then asks you to type the
    action's name (for example `unseal`); any other text stops here.
-3. Only then does a new terminal open and **run** the CLI's own `steward authorize sign-pending --repo ROOT`, with
-   your own environment as VS Code started (a workspace's `terminal.integrated.env.*` settings do not reach it). The
-   CLI prints the exact bytes of each waiting payload of this project and asks *Sign …? [y/N]* before each signature,
-   so you see the bytes and answer once more. Answer no to anything you do not mean to approve. Your key's own
+3. Only then does a new terminal open and **run** the CLI's own signing command, with your own environment as VS
+   Code started (a workspace's `terminal.integrated.env.*` settings do not reach it). With steward 0.24 or newer it
+   is `steward authorize sign NONCE --expect-sha256 HASH --repo ROOT` for this one card: the CLI checks that the
+   payload's bytes on disk still have the SHA-256 you saw, and refuses if they changed. With an older CLI it is
+   `steward authorize sign-pending --repo ROOT`, which prints the exact bytes of each waiting payload of this project
+   and asks *Sign …? [y/N]* before each signature; answer no to anything you do not mean to approve. Your key's own
    prompt (a passphrase, an agent confirmation or a hardware touch) completes each signature.
 4. When the terminal closes, the queue is read again and the card turns **✓ Signed** if the CLI says so. Closing the
    terminal at the CLI's question signs nothing.
@@ -183,9 +192,14 @@ counts the waiting payloads.
 
 **With steward 0.21 or newer**, each card also shows the payload's scope, budget, object, who asked, the peer, the
 baseline, the payload's SHA-256 as the CLI computed it and its signed tag, from `steward authorize pending
---all-projects --format json` (matched to the card by project and nonce). These are shown only; ✍ Sign still binds
-to the queue line and the file as above. Signing one card alone (`authorize sign NONCE --expect-sha256 HASH`, a request to the CLI)
-comes later; until then the CLI asks about each waiting payload in turn.
+--all-projects --format json` (matched to the card by project and nonce). With steward 0.24 or newer, each waiting
+item also carries its exact CLI signing command (`sign_command` / `sign_argv`), and **✍ Sign** binds directly to that
+JSON item: the full nonce, `--expect-sha256` and `steward authorize sign NONCE --expect-sha256 HASH --repo ROOT`,
+verified against the payload file read before and after. Every safeguard above stays: the page-generation check,
+the modal dialog, typing the action's name for high-stakes actions, the re-check before opening the terminal, a
+clean terminal environment (`strictEnv`), never the CLI's flag that skips its question, and your key's own
+prompt. On an older CLI, **✍ Sign** runs
+`steward authorize sign-pending --repo ROOT`, which asks about each waiting payload in turn.
 
 **Use it:** at the end of the day, to look at each request and sign what you mean to approve.
 
@@ -197,7 +211,7 @@ Overview shows whether your agents' work passes this project's checks and may mo
 
 **What it is:** the verdict for this project, on one screen.
 
-- **steward 0.22.0 · full mode** names the CLI the extension found and what it can do with it. *Full* means the CLI
+- **steward 0.24.0 · full mode** names the CLI the extension found and what it can do with it. *Full* means the CLI
   publishes its machine interface (`steward interface`); *limited* is an older CLI without it (0.20.x).
 - **Upgrade CLI** appears when `steward upgrade --check --format json` finds a newer version from a local release
   notice (no network call by the extension). Clicking it shows the exact `steward upgrade --repo ROOT --to VERSION`
@@ -248,6 +262,8 @@ Tasks lists every task your agents work on, the latest change first.
 **With steward 0.21 or newer** (the full form), the rows come from `steward task board --format json`, and the first
 row says **Tasks · steward task board**. Each row is `ID · file name` with the task's status **in the CLI's words**
 (the status without its qualifier; `(none)` when the file has none), *closed* or *archived* as the CLI decides it.
+With steward 0.24 or newer, each row also shows the task's **owner**, **implementer**, newest recorded **window**,
+and a **stale** mark (with the reason in the tooltip, from the same rule as `steward tidy`).
 Open tasks come first, then **Closed (n)** and **Archived (n)**; in each, the task file changed last comes first,
 then the highest ID. If the board gives no readable answer, a row says so and the panel lists the files as below.
 
@@ -356,6 +372,20 @@ each task cost.
 
 ## Direction
 
+### Plans
+
+Plans shows the state, progress and drift of each plan, with a link to its source.
+
+Open **Direction · Plans** with steward 0.24 or a CLI that advertises `plans --format json`. The CLI lists plans newest
+first, with undated plans last. Each project has its own group when several projects are open. Use **Refresh Plans**
+to read the records again.
+
+- Click a row or choose **Open Plan Source** to jump to the source line in the editor.
+- Choose **Show Plan Tasks** for the task entries the CLI associates with the plan. A milestone reports task totals
+  and the IDs of open or unknown tasks. Release specifications may have no task entries.
+- Choose **Hand to Agent** to copy the selected plan context and `steward next --brief` for its project. Paste it
+  into your agent session when you are ready.
+
 ### Milestones and Drift
 
 Milestones and Drift shows whether the work your agents do keeps to the plan, the latest target first.
@@ -425,6 +455,38 @@ and opens it. With steward 0.21 or newer, it also lists what `steward decisions 
 **Record decision…** opens the log at a dated, started entry.
 
 **Use it:** to read what was decided before you change a plan, and to write down a new decision.
+
+### Timeline
+
+Timeline puts everything your records date on one axis, newest first, so you and your agents see what happened when.
+
+**What it is:** the project's research timeline, as `steward timeline --events --format json` gives it (steward 0.24
+or newer). Every record with a date is one event: milestones, their moved dates and their outcomes, decisions,
+releases (the project's `v*` tags), papers (the day their venue requirements were retrieved) and their independent
+reviews, research records, sprint windows and their tasks. The dates, states and words are the CLI's; the extension
+computes nothing.
+
+- **Newest first, grouped by month:** one group per month (in UTC, as the CLI writes its times), the latest month
+  first, and in each month the latest event first. A row shows its date (and time, for a record that dates a moment),
+  its kind and its state, such as *on track* or *late* for a milestone, or *not open* for a sprint window.
+- **Each event opens its source:** click a row to open the file it comes from at its line, a Markdown file in
+  preview. **Open as Text**, **Copy Path** and **Reveal in Explorer** work as in the other panels. A release has no
+  file (its source is the tag), so its row opens a details page instead.
+- **With several projects open**, the panel reads each with `--all-projects` and shows **one timeline across them**:
+  each row names its project, and an event two open projects both read (one names the other in its exchange) is
+  shown once. An event of a project that is on disk but not open in this window opens a details page that names
+  its file; open that project to open the file. A project the exchange names that is not on disk gets a row that
+  says so.
+- **Show Schedule** (the chart button in the title bar) opens the **Schedule** page: the chart
+  `steward timeline --events --format svg` draws, with deadlines, buffers, moved dates (the old date faint), sprint
+  windows and today. The page shows the CLI's SVG as an image, so nothing in it can run, and below it the chart's
+  own text alternative: its title, its summary and every event, newest first. With several projects open, pick the
+  project; its chart includes the projects its exchange names that are on disk (`--all-projects`).
+- With steward older than 0.24, the panel says that the research timeline needs steward 0.24 or newer, with
+  **Upgrade CLI**.
+
+**Use it:** to see in one place what happened when and what is coming, before you plan the next step or hand an
+agent its brief.
 
 ## Agents
 

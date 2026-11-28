@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { TestApi } from '../../src/extension';
 import { parseNext, type NextDocument } from '../../src/model/full';
-import { entriesNewestFirst, orderProjects, parseAuditProgress, type AuditProgress } from '../../src/model/today';
+import { entriesNewestFirst, orderProjects, parseAuditProgress, sinceNewestFirst, type AuditProgress } from '../../src/model/today';
 import type { ViewNode } from '../../src/model/views';
 import type { Project } from '../../src/project';
 
@@ -76,6 +76,10 @@ describe('Today and Where am I? (U02)', () => {
       assert.equal(byId(nodes, '/tidy')?.label, `Needs tidying (${expected.tidy.total})`);
       assert.match(byId(nodes, '/milestone')?.description ?? '', new RegExp(`^${expected.milestone?.id ?? 'none'}`));
       assert.equal(byId(nodes, '/resume')?.command, 'resume');
+      if (expected.since !== undefined) {
+        assert.equal(byId(nodes, '/since')?.label, `Since then (${expected.since.length})`);
+        assert.deepEqual(section('since').map((c) => c.label), sinceNewestFirst(expected.since).map((e) => e.title));
+      }
       // audit progress is still read: it orders projects whose CLI has no steward next.
       assert.ok(audit(root()).pending);
       console.log(`    today: ${nodes.slice(1).map((n) => `${n.label}${n.description ? ` [${n.description}]` : ''}`).join(' | ')}`);
@@ -95,11 +99,15 @@ describe('Today and Where am I? (U02)', () => {
         assert.ok(document);
         assert.equal(document.uri.scheme, 'bio-steward-where');
         assert.equal(document.languageId, 'markdown');
+        // Shown as a preview, not as text to edit.
+        assert.notEqual(vscode.window.activeTextEditor?.document.uri.toString(), document.uri.toString());
         const page = document.getText();
         assert.ok(page.startsWith('# Where am I? · geo-cockpit\n\nFrom steward next'));
         assert.ok(page.includes('\n## You left off · from the session handoff (development/HANDOFF.md)\n\n> # Session handoff\n>\n' +
           '> Next: run the model comparison `$(bug)` <b>not HTML</b>\n'));
-        for (const entry of next(root()).waiting_on_human) assert.ok(page.includes(`\`${entry.command}\``), entry.id);
+        const liveNext = next(root());
+        for (const entry of liveNext.waiting_on_human) assert.ok(page.includes(`\`${entry.command}\``), entry.id);
+        if (liveNext.since !== undefined) assert.ok(page.includes('\n## Since then · from steward next\n'));
         assert.ok(page.includes('\n## Next target · from steward timeline\n'));
         assert.equal(readFileSync(handoff, 'utf8'), text, 'nothing written');
 

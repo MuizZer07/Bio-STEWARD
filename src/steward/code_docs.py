@@ -259,6 +259,7 @@ CODE_DOCS: dict[str, str] = {
 
     # R-40 evidence.claims
     "R-40.contract_not_frozen": "a claim references a contract that has not been frozen",
+    "R-40.contradicted": "a current validation record has a contradicting outcome for this claim",
     "R-40.derived_binary64": "a derived value is computed in binary floating point",
     "R-40.invalid_tolerance": "a claim's numeric tolerance is negative or not finite",
     "R-40.not_numeric": "the evidence value pointed to by a claim is not numeric",
@@ -747,4 +748,21 @@ CODE_DOCS: dict[str, str] = {
 
     # R-89 delegation.installed
     "R-89.missing": "an agent configured under [delegation] is not installed on PATH or in its install folder",
+
+    # R-90 validation.records
+    "R-90.claim_map_unreadable": "the claim map a validation record names is missing or invalid",
+    "R-90.claim_missing": "the claim a validation record names is not in the claim map, values registry or paper",
+    "R-90.claim_unvalidated": "a claim in the claim map has no current validation past planned",
+    "R-90.contradicts": "a current validation record has a contradicting outcome, kept visible",
+    "R-90.evidence_changed": "an evidence file no longer has the SHA-256 recorded with the validation",
+    "R-90.evidence_missing": "an evidence file named by a validation record is missing",
+    "R-90.history_unavailable": "git could not list the validation records in history",
+    "R-90.invalid": "a validation record cannot be parsed or does not match its schema",
+    "R-90.paper_states_contradicted": "a paper still states a claim that a current validation contradicts",
+    "R-90.record_edited": "a committed validation record was edited instead of superseded",
+    "R-90.record_removed": "a committed validation record was deleted instead of superseded",
+    "R-90.study_missing": "the study record a validation names does not exist",
+    "R-90.superseded_twice": "two records supersede the same validation record",
+    "R-90.supersedes_loop": "a chain of supersedes fields returns to a record already in it",
+    "R-90.supersedes_unknown": "a validation record supersedes a record that does not exist",
 }

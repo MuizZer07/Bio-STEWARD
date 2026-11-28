@@ -12,6 +12,9 @@ From real logs (the agents' local session records, 2026-11):
   claude-limit-weekly.txt     Claude Code's weekly-limit text, with a date in its reset time.
   codex-not-limited.jsonl     Codex's rate-limit status record (93% of the weekly window used, no limit reached),
                               which must not count as a limit; IDs and the credit balance removed.
+  antigravity-refused.txt     A headless Antigravity sprint run that ended because a tool needed the "command"
+                              permission (0.25.0, Q06): the last line is the message the run printed, as the sprint
+                              task record quotes it; the two lines before it are stand-ins for the work it did.
 
 From the agents' documented messages (no real one was found in the logs):
   claude-signed-out.txt       Claude Code headless output when not signed in.

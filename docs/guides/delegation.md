@@ -98,6 +98,26 @@ When a worker cannot run, the supervisor records `redelegated` (with the worker,
 sprint ledger and `.steward/agents/availability.jsonl`, then starts the next available worker on the **same branch**,
 keeping any earlier commits. A limited worker is skipped until its reset time passes.
 
+**What counts as "cannot run" (0.25.0 additions).** Besides a limit, signing out, a missing CLI or a sandbox that did
+not start: a headless Antigravity run that ends because a tool needed a permission it could not prompt for
+("… permission … auto-denied"). Its uncommitted work is committed to the task branch (as Codex's is after a limit),
+the ending is recorded with state `refused`, and the next agent takes the task. A refused command says nothing about
+the agent's availability, so Antigravity stays available for other tasks.
+
+**What a task requires decides who may take it.** `agent = "auto"` and every re-delegation skip an agent that cannot
+offer what the task `requires`:
+
+| Agent | Offers |
+|---|---|
+| Claude Code | display, network |
+| Codex | network |
+| Antigravity | nothing (no network, no display) |
+
+So a task with `requires = ["network"]` (one that runs `npm ci` or fetches fixtures, for example) never goes to
+Antigravity, and one with `requires = ["display"]` goes only to Claude Code. `steward sprint check` prints the agents
+each task's requirements rule out (`delegation: T1 requires network: never given to antigravity (cannot offer
+network)`).
+
 | `on_limit` | When a worker cannot run | When no worker can run |
 |---|---|---|
 | `"next"` (default) | Try the next available worker | The master runs the task |

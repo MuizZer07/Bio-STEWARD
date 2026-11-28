@@ -1451,6 +1451,30 @@
       "title": "PaperSection",
       "type": "object"
     },
+    "PathSection": {
+      "additionalProperties": false,
+      "properties": {
+        "hide": {
+          "items": {
+            "enum": [
+              "review",
+              "submission",
+              "manuscript",
+              "validation",
+              "runs-and-results",
+              "benchmark",
+              "data-and-studies",
+              "prior-work"
+            ],
+            "type": "string"
+          },
+          "title": "Hide",
+          "type": "array"
+        }
+      },
+      "title": "PathSection",
+      "type": "object"
+    },
     "PathsSection": {
       "additionalProperties": false,
       "properties": {
@@ -2868,6 +2892,24 @@
       },
       "title": "TokensSection",
       "type": "object"
+    },
+    "ValidationSection": {
+      "additionalProperties": false,
+      "description": "Validation records (0.25.0, C16; R-90, advisory): one file per validation of a claim, superseded, never edited.\nWith `require_validated`, each claim in the claim map needs a current validation that is not `planned`; a gate\nthat requires R-90 then blocks until it has one.",
+      "properties": {
+        "dir": {
+          "default": "development/validation",
+          "title": "Dir",
+          "type": "string"
+        },
+        "require_validated": {
+          "default": false,
+          "title": "Require Validated",
+          "type": "boolean"
+        }
+      },
+      "title": "ValidationSection",
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3083,6 +3125,17 @@
       },
       "title": "Paper",
       "type": "object"
+    },
+    "path": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PathSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "paths": {
       "$ref": "#/$defs/PathsSection"
@@ -3314,6 +3367,17 @@
       "anyOf": [
         {
           "$ref": "#/$defs/TokensSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "validation": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ValidationSection"
         },
         {
           "type": "null"

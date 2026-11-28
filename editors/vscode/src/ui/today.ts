@@ -160,7 +160,8 @@ export class WhereAmIView implements vscode.TextDocumentContentProvider, vscode.
     // An open page takes the new text asynchronously after the change event; show it only once it has.
     if (document.getText() !== text) await textOf(document, text);
     this.#last = await vscode.languages.setTextDocumentLanguage(document, 'markdown');
-    await vscode.window.showTextDocument(this.#last, { preview: true });
+    // Read-only page: shown as a Markdown preview, like every Markdown file a panel opens.
+    await vscode.commands.executeCommand('markdown.showPreview', uri);
     return this.#last;
   }
 

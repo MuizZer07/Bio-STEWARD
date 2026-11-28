@@ -33,8 +33,11 @@ nav:
   - What it offers: capabilities.md
   - Worked example: worked-example.md
   - Guides:
+      - Follow a project's path to publication: guides/publication-path.md
       - Plan a benchmark: guides/benchmark.md
       - Keep paper numbers true to results: guides/paper.md
+      - Answer a review round: guides/review-rounds.md
+      - Record how a claim was validated: guides/validation-records.md
       - Freeze, seal and approve: guides/integrity.md
       - Sign ahead, or sign later: guides/signing-ahead.md
       - Clean up a project's storage: guides/storage-cleanup.md

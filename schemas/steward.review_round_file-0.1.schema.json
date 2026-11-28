@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A review round record (development/reviews/<round>/round.toml). Order: `numbers` by key (A to Z).",
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "manifest": {
+      "title": "Manifest",
+      "type": "string"
+    },
+    "manifest_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Manifest Sha256",
+      "type": "string"
+    },
+    "numbers": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Numbers",
+      "type": "object"
+    },
+    "numbers_from": {
+      "default": "none",
+      "enum": [
+        "manifest file",
+        "git",
+        "none",
+        "unavailable"
+      ],
+      "title": "Numbers From",
+      "type": "string"
+    },
+    "paper": {
+      "title": "Paper",
+      "type": "string"
+    },
+    "received": {
+      "format": "date",
+      "title": "Received",
+      "type": "string"
+    },
+    "schema": {
+      "const": "steward.review_round_file/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "paper",
+    "received",
+    "manifest",
+    "manifest_sha256"
+  ],
+  "title": "RoundFile",
+  "type": "object"
+}

@@ -14,6 +14,8 @@
       "repo_id": "00000000-0000-4000-8000-000000000000",
       "requester": null,
       "scope": "-",
+      "sign_argv": null,
+      "sign_command": null,
       "state": "expired",
       "summary": "Spend for the first rerun",
       "tag": "steward/auth/06e95f82fc4afc7a2e7dbb4007d9ff0d"
@@ -32,6 +34,15 @@
       "repo_id": "00000000-0000-4000-8000-000000000000",
       "requester": null,
       "scope": "-",
+      "sign_argv": [
+        "steward",
+        "authorize",
+        "sign",
+        "d3e83e998137f78c0c7e973875d6e77e",
+        "--expect-sha256",
+        "0000000000000000000000000000000000000000000000000000000000000000"
+      ],
+      "sign_command": "steward authorize sign d3e83e998137f78c0c7e973875d6e77e --expect-sha256 0000000000000000000000000000000000000000000000000000000000000000",
       "state": "waiting",
       "summary": "Spend for the model comparison",
       "tag": "steward/auth/d3e83e998137f78c0c7e973875d6e77e"
@@ -50,6 +61,17 @@
       "repo_id": "00000000-0000-4000-8000-000000000001",
       "requester": null,
       "scope": "-",
+      "sign_argv": [
+        "steward",
+        "authorize",
+        "sign",
+        "7b274a7e92249e37ac57dd488e04c43a",
+        "--expect-sha256",
+        "0000000000000000000000000000000000000000000000000000000000000000",
+        "--repo",
+        "<workspaces>/geo-cockpit-peer"
+      ],
+      "sign_command": "steward authorize sign 7b274a7e92249e37ac57dd488e04c43a --expect-sha256 0000000000000000000000000000000000000000000000000000000000000000 --repo <workspaces>/geo-cockpit-peer",
       "state": "waiting",
       "summary": "Spend for the peer rerun",
       "tag": "steward/auth/7b274a7e92249e37ac57dd488e04c43a"

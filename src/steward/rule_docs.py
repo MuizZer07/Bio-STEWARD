@@ -271,6 +271,18 @@ RULE_DOCS: dict[str, dict[str, str]] = {
                   "learns it only then.",
               **{"not": "That the agent is signed in or within its usage limits: steward agents status shows what "
                         "the availability ledger recorded."}, scope="multi-project"),
+    "R-90": D(checks="Advisory: each validation record (development/validation/<ID>.toml) is well formed; its claim "
+                     "(a claim-map entry, a values-registry key or a paper section), its study and its evidence "
+                     "exist, and an evidence file keeps the SHA-256 recorded with it. A committed record is never "
+                     "edited or deleted: a new record supersedes it, as the decisions log is append-only (R-38). A "
+                     "current contradicting outcome is listed, and named in the claim map's result (R-40) and in "
+                     "steward path; a paper that still states the claim is flagged until a later record supersedes "
+                     "the contradiction or the paper names the record. With [validation] require_validated, each "
+                     "claim in the claim map needs a current validation past planned.",
+              why="A result that contradicts a claim is easy to lose when a supporting one comes later, or when an "
+                  "outcome is edited in place; a paper can keep stating a claim its own validation contradicts.",
+              **{"not": "That the evidence is strong or the claim true: the records are declared facts, and their "
+                        "statistics and assay files are a scientist's call."}, scope="project"),
 }
 
 

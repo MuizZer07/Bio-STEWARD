@@ -215,8 +215,9 @@ export interface TasksInput {
 
 export const BOARD_SOURCE = 'steward task board';
 export const BOARD_NOTE = 'The tasks steward task board reads from the project\'s task records: each one\'s status, ' +
-  'and whether it is closed or archived, in the CLI\'s words. Open tasks come first; in each group the latest change ' +
-  '(of the task file) comes first, then the highest ID.';
+  'owner, implementer, newest recorded window, stale mark (from the same rule as steward tidy), and whether it is ' +
+  'closed or archived, in the CLI\'s words. Open tasks come first; in each group the latest change (of the task file) ' +
+  'comes first, then the highest ID.';
 
 // Open, closed and archived, each newest first: the file's latest change (from the task files listing, where it has
 // the file), then the ID, highest first.
@@ -231,12 +232,38 @@ export function orderBoard(board: BoardDocument, tasks?: TasksInput['tasks']):
   };
 }
 
+export function boardTaskDescription(task: BoardTask): string {
+  return [
+    task.status,
+    ...(task.closed ? ['closed'] : []),
+    ...(task.archived ? ['archived'] : []),
+    ...(task.stale ? ['stale'] : []),
+    ...(task.owner ? [`owner ${task.owner}`] : []),
+    ...(task.implementer ? [`implementer ${task.implementer}`] : []),
+    ...(task.window ? [task.window.open ? 'window open' : `window ${task.window.source}`] : []),
+  ].join(' · ');
+}
+
 function boardNode(root: string, task: BoardTask, prefix: string): ViewNode {
+  const tooltip = [
+    task.path,
+    `Status: ${task.status}`,
+    ...(task.owner ? [`Owner: ${task.owner}`] : []),
+    ...(task.implementer ? [`Implementer: ${task.implementer}`] : []),
+    ...(task.window ? [`Window: ${task.window.open ? 'open' : 'closed'} (${task.window.source}, started ${task.window.start}${task.window.end ? `, ended ${task.window.end}` : ''})`] : []),
+    ...(task.stale ? [`Stale: ${task.stale_reason ?? 'marked stale by steward tidy'}`] : []),
+    `From ${BOARD_SOURCE}. Click to open the task file.`,
+  ].join('\n');
+  const icon = task.closed
+    ? { codicon: 'pass', tone: 'passed' as const }
+    : task.stale
+      ? { codicon: 'warning', tone: 'warning' as const }
+      : { codicon: 'tasklist' };
   return {
     id: `${prefix}/${task.path}`, kind: 'task-file', label: `${task.id} · ${basename(task.path)}`,
-    description: `${task.status}${task.closed ? ' · closed' : ''}${task.archived ? ' · archived' : ''}`,
-    tooltip: `${task.path}\nStatus: ${task.status}\nFrom ${BOARD_SOURCE}. Click to open the task file.`,
-    icon: { codicon: task.closed ? 'pass' : 'tasklist', tone: task.closed ? 'passed' : undefined },
+    description: boardTaskDescription(task),
+    tooltip,
+    icon,
     command: 'openTaskFile', path: `${root}/${task.path}`, root, code: task.id,
   };
 }
@@ -345,7 +372,8 @@ function fileNodes(input: TasksInput, prefix: string): ViewNode[] {
 function summary(tasks: TasksInput['tasks'], board?: TasksInput['board']): string {
   if (board?.kind === 'ready') {
     const { open, closed, archived } = orderBoard(board.doc, tasks);
-    return `${open.length} open · ${closed.length} closed${archived.length ? ` · ${archived.length} archived` : ''}`;
+    const staleCount = open.filter((task) => task.stale).length;
+    return `${open.length} open${staleCount ? ` (${staleCount} stale)` : ''} · ${closed.length} closed${archived.length ? ` · ${archived.length} archived` : ''}`;
   }
   if (!tasks || tasks.kind === 'loading') return 'not read yet';
   if (tasks.kind !== 'ready') return 'not listed';

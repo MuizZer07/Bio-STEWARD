@@ -8,13 +8,13 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.24.0%20beta-4b4fd8">
+  <img alt="version" src="https://img.shields.io/badge/version-0.25.0%20beta-4b4fd8">
   <img alt="python" src="https://img.shields.io/badge/python-3.11%2B-0b6f72">
   <a href="https://doi.org/10.5281/zenodo.24548977"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.24548977.svg"></a>
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-1d7a4e">
   <img alt="tests" src="https://img.shields.io/badge/tests-2000%2B-1d7a4e">
   <img alt="agent skills" src="https://img.shields.io/badge/Agent%20Skills-24-a6550f">
-  <img alt="rules" src="https://img.shields.io/badge/deterministic%20rules-83-1d2330">
+  <img alt="rules" src="https://img.shields.io/badge/deterministic%20rules-84-1d2330">
 </p>
 
 <p align="center">
@@ -34,7 +34,7 @@
 > [pre-commit hooks](.pre-commit-hooks.yaml) and a [Claude Code plugin](plugin/). It keeps a deterministic record of
 > what was planned, run, frozen, found and claimed, and refuses the controlled operations (runs, unsealing, spend,
 > policy changes) that you did not approve. **Everything it offers** (the agents it works with, its 24 skills by kit,
-> its commands and its 83 rules) is on one page: [docs/capabilities.md](docs/capabilities.md).
+> its commands and its 84 rules) is on one page: [docs/capabilities.md](docs/capabilities.md).
 >
 > **Using Bio-STEWARD in your work? Please cite it:** [doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977)
 > (BibTeX and details under [Cite](#-cite)).
@@ -55,6 +55,7 @@
 | 📚 | **A citation an AI made up** | each DOI or PMID resolved once and its title recorded; a mismatched title fails (R-77, optional) |
 | 🔒 | **A held-out set read too early, a protocol changed after results** | freeze and seal; amendments and unsealing need your signed approval (R-35 – R-39) |
 | 💸 | **A paid API loop running overnight** | the spend guard refuses calls past the cap or your signed budget (R-34) |
+| ⚖️ | **A claim a later experiment contradicted, still in the paper** | validation records are never edited; a current contradiction stays listed, and a paper that still states the claim is flagged (R-90) |
 | 🧭 | **Decisions, reviews and dead ends lost in a chat** | research records: literature reviews, novelty maps, gaps and dead-end reviews, dated and checked (R-76) |
 
 **The principle:** deterministic checks wherever possible; agentic reasoning wherever necessary; human judgment
@@ -62,14 +63,14 @@ wherever required.
 
 ## 🚀 Quick start
 ```bash
-uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.24.0"     # or: pipx install "git+…@v0.24.0"
+uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.25.0"     # or: pipx install "git+…@v0.25.0"
 cd your-research-repo
 steward init --skills .agents/skills         # scaffold; never overwrites. Claude Code: --skills .claude/skills
 steward check --summary
 ```
 Then just ask your coding agent: **"Run the using-steward skill."** It runs the checks, reads the result and tells you
 what is ready. It is a development tool, never a runtime dependency. Pinning in a requirements file:
-`bio-steward @ git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.24.0` (not in package metadata: PyPI refuses
+`bio-steward @ git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.25.0` (not in package metadata: PyPI refuses
 direct references there).
 
 **Try it on real data** (0.20.0): a public GEO series, GSE7621 (Parkinson's disease substantia nigra, 25 samples),
@@ -228,8 +229,11 @@ Quarto or Pandoc. See [docs/works-with.md](docs/works-with.md).
 | `steward compare record` | Two pipelines side by side: agreement and every disagreement |
 | `steward tokens report\|check` | Token use per task, from the agents' own logs, with sprint tasks, runs and each worker's attempts counted from their records |
 | `steward licence inventory\|notices` | Licence governance: dependencies, copied code, notices |
-| `steward paper values\|displays\|citations\|manifest` | Values registry, display lock, citation record, submission manifest |
-| `steward talk plan\|prefs\|values\|export` | Talk planning and export |
+| `steward path` | The project's path to publication in eight stages (prior work to review), each with its state, its records and its next step; `[path] hide` leaves a stage out |
+| `steward review new\|status\|link\|impact\|letter` | Review rounds: one file per reviewer comment with its disposition and response; what changed since the submitted manifest, each unexplained change flagged; the response letter |
+| `steward validation new\|list\|show` | Validation records of claims, newest first, never edited; a current contradiction stays listed (R-90) |
+| `steward paper status\|values\|displays\|citations\|manifest` | Each paper's readiness and built PDF; values registry, display lock, citation record, submission manifest |
+| `steward talk status\|plan\|prefs\|values\|export` | Each talk's plan, export and layout checks; talk planning and export |
 | `steward authorize pin\|prepare\|sign\|verify\|pending\|sign-pending` | Signed human approvals, now or later; `pending --format json` gives each waiting payload its exact `sign` command |
 | `steward benchmark splits\|results CONTRACT` | Split overlaps; the results matrix |
 | `steward freeze` / `amend` / `seal` / `unseal` / `integrity status\|access` | Research integrity; who may use a dataset for what |
@@ -246,7 +250,7 @@ Quarto or Pandoc. See [docs/works-with.md](docs/works-with.md).
 </details>
 
 <details>
-<summary><b>📐 Rules (83)</b></summary>
+<summary><b>📐 Rules (84)</b></summary>
 
 | Area | Rules |
 |---|---|
@@ -258,7 +262,7 @@ Quarto or Pandoc. See [docs/works-with.md](docs/works-with.md).
 | Benchmark | R-45 splits · R-46 dataset hashes · R-47 results · R-48 comparison provenance · R-49 leakage · R-67 power · R-78 LLM evaluation |
 | Studies, data and models | R-75 study records (inputs, conventions, samples, confounding, reference preflight) · R-76 research records (advisory) · R-83 table data contracts (identifiers, statistics) · R-84 pipeline comparisons (advisory) · R-86 model records |
 | Licences | R-79 declared licence · R-80 dependencies · R-81 copied code · R-82 provenance hints (advisory) |
-| Evidence and release | R-40 claim map · R-41 prior-work links · R-42 release integrity · R-43 independent review · R-44 runtime fingerprint · R-87 stranger test (advisory) |
+| Evidence and release | R-40 claim map · R-41 prior-work links · R-42 release integrity · R-43 independent review · R-44 runtime fingerprint · R-87 stranger test (advisory) · R-90 validation records (advisory) |
 | Process and projects | R-50 – R-74: storage, constitution, exchange, sessions, tasks, changelog, branches, skills, agents, stages, frozen sets, containers, dependencies, docs, milestones, sprints, pins · R-88 tidying (advisory) · R-89 delegation's agents installed (advisory) |
 
 Every rule: `steward explain R-xx`. The full reference: [docs/reference/rules.md](docs/reference/rules.md).
@@ -303,7 +307,7 @@ python tools/measure_footprint.py --check
 tools/ci_local.sh                        # the same checks in Linux containers, on a clean export of HEAD
 ```
 
-> **Status: beta, latest release `v0.24.0`.** Usable and tested (2000+ tests on macOS, and on Linux with Python 3.11 and 3.13), installed from
+> **Status: beta, latest release `v0.25.0`.** Usable and tested (2000+ tests on macOS, and on Linux with Python 3.11 and 3.13), installed from
 > GitHub, not yet on PyPI. Configuration and report formats may still change before 1.0. See the
 > [changelog](CHANGELOG.md).
 

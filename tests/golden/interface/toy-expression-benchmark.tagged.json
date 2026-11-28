@@ -410,12 +410,26 @@
           "argv": [],
           "schema": "steward.submission_manifest/0.1"
         },
+        "paper status": {
+          "argv": [
+            "--format",
+            "json"
+          ],
+          "schema": "steward.paper_status/0.1"
+        },
         "paper values": {
           "argv": [
             "--format",
             "json"
           ],
           "schema": "steward.paper_values/0.1"
+        },
+        "path": {
+          "argv": [
+            "--format",
+            "json"
+          ],
+          "schema": "steward.path/0.1"
         },
         "pins status": {
           "argv": [
@@ -450,6 +464,21 @@
             "--json"
           ],
           "schema": "steward.research_list/0.1"
+        },
+        "review impact": {
+          "argv": [
+            "ROUND",
+            "--format",
+            "json"
+          ],
+          "schema": "steward.review_impact/0.1"
+        },
+        "review status": {
+          "argv": [
+            "--format",
+            "json"
+          ],
+          "schema": "steward.review_round/0.1"
         },
         "session start": {
           "argv": [
@@ -549,6 +578,13 @@
           ],
           "schema": "steward.talk_prefs/0.1"
         },
+        "talk status": {
+          "argv": [
+            "--format",
+            "json"
+          ],
+          "schema": "steward.talk_status/0.1"
+        },
         "task board": {
           "argv": [
             "--format",
@@ -604,6 +640,21 @@
             "json"
           ],
           "schema": "steward.upgrade/0.1"
+        },
+        "validation list": {
+          "argv": [
+            "--format",
+            "json"
+          ],
+          "schema": "steward.validations/0.1"
+        },
+        "validation show": {
+          "argv": [
+            "ID",
+            "--format",
+            "json"
+          ],
+          "schema": "steward.validations/0.1"
         }
       },
       "error_schema": "steward.error/0.1",
@@ -659,7 +710,9 @@
         "steward.paper_citations/0.1": "steward.paper_citations-0.1.schema.json",
         "steward.paper_displays/0.1": "steward.paper_displays-0.1.schema.json",
         "steward.paper_spec/0.1": "steward.paper_spec-0.1.schema.json",
+        "steward.paper_status/0.1": "steward.paper_status-0.1.schema.json",
         "steward.paper_values/0.1": "steward.paper_values-0.1.schema.json",
+        "steward.path/0.1": "steward.path-0.1.schema.json",
         "steward.pins_status/0.1": "steward.pins_status-0.1.schema.json",
         "steward.plans/0.1": "steward.plans-0.1.schema.json",
         "steward.presentation_prefs/0.1": "steward.presentation_prefs-0.1.schema.json",
@@ -668,6 +721,10 @@
         "steward.release_status/0.1": "steward.release_status-0.1.schema.json",
         "steward.report/0.1": "steward.report-0.1.schema.json",
         "steward.research_list/0.1": "steward.research_list-0.1.schema.json",
+        "steward.review_comment/0.1": "steward.review_comment-0.1.schema.json",
+        "steward.review_impact/0.1": "steward.review_impact-0.1.schema.json",
+        "steward.review_round/0.1": "steward.review_round-0.1.schema.json",
+        "steward.review_round_file/0.1": "steward.review_round_file-0.1.schema.json",
         "steward.session_start/0.1": "steward.session_start-0.1.schema.json",
         "steward.shards/0.1": "steward.shards-0.1.schema.json",
         "steward.skills/0.1": "steward.skills-0.1.schema.json",
@@ -683,6 +740,7 @@
         "steward.talk/0.1": "steward.talk-0.1.schema.json",
         "steward.talk_plan/0.1": "steward.talk_plan-0.1.schema.json",
         "steward.talk_prefs/0.1": "steward.talk_prefs-0.1.schema.json",
+        "steward.talk_status/0.1": "steward.talk_status-0.1.schema.json",
         "steward.task_board/0.1": "steward.task_board-0.1.schema.json",
         "steward.tidy/0.1": "steward.tidy-0.1.schema.json",
         "steward.timeline/0.1": "steward.timeline-0.1.schema.json",
@@ -690,6 +748,8 @@
         "steward.tokens_report/0.1": "steward.tokens_report-0.1.schema.json",
         "steward.toml/0.2": "steward.toml-0.2.schema.json",
         "steward.upgrade/0.1": "steward.upgrade-0.1.schema.json",
+        "steward.validation/0.1": "steward.validation-0.1.schema.json",
+        "steward.validations/0.1": "steward.validations-0.1.schema.json",
         "steward.values/0.1": "steward.values-0.1.schema.json",
         "steward.venue/0.1": "steward.venue-0.1.schema.json"
       },

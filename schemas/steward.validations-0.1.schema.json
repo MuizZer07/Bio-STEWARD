@@ -1,0 +1,338 @@
+{
+  "$defs": {
+    "ValidatedClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "contradicted": {
+          "title": "Contradicted",
+          "type": "boolean"
+        },
+        "current": {
+          "items": {
+            "$ref": "#/$defs/ValidationOutcome"
+          },
+          "title": "Current",
+          "type": "array"
+        },
+        "records": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Records",
+          "type": "array"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "where": {
+          "title": "Where",
+          "type": "string"
+        }
+      },
+      "required": [
+        "where",
+        "text",
+        "records",
+        "current",
+        "contradicted"
+      ],
+      "title": "ValidatedClaim",
+      "type": "object"
+    },
+    "ValidationClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "where": {
+          "title": "Where",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "where"
+      ],
+      "title": "ValidationClaim",
+      "type": "object"
+    },
+    "ValidationEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "file",
+            "accession",
+            "doi",
+            "planned"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "ref": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ref"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Sha256"
+        },
+        "state": {
+          "anyOf": [
+            {
+              "enum": [
+                "match",
+                "changed",
+                "missing"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "State"
+        }
+      },
+      "required": [
+        "kind",
+        "ref",
+        "sha256",
+        "state"
+      ],
+      "title": "ValidationEvidence",
+      "type": "object"
+    },
+    "ValidationInvalid": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "title": "Error",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "error"
+      ],
+      "title": "ValidationInvalid",
+      "type": "object"
+    },
+    "ValidationOutcome": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "planned",
+            "running",
+            "supports",
+            "contradicts",
+            "inconclusive"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "outcome"
+      ],
+      "title": "ValidationOutcome",
+      "type": "object"
+    },
+    "ValidationRecordDoc": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "title": "By",
+          "type": "string"
+        },
+        "claim": {
+          "$ref": "#/$defs/ValidationClaim"
+        },
+        "current": {
+          "title": "Current",
+          "type": "boolean"
+        },
+        "dated": {
+          "title": "Dated",
+          "type": "string"
+        },
+        "evidence": {
+          "$ref": "#/$defs/ValidationEvidence"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "orthogonal_assay",
+            "independent_cohort",
+            "replication",
+            "perturbation",
+            "literature",
+            "simulation",
+            "other"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Model"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Note"
+        },
+        "outcome": {
+          "enum": [
+            "planned",
+            "running",
+            "supports",
+            "contradicts",
+            "inconclusive"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "study": {
+          "title": "Study",
+          "type": "string"
+        },
+        "superseded_by": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Superseded By",
+          "type": "array"
+        },
+        "supersedes": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Supersedes"
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "dated",
+        "by",
+        "model",
+        "kind",
+        "note",
+        "outcome",
+        "claim",
+        "study",
+        "evidence",
+        "supersedes",
+        "superseded_by",
+        "current"
+      ],
+      "title": "ValidationRecordDoc",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: records newest first (by date, then by natural ID, highest first); `claims` by their newest record, each with its records and current outcomes newest first; `contradictions` newest first; `invalid` by path; `superseded_by` by natural ID, highest first.",
+  "properties": {
+    "claims": {
+      "items": {
+        "$ref": "#/$defs/ValidatedClaim"
+      },
+      "title": "Claims",
+      "type": "array"
+    },
+    "contradictions": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Contradictions",
+      "type": "array"
+    },
+    "dir": {
+      "title": "Dir",
+      "type": "string"
+    },
+    "invalid": {
+      "items": {
+        "$ref": "#/$defs/ValidationInvalid"
+      },
+      "title": "Invalid",
+      "type": "array"
+    },
+    "records": {
+      "items": {
+        "$ref": "#/$defs/ValidationRecordDoc"
+      },
+      "title": "Records",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.validations/0.1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "dir",
+    "records",
+    "claims",
+    "contradictions",
+    "invalid"
+  ],
+  "title": "Validations",
+  "type": "object"
+}

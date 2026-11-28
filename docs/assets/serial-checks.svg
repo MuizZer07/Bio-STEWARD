@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="100%" role="img" aria-labelledby="ser-title ser-desc">
+  <title id="ser-title">Serial done commands take the sprint's serial lock one at a time</title>
+  <desc id="ser-desc">Three tasks of one sprint finish at about the same time. Their plain done commands, such as a lint,
+  run side by side. Their serial commands, marked serial or belonging to a task that requires a display, wait for
+  the lock file .steward/sprints/&lt;sprint&gt;/serial.lock and run one after another, each holding the lock while it runs.
+  Each serial check's result carries serial: true in sprint status. A stop or the end of the window while a command
+  waits leaves it not run.</desc>
+  <style>
+    .bg { fill: #f6f8fb; } .ink { fill: #1d2330; } .muted { fill: #5b6475; }
+    .axis { stroke: #8792a6; stroke-width: 1.4; } .grid { stroke: #c7cfdc; stroke-width: 1; stroke-dasharray: 3 4; }
+    .plain { fill: #e3f4e8; stroke: #3d9a5b; stroke-width: 1.4; } .serial { fill: #e6eefb; stroke: #4a72c4; stroke-width: 1.4; }
+    .wait { fill: none; stroke: #b07a1f; stroke-width: 1.6; stroke-dasharray: 5 4; } .lock { fill: #4a72c4; }
+    .waitink { fill: #b07a1f; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f1219; } .ink { fill: #e6e9ef; } .muted { fill: #9aa3b5; } .axis { stroke: #6b768b; } .grid { stroke: #3a4254; }
+      .plain { fill: #13301d; stroke: #4caf6e; } .serial { fill: #172440; stroke: #5b86d6; } .wait { stroke: #d9a441; }
+      .lock { fill: #7ea2e6; } .waitink { fill: #d9a441; }
+    }
+    text { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
+    .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; } .small { font-size: 12.5px; }
+  </style>
+  <rect class="bg" x="0" y="0" width="960" height="320" rx="14"/>
+  <text class="ink" x="24" y="32" font-weight="600" font-size="17">Checks that must not run together</text>
+  <text class="muted small" x="24" y="52">Each serial command holds <tspan class="mono">.steward/sprints/&lt;sprint&gt;/serial.lock</tspan> while it runs; plain commands never wait.</text>
+
+  <line class="grid" x1="290" y1="70" x2="290" y2="236"/>
+  <line class="grid" x1="490" y1="70" x2="490" y2="236"/>
+  <line class="grid" x1="690" y1="70" x2="690" y2="236"/>
+
+  <text class="ink" x="24" y="100">T1</text>
+  <text class="muted small" x="52" y="94">done</text><text class="muted small" x="52" y="108">commands</text>
+  <rect class="plain" x="140" y="84" width="120" height="24" rx="5"/>
+  <text class="ink mono" x="150" y="100">lint</text>
+  <rect class="serial" x="290" y="84" width="200" height="24" rx="5"/>
+  <text class="ink mono" x="300" y="100">test (serial) · lock held</text>
+
+  <text class="ink" x="24" y="150">T2</text>
+  <text class="muted small" x="52" y="144">done</text><text class="muted small" x="52" y="158">commands</text>
+  <rect class="plain" x="140" y="134" width="100" height="24" rx="5"/>
+  <text class="ink mono" x="150" y="150">lint</text>
+  <path class="wait" d="M290,146 L490,146"/>
+  <text class="waitink small" x="330" y="140">waits for the lock</text>
+  <rect class="serial" x="490" y="134" width="200" height="24" rx="5"/>
+  <text class="ink mono" x="500" y="150">test (serial) · lock held</text>
+
+  <text class="ink" x="24" y="200">T3</text>
+  <text class="muted small" x="52" y="194">requires</text><text class="muted small" x="52" y="208">display</text>
+  <path class="wait" d="M164,196 L690,196"/>
+  <text class="waitink small" x="400" y="190">every command is serial: waits</text>
+  <rect class="serial" x="690" y="184" width="200" height="24" rx="5"/>
+  <text class="ink mono" x="700" y="200">check (serial) · lock held</text>
+
+  <line class="axis" x1="140" y1="236" x2="920" y2="236"/>
+  <text class="muted small" x="880" y="254">time</text>
+
+  <rect class="plain" x="24" y="266" width="16" height="12" rx="3"/>
+  <text class="muted small" x="46" y="277">plain command</text>
+  <rect class="serial" x="160" y="266" width="16" height="12" rx="3"/>
+  <text class="muted small" x="182" y="277">serial command: <tspan class="mono">"serial": true</tspan> in sprint status</text>
+  <path class="wait" d="M24,296 L54,296"/>
+  <text class="muted small" x="62" y="301">waiting; a stop or the end of the window leaves it not run</text>
+</svg>

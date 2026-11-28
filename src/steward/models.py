@@ -69,8 +69,8 @@ Hex64 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 RULE_IDS = ("R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07", "R-08", "R-09", "R-10", "R-11", "R-12", "R-13", "R-14", "R-15",
             "R-21", "R-22", "R-23", "R-24", "R-25", "R-26", "R-27", "R-28", "R-29", "R-31", "R-32", "R-33", "R-34",
             "R-35", "R-36", "R-37", "R-38", "R-39", "R-40", "R-41", "R-42", "R-43", "R-44",
-            "R-45", "R-46", "R-47", "R-48", "R-49", "R-50", "R-51", "R-52", "R-53", "R-54", "R-55", "R-56", "R-57", "R-58", "R-59", "R-60", "R-61", "R-62", "R-63", "R-64", "R-65", "R-66", "R-67", "R-68", "R-69", "R-70", "R-71", "R-72", "R-73", "R-74", "R-75", "R-76", "R-77", "R-78", "R-79", "R-80", "R-81", "R-82", "R-83", "R-84", "R-85", "R-86", "R-87", "R-88", "R-89")
-ADVISORY = ("R-55", "R-58", "R-70", "R-71", "R-72", "R-74", "R-76", "R-82", "R-84", "R-87", "R-88", "R-89")  # rules the default gate does not require; a named gate may (0.9.0 B5)
+            "R-45", "R-46", "R-47", "R-48", "R-49", "R-50", "R-51", "R-52", "R-53", "R-54", "R-55", "R-56", "R-57", "R-58", "R-59", "R-60", "R-61", "R-62", "R-63", "R-64", "R-65", "R-66", "R-67", "R-68", "R-69", "R-70", "R-71", "R-72", "R-73", "R-74", "R-75", "R-76", "R-77", "R-78", "R-79", "R-80", "R-81", "R-82", "R-83", "R-84", "R-85", "R-86", "R-87", "R-88", "R-89", "R-90")
+ADVISORY = ("R-55", "R-58", "R-70", "R-71", "R-72", "R-74", "R-76", "R-82", "R-84", "R-87", "R-88", "R-89", "R-90")  # rules the default gate does not require; a named gate may (0.9.0 B5)
 CONFIG_SCHEMAS = ("steward.toml/0.1", "steward.toml/0.2")
 
 
@@ -896,9 +896,26 @@ class SkillsSection(Strict):
     copies: list[str] = Field(default_factory=list)
 
 
+PathStageId = Literal["review", "submission", "manuscript", "validation", "runs-and-results", "benchmark",
+                      "data-and-studies", "prior-work"]
+
+
+class ValidationSection(Strict):
+    """Validation records (0.25.0, C16; R-90, advisory): one file per validation of a claim, superseded, never edited.
+    With `require_validated`, each claim in the claim map needs a current validation that is not `planned`; a gate
+    that requires R-90 then blocks until it has one."""
+    dir: SafePath = "development/validation"
+    require_validated: bool = False
+
+
+class PathSection(Strict):
+    hide: list[PathStageId] = Field(default_factory=list)
+
+
 class StewardConfig(Strict):
     steward: StewardSection
     paths: PathsSection = Field(default_factory=PathsSection)
+    path: PathSection | None = None
     privacy: PrivacySection | None = None
     terms: list[TermList] = Field(default_factory=list)
     paper: dict[str, PaperSection] = Field(default_factory=dict)
@@ -937,6 +954,7 @@ class StewardConfig(Strict):
     data: DataSection | None = None
     model: list[ModelRecord] = Field(default_factory=list)
     studies: StudiesSection | None = None                    # 0.18.0: study records (R-75)
+    validation: ValidationSection | None = None              # 0.25.0: validation records (R-90, advisory)
     research: ResearchSection | None = None                  # 0.18.0: research-direction records (R-76)
     pins: PinsSection | None = None
     dependencies: DependenciesSection | None = None
@@ -978,7 +996,7 @@ class StewardConfig(Strict):
         # a value equal to the built-in default follows the root (templates write defaults out); a customised one stays
         if self.paths.prior_work == PathsSection.model_fields["prior_work"].default_factory():
             self.paths.prior_work = [moved(v) for v in self.paths.prior_work]
-        for sec in (self.run, self.policy, self.spend, self.integrity, self.evidence, self.release, self.storage, self.repro, self.session, self.agents, self.tidy):
+        for sec in (self.run, self.policy, self.spend, self.integrity, self.evidence, self.release, self.storage, self.repro, self.session, self.agents, self.tidy, self.validation):
             if sec is None:
                 continue
             for name, f in type(sec).model_fields.items():

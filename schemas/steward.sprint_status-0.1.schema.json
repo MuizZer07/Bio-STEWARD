@@ -162,6 +162,10 @@
         "note": {
           "title": "Note",
           "type": "string"
+        },
+        "serial": {
+          "title": "Serial",
+          "type": "boolean"
         }
       },
       "required": [

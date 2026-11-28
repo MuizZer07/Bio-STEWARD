@@ -41,7 +41,11 @@ describe('E02 row clicks and actions', function () {
     assert.ok(activated);
     api = activated;
     const until = Date.now() + 60_000;
-    while (api.project.state.cli.kind !== 'ready') {
+    // V01: the timeline events are read after detection too; wait until that read has ended, so it does not redraw
+    // the panels (with new rows) while a test holds one of their rows.
+    const settled = () => api.project.state.cli.kind === 'ready' && (!api.project.capabilities.timelineEvents ||
+      (api.project.state.events !== undefined && api.project.state.events.kind !== 'loading'));
+    while (!settled()) {
       if (Date.now() > until) throw new Error('The pinned CLI is not ready');
       await new Promise((done) => setTimeout(done, 50));
     }
@@ -53,13 +57,13 @@ describe('E02 row clicks and actions', function () {
 
   it('opens the available row kinds across the cockpit panels and every approval card', async function () {
     if (profile !== 'cockpit') this.skip();
-    for (const panel of ['overview', 'results', 'today', 'approvals', 'tasks', 'tokens', 'decisions', 'drift']) {
+    for (const panel of ['overview', 'results', 'today', 'approvals', 'tasks', 'tokens', 'decisions', 'drift', 'timeline']) {
       await vscode.commands.executeCommand(`bioSteward.${panel}.refresh`);
     }
     await vscode.commands.executeCommand('bioSteward.refreshSkills');
     await vscode.commands.executeCommand('bioSteward.results.groupBy', 'status');
     const trees = [api.overview.tree, api.results.tree, api.today.tree, api.tasks.tree, api.tokens.view.tree,
-      api.decisions.view.tree, api.drift.tree, api.skills.tree];
+      api.decisions.view.tree, api.drift.tree, api.timeline.view.tree, api.skills.tree];
     for (const tree of trees) {
       assert.ok(tree.nodes.length);
       const kinds = new Map(flatten(tree.nodes).map((node) => [node.kind === 'today-item' ? `${node.kind}/${node.code}` : node.kind, node.id]));
@@ -74,6 +78,9 @@ describe('E02 row clicks and actions', function () {
         } else if (node.command === 'openTaskFile' || node.command === 'openDecisionLog') {
           assert.equal(uri.fsPath, node.path);
           assert.ok(hasPreview(), 'Markdown file preview is open');
+        } else if (node.kind === 'timeline-event' && node.command === 'openFile') {
+          // V01: a Timeline event opens its source (at its line; test/host/timeline.test.ts checks the line).
+          assert.equal(uri.fsPath, node.path);
         } else if (uri.scheme === 'bio-steward-handoff') {
           assert.ok(hasPreview(), 'handoff preview is open');
         } else {
@@ -88,12 +95,16 @@ describe('E02 row clicks and actions', function () {
       const uri = await vscode.commands.executeCommand<vscode.Uri>(APPROVAL_DETAILS_COMMAND, ...args);
       assert.match(await inspect(uri), /authorize pending/);
     }
-    const milestone = api.drift.tree.nodes.find((node) => node.kind === 'drift-milestone');
-    assert.ok(milestone);
-    const config = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.row.milestone', milestone);
+    // The row as the panel holds it now (a project's state change redraws the panel with new rows).
+    const milestone = () => {
+      const node = api.drift.tree.nodes.find((current) => current.kind === 'drift-milestone');
+      assert.ok(node);
+      return node;
+    };
+    const config = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.row.milestone', milestone());
     assert.equal(basename(config.fsPath), 'milestones.toml');
     assert.equal(vscode.window.activeTextEditor?.document.uri.fsPath, config.fsPath);
-    const blockers = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.row.blockers', milestone);
+    const blockers = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.row.blockers', milestone());
     assert.match(await inspect(blockers), /steward timeline/);
   });
 

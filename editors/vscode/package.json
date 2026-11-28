@@ -2,7 +2,7 @@
   "name": "bio-steward",
   "displayName": "Bio-STEWARD",
   "description": "See the Bio-STEWARD check verdict, results and rule explanations of a computational-biology repository inside VS Code. Uses the steward CLI you installed.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "MuizZer07",
   "license": "MIT",
   "icon": "icon.png",
@@ -31,7 +31,7 @@
   ],
   "bioSteward": {
     "minimumCli": "0.20.6",
-    "testedWithCli": "0.22.0"
+    "testedWithCli": "0.24.0"
   },
   "extensionKind": [
     "workspace"
@@ -324,7 +324,7 @@
       },
       {
         "command": "bioSteward.approvals.sign",
-        "title": "Sign… (asks you to confirm, then runs steward authorize sign-pending in a terminal)",
+        "title": "Sign… (asks you to confirm, then runs the CLI's signing command in a terminal)",
         "shortTitle": "Sign…",
         "category": "Bio-STEWARD",
         "enablement": "isWorkspaceTrusted"
@@ -350,6 +350,19 @@
         "icon": "$(question)"
       },
       {
+        "command": "bioSteward.plans.refresh",
+        "title": "Refresh Plans",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.help.plans",
+        "title": "What does the Plans panel show?",
+        "category": "Bio-STEWARD",
+        "icon": "$(question)"
+      },
+      {
         "command": "bioSteward.drift.refresh",
         "title": "Refresh Milestones and Drift",
         "category": "Bio-STEWARD",
@@ -359,6 +372,26 @@
       {
         "command": "bioSteward.help.drift",
         "title": "What does the Milestones and Drift panel show?",
+        "category": "Bio-STEWARD",
+        "icon": "$(question)"
+      },
+      {
+        "command": "bioSteward.timeline.refresh",
+        "title": "Refresh Timeline (steward timeline --events)",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.timeline.showSchedule",
+        "title": "Show Schedule (the CLI's chart)",
+        "category": "Bio-STEWARD",
+        "icon": "$(graph-line)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.help.timeline",
+        "title": "What does the Timeline panel show?",
         "category": "Bio-STEWARD",
         "icon": "$(question)"
       },
@@ -435,6 +468,20 @@
         "title": "Open the Finding File",
         "category": "Bio-STEWARD",
         "icon": "$(go-to-file)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.row.openPlan",
+        "title": "Open Plan Source",
+        "category": "Bio-STEWARD",
+        "icon": "$(go-to-file)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.row.planTasks",
+        "title": "Show Plan Tasks",
+        "category": "Bio-STEWARD",
+        "icon": "$(tasklist)",
         "enablement": "isWorkspaceTrusted"
       },
       {
@@ -632,6 +679,11 @@
           "contextualTitle": "Bio-STEWARD"
         },
         {
+          "id": "bioSteward.plans",
+          "name": "Direction · Plans",
+          "contextualTitle": "Bio-STEWARD"
+        },
+        {
           "id": "bioSteward.drift",
           "name": "Direction · Milestones and Drift",
           "contextualTitle": "Bio-STEWARD"
@@ -639,6 +691,11 @@
         {
           "id": "bioSteward.decisions",
           "name": "Direction · Decisions",
+          "contextualTitle": "Bio-STEWARD"
+        },
+        {
+          "id": "bioSteward.timeline",
+          "name": "Direction · Timeline",
           "contextualTitle": "Bio-STEWARD"
         },
         {
@@ -830,6 +887,16 @@
         "when": "bioSteward.decisionsEmpty == 'untrusted'"
       },
       {
+        "view": "bioSteward.plans",
+        "contents": "Plans shows the state, progress and drift of each plan, with a link to its source.\nOpen a folder that holds a steward.toml to see its plans.",
+        "when": "bioSteward.plansEmpty == 'none'"
+      },
+      {
+        "view": "bioSteward.plans",
+        "contents": "Plans shows the state, progress and drift of each plan, with a link to its source.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
+        "when": "bioSteward.plansEmpty == 'untrusted'"
+      },
+      {
         "view": "bioSteward.drift",
         "contents": "Milestones and Drift shows whether the work your agents do keeps to the plan, the latest target first.\nOpen a folder that holds a steward.toml to see the state of its milestones.",
         "when": "bioSteward.driftEmpty == 'none'"
@@ -838,6 +905,16 @@
         "view": "bioSteward.drift",
         "contents": "Milestones and Drift shows whether the work your agents do keeps to the plan, the latest target first.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.driftEmpty == 'untrusted'"
+      },
+      {
+        "view": "bioSteward.timeline",
+        "contents": "Timeline puts everything your records date on one axis, newest first, so you and your agents see what happened when.\nOpen a folder that holds a steward.toml to see its research timeline.",
+        "when": "bioSteward.timelineEmpty == 'none'"
+      },
+      {
+        "view": "bioSteward.timeline",
+        "contents": "Timeline puts everything your records date on one axis, newest first, so you and your agents see what happened when.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
+        "when": "bioSteward.timelineEmpty == 'untrusted'"
       },
       {
         "view": "bioSteward.tokens",
@@ -953,8 +1030,18 @@
           "group": "inline@2"
         },
         {
+          "command": "bioSteward.row.openPlan",
+          "when": "view == bioSteward.plans && viewItem =~ /^plan(?: |$)/ && isWorkspaceTrusted",
+          "group": "inline@1"
+        },
+        {
+          "command": "bioSteward.row.planTasks",
+          "when": "view == bioSteward.plans && viewItem =~ /^plan(?: |$)/ && isWorkspaceTrusted",
+          "group": "inline@2"
+        },
+        {
           "command": "bioSteward.row.handToAgent",
-          "when": "isWorkspaceTrusted && (viewItem == result || viewItem == ref || viewItem == detail || viewItem == skills-detail || viewItem =~ /^task-file(?: |$)/ || viewItem == gate)",
+          "when": "isWorkspaceTrusted && (viewItem == result || viewItem == ref || viewItem == detail || viewItem == skills-detail || viewItem =~ /^task-file(?: |$)/ || viewItem == gate || (view == bioSteward.plans && viewItem =~ /^plan(?: |$)/))",
           "group": "inline@3"
         },
         {
@@ -1215,6 +1302,16 @@
           "group": "navigation@99"
         },
         {
+          "command": "bioSteward.plans.refresh",
+          "when": "view == bioSteward.plans && isWorkspaceTrusted",
+          "group": "navigation@90"
+        },
+        {
+          "command": "bioSteward.help.plans",
+          "when": "view == bioSteward.plans",
+          "group": "navigation@99"
+        },
+        {
           "command": "bioSteward.drift.refresh",
           "when": "view == bioSteward.drift && isWorkspaceTrusted",
           "group": "navigation@90"
@@ -1222,6 +1319,21 @@
         {
           "command": "bioSteward.help.drift",
           "when": "view == bioSteward.drift",
+          "group": "navigation@99"
+        },
+        {
+          "command": "bioSteward.timeline.showSchedule",
+          "when": "view == bioSteward.timeline && isWorkspaceTrusted",
+          "group": "navigation@1"
+        },
+        {
+          "command": "bioSteward.timeline.refresh",
+          "when": "view == bioSteward.timeline && isWorkspaceTrusted",
+          "group": "navigation@90"
+        },
+        {
+          "command": "bioSteward.help.timeline",
+          "when": "view == bioSteward.timeline",
           "group": "navigation@99"
         },
         {
@@ -1297,6 +1409,14 @@
         },
         {
           "command": "bioSteward.row.openFinding",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.row.openPlan",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.row.planTasks",
           "when": "false"
         },
         {

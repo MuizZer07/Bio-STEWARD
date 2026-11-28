@@ -15,3 +15,15 @@ structure).
 3. A human confirms the audience (R-22): what may be shown depends on it.
 
 Ask your agent: *"Use the presentation-planning skill for the lab update."*
+
+## See talk status
+
+`steward talk status` lists the plans, exports and layout findings for all configured talks.
+Use `steward talk status --format json` in scripts and CI to get `steward.talk_status/0.1`.
+Talks appear newest first by plan file modification time. Paths are relative to the project root.
+
+The export points to an existing configured or default PDF, or the deck itself for a PPTX talk
+without a PDF. Layout findings come from R-28 and use the project's current preferences. The command
+reads local files, and an unavailable export or a layout finding appears in the output.
+
+![steward paper status and steward talk status on the toy benchmark example: the talk progress-update with its plan, its exported PDF and the R-28 layout check passing](assets/paper-talk-status.svg)

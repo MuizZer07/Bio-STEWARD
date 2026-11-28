@@ -105,6 +105,7 @@ Config schema: `steward.toml/0.2`. Generated catalogue:
 - **compare:** R-84 `compare.shadow`
 - **models:** R-86 `model.records`
 - **tidy:** R-88 `tidy.stale`
+- **validation:** R-90 `validation.records`
 <!-- rules:end -->
 
 A PASS means the declared inputs are consistent with these rules, not that a result holds, a method is new or a

@@ -112,6 +112,7 @@ def toml(root) -> str:
     ("antigravity", "antigravity-signed-out.txt", "signed_out", None),
     ("antigravity", "antigravity-sandbox.txt", "sandbox", None),
     ("antigravity", "antigravity-missing.txt", "missing", None),
+    ("antigravity", "antigravity-refused.txt", "refused", None),  # 0.25.0, Q06
 ])
 def test_D01_each_ending_is_recognised_with_its_reset_time(agent, fixture, kind, reset):
     from steward import delegation as dg
@@ -138,7 +139,8 @@ def test_D01_every_agent_has_its_own_table_and_every_fixture_is_listed():
     assert set(dg.ENDINGS) == set(dg.AGENTS) == {"claude-code", "codex", "antigravity"}
     for name in dg.AGENTS:
         kinds = {k for k, _ in dg._COMPILED[name]}
-        assert kinds == set(dg.KINDS), name
+        # 0.25.0 (Q06): "refused" is Antigravity's headless permission ending; the other agents print no such line
+        assert kinds == set(dg.KINDS) - ({"refused"} if name != "antigravity" else set()), name
     listed = (FIXTURES / "SOURCES.txt").read_text(encoding="utf-8")
     for f in FIXTURES.iterdir():
         assert f.name == "SOURCES.txt" or f.name in listed, f.name

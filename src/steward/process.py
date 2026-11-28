@@ -1330,7 +1330,7 @@ def r72(ctx: Ctx) -> list[Result]:
             details.append({"code": "R-72.no_report", "message": f"run: steward sprint report {sf.sprint.id}"})
         elif rp.read_text(encoding="utf-8", errors="replace") != sp.report(ctx.root, sf):  # V15: the current report
             details.append({"code": "R-72.stale_report", "message": f"run: steward sprint report {sf.sprint.id}"})
-        declared = {t.id: list(t.done) for t in sf.task}
+        declared = {t.id: t.done_commands() for t in sf.task}
         for tid, s in st.items():
             ran = {c.get("command"): c.get("exit") for c in (s.get("checks") or [])}
             if s["state"] == "done" and not (declared.get(tid) and all(ran.get(c) == 0 for c in declared[tid])):

@@ -27,7 +27,7 @@ const object = (required: readonly string[], properties: object) => ({ type: 'ob
 // ── steward next --format json (steward.next/0.1) ─────────────────────────────────────────────────────────────
 
 export type NextKind = 'signature' | 'decision' | 'exchange' | 'task_waiting' | 'task_failed' | 'task_done'
-  | 'task_running' | 'task_ordered';
+  | 'task_running' | 'task_ordered' | 'task_review' | 'task_limited';
 
 export interface NextEntry {
   readonly kind: NextKind | string;
@@ -35,6 +35,17 @@ export interface NextEntry {
   readonly title: string;
   readonly source: string;
   readonly command: string;
+  readonly time: string | null;
+}
+
+export type SinceKind = 'commit' | 'decision' | 'exchange' | 'sprint' | 'release';
+
+export interface SinceEntry {
+  readonly kind: SinceKind | string;
+  readonly id: string;
+  readonly title: string;
+  readonly source: string;
+  readonly line: number | null;
   readonly time: string | null;
 }
 
@@ -54,12 +65,16 @@ export interface NextDocument {
   } | null;
   readonly waiting_on_human: readonly NextEntry[];
   readonly waiting_on_agents: readonly NextEntry[];
+  // P03 (CLI 0.24.0): what changed since the last session handoff, newest first. Absent on older CLIs.
+  readonly since?: readonly SinceEntry[];
   readonly tidy: { readonly counts: Readonly<Record<string, number>>; readonly total: number; readonly command: string };
   readonly notes: readonly string[];
 }
 
 const nextEntry = object(['kind', 'id', 'title', 'source', 'command', 'time'],
   { kind: text, id: text, title: text, source: text, command: text, time: nullableText });
+const sinceEntry = object(['kind', 'id', 'title', 'source', 'line', 'time'],
+  { kind: text, id: text, title: text, source: text, line: { type: ['integer', 'null'] }, time: nullableText });
 
 const validateNext = ajv.compile<NextDocument>(object(
   ['schema', 'tool_version', 'now', 'project', 'resume', 'milestone', 'waiting_on_human', 'waiting_on_agents', 'tidy', 'notes'], {
@@ -76,6 +91,7 @@ const validateNext = ajv.compile<NextDocument>(object(
       },
     },
     waiting_on_human: list(nextEntry), waiting_on_agents: list(nextEntry),
+    since: list(sinceEntry),
     tidy: object(['counts', 'total', 'command'], {
       counts: { type: 'object', additionalProperties: count }, total: count, command: text,
     }),
@@ -86,12 +102,26 @@ export const parseNext = (stdout: string): NextDocument | undefined => valid(std
 
 // ── steward task board --format json (steward.task_board/0.1) ─────────────────────────────────────────────────
 
+export interface BoardTaskWindow {
+  readonly open: boolean;
+  readonly start: string;
+  readonly end: string | null;
+  readonly source: 'task-tokens' | 'agents' | 'sprint' | string;
+  readonly ledger: string | null;
+}
+
 export interface BoardTask {
   readonly id: string;
   readonly path: string;
   readonly status: string;
   readonly closed: boolean;
   readonly archived: boolean;
+  // P03 (CLI 0.24.0): owner, implementer, newest recorded window and stale mark. Absent on older CLIs.
+  readonly owner?: string | null;
+  readonly implementer?: string | null;
+  readonly window?: BoardTaskWindow | null;
+  readonly stale?: boolean;
+  readonly stale_reason?: string | null;
 }
 
 export interface BoardDocument {
@@ -100,10 +130,19 @@ export interface BoardDocument {
   readonly tasks: readonly BoardTask[];
 }
 
+const boardWindow = {
+  type: ['object', 'null'],
+  required: ['open', 'start', 'end', 'source', 'ledger'],
+  properties: { open: { type: 'boolean' }, start: text, end: nullableText, source: text, ledger: nullableText },
+} as const;
+
 const validateBoard = ajv.compile<BoardDocument>(object(['schema', 'board', 'tasks'], {
   ...tagged('steward.task_board/0.1'), board: nullableText,
-  tasks: list(object(['id', 'path', 'status', 'closed', 'archived'],
-    { id: text, path: text, status: text, closed: { type: 'boolean' }, archived: { type: 'boolean' } }), 10000),
+  tasks: list(object(['id', 'path', 'status', 'closed', 'archived'], {
+    id: text, path: text, status: text, closed: { type: 'boolean' }, archived: { type: 'boolean' },
+    owner: nullableText, implementer: nullableText, window: boardWindow,
+    stale: { type: 'boolean' }, stale_reason: nullableText,
+  }), 10000),
 }));
 
 export const parseBoard = (stdout: string): BoardDocument | undefined => valid(stdout, validateBoard);
@@ -127,6 +166,9 @@ export interface PendingItem {
   readonly summary?: string;
   readonly tag: string;
   readonly path: string;
+  // P03 (CLI 0.24.0): the exact `authorize sign` command bound to this item's SHA-256 (null when not waiting).
+  readonly sign_argv?: readonly string[] | null;
+  readonly sign_command?: string | null;
 }
 
 export interface PendingDocument {
@@ -140,9 +182,11 @@ const validatePending = ajv.compile<PendingDocument>(object(['schema', 'items', 
   ...tagged('steward.authorize_pending/0.1'), waiting: count,
   items: list(object(['nonce', 'payload_sha256', 'repo_id', 'project', 'peer', 'requester', 'action', 'object', 'scope',
     'budget', 'expires', 'baseline', 'state', 'tag', 'path'], {
-    nonce: { type: 'string', pattern: '^[0-9a-f]{32}$' }, payload_sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+    nonce: text, payload_sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' },
     repo_id: text, project: text, peer: nullableText, requester: nullableText, action: text, object: text, scope: text,
     budget: text, expires: text, baseline: text, state: text, summary: text, tag: text, path: text,
+    sign_argv: { type: ['array', 'null'], maxItems: 20, items: text },
+    sign_command: nullableText,
   }), 1000),
   skipped: list(object(['peer', 'reason'], { peer: text, reason: text }), 1000),
 }));
@@ -275,6 +319,106 @@ const validateSprintStatus = ajv.compile<SprintStatusDocument>(object(['schema',
 }));
 
 export const parseSprintStatus = (stdout: string): SprintStatusDocument | undefined => valid(stdout, validateSprintStatus);
+
+// ── steward plans --format json (steward.plans/0.1) ────────────────────────────────────────────────────────
+
+interface PlanTask {
+  readonly id: string;
+  readonly state: string;
+}
+
+interface PlanTaskProgress {
+  readonly done: number;
+  readonly total: number;
+  readonly tasks: readonly PlanTask[];
+}
+
+type MilestoneCount = { readonly error: string } | { readonly done: number; readonly total: number };
+type MilestoneTasks = { readonly error: string } | {
+  readonly done: number; readonly total: number; readonly open: readonly string[]; readonly unknown: readonly string[];
+};
+
+interface MilestoneProgress {
+  readonly gate?: { readonly error: string } | { readonly passed: number; readonly required: number };
+  readonly tasks?: MilestoneTasks;
+  readonly items?: MilestoneCount;
+  readonly signatures?: { readonly waiting: readonly string[] };
+}
+
+interface PlanDrift {
+  readonly date: Pick<TimelineDrift['date'][number], 'moves' | 'days' | 'recorded_move'> | null;
+  readonly scope: readonly unknown[];
+  readonly order: readonly unknown[];
+  readonly changes: readonly unknown[];
+}
+
+interface PlanSource {
+  readonly id: string;
+  readonly title: string;
+  readonly state: string;
+  readonly date: string | null;
+  readonly path: string;
+  readonly line: number;
+}
+
+export type Plan = PlanSource & (
+  | { readonly kind: 'roadmap'; readonly progress: PlanTaskProgress | null; readonly drift: PlanDrift }
+  | { readonly kind: 'sprint'; readonly progress: PlanTaskProgress; readonly drift: {
+    readonly unplanned_tasks: readonly string[]; readonly missing_tasks: readonly string[];
+  } | null }
+  | { readonly kind: 'release'; readonly progress: { readonly tag: string | null };
+    readonly drift: { readonly changed_since_tag: boolean } | null }
+  | { readonly kind: 'milestone'; readonly progress: MilestoneProgress; readonly drift: PlanDrift }
+);
+
+export interface PlansDocument {
+  readonly schema: 'steward.plans/0.1';
+  readonly plans: readonly Plan[];
+  readonly history: string;
+  readonly notes: readonly string[];
+}
+
+const nil = { type: 'null' } as const;
+const bool = { type: 'boolean' } as const;
+const counts = { done: count, total: count };
+const taskProgress = object(['done', 'total', 'tasks'], {
+  ...counts, tasks: list(object(['id', 'state'], { id: text, state: text })),
+});
+const planDrift = object(['date', 'scope', 'order', 'changes'], {
+  date: { type: ['object', 'null'], required: ['moves', 'days', 'recorded_move'],
+    properties: { moves: count, days: nullableNumber, recorded_move: bool } },
+  scope: list({ type: 'object' }), order: list({ type: 'object' }), changes: list({ type: 'object' }),
+});
+const progressOrError = (progress: object) => ({ anyOf: [object(['error'], { error: text }), progress] });
+const milestoneProgress = object([], {
+  gate: progressOrError(object(['passed', 'required'], { passed: count, required: count })),
+  tasks: progressOrError(object(['done', 'total', 'open', 'unknown'], { ...counts, open: texts, unknown: texts })),
+  items: progressOrError(object(['done', 'total'], counts)),
+  signatures: object(['waiting'], { waiting: texts }),
+});
+const planKind = (kind: Plan['kind'], progress: object, drift: object) => object(
+  ['kind', 'id', 'title', 'state', 'date', 'path', 'line', 'progress', 'drift'], {
+    kind: { const: kind }, id: text, title: text, state: text, date: nullableText,
+    line: { ...line, maximum: Number.MAX_SAFE_INTEGER },
+    path: { type: 'string', maxLength: 4000, pattern: String.raw`^(?![A-Za-z]:)[^/\\\x00\r\n]+(?:/[^/\\\x00\r\n]+)*$` },
+    progress, drift,
+  });
+
+const validatePlans = ajv.compile<PlansDocument>(object(['schema', 'plans', 'history', 'notes'], {
+  ...tagged('steward.plans/0.1'), history: text, notes: texts,
+  plans: list({ oneOf: [
+    planKind('roadmap', { anyOf: [taskProgress, nil] }, planDrift),
+    planKind('sprint', taskProgress, { anyOf: [
+      object(['unplanned_tasks', 'missing_tasks'], { unplanned_tasks: texts, missing_tasks: texts }), nil,
+    ] }),
+    planKind('release', object(['tag'], { tag: nullableText }), { anyOf: [
+      object(['changed_since_tag'], { changed_since_tag: bool }), nil,
+    ] }),
+    planKind('milestone', milestoneProgress, planDrift),
+  ] }),
+}));
+
+export const parsePlans = (stdout: string): PlansDocument | undefined => valid(stdout, validatePlans);
 
 function valid<T>(stdout: string, validate: ValidateFunction<T>): T | undefined {
   const parsed = parseJson(stdout, validate);

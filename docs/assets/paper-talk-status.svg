@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 420" width="100%" role="img" aria-labelledby="pts-title pts-desc">
+  <title id="pts-title">steward paper status and steward talk status on the toy benchmark example</title>
+  <desc id="pts-desc">The paper status of paper main: PASS, built; its spec, venue and PDF; the submission manifest's inputs
+  complete; then one line per paper rule, R-08 to R-15 passing and R-77 and R-85 not applicable. Below it, the talk
+  status of talk progress-update: Beamer, its plan, its exported PDF and the R-28 layout check passing. Notes on the
+  right say what each part reads: the state is the most severe paper result, built means the PDF exists, the manifest
+  line lists the inputs paper manifest would mark missing, and the JSON forms are steward.paper_status/0.1 and
+  steward.talk_status/0.1, newest first.</desc>
+  <style>
+    .bg { fill: #f6f8fb; } .term { fill: #ffffff; stroke: #c7cfdc; stroke-width: 1.5; } .ink { fill: #1d2330; }
+    .muted { fill: #5b6475; } .line { stroke: #8792a6; stroke-width: 1.4; fill: none; stroke-dasharray: 4 3; }
+    .ok { fill: #3d9a5b; } .na { fill: #8792a6; } .note { fill: #e6eefb; stroke: #4a72c4; stroke-width: 1.2; }
+    .head { fill: #4a72c4; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f1219; } .term { fill: #171b25; stroke: #3a4254; } .ink { fill: #e6e9ef; } .muted { fill: #9aa3b5; }
+      .line { stroke: #6b768b; } .ok { fill: #4caf6e; } .na { fill: #6b768b; } .note { fill: #172440; stroke: #5b86d6; }
+      .head { fill: #7ea2e6; }
+    }
+    text { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
+    .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+    .small { font-size: 12.5px; }
+  </style>
+  <rect class="bg" x="0" y="0" width="960" height="420" rx="14"/>
+  <text class="ink" x="24" y="32" font-weight="600" font-size="17">Paper and talk status</text>
+
+  <rect class="term" x="24" y="48" width="560" height="352" rx="10"/>
+  <text class="muted mono" x="40" y="74">$ steward paper status</text>
+  <text class="head mono" x="40" y="96" font-weight="600">paper main · <tspan class="ok">PASS</tspan> · built</text>
+  <text class="ink mono" x="56" y="114">spec paper/spec.toml</text>
+  <text class="ink mono" x="56" y="130">venue Generic preprint server (example) (paper/venue.toml)</text>
+  <text class="ink mono" x="56" y="146">PDF paper/main.pdf</text>
+  <text class="ink mono" x="56" y="162">submission manifest inputs complete</text>
+  <text class="ink mono" x="56" y="180">R-08 <tspan class="ok">PASS</tspan> · paper/spec.toml</text>
+  <text class="ink mono" x="56" y="196">R-09 <tspan class="ok">PASS</tspan> · no placeholder markers</text>
+  <text class="ink mono" x="56" y="212">R-10 <tspan class="ok">PASS</tspan> · 12 value(s) match their sources</text>
+  <text class="ink mono" x="56" y="228">R-11 … R-15 <tspan class="ok">PASS</tspan></text>
+  <text class="ink mono" x="56" y="244">R-77, R-85 <tspan class="na">NOT_APPLICABLE</tspan></text>
+
+  <text class="muted mono" x="40" y="282">$ steward talk status</text>
+  <text class="head mono" x="40" y="304" font-weight="600">talk progress-update · beamer</text>
+  <text class="ink mono" x="56" y="322">plan talks/progress-update/talk.toml</text>
+  <text class="ink mono" x="56" y="338">export talks/progress-update/slides.pdf</text>
+  <text class="ink mono" x="56" y="356">R-28 <tspan class="ok">PASS</tspan> · slide count, fonts, bounds, contrast</text>
+  <text class="muted small" x="40" y="388">Both read local files only and exit 0 when they can report.</text>
+
+  <rect class="note" x="616" y="80" width="320" height="44" rx="8"/>
+  <text class="ink small" x="628" y="98">State: the most severe paper result.</text>
+  <text class="ink small" x="628" y="115">built: the configured or default PDF exists.</text>
+  <path class="line" d="M584,96 L616,100"/>
+
+  <rect class="note" x="616" y="140" width="320" height="44" rx="8"/>
+  <text class="ink small" x="628" y="158">The inputs <tspan class="mono">paper manifest</tspan> would mark</text>
+  <text class="ink small" x="628" y="175">missing, from the current input set.</text>
+  <path class="line" d="M584,160 L616,162"/>
+
+  <rect class="note" x="616" y="200" width="320" height="44" rx="8"/>
+  <text class="ink small" x="628" y="218">The paper rules, the same results</text>
+  <text class="ink small" x="628" y="235">as <tspan class="mono">steward check paper</tspan>.</text>
+  <path class="line" d="M584,212 L616,222"/>
+
+  <rect class="note" x="616" y="300" width="320" height="60" rx="8"/>
+  <text class="ink small" x="628" y="318">The plan, the exported PDF (or a PPTX deck),</text>
+  <text class="ink small" x="628" y="335">and the layout check R-28.</text>
+  <text class="ink small" x="628" y="352">JSON: <tspan class="mono">steward.talk_status/0.1</tspan></text>
+  <path class="line" d="M584,330 L616,330"/>
+
+  <rect class="note" x="616" y="256" width="320" height="30" rx="8"/>
+  <text class="ink small" x="628" y="276">JSON: <tspan class="mono">steward.paper_status/0.1</tspan>; newest first</text>
+</svg>

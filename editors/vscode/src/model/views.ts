@@ -13,9 +13,10 @@ import type { TokensState } from './tokens';
 import type { ApprovalsState } from './approvals';
 import type { DecisionsState } from './decisions';
 import type { Capabilities } from '../cli/features';
-import type { BoardDocument, DecisionsDocument, FullRead, NextDocument, PendingDocument } from './full';
+import type { BoardDocument, DecisionsDocument, FullRead, NextDocument, PendingDocument, PlansDocument } from './full';
 import type { NotificationsState } from './notifications';
 import type { UpgradeState } from './upgrade';
+import type { TimelineEventsDocument } from './events';
 import { formatArgv } from '../cli/upgrade';
 
 // ── State ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -72,6 +73,7 @@ export interface ProjectState {
   // --format json` for the Approvals cards. Absent when the CLI does not offer them.
   readonly next?: FullRead<NextDocument>;
   readonly board?: FullRead<BoardDocument>;
+  readonly plans?: FullRead<PlansDocument>;
   readonly pending?: FullRead<PendingDocument>;
   // `steward decisions --format json` for the Decisions panel.
   readonly decisionsDoc?: FullRead<DecisionsDocument>;
@@ -79,6 +81,9 @@ export interface ProjectState {
   readonly notifications?: NotificationsState;
   // E03: `steward upgrade --check --format json` (local only, never --online).
   readonly upgrade?: UpgradeState;
+  // V01: `steward timeline --events --format json` for the Timeline panel (with --all-projects when several projects
+  // are open); absent when the CLI does not offer it.
+  readonly events?: FullRead<TimelineEventsDocument>;
 }
 
 export function initialState(trusted: boolean): ProjectState {
@@ -170,7 +175,9 @@ export type NodeKind =
   | 'tokens-note' | 'tokens-project' | 'tokens-setup' | 'tokens-total' | 'tokens-task' | 'tokens-model' | 'tokens-group'
   | 'tokens-item' | 'tokens-issue' | 'tokens-use-folder' | 'tokens-empty'
   | 'decisions-note' | 'decisions-project' | 'decisions-log' | 'decisions-missing' | 'decisions-group' | 'decisions-entry'
-  | 'drift-note' | 'drift-project' | 'drift-milestone' | 'drift-group' | 'drift-item';
+  | 'plans-project' | 'plans-note' | 'plan'
+  | 'drift-note' | 'drift-project' | 'drift-milestone' | 'drift-group' | 'drift-item'
+  | 'timeline-note' | 'timeline-month' | 'timeline-event';
 
 export interface ViewNode {
   // Unique within its tree and stable across refreshes of the same report.
@@ -194,6 +201,8 @@ export interface ViewNode {
   readonly notificationId?: string;
   // The file `openFile` opens (an absolute path inside the project).
   readonly path?: string;
+  // V01: the line `openFile` opens the file at (1-based), when the CLI names one.
+  readonly line?: number;
   readonly code?: string;
   readonly next?: string;
   readonly source?: string;

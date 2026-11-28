@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 340" width="100%" role="img" aria-label="Validation records of one claim, newest first: VAL-003 supports and supersedes VAL-001, which was planned; VAL-002 contradicts and stays current, so it is shown in R-90, in the claim map's result and in steward path, and a paper that still states the claim is flagged until a new record supersedes VAL-002 or the paper names it. Records are never edited; a committed record that is edited or deleted is a finding.">
+  <style>
+    .bg { fill: #f6f8fb; } .box { fill: #ffffff; stroke: #c7cfdc; stroke-width: 1.5; } .ink { fill: #1d2330; }
+    .muted { fill: #5b6475; } .line { stroke: #8792a6; stroke-width: 1.6; fill: none; }
+    .done { fill: #e3f4e8; stroke: #3d9a5b; stroke-width: 1.5; } .fail { fill: #fbe7e7; stroke: #c44b4b; stroke-width: 1.5; }
+    .run { fill: #e6eefb; stroke: #4a72c4; stroke-width: 1.5; } .old { fill: #eef0f4; stroke: #a5adbb; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .arrow { fill: #8792a6; } .ok { fill: #3d9a5b; } .bad { fill: #c44b4b; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f1219; } .box { fill: #171b25; stroke: #3a4254; } .ink { fill: #e6e9ef; } .muted { fill: #9aa3b5; }
+      .line { stroke: #6b768b; } .arrow { fill: #6b768b; }
+      .done { fill: #13301d; stroke: #4caf6e; } .fail { fill: #3a1818; stroke: #d06060; } .run { fill: #172440; stroke: #5b86d6; }
+      .old { fill: #1b1f29; stroke: #4a5266; }
+      .ok { fill: #4caf6e; } .bad { fill: #d06060; }
+    }
+    text { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; }
+    .small { font-size: 12.5px; } .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="arrow"/>
+    </marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="960" height="340" rx="14"/>
+  <text class="ink" x="24" y="34" font-weight="600" font-size="17">One claim, its validation records (newest first)</text>
+  <text class="muted small" x="24" y="56">claim: value:n_significant · study: the study record · each file in development/validation/</text>
+
+  <rect class="done" x="24" y="76" width="420" height="62" rx="10"/>
+  <text class="ink" x="40" y="101" font-weight="600">VAL-003 · supports</text>
+  <text class="muted small" x="40" y="123">independent cohort · evidence: a DOI · supersedes VAL-001</text>
+
+  <rect class="fail" x="24" y="152" width="420" height="62" rx="10"/>
+  <text class="ink" x="40" y="177" font-weight="600">VAL-002 · contradicts (current)</text>
+  <text class="muted small" x="40" y="199">orthogonal assay · evidence: a file, SHA-256 recorded</text>
+
+  <rect class="old" x="24" y="228" width="420" height="62" rx="10"/>
+  <text class="ink" x="40" y="253" font-weight="600">VAL-001 · planned (superseded)</text>
+  <text class="muted small" x="40" y="275">kept on file: never edited, never deleted</text>
+
+  <path class="line" d="M444,107 C480,107 480,259 450,259" marker-end="url(#a)"/>
+  <text class="muted small" x="474" y="186">supersedes</text>
+
+  <rect class="run" x="560" y="76" width="376" height="138" rx="10"/>
+  <text class="ink" x="576" y="101" font-weight="600">The contradiction stays visible</text>
+  <circle class="bad" cx="582" cy="125" r="5"/>
+  <text class="ink small" x="596" y="129">R-90 lists it (advisory)</text>
+  <circle class="bad" cx="582" cy="149" r="5"/>
+  <text class="ink small" x="596" y="153">the claim map's result names it (R-40)</text>
+  <circle class="bad" cx="582" cy="173" r="5"/>
+  <text class="ink small" x="596" y="177">steward path: the validation stage shows it</text>
+  <circle class="bad" cx="582" cy="197" r="5"/>
+  <text class="ink small" x="596" y="201">a paper still stating the claim is flagged</text>
+
+  <rect class="box" x="560" y="228" width="376" height="62" rx="10"/>
+  <circle class="ok" cx="582" cy="251" r="5"/>
+  <text class="ink small" x="596" y="255">cleared by a record that supersedes VAL-002,</text>
+  <text class="ink small" x="596" y="276">or for the flag, by the paper naming VAL-002</text>
+
+  <path class="line" d="M444,183 L554,160" marker-end="url(#a)"/>
+  <text class="muted small" x="24" y="318">An edited or deleted committed record is a finding (as for the decisions log). Steward checks the records, never the biology.</text>
+</svg>

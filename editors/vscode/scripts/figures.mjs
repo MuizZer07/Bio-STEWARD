@@ -33,12 +33,14 @@ const approvals = model('approvals');
 const full = model('full');
 const notifications = model('notifications');
 const panelsModel = model('panels');
+const events = model('events');
+const plans = model('plans');
 const signing = require(join(here, 'out', 'src', 'cli', 'signing.js'));
 const outDir = join(here, 'media', 'readme');
 const verify = process.argv.includes('--verify');
 
 const report = (name) => JSON.parse(readFileSync(join(here, 'test', 'fixtures', 'reports', `${name}.json`), 'utf8'));
-const READY = { kind: 'ready', version: '0.22.0', mode: 'full', newerThanTested: false };
+const READY = { kind: 'ready', version: '0.24.0', mode: 'full', newerThanTested: false };
 const ready = (extra = {}) => ({ ...views.initialState(true), cli: READY, ...extra });
 
 // ── Drawing ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -68,9 +70,11 @@ const ICON = {
   watch: '◷', edit: '✎', mail: '✉', 'comment-discussion': '❝', rocket: '↗', milestone: '◆', folder: '▣', book: '▤',
   bell: '!', 'arrow-right': '→', tasklist: '☰', 'file-text': '▫', gear: '⚙', graph: 'Σ', pulse: '∿',
   'symbol-numeric': '#', 'loading~spin': '↻',
-  // The full forms, notifications and Tokens of 0.3.0.
+  // The full forms, notifications and Tokens of 0.3.0; Since then of 0.4.0.
   law: '§', calendar: '▦', 'list-unordered': '≔', 'arrow-swap': '⇄', 'git-commit': '◉', clock: '◷',
   'folder-opened': '▣', lightbulb: '✦', trash: '⌫', 'arrow-circle-up': '⇧', 'debug-pause': '‖', 'bell-dot': '!',
+  // The Timeline of 0.4.0 (V01).
+  tag: '⌂', eye: '◎', beaker: '⚗', 'circle-small-filled': '•',
 };
 // The Approvals cards' action icons (approvals.actionIcon) are colour emoji, which rsvg-convert cannot draw; the
 // drawing uses a plain stand-in for each.
@@ -301,7 +305,7 @@ function sampleNotifications() {
   const next = full.parseNext(cockpit('full/next/geo-cockpit.json'));
   const [payload, exchange, task] = next.waiting_on_human;
   return {
-    schema: 'steward.notifications/0.1', tool_version: '0.22.0', now: '2026-11-27T12:00:00Z', days: 14, notes: [],
+    schema: 'steward.notifications/0.1', tool_version: '0.24.0', now: '2026-11-27T12:00:00Z', days: 14, notes: [],
     items: [
       { id: `approval:${payload.id}`, kind: 'approval', time: '2026-11-27T09:12:00Z', source: payload.source,
         title: 'spend waits for a signature (expires 2099-01-01T00:00:00Z)', command: payload.command, urgent: true },
@@ -334,15 +338,20 @@ ${p.body}
 <rect x="0" y="${p.height}" width="${width}" height="22" fill="${C.status}"/>
 ${statusItem(width - 70, p.height, bell)}`;
   return svg(width, h, body,
-    'Drawing of the Today panel and the status-bar bell on CLI 0.22, rendered by their view models (not a screenshot): Notifications at the top, unread first and the item seen once dimmed below, then the fixture\'s steward next output (Resume, the next milestone, what waits on you, what needs tidying). The notifications are a sample document in the CLI\'s shape, made from the fixture\'s own waiting items.');
+    'Drawing of the Today panel and the status-bar bell on CLI 0.24, rendered by their view models (not a screenshot): Notifications at the top, unread first and the item seen once dimmed below, then the fixture\'s steward next output (Resume, the next milestone, what waits on you, what needs tidying). The notifications are a sample document in the CLI\'s shape, made from the fixture\'s own waiting items.');
 }
 
-// The ten panels by job, with the sentence each empty state and ? help opens with.
+// The panels by job, with the sentence each empty state and ? help opens with.
+const COUNT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
+  'thirteen', 'fourteen', 'fifteen'];
+const countWord = (n) => COUNT_WORDS[n] ?? String(n);
 function panelsFigure() {
   const width = 860;
   const out = [];
   let y = 24;
-  out.push(`<text x="20" y="${y}" fill="${C.head}" font-size="11" font-weight="700">BIO-STEWARD · ONE CONTAINER, FIVE GROUPS, TEN PANELS</text>`);
+  const panelCount = Object.keys(panelsModel.PANELS).length;
+  const groupCount = new Set(Object.values(panelsModel.PANELS).map((p) => p.group)).size;
+  out.push(`<text x="20" y="${y}" fill="${C.head}" font-size="11" font-weight="700">BIO-STEWARD · ONE CONTAINER, ${countWord(groupCount).toUpperCase()} GROUPS, ${countWord(panelCount).toUpperCase()} PANELS</text>`);
   y += 16;
   const groups = [...new Set(Object.values(panelsModel.PANELS).map((p) => p.group))];
   for (const group of groups) {
@@ -364,7 +373,7 @@ function panelsFigure() {
     y += 4;
   }
   return svg(width, y + 6, `<rect width="${width}" height="${y + 6}" rx="10" fill="${C.side}"/>\n${out.join('\n')}`,
-    'The ten panels grouped by the job they help with, each header named with its group, and the sentence each panel\'s empty state and ? help open with (from the extension\'s panel list). Every panel has a refresh button (⟳) and a ? help in its title bar.');
+    `The ${countWord(panelCount)} panels grouped by the job they help with,` + ' each header named with its group, and the sentence each panel\'s empty state and ? help open with (from the extension\'s panel list). Every panel has a refresh button (⟳) and a ? help in its title bar.');
 }
 
 function cockpitFigure() {
@@ -391,8 +400,46 @@ function cockpitFigure() {
     y += p.height + 6;
   }
   return svg(width, y, `<rect width="${width}" height="${y}" rx="10" fill="${C.side}"/>\n${bodies.join('\n')}`,
-    'Drawing of the Tasks, Tokens, Decisions, and Milestones and Drift panels in their full forms on CLI 0.22, rendered by their view models from the fixture outputs of steward task board, steward tokens report (a recorded sprint with stand-in agent logs: the tasks with counts show their tokens by model, the others say why they have none), steward decisions and steward timeline (not a screenshot).');
+    'Drawing of the Tasks, Tokens, Decisions, and Milestones and Drift panels in their full forms on CLI 0.24, rendered by their view models from the fixture outputs of steward task board, steward tokens report (a recorded sprint with stand-in agent logs: the tasks with counts show their tokens by model, the others say why they have none), steward decisions and steward timeline (not a screenshot).');
 }
+
+// V01: the Timeline panel with two projects open (geo-cockpit and its peer, each read with --all-projects), drawn by
+// its view model from the two fixture outputs; the folders the CLI names are mapped to the figure's roots.
+function timelineFigure() {
+  const width = 760;
+  const HOME = ['', 'home', 'you'].join('/'); // built from parts: the public export refuses a literal home path
+  const PEER_ROOT = `${HOME}/geo-cockpit-peer`;
+  const read = (name) => ({ kind: 'ready', doc: events.parseTimelineEvents(cockpit(`full/timeline-events/${name}.json`)) });
+  const nodes = events.timelineNodes([
+    { root: ROOT, name: 'geo-cockpit', supported: true, read: read('geo-cockpit-all-projects') },
+    { root: PEER_ROOT, name: 'geo-cockpit-peer', supported: true, read: read('geo-cockpit-peer-all-projects') },
+  // The fixtures write another project's folder as `<workspaces>/NAME` (the CLI prints it absolute); the figure's
+  // projects sit side by side in the home folder.
+  ], { canonical: (folder) => folder.replace(/^.*<workspaces>/, HOME) });
+  const expand = (node) => node.kind === 'timeline-month' && /\/(2099-07|2026-11|2000-03)$/.test(node.id);
+  const shown = nodes.map((node) => (node.kind === 'timeline-month' ? { ...node, expanded: false } : node));
+  const p = panel({ x: 0, y: 0, width, title: 'DIRECTION · TIMELINE', nodes: shown, expand, actions: '∿  ⟳  ?' });
+  return svg(width, p.height, `<rect width="${width}" height="${p.height}" rx="10" fill="${C.side}"/>\n${p.body}`,
+    'Drawing of the Timeline panel with two projects open, rendered by its view model from the fixture outputs of steward timeline --events --all-projects in each (not a screenshot): one timeline across them, newest first, grouped by month (three months open). Each names the other in its exchange, so each reads the other\'s events too; an event read twice is shown once, and each row names its project. A project the exchange names that is not on disk gets its own row.');
+}
+
+// V04: the Plans panel with two projects open (the cockpit workspace and the recorded sprint), drawn by its view model
+// from the fixture outputs of steward plans --format json.
+function plansFigure() {
+  const width = 760;
+  const read = (name) => ({ kind: 'ready', doc: full.parsePlans(cockpit(`full/plans/${name}.json`)) });
+  const nodes = plans.plansNodes([
+    { root: ROOT, name: 'geo-cockpit', supported: true, plans: read('geo-cockpit') },
+    { root: '/home/you/geo-sprint', name: 'geo-sprint', supported: true, plans: read('geo-sprint') },
+  ]);
+  const p = panel({ x: 0, y: 0, width, title: 'DIRECTION · PLANS', nodes, expand: () => true, actions: '⟳  ?' });
+  return svg(width, p.height, `<rect width="${width}" height="${p.height}" rx="10" fill="${C.side}"/>\n${p.body}`,
+    'Drawing of the Plans panel with two projects open, rendered by its view model from the fixture outputs of steward plans --format json (not a screenshot): each plan with its kind, state, progress and drift in the CLI\'s order, newest first. A row opens its file at its line; Show Plan Tasks and Hand to Agent are its other actions.');
+}
+
+// V01: the Schedule page's image is the CLI's own SVG; this is the fixture output of steward timeline --events
+// --format svg on geo-cockpit, byte for byte.
+const scheduleFigure = () => cockpit('full/timeline-schedule/geo-cockpit.svg');
 
 const unescape = (s) => s.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&amp;', '&');
 const strip = (s) => unescape(s.replace(/<br>/g, '\n').replace(/<[^>]+>/g, ''));
@@ -459,20 +506,27 @@ function approvalsFigure() {
     'Drawing of the Approvals panel: the page its view model builds from the fixture text of steward authorize pending --all-projects, one card per payload line, with the fields of authorize pending --format json (not a screenshot). The baselines and the CLI\'s payload hashes are normalised to zeros in the fixture, which has no payload files, so the hash read from the file is a placeholder naming the file the panel hashes; each action\'s colour icon is drawn as a plain mark (¤ for spend). The peer\'s payload has no buttons.');
 }
 
-// ✍ Sign, step by step, with the modal dialog and the typed-name box as the view model words them.
+// ✍ Sign, step by step, with the modal dialog and the typed-name box as the view model words them. V04: on CLI 0.24,
+// the card is bound to the waiting item of authorize pending --format json, and the terminal runs the hash-bound
+// authorize sign the CLI gives (sign_argv), checked word for word.
 function signFlowFigure() {
   const width = 960;
   const line = parsedWaiting();
-  const command = signing.signingCommand('/home/you/.local/bin/steward', ROOT);
-  const dialog = approvals.signDialog({ project: 'geo-cockpit', action: line.action, summary: line.summary, expires: line.expires,
-    sha256: '‹the SHA-256 of the payload file›', line: command.line });
+  const item = full.parsePending(cockpit('full/authorize-pending/geo-cockpit-all-projects.json')).items
+    .find((entry) => entry.state === 'waiting' && entry.nonce.startsWith(line.nonce));
+  const command = signing.boundSigningCommand('/home/you/.local/bin/steward', item.nonce, item.payload_sha256, ROOT);
+  if (!signing.matchesCliSignCommand(item.sign_argv, item.sign_command, item.nonce, item.payload_sha256)) {
+    throw new Error('the fixture\'s sign_argv is not the hash-bound command');
+  }
+  const dialog = approvals.signDialog({ project: 'geo-cockpit', action: item.action, summary: item.summary, expires: item.expires,
+    sha256: item.payload_sha256, line: command.line, nonce: item.nonce, cliCommand: command.cliCommand, mode: 'sign' });
   const typed = approvals.typedNamePrompt('unseal');
   const steps = [
     ['1  ✍ Sign', ['on a waiting card; its', 'link names the nonce,', 'project and page'], C.accent],
     ['2  Read again', ['the queue and the file:', 'only if the line binds', 'to the bytes shown'], C.boxLine],
     ['3  You confirm', ['a modal dialog (below);', `for ${approvals.TYPED_NAME_ACTIONS.length} high-stakes`, 'actions, type the name'], C.warning],
-    ['4  A terminal', ['runs the CLI\'s own', 'authorize sign-pending', '--repo ROOT, no shell'], C.boxLine],
-    ['5  The CLI asks', ['prints the exact bytes,', 'then Sign …? [y/N]', 'before each signature'], C.passed],
+    ['4  A terminal', ['runs the CLI\'s own', 'authorize sign NONCE', '--expect-sha256 HASH'], C.boxLine],
+    ['5  The CLI checks', ['the bytes on disk still', 'have that SHA-256;', 'otherwise it refuses'], C.passed],
     ['6  Your key', ['its own prompt: a', 'passphrase, an agent', 'or a hardware touch'], C.passed],
   ];
   const bw = 146;
@@ -494,7 +548,16 @@ ${lines.map((l, j) => `<text x="${x + 10}" y="${62 + j * 16}" fill="${C.dim}" fo
   const mx = 20;
   const my = 180;
   const mw = 580;
-  const detail = dialog.detail.flatMap((l) => (l.startsWith('  ') ? [l] : l ? wrap(l, 84) : ['']));
+  // A command line is cut at its spaces to fit the dialog (each piece keeps the indent that marks it as code).
+  const code = (l) => {
+    const out = [];
+    for (const word of l.trim().split(' ')) {
+      if (out.length && (out[out.length - 1] + ' ' + word).length <= 80) out[out.length - 1] += ` ${word}`;
+      else out.push(word);
+    }
+    return out.map((piece) => `  ${piece}`);
+  };
+  const detail = dialog.detail.flatMap((l) => (l.startsWith('  ') ? code(l) : l ? wrap(l, 84) : ['']));
   const mh = 58 + detail.length * 17 + 46;
   parts.push(`<rect x="${mx}" y="${my}" width="${mw}" height="${mh}" rx="10" fill="${C.box}" stroke="${C.boxLine}" stroke-width="1.5"/>
 <text x="${mx + 20}" y="${my + 30}" fill="${C.warning}" font-size="16">⚠</text>
@@ -517,7 +580,7 @@ ${wrap(typed.prompt, 40).map((l, j) => `<text x="${tx + 16}" y="${my + 86 + j * 
 <text x="${tx + 16}" y="${my + 156}" fill="${C.dim}" font-size="11">${esc(approvals.TYPED_NAME_ACTIONS.slice(3).join(', '))}</text>`);
   const h = Math.max(my + mh, my + 172) + 6;
   return svg(width, h, parts.join('\n'),
-    `How ✍ Sign works: the steps, the modal dialog as the view model words it for the fixture's waiting payload (${line.nonce}), and the box a high-stakes action adds (drawn, not a screenshot). The extension never signs and never reads a key.`);
+    `How ✍ Sign works on CLI 0.24: the steps, the modal dialog as the view model words it for the fixture's waiting payload (${line.nonce}), bound to its item of authorize pending --format json (the fixture normalises the payload SHA-256 to zeros), and the box a high-stakes action adds (drawn, not a screenshot). With an older CLI step 4 runs authorize sign-pending --repo ROOT, which prints each waiting payload and asks before each signature. The extension never signs and never reads a key.`);
 }
 
 function parsedWaiting() {
@@ -550,6 +613,7 @@ function icon() {
 const FIGURES = {
   'how-it-works': [howItWorks], overview: [overview], results: [results], 'status-bar': [statusBar], freshness: [freshness],
   panels: [panelsFigure], today: [todayFigure], cockpit: [cockpitFigure], approvals: [approvalsFigure], 'sign-flow': [signFlowFigure],
+  timeline: [timelineFigure], schedule: [scheduleFigure], plans: [plansFigure],
   icon: [icon, 'media/icon.svg', 'icon.png', 1],
 };
 

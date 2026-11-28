@@ -35,6 +35,9 @@ TAGGED_COMMANDS = {
 
 # 0.21.0 (W02): documents of commands that have no legacy --json flag, and the error document (C6).
 OTHER_SCHEMAS = {
+    "path": "steward.path/0.1",
+    "paper status": "steward.paper_status/0.1",
+    "talk status": "steward.talk_status/0.1",
     "plans": "steward.plans/0.1",
     "explain": "steward.explain/0.1",
     "check --digest-only": "steward.digest/0.1",
@@ -53,6 +56,12 @@ OTHER_SCHEMAS = {
     "agents status": "steward.agents_status/0.1",
     # 0.24.0 (P02): the research timeline
     "timeline --events": "steward.timeline_events/0.1",
+    # 0.25.0 (Q02, C13): review rounds
+    "review status": "steward.review_round/0.1",
+    "review impact": "steward.review_impact/0.1",
+    # 0.25.0 (Q03, C16): validation records
+    "validation list": "steward.validations/0.1",
+    "validation show": "steward.validations/0.1",
 }
 # Read commands without a legacy --json option (W05, STW-050).
 READ_COMMANDS = {
@@ -124,6 +133,9 @@ def describe() -> dict[str, Any]:
         for name, schema in TAGGED_COMMANDS.items()
     }
     commands.update({
+        "path": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["path"]},
+        "paper status": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["paper status"]},
+        "talk status": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["talk status"]},
         "plans": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["plans"]},
         "check": {"argv": ["--format", "json"], "schema": "steward.report/0.1"},
         "check --digest-only": {"argv": ["--digest-only", "--against", "FILE", "--format", "json"],
@@ -140,6 +152,10 @@ def describe() -> dict[str, Any]:
         "agents list": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["agents list"]},
         "agents status": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["agents status"]},
         "timeline --events": {"argv": ["--events", "--format", "json"], "schema": OTHER_SCHEMAS["timeline --events"]},
+        "review status": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["review status"]},
+        "review impact": {"argv": ["ROUND", "--format", "json"], "schema": OTHER_SCHEMAS["review impact"]},
+        "validation list": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["validation list"]},
+        "validation show": {"argv": ["ID", "--format", "json"], "schema": OTHER_SCHEMAS["validation show"]},
         "interface": {"argv": ["--format", "json"], "schema": INTERFACE_SCHEMA},
         "licence notices": {"argv": ["--format", "cyclonedx"], "schema": "CycloneDX/1.5"},
         "paper manifest": {"argv": [], "schema": "steward.submission_manifest/0.1"},

@@ -1,0 +1,167 @@
+{
+  "$defs": {
+    "PathContradiction": {
+      "additionalProperties": false,
+      "properties": {
+        "claim": {
+          "title": "Claim",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "claim"
+      ],
+      "title": "PathContradiction",
+      "type": "object"
+    },
+    "PathRule": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Path"
+        },
+        "state": {
+          "$ref": "#/$defs/Status"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "summary",
+        "path"
+      ],
+      "title": "PathRule",
+      "type": "object"
+    },
+    "PathStage": {
+      "additionalProperties": false,
+      "properties": {
+        "areas": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Areas",
+          "type": "array"
+        },
+        "contradictions": {
+          "items": {
+            "$ref": "#/$defs/PathContradiction"
+          },
+          "title": "Contradictions",
+          "type": "array"
+        },
+        "id": {
+          "enum": [
+            "review",
+            "submission",
+            "manuscript",
+            "validation",
+            "runs-and-results",
+            "benchmark",
+            "data-and-studies",
+            "prior-work"
+          ],
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "next": {
+          "title": "Next",
+          "type": "string"
+        },
+        "records": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Records",
+          "type": "array"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/PathRule"
+          },
+          "title": "Rules",
+          "type": "array"
+        },
+        "state": {
+          "$ref": "#/$defs/Status"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "state",
+        "summary",
+        "next",
+        "areas",
+        "rules",
+        "records",
+        "contradictions"
+      ],
+      "title": "PathStage",
+      "type": "object"
+    },
+    "Status": {
+      "enum": [
+        "PASS",
+        "FAIL",
+        "INCOMPLETE",
+        "UNKNOWN",
+        "NOT_APPLICABLE"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: stages from review back to prior work. Areas follow the stage table. Records, contradictions and rule results are newest first by file modification time, with natural ID as a fallback.",
+  "properties": {
+    "schema": {
+      "const": "steward.path/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "stages": {
+      "items": {
+        "$ref": "#/$defs/PathStage"
+      },
+      "title": "Stages",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "stages"
+  ],
+  "title": "PublicationPath",
+  "type": "object"
+}

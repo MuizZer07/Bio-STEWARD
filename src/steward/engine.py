@@ -119,14 +119,9 @@ def scope_of(areas: list[str] | None, rule: str | None) -> dict[str, Any]:
     return {"full": not areas, "areas": sorted(set(areas or [])), "rule": rule}
 
 
-def run_check(root: Path, areas: list[str] | None = None, gate: str = "default", final: bool = False,
-              rule: str | None = None, exclude: tuple[str, ...] = (), *,
-              on_fault: Callable[[Exception | str], None] | None = None) -> dict[str, Any]:
-    """`rule`: the rule a `check --rule` run asked for (its areas are in `areas`). `exclude`: repository paths left
-    out of the tree digest (the report file this check writes)."""
-    scope = scope_of(areas, rule)
-    ctx = Ctx(root=root, final=final)
-    selected = list(RULES) if not areas else sorted({"R-01", *[r for a in areas for r in AREAS[a]]})
+def evaluate_rules(ctx: Ctx, selected: list[str], *,
+                   on_fault: Callable[[Exception | str], None] | None = None) -> list[Result]:
+    """Evaluate the supplied rules in dependency order using the caller's context."""
     results: list[Result] = []
     for rule in selected:
         if rule != "R-01" and ctx.config is None:
@@ -139,6 +134,18 @@ def run_check(root: Path, areas: list[str] | None = None, gate: str = "default",
                 on_fault(e)
             results.append(result(rule, ".", Status.UNKNOWN, "internal_error", [{"code": "internal_error", "message": repr(e)}]))
     results.sort(key=sort_key)
+    return results
+
+
+def run_check(root: Path, areas: list[str] | None = None, gate: str = "default", final: bool = False,
+              rule: str | None = None, exclude: tuple[str, ...] = (), *,
+              on_fault: Callable[[Exception | str], None] | None = None) -> dict[str, Any]:
+    """`rule`: the rule a `check --rule` run asked for (its areas are in `areas`). `exclude`: repository paths left
+    out of the tree digest (the report file this check writes)."""
+    scope = scope_of(areas, rule)
+    ctx = Ctx(root=root, final=final)
+    selected = list(RULES) if not areas else sorted({"R-01", *[r for a in areas for r in AREAS[a]]})
+    results = evaluate_rules(ctx, selected, on_fault=on_fault)
     if on_fault is not None:
         limitations = {d.get("code") for r in results if scope["rule"] in (None, r.rule)
                        for d in r.details if d.get("code") in TOOLKIT_LIMITATIONS}

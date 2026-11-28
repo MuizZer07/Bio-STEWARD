@@ -1,0 +1,234 @@
+{
+  "history": "available",
+  "notes": [],
+  "plans": [
+    {
+      "date": "2099-12-31T23:59:00-12:00",
+      "drift": {
+        "changes": [],
+        "date": null,
+        "order": [
+          {
+            "earlier": "review",
+            "later": "release",
+            "started_tasks": [
+              "GEO-002"
+            ]
+          },
+          {
+            "earlier": "preprint",
+            "later": "release",
+            "started_tasks": [
+              "GEO-002"
+            ]
+          }
+        ],
+        "scope": []
+      },
+      "id": "release",
+      "kind": "milestone",
+      "line": 32,
+      "path": "development/milestones.toml",
+      "progress": {
+        "tasks": {
+          "done": 1,
+          "open": [],
+          "total": 1,
+          "unknown": []
+        }
+      },
+      "state": "ready",
+      "title": "Data release"
+    },
+    {
+      "date": "2099-07-01T00:00:00+00:00",
+      "drift": {
+        "changes": [
+          {
+            "commit": "0000000000000000000000000000000000000000",
+            "decision": null,
+            "due": {
+              "after": "2099-07-01T00:00:00+00:00",
+              "before": "2099-06-01T00:00:00+00:00"
+            },
+            "fields": [
+              "due"
+            ],
+            "id": "review",
+            "kind": "milestone",
+            "path": "development/milestones.toml",
+            "time": "2000-01-01T00:00:00+00:00"
+          }
+        ],
+        "date": {
+          "current_due": "2099-07-01T00:00:00+00:00",
+          "days": 30.0,
+          "first_due": "2099-06-01T00:00:00+00:00",
+          "id": "review",
+          "moves": 1,
+          "recorded_move": false
+        },
+        "order": [
+          {
+            "earlier": "review",
+            "later": "release",
+            "started_tasks": [
+              "GEO-002"
+            ]
+          },
+          {
+            "earlier": "preprint",
+            "later": "review",
+            "started_tasks": [
+              "GEO-004"
+            ]
+          }
+        ],
+        "scope": []
+      },
+      "id": "review",
+      "kind": "milestone",
+      "line": 23,
+      "path": "development/milestones.toml",
+      "progress": {
+        "signatures": {
+          "needed": [
+            "spend"
+          ],
+          "waiting": [
+            "spend"
+          ]
+        },
+        "tasks": {
+          "done": 0,
+          "open": [
+            "GEO-001",
+            "GEO-004",
+            "GEO-005"
+          ],
+          "total": 3,
+          "unknown": []
+        }
+      },
+      "state": "on track",
+      "title": "Internal review"
+    },
+    {
+      "date": "2099-01-05T09:00:00+00:00",
+      "drift": null,
+      "id": "fixture-sprint",
+      "kind": "sprint",
+      "line": 3,
+      "path": "development/sprints/fixture-sprint.toml",
+      "progress": {
+        "done": 0,
+        "tasks": [
+          {
+            "id": "T5",
+            "state": "ready"
+          },
+          {
+            "id": "T4",
+            "state": "ready"
+          },
+          {
+            "id": "T3",
+            "state": "ready"
+          },
+          {
+            "id": "T2",
+            "state": "ready"
+          },
+          {
+            "id": "T1",
+            "state": "ready"
+          }
+        ],
+        "total": 5
+      },
+      "state": "not open",
+      "title": "fixture-sprint"
+    },
+    {
+      "date": "2001-01-01T00:00:00+00:00",
+      "drift": {
+        "changes": [],
+        "date": null,
+        "order": [
+          {
+            "earlier": "preprint",
+            "later": "release",
+            "started_tasks": [
+              "GEO-002"
+            ]
+          },
+          {
+            "earlier": "preprint",
+            "later": "review",
+            "started_tasks": [
+              "GEO-004"
+            ]
+          }
+        ],
+        "scope": []
+      },
+      "id": "preprint",
+      "kind": "milestone",
+      "line": 16,
+      "path": "development/milestones.toml",
+      "progress": {
+        "tasks": {
+          "done": 0,
+          "open": [
+            "GEO-001",
+            "GEO-003"
+          ],
+          "total": 2,
+          "unknown": []
+        }
+      },
+      "state": "late",
+      "title": "Preprint"
+    },
+    {
+      "date": "2000-06-01T00:00:00+00:00",
+      "drift": {
+        "changes": [],
+        "date": null,
+        "order": [],
+        "scope": []
+      },
+      "id": "abstract",
+      "kind": "milestone",
+      "line": 9,
+      "path": "development/milestones.toml",
+      "progress": {
+        "tasks": {
+          "done": 1,
+          "open": [],
+          "total": 1,
+          "unknown": []
+        }
+      },
+      "state": "due (record its outcome)",
+      "title": "Conference abstract"
+    },
+    {
+      "date": "2000-03-01T00:00:00+00:00",
+      "drift": {
+        "changes": [],
+        "date": null,
+        "order": [],
+        "scope": []
+      },
+      "id": "kickoff",
+      "kind": "milestone",
+      "line": 3,
+      "path": "development/milestones.toml",
+      "progress": {},
+      "state": "met",
+      "title": "Kick-off"
+    }
+  ],
+  "schema": "steward.plans/0.1"
+}

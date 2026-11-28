@@ -6,9 +6,10 @@ local availability ledger.
   it is signed in from its own local commands (`--version`, and a status subcommand only when the agent's `--help`
   lists it). No prompt is passed, so no model is called, and steward itself opens no connection.
 - **"Cannot run".** One table per agent of the endings that mean the worker could not do the task at all: a usage or
-  rate limit (with its reset time when the agent prints one), not signed in, not installed, or a sandbox that did not
-  start. Everything else is a task failure, as before. Only the end of a log is read, and of a JSON-lines log only the
-  error events (an agent's tool output can quote a limit message without being limited).
+  rate limit (with its reset time when the agent prints one), not signed in, not installed, a sandbox that did not
+  start, or (0.25.0, Q06) a command refused because a headless run cannot ask for its permission. Everything else
+  is a task failure, as before. Only the end of a log is read, and of a JSON-lines log only the error events (an
+  agent's tool output can quote a limit message without being limited).
 - **The availability ledger.** `.steward/agents/availability.jsonl`, hash-chained and local: what setup observed and
   what each run's ending said. `status` turns it into one state per agent: available, limited until a time, signed
   out, or missing.
@@ -29,7 +30,9 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 LEDGER = ".steward/agents/availability.jsonl"
-KINDS = ("limited", "signed_out", "missing", "sandbox")  # the endings that mean "cannot run"
+# the endings that mean "cannot run". Q06: "refused", a command a headless run could not ask permission for; it says
+# nothing about the agent's availability, so the agent stays available for other tasks.
+KINDS = ("limited", "signed_out", "missing", "sandbox", "refused")
 STATES = ("available", "limited", "signed_out", "missing")
 LOG_TAIL = 64 * 1024  # bytes of a log read for its ending
 TEXT_TAIL = 30  # plain-text lines at the end of a log that may hold the ending
@@ -159,6 +162,9 @@ ENDINGS: dict[str, list[tuple[str, str]]] = {
         ("signed_out", r"\bUNAUTHENTICATED\b"),
         ("signed_out", r"\bPlease (?:sign|log) ?in\b"),
         ("signed_out", r"\bnot (?:signed|logged) in\b"),
+        # Q06 (found in S3): headless, a tool that needs a permission is refused without a prompt and the run ends
+        ("refused", r"headless mode cannot prompt for"),
+        ("refused", r"\bpermission\b[^\n]{0,160}\bauto-denied\b"),
     ],
 }
 
@@ -168,7 +174,7 @@ def _tables() -> dict[str, list[tuple[str, re.Pattern[str]]]]:
     for name, rows in ENDINGS.items():
         exe = re.escape(AGENTS[name].executable)
         full = rows + [("sandbox", p) for p in _SANDBOX] + [("missing", p.format(exe=exe)) for p in _MISSING]
-        out[name] = [(kind, re.compile(p, re.I if kind in ("missing", "sandbox") else 0)) for kind, p in full]
+        out[name] = [(kind, re.compile(p, re.I if kind in ("missing", "sandbox", "refused") else 0)) for kind, p in full]
     return out
 
 
@@ -617,6 +623,19 @@ def order_text(cfg: Any) -> str:
             "master": f"the master {d.master} as soon as a worker cannot run",
             "wait": "then a wait until the earliest reset time"}[d.on_limit]
     return f"tries {', '.join(d.workers) or 'no worker'}; {then} (on_limit = {d.on_limit})"
+
+
+def skipped_for(cfg: Any, requires: list[str]) -> list[str]:
+    """Q06: the agents of [delegation] (workers in their order, then the master) an auto or re-delegated task that
+    requires `requires` is never given, each with what it cannot offer: "antigravity (cannot offer network)"."""
+    from .sprint import OFFERS
+
+    d = cfg.delegation
+    if d is None or not requires:
+        return []
+    need = set(requires)
+    return [f"{n} (cannot offer {', '.join(sorted(need - OFFERS[n]))})"
+            for n in dict.fromkeys([*d.workers, d.master]) if not need <= OFFERS[n]]
 
 
 def read_ending_from(agent: str, log: Path, offset: int, now: dt.datetime | None = None) -> Ending | None:

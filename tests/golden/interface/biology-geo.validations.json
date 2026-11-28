@@ -1,0 +1,106 @@
+{
+  "claims": [
+    {
+      "contradicted": true,
+      "current": [
+        {
+          "id": "VAL-003",
+          "outcome": "supports"
+        },
+        {
+          "id": "VAL-002",
+          "outcome": "contradicts"
+        }
+      ],
+      "records": [
+        "VAL-003",
+        "VAL-002",
+        "VAL-001"
+      ],
+      "text": "The value n_significant holds in an independent cohort.",
+      "where": "value:n_significant"
+    }
+  ],
+  "contradictions": [
+    "VAL-002"
+  ],
+  "dir": "development/validation",
+  "invalid": [],
+  "records": [
+    {
+      "by": "an agent",
+      "claim": {
+        "text": "The value n_significant holds in an independent cohort.",
+        "where": "value:n_significant"
+      },
+      "current": true,
+      "dated": "2026-11-24",
+      "evidence": {
+        "kind": "doi",
+        "ref": "10.5555/example.1",
+        "sha256": null,
+        "state": null
+      },
+      "id": "VAL-003",
+      "kind": "independent_cohort",
+      "model": "unknown",
+      "note": null,
+      "outcome": "supports",
+      "path": "development/validation/VAL-003.toml",
+      "study": "pd-substantia-nigra",
+      "superseded_by": [],
+      "supersedes": "VAL-001"
+    },
+    {
+      "by": "A. Scientist",
+      "claim": {
+        "text": "The value n_significant holds in an independent cohort.",
+        "where": "value:n_significant"
+      },
+      "current": true,
+      "dated": "2026-11-22",
+      "evidence": {
+        "kind": "file",
+        "ref": "results/summary.toml",
+        "sha256": "27f198acda9a48b1a4e8987aa12e8702f6b78ce14c4e00b5dfa35808e839cf23",
+        "state": "match"
+      },
+      "id": "VAL-002",
+      "kind": "orthogonal_assay",
+      "model": null,
+      "note": null,
+      "outcome": "contradicts",
+      "path": "development/validation/VAL-002.toml",
+      "study": "pd-substantia-nigra",
+      "superseded_by": [],
+      "supersedes": null
+    },
+    {
+      "by": "A. Scientist",
+      "claim": {
+        "text": "The value n_significant holds in an independent cohort.",
+        "where": "value:n_significant"
+      },
+      "current": false,
+      "dated": "2026-11-20",
+      "evidence": {
+        "kind": "planned",
+        "ref": null,
+        "sha256": null,
+        "state": null
+      },
+      "id": "VAL-001",
+      "kind": "independent_cohort",
+      "model": null,
+      "note": null,
+      "outcome": "planned",
+      "path": "development/validation/VAL-001.toml",
+      "study": "pd-substantia-nigra",
+      "superseded_by": [
+        "VAL-003"
+      ],
+      "supersedes": null
+    }
+  ],
+  "schema": "steward.validations/0.1"
+}

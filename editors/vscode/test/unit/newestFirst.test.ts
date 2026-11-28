@@ -12,7 +12,7 @@ import { compareIds, highestFirst, newestFirst, whenMs } from '../../src/model/o
 import { snapshotOf, sprintNodes, sprintsNewestFirst, tasksNewestFirst } from '../../src/model/sprint';
 import { orderTasks, tasksNodes, type TaskFile, type TaskSettings } from '../../src/model/tasks';
 import { countdownView, parseTimeline, type MilestoneRow } from '../../src/model/timeline';
-import { parseAuditProgress, pendingLists, todayNodes } from '../../src/model/today';
+import { parseAuditProgress, pendingLists, sinceNewestFirst, todayNodes } from '../../src/model/today';
 import { markNotificationsRead, parseNotifications } from '../../src/model/notifications';
 import { parseTokensReport, tokensNodes, type TokenTask } from '../../src/model/tokens';
 
@@ -102,6 +102,17 @@ describe('newest first (E01)', () => {
           ['milestone:m1:late', 'notification-read'],
         ],
       );
+    });
+
+    it('lists Since then newest first by time, then ID highest first, undated last (V03)', () => {
+      const ordered = sinceNewestFirst([
+        { kind: 'commit', id: 'aaa1', title: 'older', source: 'git', line: null, time: '2026-11-26T10:00:00Z' },
+        { kind: 'sprint', id: 's3/T2', title: 'same time lower id', source: 'development/sprints/s3.jsonl', line: null, time: '2026-11-27T10:00:00Z' },
+        { kind: 'sprint', id: 's3/T10', title: 'same time higher id', source: 'development/sprints/s3.jsonl', line: null, time: '2026-11-27T10:00:00Z' },
+        { kind: 'release', id: 'v0.24.0', title: 'v0.24.0', source: 'git', line: null, time: '2026-11-28T00:00:00Z' },
+        { kind: 'decision', id: 'development/DECISIONS.md:5', title: 'undated', source: 'development/DECISIONS.md', line: 5, time: null },
+      ]);
+      assert.deepEqual(ordered.map((e) => e.id), ['v0.24.0', 's3/T10', 's3/T2', 'aaa1', 'development/DECISIONS.md:5']);
     });
   });
 

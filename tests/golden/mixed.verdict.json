@@ -43,7 +43,8 @@
         "data",
         "compare",
         "models",
-        "tidy"
+        "tidy",
+        "validation"
       ],
       "nothing_recorded": []
     },
@@ -1441,6 +1442,17 @@
       "rule_version": 1,
       "status": "NOT_APPLICABLE",
       "subject": "."
+    },
+    {
+      "area": "validation",
+      "details": [],
+      "evidence": [],
+      "name": "validation.records",
+      "reason": "no validation records",
+      "rule": "R-90",
+      "rule_version": 1,
+      "status": "NOT_APPLICABLE",
+      "subject": "development/validation"
     }
   ],
   "scope": {
@@ -1452,7 +1464,7 @@
     "counts": {
       "FAIL": 2,
       "INCOMPLETE": 2,
-      "NOT_APPLICABLE": 57,
+      "NOT_APPLICABLE": 58,
       "PASS": 22,
       "UNKNOWN": 1
     },

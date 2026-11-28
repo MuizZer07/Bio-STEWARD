@@ -19,9 +19,11 @@ import { handoffSetting } from './model/handoff';
 import { reportValidator, type Report } from './model/report';
 import { parseTimeline, type TimelineState } from './model/timeline';
 import {
-  parseBoard, parseDecisions, parseDrift, parseNext, parsePending, parseSprintStatus, type FullRead, type SprintStatusDocument,
+  parseBoard, parseDecisions, parseDrift, parseNext, parsePending, parsePlans, parseSprintStatus, type FullRead,
+  type PendingDocument, type SprintStatusDocument,
 } from './model/full';
 import { NO_CAPABILITIES, type Capabilities } from './cli/features';
+import { parseSchedule, parseTimelineEvents, type Schedule } from './model/events';
 import { parseAuditProgress, type AuditState } from './model/today';
 import { NO_LOGS, parseTokensReport, type LogSelection, type TokensState } from './model/tokens';
 import { parsePendingText, type ApprovalsState } from './model/approvals';
@@ -46,6 +48,8 @@ interface Options {
   workspaceRoots?: () => readonly string[];
   // Watch the project's files for freshness (S1). Off only in unit-style use without a VS Code watcher.
   watch?: boolean;
+  // V01: several projects are open, so the research timeline reads them all (`timeline --events --all-projects`).
+  allProjects?: () => boolean;
 }
 
 export const HANDOFF_LIMIT_BYTES = 1024 * 1024;
@@ -218,7 +222,11 @@ export class Project implements vscode.Disposable {
   #scheduleDecisions(): void {
     if (this.#state.decisions === undefined) return;
     clearTimeout(this.#decisionsTimer);
-    this.#decisionsTimer = setTimeout(() => void this.refreshDecisions(), 500);
+    this.#decisionsTimer = setTimeout(() => {
+      void this.refreshDecisions();
+      // V01: a decision or another dated record may have changed.
+      void this.refreshEvents();
+    }, 500);
   }
 
   #scheduleTimeline(): void {
@@ -227,6 +235,7 @@ export class Project implements vscode.Disposable {
       void this.refreshTimeline();
       void this.refreshAudit();
       void this.refreshNext();
+      void this.refreshEvents();
     }, 1000);
   }
 
@@ -271,7 +280,7 @@ export class Project implements vscode.Disposable {
       this.#set({ ...this.#state, trusted: false });
       return;
     }
-    this.#set({ ...this.#state, trusted: true, cli: { kind: 'detecting' } });
+    this.#set({ ...this.#state, trusted: true, plans: undefined, cli: { kind: 'detecting' } });
     const { log } = this.options;
     const config = vscode.workspace.getConfiguration('bioSteward', vscode.Uri.file(this.root));
     try {
@@ -333,11 +342,13 @@ export class Project implements vscode.Disposable {
       void this.refreshTimeline();
       void this.refreshAudit();
       void this.refreshTasks();
+      void this.refreshPlans();
       void this.refreshApprovals();
       void this.refreshDecisions();
       void this.refreshNext();
       void this.refreshNotifications();
       void this.refreshUpgrade();
+      void this.refreshEvents();
     } catch (error) {
       if (!current()) return;
       log.warn(`CLI detection failed · ${String(error)}`);
@@ -608,6 +619,30 @@ export class Project implements vscode.Disposable {
     return this.#state.next;
   }
 
+  // V01: whether the research timeline reads every project the exchange names (several projects are open).
+  get allProjects(): boolean {
+    return this.options.allProjects?.() ?? false;
+  }
+
+  // V01 Timeline: `steward timeline --events --format json`, with --all-projects when several projects are open,
+  // when the CLI offers it. Read-only.
+  async refreshEvents(): Promise<ProjectState['events']> {
+    if (!this.capabilities.timelineEvents) return this.#state.events;
+    if (!this.#state.events || this.#state.events.kind === 'none') this.#set({ ...this.#state, events: { kind: 'loading' } });
+    const events = await this.#readDocument('timeline-events',
+      commands.timelineEvents({ format: 'json', allProjects: this.allProjects }), parseTimelineEvents);
+    if (events) this.#set({ ...this.#state, events });
+    return this.#state.events;
+  }
+
+  // V01 Schedule: the SVG `steward timeline --events --format svg` draws (with --all-projects when several projects
+  // are open), and its text alternative. Undefined when the CLI does not offer it or the read was superseded.
+  async readSchedule(): Promise<FullRead<Schedule> | undefined> {
+    if (!this.capabilities.timelineEvents) return undefined;
+    return this.#readDocument('timeline-schedule', commands.timelineEvents({ format: 'svg', allProjects: this.allProjects }),
+      parseSchedule);
+  }
+
   // The live sprint view, full form (E04): `steward sprint status ID --format json`, when the CLI offers it.
   async sprintStatus(id: string): Promise<SprintStatusDocument | undefined> {
     if (!this.capabilities.sprintStatusJson) return undefined;
@@ -706,6 +741,14 @@ export class Project implements vscode.Disposable {
     return this.#state.board;
   }
 
+  async refreshPlans(): Promise<ProjectState['plans']> {
+    if (!this.capabilities.plans) return undefined;
+    if (!this.#state.plans) this.#set({ ...this.#state, plans: { kind: 'loading' } });
+    const plans = await this.#readDocument('plans', commands.plans(), parsePlans);
+    if (plans) this.#set({ ...this.#state, plans });
+    return this.#state.plans;
+  }
+
   // P6: the decisions logs steward.toml names, found on disk. No CLI call; the logs are not read.
   async refreshDecisions(): Promise<DecisionsState | undefined> {
     if (!this.#trusted()) return this.#state.decisions;
@@ -770,9 +813,23 @@ export class Project implements vscode.Disposable {
     return read.fresh ? read.state : undefined;
   }
 
-  async #readApprovals(): Promise<{ state: ApprovalsState | undefined; fresh: boolean }> {
+  // V03: fresh snapshot of both the text queue and (when offered) `authorize pending --format json` from this very
+  // call; undefined if either read was superseded, cancelled or untrusted.
+  async readApprovalsSnapshotNow(): Promise<{ readonly approvals: ApprovalsState; readonly pending?: FullRead<PendingDocument> } | undefined> {
+    const read = await this.#readApprovals();
+    if (!read.fresh || read.state?.kind !== 'ready') return undefined;
+    if (this.capabilities.pendingJson && !read.pendingFresh) return undefined;
+    return { approvals: read.state, pending: read.pending };
+  }
+
+  async #readApprovals(): Promise<{
+    state: ApprovalsState | undefined;
+    pending: FullRead<PendingDocument> | undefined;
+    fresh: boolean;
+    pendingFresh: boolean;
+  }> {
     const runner = this.#approvalsRunner;
-    const stale = () => ({ state: this.#state.approvals, fresh: false });
+    const stale = () => ({ state: this.#state.approvals, pending: this.#state.pending, fresh: false, pendingFresh: false });
     if (!runner || this.#state.cli.kind !== 'ready' || !this.#trusted()) return stale();
     const generation = ++this.#approvalsGeneration;
     if (!this.#state.approvals || this.#state.approvals.kind === 'none') this.#set({ ...this.#state, approvals: { kind: 'loading' } });
@@ -789,13 +846,18 @@ export class Project implements vscode.Disposable {
       this.options.log.warn(`[${this.name}] steward authorize pending: ${approvals.kind}${result.kind === 'completed' ? ` (exit ${result.exitCode})` : ''}`);
     }
     this.#set({ ...this.#state, approvals });
-    // P5 full form (E04): each payload's scope, budget, object, requester and hashes from `authorize pending
-    // --format json`, shown on its card. Signing still binds to the text line and the payload file (bindCard).
+    // P5 full form (E04 / V03): each payload's scope, budget, object, requester, hashes and signing command from
+    // `authorize pending --format json`.
+    let pending: FullRead<PendingDocument> | undefined;
+    let pendingFresh = false;
     if (this.capabilities.pendingJson) {
-      const pending = await this.#readDocument('approvals-json', commands.authorizePendingJson(), parsePending);
-      if (pending) this.#set({ ...this.#state, pending });
+      pending = await this.#readDocument('approvals-json', commands.authorizePendingJson(), parsePending);
+      if (pending) {
+        this.#set({ ...this.#state, pending });
+        pendingFresh = this.#trusted() && generation === this.#approvalsGeneration && runner === this.#approvalsRunner;
+      }
     }
-    return { state: approvals, fresh: this.#trusted() };
+    return { state: approvals, pending, fresh: this.#trusted() && generation === this.#approvalsGeneration, pendingFresh };
   }
 
   // E03: `steward notifications --format json`, on its own flight. Read-only.

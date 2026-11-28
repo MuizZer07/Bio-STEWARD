@@ -2,6 +2,103 @@
 
 Pre-release. Not published on PyPI. Versions follow semantic versioning once released.
 
+## 0.25.0 (2026-11-28): the path to publication, review rounds and validation records
+Per development/design/RELEASE_v0.25.0_SPEC.md (sprint `2026-11-28-s4`, Q01 – Q06 side by side, then Q07).
+`steward path` shows a project's path to publication in eight stages, each with its state and next step. `steward
+review` answers a review round one comment per file, lists what changed since the submitted manifest and builds the
+response letter. `steward validation` keeps how each claim was validated, one record each, never edited, and R-90
+keeps a contradicting outcome visible. `paper status` and `talk status` give each paper's and talk's readiness. The
+sprint supervisor treats a refused command as "cannot run" and runs marked checks one at a time. Every existing
+`--json` output is byte-identical to 0.24.0, except that the check report (`steward check --format json`,
+`--output FILE`) gains one result (R-90); read the upgrade notes. No command opens a network connection unless asked.
+
+### Added
+- **`steward path [--format json]`** (Q01; `steward.path/0.1`): the stages review, submission, manuscript,
+ validation, runs and results, benchmark, data and studies, and prior work, from the latest back. Each one maps to
+ the check areas and records that show it, with its state (the most severe of its applicable results), its next step
+ and its records, newest first. `[path] hide = [...]` in `steward.toml` leaves stages out. The review stage follows
+ each round's gate; the submission stage reads the paper's `manifest-submitted.json` or a round's `submitted.json`;
+ the validation stage reads the validation records and R-90. See
+ [Follow a project's path to publication](docs/guides/publication-path.md).
+- **Review rounds** (Q02): `steward review new | status | link | impact | letter`, kept in
+ `development/reviews/<round>/` (`round.toml`, the submitted manifest as `submitted.json`, and one
+ `comments/<comment>.toml` per reviewer comment).
+ - `review new ROUND --manifest FILE` starts a round; `review new ROUND COMMENT` adds a comment.
+ - Each comment has a disposition (accepted, partly, declined with a reason), its linked tasks and changes
+ (`review link`), and a response.
+ - `review status [ROUND] [--format json]` (`steward.review_round/0.1`): rounds newest first, comments in reviewer
+ order, and the round's gate. A round is not eligible while a comment lacks a disposition or a response (exit 1).
+ - `review impact ROUND [--format json]` (`steward.review_impact/0.1`): every paper file, figure, table and number
+ that changed since the submitted manifest, each with the comments that link it. A change no comment explains is
+ flagged (exit 1).
+ - `review letter ROUND [--output FILE] [--draft]`: the response letter, built from the comment files, with the
+ changes no comment explains listed under "Other changes since submission". It is refused while the round is not
+ eligible, unless `--draft`.
+ See [Answer a review round](docs/guides/review-rounds.md).
+- **Validation records** (Q03; the approved brief): `development/validation/<ID>.toml` (`steward.validation/0.1`), one
+ per validation of a claim: the claim and where it is made (a claim-map entry, a value key, or a paper section), the
+ study, the kind, the evidence (a hashed file, an accession, a DOI, or planned), the outcome, who recorded it, and
+ what it supersedes. `steward validation new` writes one record and never overwrites; `validation list | show
+ [--format json]` (`steward.validations/0.1`) list records newest first, each claim's current outcomes, and the
+ current contradictions. See [Record how a claim was validated](docs/guides/validation-records.md).
+- **R-90 `validation.records`** (Q03, advisory): records are well formed, and the claim, study and evidence they name
+ exist, with evidence files unchanged. A record is superseded by a new one, never edited or removed (the R-38
+ method, over the history of HEAD). Each current contradicting outcome is listed, and R-40 names it in the claim
+ map's result. A paper that still states a contradicted claim is flagged INCOMPLETE until a later record supersedes
+ the contradiction or the paper names the record. NOT_APPLICABLE without validation records.
+- **`[validation] require_validated = true`** (Q03): each claim of the claim map needs a current validation past
+ `planned`; without one, R-90 is INCOMPLETE, so a gate that requires R-90 is not eligible.
+- **`steward paper status [--format json]`** (Q05; `steward.paper_status/0.1`): each paper, newest first, with its
+ spec, venue, build state and PDF, its paper rule results, and the inputs `steward paper manifest` would mark
+ missing.
+- **`steward talk status [--format json]`** (Q05; `steward.talk_status/0.1`): each talk, newest first, with its plan,
+ its export (the PDF, or the deck of a PPTX talk without one) and its layout checks (R-28).
+- **The `manuscript-review` skill answers review rounds** (Q04): one file per comment, quoted as written, one
+ disposition each, the response drafted with its location in the manuscript and its evidence, every change
+ `review impact` lists reported, and the letter built by `steward review letter`. It names the CLI's dispositions and
+ comment form. The skill's description, and so its kit's word budget, is unchanged.
+- **A refused command is "cannot run"** (Q06): Antigravity's headless "cannot prompt for" and "permission …
+ auto-denied" endings are the new kind `refused`. The task moves to the next worker as for a usage limit; the agent
+ stays available for other tasks. An ordinary failure is still a task failure.
+- **Checks that must not run together** (Q06): a `done` command can be `{ command = "...", serial = true }`, and every
+ done command of a task that requires a display is serial. A serial command waits for the sprint's lock
+ (`.steward/sprints/<sprint>/serial.lock`) and holds it while it runs; the dispatcher and `sprint recheck` take the
+ same lock. `sprint check` lists the serial commands and names the agents a task's `requires` rules out.
+- Guides with figures: the path's stages, a review round, validation records, paper and talk status, and serial
+ checks; a CI page section for the 0.25.0 JSON documents (Q01 – Q03, Q07).
+
+### Changed
+- **Partial work of a stopped Antigravity run is committed** (Q06), as Codex's has been since 0.23.0, on every
+ "cannot run" ending, with a message that names the agent and says the run was stopped.
+- `steward paper manifest` and `steward review` share one list of the paper's files (`manifest_paths`); the manifest's
+ output is unchanged.
+- `steward interface` lists `path`, `review status`, `review impact`, `validation list`, `validation show`, `paper
+ status` and `talk status` with their schemas, and the record schemas of rounds, comments and validations.
+- `steward.sprint/0.1` and `steward.sprint_status/0.1` change by additions only (a `done` item may be a table; a check
+ may carry `serial`). `steward.toml-0.2` gains `[path]` and `[validation]`.
+
+### Upgrade notes (from 0.24.0)
+- **Nothing to migrate.** No configuration or record changes are required; `[path]` and `[validation]` are optional.
+- **The check report gains one result.** R-90 is new (advisory), so the report has one more result and the area
+ `validation`. Without validation records it is NOT_APPLICABLE; `steward check --summary` counts one more
+ NOT_APPLICABLE. A script that compares the report byte for byte with a saved copy sees the new result. R-40's
+ result changes only when a current contradicting validation names one of its claims. Every other `--json` output is
+ byte-identical to 0.24.0.
+- **A gate option is a setting plus a rule.** `[validation] require_validated` makes R-90 INCOMPLETE for each claim
+ without a current validation. It blocks a gate only when that gate requires R-90; gates themselves have no new
+ field.
+- **`paper status` reports the current input set, not a saved manifest.** Its manifest line lists the inputs `paper
+ manifest` would mark missing now. It does not compare with a manifest you saved earlier; `steward review impact`
+ does that, against the manifest a round was started from.
+- **Review rounds have a fixed folder,** `development/reviews/`, with no `steward.toml` table. `review status` and
+ `review impact` exit 1 while a round is not eligible or a change is unexplained; a gate script should read the
+ JSON, not only the exit status, to tell them apart.
+- **The serial lock covers steward's own checks only.** It serialises the done commands the dispatcher and `sprint
+ recheck` run, per sprint. It does not cover tests an agent starts by itself during its run, nor two different
+ sprints at once.
+- **A sprint file with `{ command, serial }` done items** needs CLI 0.25.0. Earlier CLIs, and tools that read `done`
+ as a list of strings, do not read the table form; string done commands keep their task hash.
+
 ## 0.24.0 (2026-11-28): plans, the research timeline and the schedule
 Per Muiz, 2026-11-28: "Good. Go on." Per development/design/RELEASE_v0.24.0_SPEC.md (sprint `2026-11-28-s3`,
 P01 – P03 side by side, then P04). `steward plans` lists every plan of a project with its state, progress and drift.

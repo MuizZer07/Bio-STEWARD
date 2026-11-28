@@ -7,6 +7,13 @@
       ],
       "schema": "steward.agents_list/0.1"
     },
+    "agents status": {
+      "argv": [
+        "--format",
+        "json"
+      ],
+      "schema": "steward.agents_status/0.1"
+    },
     "audit progress": {
       "argv": [
         "--format",
@@ -232,6 +239,13 @@
       ],
       "schema": "steward.pins_status/0.1"
     },
+    "plans": {
+      "argv": [
+        "--format",
+        "json"
+      ],
+      "schema": "steward.plans/0.1"
+    },
     "release status": {
       "argv": [
         "--format",
@@ -371,6 +385,14 @@
       ],
       "schema": "steward.timeline/0.1"
     },
+    "timeline --events": {
+      "argv": [
+        "--events",
+        "--format",
+        "json"
+      ],
+      "schema": "steward.timeline_events/0.1"
+    },
     "tokens check": {
       "argv": [
         "--claude-hook"
@@ -416,6 +438,7 @@
   "schema": "steward.interface/1",
   "schema_files": {
     "steward.agents_list/0.1": "steward.agents_list-0.1.schema.json",
+    "steward.agents_status/0.1": "steward.agents_status-0.1.schema.json",
     "steward.artifacts/0.1": "steward.artifacts-0.1.schema.json",
     "steward.authorize_keys/0.1": "steward.authorize_keys-0.1.schema.json",
     "steward.authorize_list/0.1": "steward.authorize_list-0.1.schema.json",
@@ -450,6 +473,7 @@
     "steward.paper_spec/0.1": "steward.paper_spec-0.1.schema.json",
     "steward.paper_values/0.1": "steward.paper_values-0.1.schema.json",
     "steward.pins_status/0.1": "steward.pins_status-0.1.schema.json",
+    "steward.plans/0.1": "steward.plans-0.1.schema.json",
     "steward.presentation_prefs/0.1": "steward.presentation_prefs-0.1.schema.json",
     "steward.prior_work/0.1": "steward.prior_work-0.1.schema.json",
     "steward.progress_audit/0.1": "steward.progress_audit-0.1.schema.json",
@@ -474,11 +498,12 @@
     "steward.task_board/0.1": "steward.task_board-0.1.schema.json",
     "steward.tidy/0.1": "steward.tidy-0.1.schema.json",
     "steward.timeline/0.1": "steward.timeline-0.1.schema.json",
+    "steward.timeline_events/0.1": "steward.timeline_events-0.1.schema.json",
     "steward.tokens_report/0.1": "steward.tokens_report-0.1.schema.json",
     "steward.toml/0.2": "steward.toml-0.2.schema.json",
     "steward.upgrade/0.1": "steward.upgrade-0.1.schema.json",
     "steward.values/0.1": "steward.values-0.1.schema.json",
     "steward.venue/0.1": "steward.venue-0.1.schema.json"
   },
-  "tool_version": "0.22.0"
+  "tool_version": "0.24.0"
 }

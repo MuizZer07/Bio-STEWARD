@@ -1,4 +1,5 @@
-// The ten panels by job (design v0.9 §3; RELEASE_vscode_0.3.0_SPEC E01), in one activity-bar container: each
+// The panels by job (design v0.9 §3; RELEASE_vscode_0.3.0_SPEC E01; Timeline and Plans: RELEASE_v0.24.0_SPEC V01, V02),
+// in one activity-bar container: each
 // panel's view, group, name, refresh command and the one sentence on how it helps when developing with agents.
 // Pure: no `vscode` import (the approvals page and the unit tests read it).
 
@@ -44,6 +45,10 @@ export const PANELS = Object.freeze({
     view: 'bioSteward.tokens', group: 'Work', name: 'Tokens', refresh: 'bioSteward.tokens.refresh',
     helps: 'Tokens shows what each agent task cost, counted from the agents\' own logs on this machine.',
   },
+  plans: {
+    view: 'bioSteward.plans', group: 'Direction', name: 'Plans', refresh: 'bioSteward.plans.refresh',
+    helps: 'Plans shows the state, progress and drift of each plan, with a link to its source.',
+  },
   drift: {
     view: 'bioSteward.drift', group: 'Direction', name: 'Milestones and Drift', refresh: 'bioSteward.drift.refresh',
     helps: 'Milestones and Drift shows whether the work your agents do keeps to the plan, the latest target first.',
@@ -51,6 +56,10 @@ export const PANELS = Object.freeze({
   decisions: {
     view: 'bioSteward.decisions', group: 'Direction', name: 'Decisions', refresh: 'bioSteward.decisions.refresh',
     helps: 'Decisions keeps the owner\'s decisions one click away, so you and your agents work from the same record.',
+  },
+  timeline: {
+    view: 'bioSteward.timeline', group: 'Direction', name: 'Timeline', refresh: 'bioSteward.timeline.refresh',
+    helps: 'Timeline puts everything your records date on one axis, newest first, so you and your agents see what happened when.',
   },
   skills: {
     view: 'bioSteward.skills', group: 'Agents', name: 'Agent Skills', refresh: 'bioSteward.refreshSkills',

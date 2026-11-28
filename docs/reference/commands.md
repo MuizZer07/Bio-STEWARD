@@ -36,12 +36,14 @@ Every `steward` command with its one-line purpose. `steward COMMAND --help` list
 | `steward next` | where you left off, what changed since, the next milestone, what waits on you and on agents, what to tidy |
 | `steward notifications` | one feed: CLI releases, exchange items, sprint tasks, approvals, gates, milestones |
 | `steward paper` | PaperKit helpers |
+| `steward path` | publication stages, records and next steps |
 | `steward pins` | pinned dependencies: deprecate, retire (keep the artifact), restore (0.17.0) |
 | `steward plans` | project plans, progress and drift |
 | `steward release` | release manifest and distribution audit |
 | `steward report` | render an existing JSON report |
 | `steward repro` | reproduction gate: re-derived outputs against a reference manifest |
 | `steward research` | literature reviews, novelty maps, gaps, dead ends (0.18.0) |
+| `steward review` | review rounds: comments answered one file each, changes since submission, the letter |
 | `steward run` | run a command under resource limits and record it |
 | `steward seal` | seal a dataset declared in datasets.toml |
 | `steward session` | session sign-off and resumption (constitution Article VIII.2) |
@@ -60,3 +62,4 @@ Every `steward` command with its one-line purpose. `steward COMMAND --help` list
 | `steward tokens` | read usage from selected local agent logs |
 | `steward unseal` | unseal a dataset with a signed authorization (role becomes spent) |
 | `steward upgrade` | check for a CLI release or install an exact version |
+| `steward validation` | validation records: how a claim was tested by other means, and the outcome |

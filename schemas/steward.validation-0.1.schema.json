@@ -1,0 +1,214 @@
+{
+  "$defs": {
+    "ClaimRef": {
+      "additionalProperties": false,
+      "description": "The claim in one sentence, and where it is made: exactly one of a claim-map entry, a values-registry key, or a\npaper section (`paper` with `section`).",
+      "properties": {
+        "claim_map": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Claim Map"
+        },
+        "paper": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Paper"
+        },
+        "section": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Section"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "ClaimRef",
+      "type": "object"
+    },
+    "EvidenceRef": {
+      "additionalProperties": false,
+      "description": "Where the evidence is: exactly one of a repository file (with its SHA-256 when recorded), an accession, a DOI,\nor `planned = true`.",
+      "properties": {
+        "accession": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Accession"
+        },
+        "doi": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Doi"
+        },
+        "file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "File"
+        },
+        "planned": {
+          "default": false,
+          "title": "Planned",
+          "type": "boolean"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sha256"
+        }
+      },
+      "title": "EvidenceRef",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A validation record (development/validation/<ID>.toml): one validation of one claim, superseded by a new record, never edited. Order: its lists are not ordered by date.",
+  "properties": {
+    "by": {
+      "title": "By",
+      "type": "string"
+    },
+    "claim": {
+      "$ref": "#/$defs/ClaimRef"
+    },
+    "dated": {
+      "format": "date",
+      "title": "Dated",
+      "type": "string"
+    },
+    "evidence": {
+      "$ref": "#/$defs/EvidenceRef"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "orthogonal_assay",
+        "independent_cohort",
+        "replication",
+        "perturbation",
+        "literature",
+        "simulation",
+        "other"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "model": {
+      "default": "",
+      "title": "Model",
+      "type": "string"
+    },
+    "note": {
+      "default": "",
+      "title": "Note",
+      "type": "string"
+    },
+    "outcome": {
+      "enum": [
+        "planned",
+        "running",
+        "supports",
+        "contradicts",
+        "inconclusive"
+      ],
+      "title": "Outcome",
+      "type": "string"
+    },
+    "schema": {
+      "const": "steward.validation/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "study": {
+      "title": "Study",
+      "type": "string"
+    },
+    "supersedes": {
+      "default": "",
+      "title": "Supersedes",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "claim",
+    "study",
+    "kind",
+    "evidence",
+    "outcome",
+    "dated",
+    "by"
+  ],
+  "title": "ValidationFile",
+  "type": "object"
+}

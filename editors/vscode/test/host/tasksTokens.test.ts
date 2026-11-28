@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { TestApi } from '../../src/extension';
 import { parseBoard, type BoardDocument } from '../../src/model/full';
+import { boardTaskDescription } from '../../src/model/tasks';
 import { orderProjects } from '../../src/model/today';
 import { EMPTY_SENTENCES, logFolderHints, parseTokensReport, SETTING_KEYS, type TokensReport } from '../../src/model/tokens';
 import { homedir } from 'node:os';
@@ -84,7 +85,13 @@ describe('Tasks and Tokens (U03)', () => {
       for (const task of expected.tasks) {
         const node = files.find((n) => n.path === join(root(), task.path));
         assert.ok(node, task.path);
-        assert.equal(node.description, `${task.status}${task.closed ? ' · closed' : ''}${task.archived ? ' · archived' : ''}`, task.path);
+        assert.equal(node.description, boardTaskDescription(task), task.path);
+        if (task.owner) assert.match(node.tooltip ?? '', new RegExp(`Owner: ${task.owner}`));
+        if (task.implementer) assert.match(node.tooltip ?? '', new RegExp(`Implementer: ${task.implementer}`));
+        if (task.stale) {
+          assert.ok(node.description?.includes('stale'), task.path);
+          assert.match(node.tooltip ?? '', /Stale: /);
+        }
       }
       const closed = nodes.find((n) => n.kind === 'task-group');
       assert.deepEqual(closed?.children?.map((n) => n.label), ['GEO-002 · GEO-002-normalise.md'], 'open first, closed after');

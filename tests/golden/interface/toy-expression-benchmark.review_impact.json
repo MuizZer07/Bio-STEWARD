@@ -1,0 +1,84 @@
+{
+  "changes": [
+    {
+      "after": "7",
+      "before": "8",
+      "explained_by": [
+        "R1.1"
+      ],
+      "kind": "number",
+      "path": null,
+      "ref": "value:n_test_donors",
+      "state": "changed",
+      "unexplained": false
+    },
+    {
+      "after": "21",
+      "before": "24",
+      "explained_by": [],
+      "kind": "number",
+      "path": null,
+      "ref": "value:n_test_samples",
+      "state": "changed",
+      "unexplained": true
+    },
+    {
+      "after": "25",
+      "before": "24",
+      "explained_by": [],
+      "kind": "number",
+      "path": null,
+      "ref": "value:n_train_donors",
+      "state": "changed",
+      "unexplained": true
+    },
+    {
+      "after": "75",
+      "before": "72",
+      "explained_by": [],
+      "kind": "number",
+      "path": null,
+      "ref": "value:n_train_samples",
+      "state": "changed",
+      "unexplained": true
+    },
+    {
+      "after": "6a9e03596c55a7ba5f27c124f2cd76c9d61ddf77898dbce55a381403a4aa2365",
+      "before": "bd2e9d3097ea993c774026389622a91c6c360092d298f45e9a7e8911c86a2b80",
+      "explained_by": [],
+      "kind": "figure",
+      "path": "paper/figures/donors.tex",
+      "ref": "display:donors_figure",
+      "state": "changed",
+      "unexplained": true
+    },
+    {
+      "after": "540d9f8d3cabf2d965090a43784a37dfbfd0aa017ebae2af5912dcc7926ccb33",
+      "before": "d399442187b0a25bb1952775c473c204014b43fe2a8aef41e5a0a93256fe6e3f",
+      "explained_by": [],
+      "kind": "table",
+      "path": "paper/tables/splits.tex",
+      "ref": "display:splits_table",
+      "state": "changed",
+      "unexplained": true
+    },
+    {
+      "after": "0b52aef8a345422de7b27cea166900df0927762cbee3a42979f6bc205da01e59",
+      "before": "bbab263a2aec4b964d003344bf685c8b5a1edadbe821399fe7edb77227038d63",
+      "explained_by": [],
+      "kind": "build",
+      "path": "paper/values.tex",
+      "ref": "file:paper/values.tex",
+      "state": "changed",
+      "unexplained": false
+    }
+  ],
+  "linked_but_unchanged": [],
+  "manifest": "development/reviews/r1/submitted.json",
+  "notes": [],
+  "numbers_from": "manifest file",
+  "paper": "main",
+  "round": "r1",
+  "schema": "steward.review_impact/0.1",
+  "unexplained": 5
+}

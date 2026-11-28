@@ -25,6 +25,7 @@
 //   node scripts/fixtures.mjs --verify           regenerate in a scratch folder; exit 1 if anything committed differs
 //   node scripts/fixtures.mjs --workspaces DIR   build the fixture workspaces (example copies, seeded faults) in DIR
 //   node scripts/fixtures.mjs --keep             keep the scratch folder and print its path
+//   node scripts/fixtures.mjs --verify --diff-dir DIR   also write each file that differs, as generated, into DIR
 import { Buffer } from 'node:buffer';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -70,18 +71,36 @@ const COCKPIT_NORMALISED = {
   nonce: 'each payload `steward authorize prepare` queued in .steward/pending/ is renamed to the nonce ' +
     'sha256("fixture-nonce:<workspace>:<label>")[:32] (file name and nonce line) before it is listed',
   paths: 'the scratch folder is replaced by <workspace> or <inputs> in argv; no output names it',
-  volatile: `full/next: the time of each waiting entry whose source is a file written with the time of the run (an ` +
-    `exchange item, a queued payload) is ${VOLATILE_TIME}; full/authorize-pending: each baseline (the peer's is a ` +
+  volatile: `full/next: the time of each waiting or since entry whose source is a file written with the time of the run (an ` +
+    `exchange item, a queued payload) is ${VOLATILE_TIME}, and each since commit's short ID is zeros (CLI 0.24); ` +
+    `full/authorize-pending: each baseline (the peer's is a ` +
     `commit made after such a file) is ${'0'.repeat(40)} and each payload_sha256 (the payload holds the baseline) is ` +
     `${'0'.repeat(64)}; full/timeline: each drift change's commit (the example's first commit differs from run to ` +
-    `run) is ${'0'.repeat(40)}`,
+    `run) is ${'0'.repeat(40)}; full/timeline-events (V01): each moved date's commit (\`ref\`) is ${'0'.repeat(40)} and ` +
+    `the commit's first 12 characters in its \`id\` are ${'0'.repeat(12)}, for the same reason. A value replaced in a ` +
+    'field is replaced wherever else the output repeats it (CLI 0.24: a payload_sha256 inside sign_argv and sign_command)',
+  workspaces: 'in an output, the folder that holds the workspaces is <workspaces> (CLI 0.24 names another project\'s ' +
+    'folder: timeline --events --all-projects in `projects[].path`, authorize pending in sign_argv and sign_command)',
 };
-const volatileTimes = (doc) => [...doc.waiting_on_human, ...doc.waiting_on_agents]
-  .filter((row) => row.time !== null && VOLATILE(row.source)).map((row) => ['time', row.time, VOLATILE_TIME]);
+const volatileTimes = (doc) => [
+  ...[...doc.waiting_on_human, ...doc.waiting_on_agents, ...(doc.since ?? [])]
+    .filter((row) => row.time !== null && VOLATILE(row.source)).map((row) => ['time', row.time, VOLATILE_TIME]),
+  // CLI 0.24 (`since`): a commit's short ID; the example's first commit differs from run to run, so every later one does.
+  ...(doc.since ?? []).filter((row) => row.kind === 'commit').map((row) => ['id', row.id, '0'.repeat(row.id.length)]),
+];
 const volatileBaselines = (doc) => doc.items.flatMap((item) => [['baseline', item.baseline, '0'.repeat(40)],
   ['payload_sha256', item.payload_sha256, '0'.repeat(64)]]);
 const volatileCommits = (doc) => doc.drift.changes.filter((change) => change.commit !== null)
   .map((change) => ['commit', change.commit, '0'.repeat(40)]);
+// V01: a moved date's event carries the commit that moved it (its `ref`, and the first 12 characters in its `id`).
+const volatileEvents = (doc) => doc.events.filter((event) => event.kind === 'milestone_moved' && event.ref !== null)
+  .flatMap((event) => [
+    ['ref', event.ref, '0'.repeat(40)],
+    ['id', event.id, event.id.replace(/:[0-9a-f]{12}$/, `:${'0'.repeat(12)}`)],
+  ]);
+// V04: a plan's drift changes carry the commit of each change, as the timeline's do (volatileCommits).
+const volatilePlans = (doc) => doc.plans.flatMap((plan) => (plan.drift?.changes ?? []))
+  .filter((change) => change.commit !== null).map((change) => ['commit', change.commit, '0'.repeat(40)]);
 // The peer gets its own repo_id, so the two projects of --all-projects are two repositories.
 const PEER_REPO_ID = '00000000-0000-4000-8000-000000000001';
 
@@ -159,9 +178,11 @@ function releaseFile(path) {
 // ---------------------------------------------------------------------------------------------------------------
 // Workspaces: the two worked examples and their seeded faults
 
-function commitAll(dir, message) {
+// With `date`, the commit gets that author and committer date instead of GIT_ENV's.
+function commitAll(dir, message, date) {
   git(dir, ['add', '--all']);
-  git(dir, ['commit', '--quiet', '--allow-empty', '--no-gpg-sign', '-m', message]);
+  git(dir, ['commit', '--quiet', '--allow-empty', '--no-gpg-sign', '-m', message],
+    date ? { env: { ...process.env, ...GIT_ENV, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } } : {});
 }
 
 function baseGeo(dest) {
@@ -253,18 +274,19 @@ function prepare(dir, workspace, label, { expires, summary }) {
 // The task files of geo-cockpit: Status lines as a user writes them, a configured status, a status with a qualifier
 // after a dash or in brackets, one the board does not configure, and a file without a Status line (AC-P3).
 const TASK_FILES = [
-  { path: 'development/tasks/GEO-001-load-series.md', id: 'GEO-001', title: 'Load the series', status: 'in progress' },
+  { path: 'development/tasks/GEO-001-load-series.md', id: 'GEO-001', title: 'Load the series', status: 'in progress', implementer: 'agent' },
   { path: 'development/tasks/GEO-002-normalise.md', id: 'GEO-002', title: 'Normalise the arrays', status: 'done' },
   { path: 'development/tasks/GEO-003-annotate.md', id: 'GEO-003', title: 'Annotate the probes',
     status: 'blocked — waiting on the annotation release' },
-  { path: 'development/tasks/GEO-004-figures.md', id: 'GEO-004', title: 'Draw the figures', status: 'in review (left: CI)' },
+  { path: 'development/tasks/GEO-004-figures.md', id: 'GEO-004', title: 'Draw the figures', status: 'in review (left: CI)', implementer: 'agent' },
   { path: 'development/tasks/GEO-005-methods.md', id: 'GEO-005', title: 'Write the methods', status: 'GO recorded' },
   { path: 'development/tasks/GEO-006-notes.md', id: 'GEO-006', title: 'Collect notes', status: null },
 ];
 
-const taskFile = ({ id, title, status }) => [
+const taskFile = ({ id, title, status, implementer }) => [
   `# ${id}: ${title}`, '', `- **ID:** ${id}`, ...(status === null ? [] : [`- **Status:** ${status}`]),
-  '- **Owner:** fixtures', '', '## Work', '', 'Written by scripts/fixtures.mjs for the reduced Tasks panel.', '',
+  '- **Owner:** fixtures', ...(implementer ? [`- **Implementer:** ${implementer}`] : []), '', '## Work', '',
+  'Written by scripts/fixtures.mjs for the reduced Tasks panel.', '',
 ].join('\n');
 
 const BOARD = [
@@ -464,6 +486,9 @@ const WORKSPACES = {
       '(one file has none), milestones met / due / late / on track / ready, and a planned sprint',
     seed: seedCockpit,
     commit: 'fixtures: the cockpit records',
+    // One second after the commits before it: `steward next` (CLI 0.24, `since`) lists commits newest first, then by
+    // their ID, and the IDs differ from run to run, so two commits at one time would come in either order.
+    commitDate: '2000-01-01T00:00:01Z',
     volatile: VOLATILE,
   },
   // E04
@@ -504,7 +529,7 @@ function buildWorkspace(root, name) {
   }
   if (spec.seed) {
     spec.seed(dest);
-    commitAll(dest, spec.commit ?? `seeded fault: ${name}`);
+    commitAll(dest, spec.commit ?? `seeded fault: ${name}`, spec.commitDate);
   }
   return dest;
 }
@@ -654,13 +679,13 @@ const COCKPIT = {
   'full/next/geo': { workspace: 'geo', argv: ['next', '--format', 'json', '--now', COCKPIT_NOW], format: 'json',
     about: 'Today full, nothing waiting' },
   'full/next/geo-cockpit': { workspace: 'geo-cockpit', argv: ['next', '--format', 'json', '--now', COCKPIT_NOW],
-    format: 'json', volatile: volatileTimes, about: 'Today full: the next milestone and its blockers, signatures, exchange items, an open ' +
+    format: 'json', volatile: volatileTimes, normaliseSince: true, about: 'Today full: the next milestone and its blockers, signatures, exchange items, an open ' +
       'decision, a planned sprint, needs tidying' },
-  'full/task-board/geo-cockpit': { workspace: 'geo-cockpit', argv: ['task', 'board', '--format', 'json'], format: 'json',
-    about: 'Tasks full: the board the CLI reads, with each task\'s status, closed and archived' },
+  'full/task-board/geo-cockpit': { workspace: 'geo-cockpit', argv: ['task', 'board', '--format', 'json', '--now', COCKPIT_NOW], format: 'json',
+    about: 'Tasks full: the board the CLI reads, with each task\'s status, owner, implementer, window, stale mark, closed and archived' },
   'full/authorize-pending/geo-cockpit-all-projects': { workspace: 'geo-cockpit', format: 'json',
     argv: ['authorize', 'pending', '--all-projects', '--format', 'json'], volatile: volatileBaselines,
-    about: 'Approvals full: a waiting and an expired payload here, the peer\'s waiting payload, a skipped peer' },
+    normaliseSignBindings: true, about: 'Approvals full: a waiting and an expired payload here, the peer\'s waiting payload, a skipped peer' },
   'full/decisions/geo-cockpit': { workspace: 'geo-cockpit', argv: ['decisions', '--format', 'json'], format: 'json',
     about: 'Decisions full: three dated entries (two on one day) and an open question with options' },
   'full/timeline/geo-cockpit': { workspace: 'geo-cockpit', format: 'json',
@@ -678,6 +703,36 @@ const COCKPIT = {
   'full/tokens-report/geo-sprint': { workspace: 'geo-sprint', format: 'json',
     argv: ['tokens', 'report', '--format', 'json', '--claude', { input: 'claude-sprint.jsonl' }],
     about: 'Tokens: the recorded sprint\'s windows and the stand-in Claude Code log: totals, models, a cost' },
+  // V01 (CLI 0.24): the research timeline and the schedule, on both worked examples.
+  'full/timeline-events/geo': { workspace: 'geo', format: 'json', volatile: volatileEvents,
+    argv: ['timeline', '--events', '--format', 'json', '--now', COCKPIT_NOW],
+    about: 'Timeline: the GEO example as published, its dated records only' },
+  'full/timeline-events/toy': { workspace: 'toy', format: 'json', volatile: volatileEvents,
+    argv: ['timeline', '--events', '--format', 'json', '--now', COCKPIT_NOW],
+    about: 'Timeline: the toy benchmark example as published, its dated records only' },
+  'full/timeline-events/geo-cockpit': { workspace: 'geo-cockpit', format: 'json', volatile: volatileEvents,
+    argv: ['timeline', '--events', '--format', 'json', '--now', COCKPIT_NOW],
+    about: 'Timeline: milestones in five states, a moved date, an outcome, three decisions, a planned sprint, a paper' },
+  'full/timeline-events/geo-cockpit-all-projects': { workspace: 'geo-cockpit', format: 'json', volatile: volatileEvents,
+    argv: ['timeline', '--events', '--format', 'json', '--all-projects', '--now', COCKPIT_NOW],
+    about: 'Timeline across projects: geo-cockpit, its peer PEER on disk, and GONE, which is not on disk' },
+  'full/timeline-events/geo-cockpit-peer-all-projects': { workspace: 'geo-cockpit-peer', format: 'json',
+    volatile: volatileEvents, argv: ['timeline', '--events', '--format', 'json', '--all-projects', '--now', COCKPIT_NOW],
+    about: 'Timeline across projects, read from the peer: its own records and those of GEO (geo-cockpit), which it names' },
+  'full/timeline-schedule/geo-cockpit': { workspace: 'geo-cockpit', format: 'svg',
+    argv: ['timeline', '--events', '--format', 'svg', '--now', COCKPIT_NOW],
+    about: 'Schedule: the SVG the CLI draws from the same events, with its title and text alternative' },
+  // V04 (CLI 0.24): the Plans panel's document, on both worked examples and the two cockpit workspaces (for the
+  // Plans figure and the parity test).
+  'full/plans/geo': { workspace: 'geo', format: 'json', volatile: volatilePlans, argv: ['plans', '--format', 'json'],
+    about: 'Plans: the GEO example as published' },
+  'full/plans/toy': { workspace: 'toy', format: 'json', volatile: volatilePlans, argv: ['plans', '--format', 'json'],
+    about: 'Plans: the toy benchmark example as published' },
+  'full/plans/geo-cockpit': { workspace: 'geo-cockpit', format: 'json', volatile: volatilePlans,
+    argv: ['plans', '--format', 'json'],
+    about: 'Plans: the cockpit milestones (with a moved date and drift) and the planned sprint' },
+  'full/plans/geo-sprint': { workspace: 'geo-sprint', format: 'json', volatile: volatilePlans,
+    argv: ['plans', '--format', 'json'], about: 'Plans: the recorded sprint, every task done or failed' },
 };
 
 const roundDays = (due) => Math.round(((Date.parse(due) - Date.parse(COCKPIT_NOW)) / 86400000) * 10) / 10;
@@ -690,6 +745,7 @@ function normaliseDays(text, values) {
   let index = 0;
   return text.replace(pattern, () => `"days_left": ${values[index++].toFixed(1)}`);
 }
+
 
 function runCockpit(root, inputsDir, name, dues) {
   const spec = COCKPIT[name];
@@ -708,7 +764,7 @@ function runCockpit(root, inputsDir, name, dues) {
   if (result.stderr) entry.stderr = result.stderr;
   let text = result.stdout;
   for (const scratch of [root, inputsDir, configHome()]) {
-    if (text.includes(scratch) || (entry.stderr ?? '').includes(scratch)) fail(`${name} names the scratch folder ${scratch}`);
+    if ((entry.stderr ?? '').includes(scratch)) fail(`${name} names the scratch folder ${scratch}`);
   }
   if (spec.format === 'json') {
     const doc = JSON.parse(text);
@@ -731,11 +787,23 @@ function runCockpit(root, inputsDir, name, dues) {
       const from = `"${key}": ${JSON.stringify(value)}`;
       if (!text.includes(from)) fail(`${name}: no ${from} to normalise`);
       text = text.replaceAll(from, `"${key}": ${JSON.stringify(fixed)}`);
+      // The same value repeated inside another field (V01: CLI 0.24's sign_argv and sign_command).
+      if (typeof value === 'string' && value.length >= 32) text = text.replaceAll(value, fixed);
     }
     if (volatile.length) entry.normalised = [...new Set([...(entry.normalised ?? []), ...volatile.map(([key]) => key)])];
+    // COCKPIT_NORMALISED.workspaces (V01).
+    if (text.includes(root)) {
+      text = text.replaceAll(root, '<workspaces>');
+      entry.normalised = [...new Set([...(entry.normalised ?? []), 'workspaces'])];
+    }
     JSON.parse(text);
   }
-  entry.file = `cockpit/${name}.${spec.format === 'json' ? 'json' : 'txt'}`;
+  // Checked after the normalisation above, which replaces the only scratch paths an output may name (V01: another
+  // project's folder).
+  for (const scratch of [root, inputsDir, configHome()]) {
+    if (text.includes(scratch)) fail(`${name} names the scratch folder ${scratch}`);
+  }
+  entry.file = `cockpit/${name}.${spec.format === 'json' ? 'json' : spec.format === 'svg' ? 'svg' : 'txt'}`;
   return { entry, text };
 }
 
@@ -878,7 +946,15 @@ if (workspacesArg) {
       const path = destination(name);
       const want = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
       if (!existsSync(path)) found.push(`missing: ${relative(extensionRoot, path)}`);
-      else if (!readFileSync(path).equals(want)) found.push(`differs: ${relative(extensionRoot, path)}`);
+      else if (!readFileSync(path).equals(want)) {
+        found.push(`differs: ${relative(extensionRoot, path)}`);
+        // With --diff-dir DIR, the generated bytes are written there, to compare with the committed file.
+        const out = args.includes('--diff-dir') ? args[args.indexOf('--diff-dir') + 1] : undefined;
+        if (out) {
+          mkdirSync(dirname(join(out, name)), { recursive: true });
+          writeFileSync(join(out, name), want);
+        }
+      }
     }
     const expected = new Set([...files.keys()].filter((name) => name !== 'schema'));
     for (const rel of listCommitted()) {

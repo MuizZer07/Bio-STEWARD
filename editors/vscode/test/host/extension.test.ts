@@ -212,7 +212,8 @@ describe('extension in the test host', () => {
             assert.ok(cli);
             const stdout = execFileSync(cli, ['explain', '--repo', root.fsPath, 'R-85'], { encoding: 'utf8' });
             const expected = stdout.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
-              .replace('  R-85.accession_missing\n', '  <mark>R-85.accession_missing</mark>\n');
+              // The catalogue entry: the code alone on its line (CLI 0.22), or followed by `: its meaning` (CLI 0.24).
+              .replace(/^ {2}R-85\.accession_missing(?=$|:)/m, '  <mark>R-85.accession_missing</mark>');
             const html = api.explain.html;
             assert.ok(html);
             assert.ok(html.includes(`<pre><span>${expected}</span></pre>`), 'the Explain view preserves CLI text (AC-4.4)');

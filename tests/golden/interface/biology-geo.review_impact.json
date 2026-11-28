@@ -1,0 +1,34 @@
+{
+  "changes": [
+    {
+      "after": "107",
+      "before": "106",
+      "explained_by": [
+        "R1.1"
+      ],
+      "kind": "number",
+      "path": null,
+      "ref": "value:n_significant",
+      "state": "changed",
+      "unexplained": false
+    },
+    {
+      "after": "51ed5b0c3f7a413fefcca2d70568c363b42d7f1a0387ffc66c23937550ea0604",
+      "before": "f940f5b298a6578ddd2b2e61a90469055761326598c00815cc64dff409ebf818",
+      "explained_by": [],
+      "kind": "build",
+      "path": "paper/_variables.yml",
+      "ref": "file:paper/_variables.yml",
+      "state": "changed",
+      "unexplained": false
+    }
+  ],
+  "linked_but_unchanged": [],
+  "manifest": "development/reviews/r1/submitted.json",
+  "notes": [],
+  "numbers_from": "manifest file",
+  "paper": "main",
+  "round": "r1",
+  "schema": "steward.review_impact/0.1",
+  "unexplained": 0
+}

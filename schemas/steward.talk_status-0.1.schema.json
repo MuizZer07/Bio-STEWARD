@@ -1,0 +1,495 @@
+{
+  "$defs": {
+    "Claim": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "proposed",
+            "implemented",
+            "preliminary",
+            "validated",
+            "published",
+            "unknown"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "where": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Where"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "status"
+      ],
+      "title": "Claim",
+      "type": "object"
+    },
+    "EvidenceItem": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "title": "EvidenceItem",
+      "type": "object"
+    },
+    "Outline": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "title": "Role",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "title"
+      ],
+      "title": "Outline",
+      "type": "object"
+    },
+    "ResultItem": {
+      "additionalProperties": false,
+      "properties": {
+        "area": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Area"
+        },
+        "details": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Details",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceItem"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "rule": {
+          "pattern": "^R-\\d{2}$",
+          "title": "Rule",
+          "type": "string"
+        },
+        "rule_version": {
+          "title": "Rule Version",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "INCOMPLETE",
+            "UNKNOWN",
+            "NOT_APPLICABLE"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "subject": {
+          "title": "Subject",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "name",
+        "rule_version",
+        "subject",
+        "status",
+        "reason",
+        "details",
+        "evidence"
+      ],
+      "title": "ResultItem",
+      "type": "object"
+    },
+    "TalkExport": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Path"
+        },
+        "state": {
+          "enum": [
+            "available",
+            "missing"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "path"
+      ],
+      "title": "TalkExport",
+      "type": "object"
+    },
+    "TalkPlan": {
+      "additionalProperties": false,
+      "properties": {
+        "audience": {
+          "anyOf": [
+            {
+              "enum": [
+                "specialist",
+                "technical",
+                "interdisciplinary",
+                "public"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Audience"
+        },
+        "claims": {
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "title": "Claims",
+          "type": "array"
+        },
+        "context_profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Context Profile"
+        },
+        "duration_min": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Duration Min"
+        },
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "feedback": {
+          "anyOf": [
+            {
+              "enum": [
+                "open",
+                "targeted",
+                "informational",
+                "defense"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Feedback"
+        },
+        "format": {
+          "default": "talk",
+          "enum": [
+            "talk",
+            "poster",
+            "lightning",
+            "demo"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "max_slides": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "const": "auto",
+              "type": "string"
+            }
+          ],
+          "default": "auto",
+          "title": "Max Slides"
+        },
+        "outline": {
+          "items": {
+            "$ref": "#/$defs/Outline"
+          },
+          "title": "Outline",
+          "type": "array"
+        },
+        "overrides": {
+          "additionalProperties": true,
+          "title": "Overrides",
+          "type": "object"
+        },
+        "pattern": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pattern"
+        },
+        "purpose": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Purpose"
+        },
+        "required_sections": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Required Sections",
+          "type": "array"
+        },
+        "schema": {
+          "const": "steward.talk/0.1",
+          "title": "Schema",
+          "type": "string"
+        },
+        "stage": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Stage"
+        },
+        "stage_source": {
+          "enum": [
+            "confirmed",
+            "proposed"
+          ],
+          "title": "Stage Source",
+          "type": "string"
+        },
+        "unresolved_decisions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unresolved Decisions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema",
+        "stage",
+        "stage_source",
+        "purpose",
+        "feedback",
+        "audience",
+        "duration_min"
+      ],
+      "title": "TalkPlan",
+      "type": "object"
+    },
+    "TalkPlanRef": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "record": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TalkPlan"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "record"
+      ],
+      "title": "TalkPlanRef",
+      "type": "object"
+    },
+    "TalkStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "enum": [
+            "beamer",
+            "quarto",
+            "pptx",
+            "keynote",
+            "unknown"
+          ],
+          "title": "Engine",
+          "type": "string"
+        },
+        "export": {
+          "$ref": "#/$defs/TalkExport"
+        },
+        "layout_checks": {
+          "items": {
+            "$ref": "#/$defs/ResultItem"
+          },
+          "title": "Layout Checks",
+          "type": "array"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "plan": {
+          "$ref": "#/$defs/TalkPlanRef"
+        }
+      },
+      "required": [
+        "name",
+        "plan",
+        "engine",
+        "export",
+        "layout_checks"
+      ],
+      "title": "TalkStatus",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: talks by plan modification time, newest first, then by natural name, highest first. Missing plans come last. Check results and record contents retain their source order.",
+  "properties": {
+    "schema": {
+      "const": "steward.talk_status/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "talks": {
+      "items": {
+        "$ref": "#/$defs/TalkStatus"
+      },
+      "title": "Talks",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "talks"
+  ],
+  "title": "TalksStatus",
+  "type": "object"
+}

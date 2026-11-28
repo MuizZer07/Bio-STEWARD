@@ -1,0 +1,68 @@
+{
+  "rounds": [
+    {
+      "comments": [
+        {
+          "changes": [
+            "value:n_significant"
+          ],
+          "comment": "Please report the held-out numbers again.\n",
+          "disposition": "accepted",
+          "id": "R1.1",
+          "missing": [],
+          "path": "development/reviews/r1/comments/R1.1.toml",
+          "reason": null,
+          "response": "The numbers are reported again from the corrected split.\n",
+          "reviewer": "Reviewer 1",
+          "tasks": [
+            "TASK-7"
+          ]
+        },
+        {
+          "changes": [],
+          "comment": "Say why the test is two-sided.\n",
+          "disposition": "declined",
+          "id": "R1.2",
+          "missing": [],
+          "path": "development/reviews/r1/comments/R1.2.toml",
+          "reason": "The test was fixed in the plan before the data were seen",
+          "response": "The plan fixed a two-sided test before any result.\n",
+          "reviewer": "Reviewer 1",
+          "tasks": []
+        },
+        {
+          "changes": [],
+          "comment": "Add a sensitivity analysis.\n",
+          "disposition": "partly",
+          "id": "R2.1",
+          "missing": [],
+          "path": "development/reviews/r1/comments/R2.1.toml",
+          "reason": null,
+          "response": "A sensitivity analysis on one split is added.\n",
+          "reviewer": "Reviewer 2",
+          "tasks": []
+        }
+      ],
+      "counts": {
+        "accepted": 1,
+        "answered": 3,
+        "comments": 3,
+        "declined": 1,
+        "partly": 1
+      },
+      "gate": {
+        "blocking": [],
+        "eligible": true,
+        "notes": []
+      },
+      "id": "r1",
+      "invalid": [],
+      "manifest": "development/reviews/r1/submitted.json",
+      "paper": "main",
+      "path": "development/reviews/r1/round.toml",
+      "received": "2026-11-20",
+      "title": "The example paper"
+    }
+  ],
+  "schema": "steward.review_round/0.1"
+}

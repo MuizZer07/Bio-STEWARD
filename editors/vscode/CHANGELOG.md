@@ -4,6 +4,54 @@ The extension has its own version numbers and tags (`vscode-vX.Y.Z`). The builds
 numbered 0.0.x. Since then each extension version names the CLI it was tested with and is built as a `.vsix` that is
 sideloaded in the adopting projects; it goes to the Marketplace only after v1.0. Newest first.
 
+## 0.4.0 (plans and time, 2026-11-28)
+
+The S3 step of the roadmap to v1.0 (sprint 2026-11-28-s3, tasks V01 – V04): a research timeline with the CLI's
+schedule chart, a Plans panel, and the items carried from S1 and S2 (Since then, task owners and stale marks, ✍ Sign
+bound to the JSON item). Tested with `bio-steward` 0.24.0 (`testedWithCli`); it still works from 0.20.6 on
+(`minimumCli`), where the new panels say which CLI version they need. Not published: install the `.vsix`.
+
+### Added
+- **Timeline** (V01), in the Direction group, from `steward timeline --events --format json`: every dated record
+  (milestones and their moves, decisions, releases, papers and reviews, research records, sprint windows and their
+  tasks) newest first, grouped by month, each opening its source file at its line. With several projects open, each
+  is read with `--all-projects` and the events are merged into one timeline (an event read twice is shown once, and
+  each row names its project). A project the exchange names that is not on disk gets its own row.
+- **The Schedule page** (V01): the chart button in the Timeline's title bar shows the SVG the CLI draws
+  (`--format svg`) as an image, so no script in it can run, with the CLI's text alternative below it as a list.
+- **Plans** (V02), in the Direction group, from `steward plans --format json`: each roadmap row, release
+  specification, sprint and milestone with its state, progress and drift, in the CLI's order (newest first). A row
+  opens its file at its line; **Show Plan Tasks** opens its tasks as a details page; **Hand to Agent** copies the
+  plan's context and `steward next --brief`. ⟳ and ? in its title bar.
+- **Since then** in Today and Where am I? (V03), from `steward next`'s `since`: the commits, decisions, exchange
+  items, sprint events and releases since the last session handoff, newest first. Decisions, exchange items and sprint
+  events open their source file; a commit or a release shows its ID and time.
+- **Tasks: owner, implementer and stale marks** (V03), from `steward task board --format json`: each task's owner,
+  implementer and task window in its row and tooltip, and a stale mark with the CLI's reason (the rule `steward tidy`
+  uses).
+- Today words and icons for the two sprint-delegation kinds `steward next` 0.24 reports (a task waiting for the
+  master's review, a task stopped by a usage limit).
+- Figures for the guide and this README: Timeline, the Schedule (the CLI's own SVG), and Plans; Today, the cockpit,
+  Approvals and the panels redrawn on CLI 0.24.
+
+### Changed
+- **✍ Sign binds to the JSON item** (V03). The card is built from `authorize pending --format json`: the full nonce,
+  the payload's SHA-256 and the CLI's `sign_argv` / `sign_command`. After the modal (and the typed name for
+  high-stakes actions) a visible terminal runs `steward authorize sign NONCE --expect-sha256 HASH --repo ROOT`, so the
+  CLI refuses to sign if the payload's bytes changed after you reviewed them. The extension checks the CLI's command
+  word for word before it runs it. Every U09 safeguard stays: a fresh read in the same call, one exact item of this
+  project, the hash of the bytes read before and after, `strictEnv`, no text sent to a terminal, no `--yes`, no key
+  read. On a CLI without `sign_argv` the card still runs `authorize sign-pending --repo ROOT`.
+- The Direction group has four panels: Plans, Milestones and Drift, Decisions, Timeline (eleven panels in all).
+- `testedWithCli` is 0.24.0.
+
+### Development
+- New fixtures from CLI 0.24.0: `timeline --events` (both worked examples, the cockpit workspace, and across it and its
+  peer), the schedule SVG, `plans` (both worked examples, the cockpit workspace and the recorded sprint), and `next`,
+  `task board` and `authorize pending` with their 0.24 fields. Run-specific values (commit IDs, another project's
+  folder) are normalised; `manifest.json` says how.
+- A parity test runs the Plans panel on every `plans` fixture.
+
 ## 0.3.0 (the MVP, 2026-11-27)
 
 The first version on the roadmap to v1.0 (sprint 2026-11-28-s1, tasks E01 – E05): every panel in its full form on

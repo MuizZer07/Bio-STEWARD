@@ -6,43 +6,73 @@
       "archived": false,
       "closed": false,
       "id": "GEO-001",
+      "implementer": "agent",
+      "owner": "fixtures",
       "path": "development/tasks/GEO-001-load-series.md",
-      "status": "in progress"
+      "stale": true,
+      "stale_reason": "in progress; untouched for 9827 days",
+      "status": "in progress",
+      "window": null
     },
     {
       "archived": false,
       "closed": true,
       "id": "GEO-002",
+      "implementer": null,
+      "owner": "fixtures",
       "path": "development/tasks/GEO-002-normalise.md",
-      "status": "done"
+      "stale": false,
+      "stale_reason": null,
+      "status": "done",
+      "window": null
     },
     {
       "archived": false,
       "closed": false,
       "id": "GEO-003",
+      "implementer": null,
+      "owner": "fixtures",
       "path": "development/tasks/GEO-003-annotate.md",
-      "status": "blocked — waiting on the annotation release"
+      "stale": true,
+      "stale_reason": "blocked — waiting on the annotation release; untouched for 9827 days",
+      "status": "blocked — waiting on the annotation release",
+      "window": null
     },
     {
       "archived": false,
       "closed": false,
       "id": "GEO-004",
+      "implementer": "agent",
+      "owner": "fixtures",
       "path": "development/tasks/GEO-004-figures.md",
-      "status": "in review"
+      "stale": true,
+      "stale_reason": "in review; untouched for 9827 days",
+      "status": "in review",
+      "window": null
     },
     {
       "archived": false,
       "closed": false,
       "id": "GEO-005",
+      "implementer": null,
+      "owner": "fixtures",
       "path": "development/tasks/GEO-005-methods.md",
-      "status": "GO recorded"
+      "stale": true,
+      "stale_reason": "GO recorded; untouched for 9827 days",
+      "status": "GO recorded",
+      "window": null
     },
     {
       "archived": false,
       "closed": false,
       "id": "GEO-006",
+      "implementer": null,
+      "owner": "fixtures",
       "path": "development/tasks/GEO-006-notes.md",
-      "status": "(none)"
+      "stale": true,
+      "stale_reason": "(none); untouched for 9827 days",
+      "status": "(none)",
+      "window": null
     }
   ]
 }

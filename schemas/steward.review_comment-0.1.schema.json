@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A reviewer comment and its answer (development/reviews/<round>/comments/<comment>.toml). Order: `tasks` and `changes` in the order they were linked.",
+  "properties": {
+    "changes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Changes",
+      "type": "array"
+    },
+    "comment": {
+      "default": "",
+      "title": "Comment",
+      "type": "string"
+    },
+    "disposition": {
+      "default": "",
+      "enum": [
+        "",
+        "accepted",
+        "partly",
+        "declined"
+      ],
+      "title": "Disposition",
+      "type": "string"
+    },
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "reason": {
+      "default": "",
+      "title": "Reason",
+      "type": "string"
+    },
+    "response": {
+      "default": "",
+      "title": "Response",
+      "type": "string"
+    },
+    "reviewer": {
+      "title": "Reviewer",
+      "type": "string"
+    },
+    "schema": {
+      "const": "steward.review_comment/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "tasks": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Tasks",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "reviewer"
+  ],
+  "title": "CommentFile",
+  "type": "object"
+}

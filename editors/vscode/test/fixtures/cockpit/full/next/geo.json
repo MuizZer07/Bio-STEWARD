@@ -5,6 +5,7 @@
   "project": "biology-geo",
   "resume": null,
   "schema": "steward.next/0.1",
+  "since": [],
   "tidy": {
     "command": "steward tidy",
     "counts": {
@@ -17,7 +18,7 @@
     },
     "total": 0
   },
-  "tool_version": "0.22.0",
+  "tool_version": "0.24.0",
   "waiting_on_agents": [],
   "waiting_on_human": []
 }

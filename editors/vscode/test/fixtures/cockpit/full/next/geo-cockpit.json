@@ -26,6 +26,32 @@
     "path": "development/HANDOFF.md"
   },
   "schema": "steward.next/0.1",
+  "since": [
+    {
+      "id": "PEER-REQ-001",
+      "kind": "exchange",
+      "line": null,
+      "source": "exchange/inbox/PEER-REQ-001.md",
+      "time": "2000-01-01T00:00:00Z",
+      "title": "request from PEER: Add a gene-set enrichment table"
+    },
+    {
+      "id": "000000000000",
+      "kind": "commit",
+      "line": null,
+      "source": "git",
+      "time": "2000-01-01T00:00:01Z",
+      "title": "fixtures: the cockpit records"
+    },
+    {
+      "id": "000000000000",
+      "kind": "commit",
+      "line": null,
+      "source": "git",
+      "time": "2000-01-01T00:00:00Z",
+      "title": "fixtures: the internal review moves a month"
+    }
+  ],
   "tidy": {
     "command": "steward tidy",
     "counts": {
@@ -38,7 +64,7 @@
     },
     "total": 6
   },
-  "tool_version": "0.22.0",
+  "tool_version": "0.24.0",
   "waiting_on_agents": [],
   "waiting_on_human": [
     {

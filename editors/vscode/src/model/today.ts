@@ -13,7 +13,7 @@
 // Pure: no `vscode` import.
 import Ajv from 'ajv';
 import { parseJson } from '../cli/output';
-import { fullProblem, type FullRead, type NextDocument, type NextEntry } from './full';
+import { fullProblem, type FullRead, type NextDocument, type NextEntry, type SinceEntry } from './full';
 import { compareIds, highestFirst, newestFirst } from './order';
 import { notificationsSectionNode, type NotificationsState, type ReadState } from './notifications';
 import { daysText, nextMilestone, progressLines, type TimelineState } from './timeline';
@@ -239,13 +239,17 @@ export interface TodayInput {
 // ── P1 Today, full form: steward next (E04) ────────────────────────────────────────────────────────────────
 
 export const NEXT_SOURCE = 'steward next';
-export const NEXT_NOTE = 'From steward next: where you left off, the next milestone and what blocks it, what waits on ' +
-  'you and on your agents, and what needs tidying. Each row names its next step (the CLI command), and every list is ' +
-  'newest first.';
+export const NEXT_NOTE = 'From steward next: where you left off, what changed since the last handoff, the next milestone ' +
+  'and what blocks it, what waits on you and on your agents, and what needs tidying. Each row names its next step (the ' +
+  'CLI command), and every list is newest first.';
 
 const KIND_WORDS: Readonly<Record<string, string>> = Object.freeze({
   signature: 'signature', decision: 'decision', exchange: 'exchange item', task_waiting: 'task waits for an order',
   task_failed: 'task failed', task_done: 'task done', task_running: 'task running', task_ordered: 'task ordered',
+  task_review: 'task in review', task_limited: 'task paused by usage limit',
+});
+const SINCE_KIND_WORDS: Readonly<Record<string, string>> = Object.freeze({
+  commit: 'commit', decision: 'decision', exchange: 'exchange item', sprint: 'sprint event', release: 'release',
 });
 const TIDY_WORDS: Readonly<Record<string, string>> = Object.freeze({
   stale_task: 'stale tasks', contradiction: 'contradicting statuses', stale_page: 'stale pages',
@@ -253,11 +257,19 @@ const TIDY_WORDS: Readonly<Record<string, string>> = Object.freeze({
 });
 const KIND_ICONS: Readonly<Record<string, string>> = Object.freeze({
   signature: 'edit', decision: 'law', exchange: 'mail', task_waiting: 'debug-pause', task_failed: 'error',
-  task_done: 'pass', task_running: 'sync', task_ordered: 'arrow-right',
+  task_done: 'pass', task_running: 'sync', task_ordered: 'arrow-right', task_review: 'eye', task_limited: 'clock',
+});
+const SINCE_KIND_ICONS: Readonly<Record<string, string>> = Object.freeze({
+  commit: 'git-commit', decision: 'law', exchange: 'mail', sprint: 'rocket', release: 'tag',
 });
 
 // Newest first: by the entry's time, then its ID, highest first; an entry without a time last.
 export function entriesNewestFirst(entries: readonly NextEntry[]): NextEntry[] {
+  return newestFirst(entries, (entry) => entry.time, (entry) => entry.id);
+}
+
+// Newest first: changes since the last session handoff, by time, then ID, highest first.
+export function sinceNewestFirst(entries: readonly SinceEntry[]): SinceEntry[] {
   return newestFirst(entries, (entry) => entry.time, (entry) => entry.id);
 }
 
@@ -267,6 +279,31 @@ function entryNode(entry: NextEntry, id: string, root: string): ViewNode {
     id, kind: 'today-item', label: entry.title, description: [kind, entry.time?.slice(0, 10)].filter(Boolean).join(' · '),
     tooltip: [`${entry.title} (${kind})`, `From ${entry.source}${entry.time ? `, ${entry.time}` : ''}.`, `Next step: ${entry.command}`].join('\n'),
     icon: { codicon: KIND_ICONS[entry.kind] ?? 'circle-small', tone: entry.kind === 'task_failed' ? 'failed' : entry.kind === 'signature' ? 'warning' : undefined },
+    code: entry.id, root,
+  };
+}
+
+function sinceNode(entry: SinceEntry, id: string, root: string): ViewNode {
+  const kind = SINCE_KIND_WORDS[entry.kind] ?? entry.kind;
+  const idPart = entry.id && entry.id !== entry.title && entry.kind !== 'decision' && !entry.title.includes(entry.id)
+    ? entry.id : undefined;
+  const where = entry.line !== null ? `${entry.source}:${entry.line}` : entry.source;
+  // A commit names `git` and a release its tag (`refs/tags/…`); the other kinds name a file of the project.
+  const isFile = Boolean(entry.source) && entry.source !== 'git' && !entry.source.startsWith('refs/');
+  return {
+    id, kind: 'today-item', label: entry.title,
+    description: [kind, idPart, entry.time?.slice(0, 10)].filter(Boolean).join(' · '),
+    tooltip: [
+      `${entry.title} (${kind})`,
+      `From ${where}${entry.time ? `, ${entry.time}` : ''} (${NEXT_SOURCE}).`,
+      isFile ? 'Click to open the source file.' : `ID: ${entry.id}`,
+    ].join('\n'),
+    icon: { codicon: SINCE_KIND_ICONS[entry.kind] ?? 'history' },
+    command: isFile ? 'openFile' : undefined,
+    path: isFile ? `${root}/${entry.source}` : undefined,
+    anchor: isFile && entry.line !== null && entry.line >= 1 ? { path: entry.source, line: entry.line } : undefined,
+    source: NEXT_SOURCE,
+    next: isFile ? `Open ${where} to review this change.` : `Review ${kind} ${entry.id} in the git history.`,
     code: entry.id, root,
   };
 }
@@ -289,6 +326,18 @@ function nextNodes(input: TodayInput, next: NextDocument, prefix: string): ViewN
       ...resume.open_decisions.map((line, i): ViewNode => ({ id: `${prefix}/resume/open/${i}`, kind: 'today-item', label: line, description: 'open decision' })),
     ] : undefined,
   });
+  if (next.since !== undefined) {
+    const since = sinceNewestFirst(next.since);
+    nodes.push({
+      id: `${prefix}/since`, kind: 'today-section', label: `Since then (${since.length})`,
+      description: since.length ? 'newest first' : resume ? 'nothing since the last handoff' : 'no handoff yet',
+      tooltip: `Changes since the last session handoff (from ${NEXT_SOURCE}, newest first): commits, decisions, ` +
+        'exchange items received, sprint events and releases.',
+      icon: { codicon: 'history' },
+      expanded: since.length > 0,
+      children: since.map((entry, i) => sinceNode(entry, `${prefix}/since/${i}`, input.root)),
+    });
+  }
   const milestone = next.milestone;
   nodes.push({
     id: `${prefix}/milestone`, kind: 'today-milestone', label: 'Next milestone',
@@ -532,6 +581,15 @@ export function whereAmIText(input: WhereAmIInput, options: PageOptions = {}): s
     : [milestone.description.replace(` · ${SOURCES.timeline}`, '')]);
 
   if (next) {
+    if (next.since !== undefined) {
+      const sinceLines = next.since.length
+        ? sinceNewestFirst(next.since).map((entry) => {
+          const where = entry.line !== null ? `${entry.source}:${entry.line}` : entry.source;
+          return `- ${entry.title} (${SINCE_KIND_WORDS[entry.kind] ?? entry.kind}${entry.time ? `, ${entry.time}` : ''}; ${where})`;
+        })
+        : ['- nothing since the last handoff'];
+      section('Since then', NEXT_SOURCE, sinceLines);
+    }
     const entryLines = (entries: readonly NextEntry[]) => entries.length
       ? entriesNewestFirst(entries).map((e) => `- ${e.title} (${KIND_WORDS[e.kind] ?? e.kind}${e.time ? `, ${e.time}` : ''}): \`${e.command}\``)
       : ['- nothing'];

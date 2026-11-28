@@ -29,3 +29,6 @@ evaluated by a full `steward check`.
 4. Before submission: `steward check --final --summary` (placeholders, venue limits, citations, consistency).
 
 Ask your agent: *"Use the paper-kit skill to wire the results into the manuscript."*
+
+Use `steward paper status` to see the manuscript's built PDF and readiness. See the
+[paper guide](guides/paper.md#see-paper-readiness) for the JSON output and manifest state.

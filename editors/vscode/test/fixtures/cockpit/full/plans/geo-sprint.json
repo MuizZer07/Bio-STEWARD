@@ -1,0 +1,74 @@
+{
+  "history": "available",
+  "notes": [],
+  "plans": [
+    {
+      "date": "2026-11-26T15:15:00-05:00",
+      "drift": {
+        "missing_tasks": [],
+        "unplanned_tasks": []
+      },
+      "id": "2026-11-27-vscode-0.1",
+      "kind": "sprint",
+      "line": 12,
+      "path": "development/sprints/2026-11-27-vscode-0.1.toml",
+      "progress": {
+        "done": 6,
+        "tasks": [
+          {
+            "id": "T08",
+            "state": "done"
+          },
+          {
+            "id": "T07",
+            "state": "done"
+          },
+          {
+            "id": "T06",
+            "state": "done"
+          },
+          {
+            "id": "T05",
+            "state": "skipped"
+          },
+          {
+            "id": "T04",
+            "state": "done"
+          },
+          {
+            "id": "T03",
+            "state": "done"
+          },
+          {
+            "id": "T02",
+            "state": "skipped"
+          },
+          {
+            "id": "T01",
+            "state": "done"
+          },
+          {
+            "id": "T12",
+            "state": "planned"
+          },
+          {
+            "id": "T11",
+            "state": "planned"
+          },
+          {
+            "id": "T10",
+            "state": "planned"
+          },
+          {
+            "id": "T09",
+            "state": "ready"
+          }
+        ],
+        "total": 12
+      },
+      "state": "open",
+      "title": "2026-11-27-vscode-0.1"
+    }
+  ],
+  "schema": "steward.plans/0.1"
+}

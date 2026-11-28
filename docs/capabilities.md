@@ -79,7 +79,7 @@ Install only the kits you use: `steward init --skills DIR --kits core,paper`. Ea
 | Plan | `plans` · `benchmark` · `study` · `research` · `timeline` · `sprint` |
 | Run | `run` · `diff` · `compare` · `shards` · `stage` · `tokens` |
 | Data and records | `data` · `freeze` · `amend` · `seal` · `unseal` · `integrity` · `frozen` · `storage` · `pins` · `licence` · `decisions` |
-| Papers and talks | `paper` · `talk` · `docs` |
+| Papers and talks | `path` · `paper` · `review` · `validation` · `talk` · `docs` |
 | Approvals | `authorize` · `spend` |
 | Agents and tasks | `task (template` · `brief` · `dispatch)` · `agents` · `session` · `audit` · `tidy` · `notifications` |
 | Projects | `exchange` · `issue` · `issues` · `constitution` · `channel` |
@@ -87,7 +87,7 @@ Install only the kits you use: `steward init --skills DIR --kits core,paper`. Ea
 
 Every command: `steward COMMAND --help`; the full list: [the command reference](reference/commands.md).
 
-## Rules (83, by area)
+## Rules (84, by area)
 
 | Area | Rules |
 |---|---|
@@ -130,5 +130,6 @@ Every command: `steward COMMAND --help`; the full list: [the command reference](
 | compare | R-84 `compare.shadow` |
 | models | R-86 `model.records` |
 | tidy | R-88 `tidy.stale` |
+| validation | R-90 `validation.records` |
 
-Advisory (reported, not in the default gate): R-55, R-58, R-70, R-71, R-72, R-74, R-76, R-82, R-84, R-87, R-88, R-89. What each rule checks: `steward explain R-xx`, or [the rule reference](reference/rules.md).
+Advisory (reported, not in the default gate): R-55, R-58, R-70, R-71, R-72, R-74, R-76, R-82, R-84, R-87, R-88, R-89, R-90. What each rule checks: `steward explain R-xx`, or [the rule reference](reference/rules.md).

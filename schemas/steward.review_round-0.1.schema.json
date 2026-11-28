@@ -1,0 +1,299 @@
+{
+  "$defs": {
+    "ReviewComment": {
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "comment": {
+          "title": "Comment",
+          "type": "string"
+        },
+        "disposition": {
+          "anyOf": [
+            {
+              "enum": [
+                "accepted",
+                "partly",
+                "declined"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Disposition"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "missing": {
+          "items": {
+            "enum": [
+              "disposition",
+              "reason",
+              "response"
+            ],
+            "type": "string"
+          },
+          "title": "Missing",
+          "type": "array"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "response": {
+          "title": "Response",
+          "type": "string"
+        },
+        "reviewer": {
+          "title": "Reviewer",
+          "type": "string"
+        },
+        "tasks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tasks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "reviewer",
+        "comment",
+        "disposition",
+        "reason",
+        "tasks",
+        "changes",
+        "response",
+        "missing"
+      ],
+      "title": "ReviewComment",
+      "type": "object"
+    },
+    "ReviewCounts": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted": {
+          "title": "Accepted",
+          "type": "integer"
+        },
+        "answered": {
+          "title": "Answered",
+          "type": "integer"
+        },
+        "comments": {
+          "title": "Comments",
+          "type": "integer"
+        },
+        "declined": {
+          "title": "Declined",
+          "type": "integer"
+        },
+        "partly": {
+          "title": "Partly",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "comments",
+        "accepted",
+        "partly",
+        "declined",
+        "answered"
+      ],
+      "title": "ReviewCounts",
+      "type": "object"
+    },
+    "ReviewGate": {
+      "additionalProperties": false,
+      "properties": {
+        "blocking": {
+          "items": {
+            "$ref": "#/$defs/ReviewMissing"
+          },
+          "title": "Blocking",
+          "type": "array"
+        },
+        "eligible": {
+          "title": "Eligible",
+          "type": "boolean"
+        },
+        "notes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Notes",
+          "type": "array"
+        }
+      },
+      "required": [
+        "eligible",
+        "blocking",
+        "notes"
+      ],
+      "title": "ReviewGate",
+      "type": "object"
+    },
+    "ReviewInvalid": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "title": "Error",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "error"
+      ],
+      "title": "ReviewInvalid",
+      "type": "object"
+    },
+    "ReviewMissing": {
+      "additionalProperties": false,
+      "properties": {
+        "comment": {
+          "title": "Comment",
+          "type": "string"
+        },
+        "missing": {
+          "items": {
+            "enum": [
+              "disposition",
+              "reason",
+              "response"
+            ],
+            "type": "string"
+          },
+          "title": "Missing",
+          "type": "array"
+        }
+      },
+      "required": [
+        "comment",
+        "missing"
+      ],
+      "title": "ReviewMissing",
+      "type": "object"
+    },
+    "ReviewRound": {
+      "additionalProperties": false,
+      "properties": {
+        "comments": {
+          "items": {
+            "$ref": "#/$defs/ReviewComment"
+          },
+          "title": "Comments",
+          "type": "array"
+        },
+        "counts": {
+          "$ref": "#/$defs/ReviewCounts"
+        },
+        "gate": {
+          "$ref": "#/$defs/ReviewGate"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "invalid": {
+          "items": {
+            "$ref": "#/$defs/ReviewInvalid"
+          },
+          "title": "Invalid",
+          "type": "array"
+        },
+        "manifest": {
+          "title": "Manifest",
+          "type": "string"
+        },
+        "paper": {
+          "title": "Paper",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "received": {
+          "title": "Received",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Title"
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "paper",
+        "title",
+        "received",
+        "manifest",
+        "comments",
+        "invalid",
+        "counts",
+        "gate"
+      ],
+      "title": "ReviewRound",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: rounds newest first (by the date the reviews came, then by natural ID, highest first); within a round, comments in reviewer order (natural ID order, as the letter answers them).",
+  "properties": {
+    "rounds": {
+      "items": {
+        "$ref": "#/$defs/ReviewRound"
+      },
+      "title": "Rounds",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.review_round/0.1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "rounds"
+  ],
+  "title": "ReviewRounds",
+  "type": "object"
+}

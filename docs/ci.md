@@ -141,6 +141,24 @@ Usage and input errors can report a diagnostic on stderr and leave stdout empty.
 Discovery and the default read commands use local data. To query configured
 remote peers explicitly, use `steward exchange status --fetch --format json`.
 
+## More JSON documents (0.25.0)
+
+| Command | Schema | What it holds |
+|---|---|---|
+| `steward validation list --format json`, `validation show ID --format json` | `steward.validations/0.1` | The validation records, newest first, each with its evidence state, `supersedes`, `superseded_by` and `current`; the claims grouped by where they are made, with their current outcomes; the current `contradictions`; records that cannot be read (`invalid`). `show` exits 65 for an unknown or unreadable record. See [Record how a claim was validated](guides/validation-records.md). |
+| `steward review status [ROUND] --format json` | `steward.review_round/0.1` | Each review round, newest first: its comments in reviewer order with their dispositions, links and responses, and the round's `gate`. Exits 1 while a shown round is not eligible. See [Answer a review round](guides/review-rounds.md). |
+| `steward review impact ROUND --format json` | `steward.review_impact/0.1` | Every paper file, figure, table and number changed since the submitted manifest, each with the comments that link it; a change no comment links is flagged. Exits 1 while a change is unexplained. |
+| `steward paper status --format json` | `steward.paper_status/0.1` | Each paper, newest first: its spec, venue, build state and PDF, its paper rule results, and the inputs the submission manifest would mark missing. See [Keep paper numbers true to results](guides/paper.md#see-paper-readiness). |
+| `steward talk status --format json` | `steward.talk_status/0.1` | Each talk, newest first: its plan, its export and its layout checks (R-28). See [the talk quick start](quickstart-talk.md#see-talk-status). |
+| `steward path --format json` | `steward.path/0.1` | The eight stages of the path to publication, from review back to prior work, each with its state, its next step, its rule results and its records (newest first). `[path] hide` leaves stages out. See [Follow a project's path to publication](guides/publication-path.md). |
+| `steward check --format json` (and `--output FILE`) | `steward.report/0.1` | Additions only: R-90 (validation records, advisory) and its area `validation`. Without validation records it is one NOT_APPLICABLE result. |
+| `steward sprint status --format json` | `steward.sprint_status/0.1` | Additions only: a check run under the serial lock carries `"serial": true`; a `done` item may be a `{command, serial}` table. See [Run a supervised sprint](guides/sprint.md). |
+
+In a gate, `steward review status --format json` and `steward review impact ROUND --format json` exit 1 until every
+comment is answered and every change is explained, and a gate that requires R-90 with `[validation] require_validated
+= true` is not eligible until each claim of the claim map has a current validation past `planned`. None of these
+opens a network connection.
+
 ## More JSON documents (0.24.0)
 
 | Command | Schema | What it holds |

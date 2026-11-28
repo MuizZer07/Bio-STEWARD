@@ -32,6 +32,8 @@ import {
 import { OPEN_TASK_FILE_COMMAND, openTaskFile, TASKS_REFRESH_COMMAND, TasksView } from './ui/tasks';
 import { DECISIONS_REFRESH_COMMAND, DecisionsView, OPEN_DECISIONS_COMMAND, openDecisions } from './ui/decisions';
 import { DRIFT_REFRESH_COMMAND, DriftView } from './ui/drift';
+import { SchedulePages, SHOW_SCHEDULE_COMMAND, TIMELINE_REFRESH_COMMAND, TimelineView, type ScheduleShown } from './ui/timeline';
+import { PlansView } from './ui/plans';
 import {
   DONE_WINDOW_COMMAND, START_WINDOW_COMMAND, taskWindow, TOKENS_REFRESH_COMMAND, TokensView, type Confirm, USE_FOLDER_COMMAND,
   useFolder,
@@ -104,6 +106,12 @@ export interface TestApi {
     open(root?: string): Promise<vscode.Uri | undefined>;
   };
   readonly drift: DriftView;
+  // V01: the Timeline panel and the Schedule page (the last one shown).
+  readonly timeline: {
+    readonly view: TimelineView;
+    showSchedule(root?: string): Promise<ScheduleShown | undefined>;
+  };
+  readonly plans: PlansView;
   // S9 (T13): the live sprint view of the active project, its status bar item and the notifications shown.
   readonly sprint: {
     readonly view: SprintView;
@@ -181,6 +189,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   const payloadDocuments = new PayloadDocuments();
   const decisions = new DecisionsView();
   const drift = new DriftView();
+  const timeline = new TimelineView();
+  const schedules = new SchedulePages();
+  const plans = new PlansView();
   const tokens = new TokensView(() => session?.projects ?? [], isTrusted);
   const lastSeen = new LastSeen(context.globalState, () => (session?.projects ?? []).map((project) => project.root));
   const whereAmI = new WhereAmIView({
@@ -233,7 +244,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   });
   context.subscriptions.push(overview, results, statusBar, countdown, explain, resume, init, skills, skillsInstall,
     sprintView, sprintStatusBar, onSave, today, whereAmI, lastSeen, tasks, tokens, approvals,
-    payloadDocuments, decisions, drift, dimmedDecorations, notificationsReadStore, notificationDetails, notificationsBell, details);
+    payloadDocuments, decisions, drift, timeline, schedules, plans, dimmedDecorations, notificationsReadStore, notificationDetails, notificationsBell, details);
 
   let session: Session | undefined;
   let initProject: Project | undefined;
@@ -244,6 +255,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   const createProject = (root: string, watch = true) => new Project({
     root, storage: storageFor(storageBase, root), detector, minimumCli: manifest.bioSteward.minimumCli,
     log, isTrusted: () => isTrusted() && workspaceRoots().includes(root), workspaceRoots, watch,
+    // V01: with several projects open, the research timeline reads them all.
+    allProjects: () => (session?.projects.length ?? 0) > 1,
   });
 
   const renderSprint = () => {
@@ -268,6 +281,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       // P6 and P7 show every project too.
       decisions.update(session?.projects ?? [], isTrusted());
       drift.update(session?.projects ?? [], isTrusted());
+      void timeline.update(session?.projects ?? [], isTrusted());
+      plans.update(session?.projects ?? [], isTrusted());
     }, 100);
   };
   context.subscriptions.push({ dispose: () => clearTimeout(todayTimer) }, notificationsReadStore.onDidChange(() => {
@@ -303,11 +318,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
 
   const rows = new RowActions({
     overview: overview.tree, results: results.tree, today: today.tree, tasks: tasks.tree, tokens: tokens.tree,
-    decisions: decisions.tree, drift: drift.tree, skills: skills.tree, sprint: sprintView.tree,
+    decisions: decisions.tree, drift: drift.tree, timeline: timeline.tree, plans: plans.tree, skills: skills.tree, sprint: sprintView.tree,
   }, () => session?.projects ?? [], (project) => session?.sprints.get(project), (project) => session?.selection.select(project),
   details, resume, context.workspaceState, () => today.update(session?.projects ?? [], isTrusted()), isTrusted);
   const rowCommands: Record<string, (row: NonNullable<ReturnType<RowActions['resolve']>>) => unknown> = {
     [OPEN_ROW_COMMAND]: (row) => rows.open(row),
+    'bioSteward.row.openPlan': (row) => rows.openPlan(row),
+    'bioSteward.row.planTasks': (row) => rows.showPlanTasks(row),
     'bioSteward.row.resume': (row) => rows.open(row),
     'bioSteward.row.openText': (row) => rows.open(row, true),
     'bioSteward.row.copyPath': (row) => rows.useFile(row, 'copy'),
@@ -466,7 +483,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
         });
     }),
     ...(['overview', 'results', 'skills', 'sprint', 'today', 'whereAmI', 'tasks', 'tokens', 'approvals', 'decisions',
-      'drift'] as const).map((panel) =>
+      'drift', 'timeline', 'plans'] as const).map((panel) =>
       vscode.commands.registerCommand(`bioSteward.help.${panel}`, () => showPanelHelp(context, panel))),
     vscode.commands.registerCommand('bioSteward.redetect', () =>
       Promise.all((session?.projects ?? []).map((project) => project.detect()))),
@@ -599,10 +616,21 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     })),
     vscode.commands.registerCommand(OPEN_DECISIONS_COMMAND, (input?: unknown) =>
       isTrusted() && session ? openDecisions(session.projects, input) : undefined),
+    vscode.commands.registerCommand(PANELS.plans.refresh, () => refreshes.run('plans', isTrusted(), async () => {
+      await Promise.all((session?.projects ?? []).map((project) => project.refreshPlans()));
+      plans.update(session?.projects ?? [], isTrusted());
+    })),
     vscode.commands.registerCommand(DRIFT_REFRESH_COMMAND, () => refreshes.run('drift', isTrusted(), async () => {
       await Promise.all((session?.projects ?? []).map((project) => project.refreshTimeline()));
       drift.update(session?.projects ?? [], isTrusted());
     })),
+    // V01: Timeline reads every project's events again; Show Schedule opens the CLI's drawing of one project.
+    vscode.commands.registerCommand(TIMELINE_REFRESH_COMMAND, () => refreshes.run('timeline', isTrusted(), async () => {
+      await Promise.all((session?.projects ?? []).map((project) => project.refreshEvents()));
+      await timeline.update(session?.projects ?? [], isTrusted());
+    })),
+    vscode.commands.registerCommand(SHOW_SCHEDULE_COMMAND, (input?: unknown) =>
+      isTrusted() && session ? schedules.show(session.projects, rows.resolve(input)?.project?.root ?? input) : undefined),
     // A signing or upgrade terminal that closes: refresh approvals/notifications, or detect the new CLI & run contract check.
     vscode.window.onDidCloseTerminal((terminal) => {
       const signing = signingTerminals.get(terminal);
@@ -758,6 +786,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     approvals: { view: approvals, viewPayload: showPayload, sign: (nonce, index, generation, hooks) => sign(nonce, index, generation, hooks) },
     decisions: { view: decisions, open: async (root) => isTrusted() ? openDecisions(current().projects, root) : undefined },
     drift,
+    timeline: { view: timeline, showSchedule: async (root) => isTrusted() ? schedules.show(current().projects, root) : undefined },
+    plans,
     tokens: {
       view: tokens,
       window: (action, root, id, confirm) => taskWindow(action, current().projects, tokens, root, id, confirm),
@@ -821,6 +851,7 @@ export function deactivate(): void {
 const HELP_SECTIONS = {
   overview: 'overview', results: 'results', skills: 'agent-skills', sprint: 'sprint', today: 'today', whereAmI: 'where-am-i',
   tasks: 'tasks', tokens: 'tokens', approvals: 'approvals', decisions: 'decisions', drift: 'milestones-and-drift',
+  timeline: 'timeline', plans: 'plans',
 } as const;
 
 export function panelHelpUri(extensionUri: vscode.Uri, panel: keyof typeof HELP_SECTIONS): vscode.Uri {

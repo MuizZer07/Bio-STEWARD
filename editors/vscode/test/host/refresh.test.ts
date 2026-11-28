@@ -129,6 +129,13 @@ describe('a refresh button on every panel (E01)', () => {
     assert.equal(api?.drift.tree.nodes[0].label, 'Milestones and drift');
   });
 
+  it('Direction · Plans reads the CLI plans again', async function () {
+    this.timeout(60000);
+    const { runs } = await refresh('plans');
+    assert.ok(ran(runs, 'plans --format json'), runs.join(' | '));
+    assert.equal(api?.project.state.plans?.kind, 'ready');
+  });
+
   it('Direction · Decisions finds the decisions log again and runs steward decisions (E04)', async function () {
     this.timeout(60000);
     assert.ok(api);
@@ -136,6 +143,15 @@ describe('a refresh button on every panel (E01)', () => {
     const { runs } = await refresh('decisions');
     assert.notEqual(api.projects[0].state.decisions, before, 'a new read');
     assert.deepEqual(runs, ['decisions --format json'], 'the full form\'s one command');
+  });
+
+  it('Direction · Timeline runs steward timeline --events (V01)', async function () {
+    this.timeout(60000);
+    assert.ok(api);
+    const { runs } = await refresh('timeline');
+    const several = api.projects.length > 1;
+    assert.deepEqual(runs, [`timeline --events --format json${several ? ' --all-projects' : ''}`], 'the panel\'s one command');
+    assert.equal(api.projects[0].state.events?.kind, 'ready');
   });
 
   it('Agents · Agent Skills lists the skill folders again', async function () {

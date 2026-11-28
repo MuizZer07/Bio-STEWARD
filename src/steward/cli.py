@@ -86,7 +86,7 @@ HELP_GROUPS = """Commands by what you do:
   Plan             plans · benchmark · study · research · timeline · sprint
   Run              run · diff · compare · shards · stage · tokens
   Data and records data · freeze · amend · seal · unseal · integrity · frozen · storage · pins · licence · decisions
-  Papers and talks paper · talk · docs
+  Papers and talks path · paper · review · validation · talk · docs
   Approvals        authorize · spend
   Agents and tasks task (template · brief · dispatch) · agents · session · audit · tidy · notifications
   Projects         exchange · issue · issues · constitution · channel
@@ -192,6 +192,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     pp = sub.add_parser("paper", parents=[common], help="PaperKit helpers")
     psub = pp.add_subparsers(dest="paper_command", required=True, parser_class=_Parser)
+    pstatus = psub.add_parser("status", parents=[common], help="show paper records, builds and submission readiness")
+    add_json_format(pstatus, "paper status")
     pv = psub.add_parser("values", parents=[common], help="compute the values registry; --write regenerates the file the text uses")
     pv.add_argument("name", nargs="?", help="paper name (default: the only paper, or 'main')")
     add_json_format(pv, "paper values", write_option="--write")
@@ -210,6 +212,70 @@ def build_parser() -> argparse.ArgumentParser:
     pm = psub.add_parser("manifest", parents=[common], help="submission manifest: files, sizes, SHA-256, commit")
     pm.add_argument("name", nargs="?", help="paper name (default: the only paper, or 'main')")
     pm.add_argument("--output", type=Path, metavar="FILE", help="write the manifest JSON to FILE (default: stdout)")
+
+    # 0.25.0 (Q02, C13): review rounds, one file per reviewer comment
+    prv = sub.add_parser("review", parents=[common],
+                         help="review rounds: comments answered one file each, changes since submission, the letter")
+    rvsub = prv.add_subparsers(dest="review_command", required=True, parser_class=_Parser)
+    rvn = rvsub.add_parser("new", parents=[common], help="start a round from the submitted manifest, or add a comment to one")
+    rvn.add_argument("round", help="the round ID, e.g. r1")
+    rvn.add_argument("comment", nargs="?", help="a comment ID (e.g. R1.2): add that comment's file to the round")
+    rvn.add_argument("--manifest", type=Path, metavar="FILE", help="the submitted manifest (steward paper manifest)")
+    rvn.add_argument("--paper", help="paper name (default: the only paper, or 'main')")
+    rvn.add_argument("--received", metavar="YYYY-MM-DD", help="the date the reviews came (default: today)")
+    rvn.add_argument("--title", default="", help="the paper's title, for the letter")
+    rvn.add_argument("--reviewer", default="Reviewer 1", help="who wrote the comment (default: Reviewer 1)")
+    rvn.add_argument("--text", default="", help="the comment's text (or write it in the file)")
+    rvs = rvsub.add_parser("status", parents=[common], help="each round's comments, dispositions, responses and gate")
+    rvs.add_argument("round", nargs="?", help="one round (default: every round, newest first)")
+    add_json_format(rvs, "review status")
+    rvl = rvsub.add_parser("link", parents=[common], help="link tasks and changes to a comment")
+    rvl.add_argument("round")
+    rvl.add_argument("comment")
+    rvl.add_argument("--task", action="append", default=[], metavar="ID", help="a task the comment led to (repeatable)")
+    rvl.add_argument("--change", action="append", default=[], metavar="REF",
+                     help="value:<key>, display:<id>, file:<path> or commit:<sha> (repeatable)")
+    rvi = rvsub.add_parser("impact", parents=[common],
+                           help="every number, figure, table and paper file changed since the submitted manifest")
+    rvi.add_argument("round")
+    add_json_format(rvi, "review impact")
+    rvt = rvsub.add_parser("letter", parents=[common], help="build the response letter from the comment files")
+    rvt.add_argument("round")
+    rvt.add_argument("--output", type=Path, metavar="FILE", help="write the letter to FILE (default: stdout)")
+    rvt.add_argument("--draft", action="store_true", help="build it even while a comment is unanswered")
+
+    # 0.25.0 (Q03, C16): validation records, superseded and never edited
+    pvl = sub.add_parser("validation", parents=[common],
+                         help="validation records: how a claim was tested by other means, and the outcome")
+    vlsub = pvl.add_subparsers(dest="validation_command", required=True, parser_class=_Parser)
+    vln = vlsub.add_parser("new", parents=[common], help="write one new validation record (nothing else is written)")
+    vln.add_argument("--claim", required=True, metavar="TEXT", help="the claim, in one sentence")
+    where = vln.add_mutually_exclusive_group(required=True)
+    where.add_argument("--claim-map", metavar="ID", help="where the claim is made: a claim-map entry (R-40)")
+    where.add_argument("--value", metavar="KEY", help="where the claim is made: a values-registry key (R-10)")
+    where.add_argument("--paper", metavar="NAME", help="where the claim is made: a paper (with --section)")
+    vln.add_argument("--section", metavar="HEADING", help="the paper section that makes the claim")
+    vln.add_argument("--study", required=True, metavar="ID", help="the study record the claim comes from (R-75)")
+    vln.add_argument("--kind", required=True, choices=["orthogonal_assay", "independent_cohort", "replication",
+                                                       "perturbation", "literature", "simulation", "other"])
+    vln.add_argument("--note", default="", help="a note (required with --kind other)")
+    evidence = vln.add_mutually_exclusive_group()
+    evidence.add_argument("--evidence-file", metavar="PATH", help="a file in the repository (its SHA-256 is recorded)")
+    evidence.add_argument("--accession", metavar="ID", help="an accession that holds the evidence")
+    evidence.add_argument("--doi", metavar="DOI", help="a DOI that holds the evidence")
+    vln.add_argument("--outcome", default="planned",
+                     choices=["planned", "running", "supports", "contradicts", "inconclusive"],
+                     help="the outcome (default: planned; without evidence the evidence is planned)")
+    vln.add_argument("--by", required=True, metavar="WHO", help="who records it: a person, or an agent")
+    vln.add_argument("--model", default="", metavar="ID", help="the agent's exact model ID, when an agent records it")
+    vln.add_argument("--supersedes", default="", metavar="ID", help="the earlier record this one replaces")
+    vln.add_argument("--id", metavar="ID", help="the record ID (default: the next VAL-NNN)")
+    vln.add_argument("--dated", metavar="YYYY-MM-DD", help="the date it was recorded (default: today)")
+    vll = vlsub.add_parser("list", parents=[common], help="every validation record, newest first, with each claim's outcomes")
+    add_json_format(vll, "validation list")
+    vls = vlsub.add_parser("show", parents=[common], help="one validation record")
+    vls.add_argument("id")
+    add_json_format(vls, "validation show")
 
     pu = sub.add_parser("run", parents=[common], help="run a command under resource limits and record it")
     pu.add_argument("--slot", help="concurrency slot from [run] slots")
@@ -614,6 +680,8 @@ def build_parser() -> argparse.ArgumentParser:
                            help="the Progress Audit's evidence: where we are, use by other projects, pending work, reach")
     add_json_options(aup, "audit progress")
 
+    ppath = sub.add_parser("path", parents=[common], help="publication stages, records and next steps")
+    add_json_format(ppath, "path")
     ppl = sub.add_parser("plans", parents=[common], help="project plans, progress and drift")
     add_json_format(ppl, "plans")
     ptl = sub.add_parser("timeline", parents=[common],
@@ -836,6 +904,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     pt = sub.add_parser("talk", parents=[common], help="PresentationKit helpers")
     tsub = pt.add_subparsers(dest="talk_command", required=True, parser_class=_Parser)
+    tstatus = tsub.add_parser("status", parents=[common], help="show talk plans, exports and layout results")
+    add_json_format(tstatus, "talk status")
     tp = tsub.add_parser("plan", parents=[common], help="missing fields, suggested pattern and outline, stage ceiling")
     tp.add_argument("name", nargs="?")
     add_json_format(tp, "talk plan", write_option="--write-outline")
@@ -944,8 +1014,14 @@ def _dispatch(args: argparse.Namespace) -> int:
             return cmd_shards(args)
         if args.command == "storage":
             return cmd_storage(args)
+        if args.command == "path":
+            return cmd_path(args)
         if args.command == "plans":
             return cmd_plans(args)
+        if args.command == "review":
+            return cmd_review(args)
+        if args.command == "validation":
+            return cmd_validation(args)
         if args.command == "timeline":
             return cmd_timeline(args)
         if args.command == "decisions":
@@ -1003,9 +1079,13 @@ def _dispatch(args: argparse.Namespace) -> int:
         if args.command == "ledger":
             return cmd_ledger_recover(args)
         if args.command == "talk":
+            if args.talk_command == "status":
+                return cmd_publication_status(args)
             return {"plan": cmd_talk_plan, "prefs": cmd_talk_prefs, "values": cmd_talk_values,
                     "export": cmd_talk_export}[args.talk_command](args)
         if args.command == "paper":
+            if args.paper_command == "status":
+                return cmd_publication_status(args)
             from .cli_research import cmd_paper_citations
 
             return {"values": cmd_paper_values, "displays": cmd_paper_displays, "citations": cmd_paper_citations,
@@ -3201,11 +3281,21 @@ def cmd_sprint(args: argparse.Namespace) -> int:
         for tid in sp.order(sf):  # STW-051: the permissions each task runs with
             print(f"permissions: {tid}: {sp.permission_summary(tasks[tid])}")
         print("denied for every agent task: " + ", ".join(sp.DEFAULT_DENY))
+        for tid in sp.order(sf):  # Q06: the done commands that run one at a time across the sprint
+            t_ = tasks[tid]
+            if serial := [c for c, s in zip(t_.done_commands(), t_.serial()) if s]:
+                why = "the task requires display" if "display" in t_.requires else "marked serial"
+                print(f"serial: {tid}: {'; '.join(serial)} ({why}; runs under the sprint's serial lock, "
+                      f"{sp.serial_lock_rel(sf.sprint.id)})")
         auto = [tid for tid in sp.order(sf) if tasks[tid].agent == sp.AUTO]
         if auto:  # D02: the order an auto task is tried in, and who can run now
             from . import delegation as _dg
 
             print(f"delegation: {', '.join(auto)}: " + _dg.order_text(cfg))
+            for tid in auto:  # Q06: the agents a task's `requires` rules out
+                if skip := _dg.skipped_for(cfg, list(tasks[tid].requires)):
+                    print(f"delegation: {tid} requires {', '.join(tasks[tid].requires)}: never given to "
+                          + ", ".join(skip))
             if cfg.delegation is not None:
                 try:
                     now_ = _dt.datetime.now(_dt.timezone.utc)
@@ -3418,6 +3508,20 @@ def cmd_audit(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_path(args: argparse.Namespace) -> int:
+    from . import publication_path
+
+    root, cfg = _config(args)
+    if cfg is None:
+        return EXIT_USAGE
+    doc = publication_path.document(root, cfg)
+    if wants_json(args):
+        write_json(args, doc)
+    else:
+        print(publication_path.render(doc))
+    return EXIT_OK
+
+
 def cmd_plans(args: argparse.Namespace) -> int:
     from . import plans
 
@@ -3437,6 +3541,128 @@ def cmd_plans(args: argparse.Namespace) -> int:
     else:
         print(plans.render(doc))
     return EXIT_OK
+
+
+def cmd_review(args: argparse.Namespace) -> int:
+    """`steward review new | status | link | impact | letter` (0.25.0, Q02): review rounds."""
+    from datetime import date as _date
+
+    from . import review_rounds as rr
+
+    root, cfg = _config(args)
+    if cfg is None:
+        return EXIT_USAGE
+    c = args.review_command
+    try:
+        if c == "new" and args.comment is None:
+            if args.manifest is None:
+                print("steward: a round starts from the submitted manifest: --manifest FILE (steward paper manifest)",
+                      file=sys.stderr)
+                return EXIT_USAGE
+            if not cfg.paper:
+                print("steward: no [paper.<name>] table in steward.toml", file=sys.stderr)
+                return EXIT_USAGE
+            name = args.paper or ("main" if "main" in cfg.paper or len(cfg.paper) != 1 else next(iter(cfg.paper)))
+            if name not in cfg.paper:
+                print(f"steward: unknown paper '{name}'; configured: {', '.join(sorted(cfg.paper))}", file=sys.stderr)
+                return EXIT_USAGE
+            try:
+                received = _date.fromisoformat(args.received) if args.received else _date.today()
+            except ValueError:
+                print("steward: --received takes a date, YYYY-MM-DD", file=sys.stderr)
+                return EXIT_USAGE
+            rel = rr.new_round(root, cfg, args.round, name, args.manifest, received, args.title)
+            r = rr.load_round(root, args.round)
+            print(f"{rel}: round started against the submitted manifest ({len(r.rec.numbers)} number(s) as submitted, "
+                  f"read from {r.rec.numbers_from}); add each comment: steward review new {args.round} R1.1")
+            return EXIT_OK
+        if c == "new":
+            rel = rr.new_comment(root, args.round, args.comment, args.reviewer, args.text)
+            print(f"{rel}: created; record its disposition and response, then: steward review status {args.round}")
+            return EXIT_OK
+        if c == "link":
+            if not args.task and not args.change:
+                print("steward: name a --task or a --change to link", file=sys.stderr)
+                return EXIT_USAGE
+            path, added = rr.link(root, args.round, args.comment, args.task, args.change)
+            print(f"{path}: linked {', '.join(added)}" if added else f"{path}: already linked; nothing changed")
+            return EXIT_OK
+        if c == "status":
+            doc = rr.status(root, args.round)
+            if wants_json(args):
+                write_json(args, doc)
+            else:
+                print(rr.render_status(doc))
+            return 1 if any(not r["gate"]["eligible"] for r in doc["rounds"]) else EXIT_OK
+        if c == "impact":
+            doc = rr.impact(root, cfg, args.round)
+            if wants_json(args):
+                write_json(args, doc)
+            else:
+                print(rr.render_impact(doc))
+            return 1 if doc["unexplained"] else EXIT_OK
+        text, g = rr.letter(root, cfg, args.round, draft=args.draft)
+        if args.output is not None:
+            from .cli_research import _write_out
+
+            err = _write_out(root, args.output, text)
+            if err:
+                print(f"steward: {err}", file=sys.stderr)
+                return EXIT_DATAERR
+            print(f"wrote {args.output}" + ("" if g["eligible"] else " (a draft: not every comment is answered)"))
+        else:
+            sys.stdout.write(text)
+        return EXIT_OK
+    except rr.ReviewError as e:
+        print(f"steward: {e}", file=sys.stderr)
+        return EXIT_DATAERR
+    except OSError as e:
+        print(f"steward: a review record could not be read or written: {e.strerror or e}", file=sys.stderr)
+        return EXIT_DATAERR
+
+
+def cmd_validation(args: argparse.Namespace) -> int:
+    """`steward validation new | list | show` (0.25.0, Q03): validation records."""
+    from datetime import date as _date
+
+    from . import validation as vd
+
+    root, cfg = _config(args)
+    if cfg is None:
+        return EXIT_USAGE
+    c = args.validation_command
+    try:
+        if c == "new":
+            if (args.paper is None) != (args.section is None):
+                print("steward: a paper section needs both --paper and --section", file=sys.stderr)
+                return EXIT_USAGE
+            try:
+                dated = _date.fromisoformat(args.dated) if args.dated else _date.today()
+            except ValueError:
+                print("steward: --dated takes a date, YYYY-MM-DD", file=sys.stderr)
+                return EXIT_USAGE
+            where = ({"claim_map": args.claim_map} if args.claim_map else {"value": args.value} if args.value
+                     else {"paper": args.paper, "section": args.section})
+            evidence = ({"file": args.evidence_file} if args.evidence_file else {"accession": args.accession}
+                        if args.accession else {"doi": args.doi} if args.doi else {"planned": True})
+            rel = vd.new(root, cfg, claim=args.claim, where=where, study=args.study, kind=args.kind,
+                         outcome=args.outcome, by=args.by, dated=dated, evidence=evidence, note=args.note,
+                         model=args.model, supersedes=args.supersedes, rid=args.id)
+            print(f"{rel}: created; it is never edited: a later outcome is a new record "
+                  f"(steward validation new … --supersedes {Path(rel).stem})")
+            return EXIT_OK
+        doc = vd.document(root, cfg, args.id if c == "show" else None)
+        if wants_json(args):
+            write_json(args, doc)
+        else:
+            print(vd.render(doc))
+        return EXIT_OK
+    except vd.RecordError as e:
+        print(f"steward: {e}", file=sys.stderr)
+        return EXIT_DATAERR
+    except OSError as e:
+        print(f"steward: a validation record could not be read or written: {e.strerror or e}", file=sys.stderr)
+        return EXIT_DATAERR
 
 
 def cmd_timeline(args: argparse.Namespace) -> int:
@@ -4786,19 +5012,31 @@ def cmd_talk_prefs(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_publication_status(args: argparse.Namespace) -> int:
+    from . import publication
+
+    doc = publication.document(_require_root(args), args.command)
+    if doc is None:
+        print("steward: steward.toml is not valid; run `steward check config`", file=sys.stderr)
+        return EXIT_USAGE
+    if wants_json(args):
+        write_json(args, doc)
+    else:
+        print(publication.render(doc, args.command))
+    return EXIT_OK
+
+
 def cmd_paper_manifest(args: argparse.Namespace) -> int:
     """Record what is being submitted: every file of the paper with size and SHA-256, and the git state."""
     from .engine import _git_state
-    from .fsutil import matching_files, sha256_file
+    from .fsutil import sha256_file
+    from .publication import manifest_paths
 
     got = _paper_ctx(args)
     if got is None:
         return EXIT_USAGE
     root, name, pp = got
-    rels = set(matching_files(root, [pp.rel(g) for g in pp.resolved_sources()]))
-    rels |= {pp.rel(x) for x in (pp.main, pp.resolved_pdf(), pp.spec, pp.venue, pp.values, pp.displays,
-                                  pp.resolved_values_out(), "displays.lock")}
-    rels |= set(matching_files(root, [pp.rel("figures/**/*"), pp.rel("tables/**/*")]))
+    rels = manifest_paths(root, pp)
     files = [{"path": r, "size": (root / r).stat().st_size, "sha256": sha256_file(root / r)}
              for r in sorted(rels) if (root / r).is_file()]
     missing = sorted(r for r in rels if not (root / r).is_file())

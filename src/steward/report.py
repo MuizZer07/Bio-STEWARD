@@ -202,6 +202,7 @@ NEXT = {
     "R-87": "run a stranger test on the coming release: steward stranger-test brief --tag TAG --for AGENT",
     "R-88": "run steward tidy, then ask the owner whether to archive, delete or keep each item",
     "R-89": "install the agent named, or run steward agents setup to write a [delegation] of the installed agents",
+    "R-90": "record a new validation that supersedes the old one (steward validation new --supersedes ID); never edit one",
     "R-84": "keep both recorded outputs and run steward compare record with the shadow stage name",
     "R-86": "check the weights and training studies, then record a current evaluation run and use its metric values",
     "R-56": "remove the forbidden import or dependency named, or move it to an allowed group",

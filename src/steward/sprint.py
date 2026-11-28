@@ -23,6 +23,11 @@ in "cannot run" (a usage limit, not signed in, not installed, a sandbox that did
 earliest reset time (`waiting`). A worker's task that passes its done commands ends in `review`, with a review brief
 for the master, until `steward sprint accept` (done) or `steward sprint rework` (back to an agent). A task run by the
 master, or without `[delegation]`, ends in done as before.
+
+0.25.0 (Q06): Antigravity's headless ending with a refused command ("permission ... auto-denied") is a "cannot run"
+ending: its uncommitted work is committed, as Codex's is, and the task re-delegated. A done command written as
+`{ command = "...", serial = true }`, or any done command of a task that requires a display, takes the sprint's
+serial lock (`.steward/sprints/<id>/serial.lock`), so parallel tasks run such checks one at a time.
 """
 
 from __future__ import annotations
@@ -259,6 +264,15 @@ def allow_refusal(entry: str) -> str | None:
     return _refused_allow(entry)
 
 
+class DoneCommand(Strict):
+    """A done command written as a table (0.25.0), `{ command = "...", serial = true }`. A serial command takes the
+    sprint's serial lock while it runs, so parallel tasks run such checks one at a time (for example, checks that
+    start an editor host, which aborts when several start together)."""
+
+    command: str = Field(min_length=1)
+    serial: bool = False
+
+
 class Task(Strict):
     id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
     title: Text
@@ -274,7 +288,8 @@ class Task(Strict):
     after: list[str] = Field(default_factory=list)
     worktree: bool = True                        # SP2: each task in its own worktree and branch
     limits: Limits = Field(default_factory=Limits)
-    done: list[str] = Field(default_factory=list)  # acceptance commands: every one must exit 0
+    # acceptance commands: every one must exit 0. Q06: an entry may be a table, { command = "...", serial = true }
+    done: list[str | DoneCommand] = Field(default_factory=list)
     needs: list[str] = Field(default_factory=list)  # signatures this task will need (§3)
 
     @model_validator(mode="after")
@@ -285,6 +300,8 @@ class Task(Strict):
             raise ValueError(f"task {self.id}: an agent task needs `prompt`")
         if not self.done:
             raise ValueError(f"task {self.id}: `done` needs at least one command (an agent never decides it is done)")
+        if any(not c.strip() for c in self.done_commands()):
+            raise ValueError(f"task {self.id}: a `done` command is empty")
         bad = [e for e in self.allow + self.deny if not COMMAND_ENTRY.match(e)]
         if bad:
             raise ValueError(f"task {self.id}: {bad} are not command prefixes (one line each, no parentheses)")
@@ -300,6 +317,15 @@ class Task(Strict):
             raise ValueError(f"task {self.id}: the {self.agent} adapter cannot offer {', '.join(missing)}; "
                              "choose an adapter that can")
         return self
+
+    def done_commands(self) -> list[str]:
+        """The done commands as they run, in their order (Q06: a table entry gives its `command`)."""
+        return [c if isinstance(c, str) else c.command for c in self.done]
+
+    def serial(self) -> list[bool]:
+        """Q06: for each done command, whether it takes the sprint's serial lock: marked `serial = true`, or any
+        command of a task that requires a display."""
+        return [("display" in self.requires) or (not isinstance(c, str) and c.serial) for c in self.done]
 
     @field_validator("needs")
     @classmethod
@@ -549,7 +575,8 @@ def agent_prompt(t: Task, sf: SprintFile) -> str:
         lines.append(f"It answers {t.ref}; read it first.")
     if t.prompt:
         lines.append(t.prompt)
-    lines.append("The task is done only when these commands all exit 0 in this worktree: " + "; ".join(t.done) + ".")
+    lines.append("The task is done only when these commands all exit 0 in this worktree: "
+                 + "; ".join(t.done_commands()) + ".")
     lines.append(f"You run with the permissions `{t.permissions}`: {PERMISSION_TEXT[t.permissions]}."
                  + (" You may also run: " + ", ".join(t.allow) + "." if t.allow else ""))
     lines.append("These commands are refused: " + ", ".join(deny_list(t)) + ".")
@@ -869,42 +896,104 @@ def merge_state(root: Path, sf: SprintFile, s: dict[str, Any]) -> tuple[str, str
 CHECK_OUTPUT = 8 * 1024  # D02: bytes of each check's output kept for the review brief
 
 
+SERIAL_LOCK = "serial.lock"  # Q06: in .steward/sprints/<sprint>/, held while a serial done command runs
+
+
+def serial_lock_rel(sid: str) -> str:
+    return f"{WORK}/{sid}/{SERIAL_LOCK}"
+
+
+def take_serial(root: Path, sid: str, cancelled, deadline: dt.datetime, poll: float = 0.1) -> int | None:
+    """Q06: wait for the sprint's serial lock (an exclusive flock on `.steward/sprints/<sprint>/serial.lock`, opened
+    beneath the repository without following a link) and return its descriptor; None when a stop or the end of the
+    window came first. Every process of the sprint (the dispatcher, `sprint recheck`) takes the same lock, so such
+    checks run one at a time. Raises OSError when the lock file cannot be opened safely."""
+    import fcntl
+
+    from .fsutil import open_at, open_dir_beneath
+
+    dfd = open_dir_beneath(root, (*Path(WORK).parts, sid), create=True)
+    try:  # open_at: a concurrent O_CREAT of one name can fail spuriously on macOS, so it is retried there
+        fd = open_at(SERIAL_LOCK, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0),
+                     0o600, dfd)
+    finally:
+        os.close(dfd)
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except BlockingIOError:
+            if cancelled() or dt.datetime.now(dt.timezone.utc) >= deadline:
+                os.close(fd)
+                return None
+            time.sleep(poll)
+        except OSError:
+            os.close(fd)
+            raise
+
+
 def _checks(cwd: Path, t: Task, cancelled, deadline: dt.datetime, env: dict[str, str] | None = None,
-            capture: bool = False) -> list[dict[str, Any]]:
+            capture: bool = False, lock: tuple[Path, str] | None = None) -> list[dict[str, Any]]:
     """Each done command, polled: a stop or the end of the window ends it (V13). An unfinished command has exit None.
     D02: with `capture`, each result also holds the end of the command's output (`output`, for the review brief;
-    never written to the ledger)."""
+    never written to the ledger). Q06: a serial command (Task.serial) first waits for the sprint's serial lock
+    (`lock`: the repository and the sprint id) and holds it while it runs; its result says `serial: true`."""
+    res = []
+    for c, serial in zip(t.done_commands(), t.serial()):
+        mark = {"serial": True} if serial else {}
+        if cancelled() or dt.datetime.now(dt.timezone.utc) >= deadline:
+            res.append({"command": c, "exit": None, "note": "not run: stopped or the window ended", **mark})
+            continue
+        held = None
+        if serial and lock is not None:
+            try:
+                held = take_serial(lock[0], lock[1], cancelled, deadline)
+            except OSError as e:
+                res.append({"command": c, "exit": None, **mark,
+                            "note": f"not run: the sprint's serial lock ({serial_lock_rel(lock[1])}) cannot be used: {e}"})
+                continue
+            if held is None:
+                res.append({"command": c, "exit": None, **mark,
+                            "note": "not run: stopped or the window ended while it waited for the serial lock"})
+                continue
+        try:
+            res.append(_one_check(cwd, c, cancelled, deadline, env, capture))
+        finally:
+            if held is not None:
+                os.close(held)  # closing the descriptor releases the flock
+        res[-1].update(mark)
+    return res
+
+
+def _one_check(cwd: Path, c: str, cancelled, deadline: dt.datetime, env: dict[str, str] | None,
+               capture: bool) -> dict[str, Any]:
+    """One done command, polled until it exits, a stop comes or the window ends (its exit is then None)."""
     import tempfile
 
-    res = []
-    for c in t.done:
-        if cancelled() or dt.datetime.now(dt.timezone.utc) >= deadline:
-            res.append({"command": c, "exit": None, "note": "not run: stopped or the window ended"})
-            continue
-        sink = tempfile.TemporaryFile() if capture else None
-        proc = subprocess.Popen(c, shell=True, cwd=cwd, stdout=sink or subprocess.DEVNULL,
-                                stderr=subprocess.STDOUT if sink else subprocess.DEVNULL,
-                                start_new_session=True, env={**os.environ, **(env or {})})
-        code = None
-        while code is None:
-            code = proc.poll()
-            if code is None and (cancelled() or dt.datetime.now(dt.timezone.utc) >= deadline):
-                try:
-                    os.killpg(proc.pid, 15)
-                except OSError:
-                    pass
-                proc.wait()
-                res.append({"command": c, "exit": None, "note": "ended: stopped or the window ended"})
-                break
-            time.sleep(0.05)
+    sink = tempfile.TemporaryFile() if capture else None
+    proc = subprocess.Popen(c, shell=True, cwd=cwd, stdout=sink or subprocess.DEVNULL,
+                            stderr=subprocess.STDOUT if sink else subprocess.DEVNULL,
+                            start_new_session=True, env={**os.environ, **(env or {})})
+    out: dict[str, Any] | None = None
+    while out is None:
+        code = proc.poll()
+        if code is not None:
+            out = {"command": c, "exit": code}
+        elif cancelled() or dt.datetime.now(dt.timezone.utc) >= deadline:
+            try:
+                os.killpg(proc.pid, 15)
+            except OSError:
+                pass
+            proc.wait()
+            out = {"command": c, "exit": None, "note": "ended: stopped or the window ended"}
         else:
-            res.append({"command": c, "exit": code})
-        if sink is not None:
-            size = sink.seek(0, os.SEEK_END)
-            sink.seek(max(0, size - CHECK_OUTPUT))
-            res[-1]["output"] = ("…" if size > CHECK_OUTPUT else "") + sink.read().decode("utf-8", errors="replace")
-            sink.close()
-    return res
+            time.sleep(0.05)
+    if sink is not None:
+        size = sink.seek(0, os.SEEK_END)
+        sink.seek(max(0, size - CHECK_OUTPUT))
+        out["output"] = ("…" if size > CHECK_OUTPUT else "") + sink.read().decode("utf-8", errors="replace")
+        sink.close()
+    return out
 
 
 def _ledger_checks(checks: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1086,9 +1175,12 @@ def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, no
                 moves = _moves(cfg, t)  # D02b: also a task that names a worker, with [delegation]
                 end = _cannot_run(root, cfg, sid, tid, a, now(), redelegated=moves)
                 partial = None
-                if end is not None and a.get("agent") == "codex" and t.permissions != "read-only":
-                    partial = _commit_stopped(wt, sf, t, end, {**os.environ, **sprint_env(sf, t, branch, base)})
+                who = COMMITS_STOPPED.get(a.get("agent"))  # Q06: Antigravity's uncommitted edits too
+                if end is not None and who and t.permissions != "read-only":
+                    partial = _commit_stopped(wt, sf, t, end, {**os.environ, **sprint_env(sf, t, branch, base)},
+                                              who)
                 kept = {"commit": partial} if partial else {}
+                said_partial = f"; {who}'s partial work is committed" if partial else ""
                 if end is not None and moves:  # D02: the next agent takes it on the same branch
                     named = {"moved_from": t.agent} if t.agent != AUTO else {}
                     lg.append("state", {"task": tid, "state": "redelegated", "branch": branch, "agent": a["agent"],
@@ -1096,14 +1188,13 @@ def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, no
                                         "note": f"{a['agent']} cannot run ({_ending_text(end)}); "
                                                 + (f"the task names {t.agent} and moves from it: " if named else "")
                                                 + "the next agent takes it on the same branch, keeping its commits"
-                                                + ("; Codex's partial work is committed" if partial else "")})
+                                                + said_partial})
                     _record_attempt(root, cfg, sid, tid, a, "redelegated", now(), end.kind)
                     out(f"{tid}: redelegated ({a['agent']} cannot run: {_ending_text(end)}"
                         + (f"; moved from the named agent {t.agent}" if named else "") + ")")
                     continue
                 why = f"steward run exited {proc.returncode}" + (
-                    f"; {a['agent']} cannot run ({_ending_text(end)})" if end is not None else "") + (
-                    "; Codex's partial work is committed" if partial else "")
+                    f"; {a['agent']} cannot run ({_ending_text(end)})" if end is not None else "") + said_partial
                 lg.append("state", {"task": tid, "state": "failed", "note": why, "branch": branch, **kept})
                 _record_attempt(root, cfg, sid, tid, a, "failed", now(), end.kind if end else None)
                 out(f"{tid}: failed ({why})")
@@ -1116,7 +1207,7 @@ def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, no
             lg.append("state", {"task": tid, "state": "checking", "branch": branch})
             review = a.get("role") == "worker"  # D02: a worker's passing task waits for the master's review
             checks = _checks(wt, t, lambda: bool(stopped(events(root, sid))), sf.sprint.window.end,
-                             sprint_env(sf, t, branch, base), capture=review)
+                             sprint_env(sf, t, branch, base), capture=review, lock=(root, sid))
             clean, commit, lines = _clean_commit(wt) if wt != root else (True, None, [])
             ok, note = _verdict(checks, clean, lines)
             n = sum(c["exit"] == 0 for c in checks)
@@ -1367,16 +1458,22 @@ COMMIT_ONLY = (f'msg=$1; {_SAFE_GIT} add -A && '
                f'{{ {_SAFE_GIT} diff --cached --quiet || {_SAFE_GIT} commit --no-verify -q -m "$msg"; }}')
 
 
-def _commit_stopped(wt: Path, sf: SprintFile, t: Task, end: Any, env: dict[str, str]) -> str | None:
-    """D02b: the Codex commit step for a run that ended in "cannot run": its changes are committed (as COMMIT_STEP
+# The agents whose uncommitted work is committed when their run ends in "cannot run" (D02b: Codex, whose sandbox
+# cannot commit; Q06: Antigravity, whose headless run can end with a refused command before it commits).
+COMMITS_STOPPED = {"codex": "Codex", "antigravity": "Antigravity"}
+
+
+def _commit_stopped(wt: Path, sf: SprintFile, t: Task, end: Any, env: dict[str, str],
+                    who: str = "Codex") -> str | None:
+    """D02b: the commit step for a run that ended in "cannot run": its changes are committed (as COMMIT_STEP
     does after a run that exits 0), with a message that says the run was stopped, so the next agent starts from
-    committed work. The new HEAD, or None when nothing was committed."""
+    committed work. `who` names the agent in the message (Q06). The new HEAD, or None when nothing was committed."""
     from .fsutil import git_run
 
     before = git_run(wt, "rev-parse", "HEAD", text=True)
     why = (f"stopped by a limit ({_ending_text(end)})" if end.kind == "limited"
            else f"stopped before it finished ({_ending_text(end)})")
-    msg = (f"{t.title} (sprint {sf.sprint.id}, {t.id}; written by Codex, committed by the sprint task; the run was "
+    msg = (f"{t.title} (sprint {sf.sprint.id}, {t.id}; written by {who}, committed by the sprint task; the run was "
            f"{why}; partial work)")
     try:
         subprocess.run(["/bin/sh", "-c", COMMIT_ONLY, "steward-sprint-commit", msg], cwd=wt, env=env,
@@ -1420,9 +1517,13 @@ def assign(root: Path, cfg: Any, t: Task, s: dict[str, Any], evs: list[dict[str,
     return "fail", {"why": c.why}
 
 
+ENDING_TEXT = {"limited": "usage limit", "signed_out": "not signed in", "missing": "not installed",
+               "sandbox": "its sandbox did not start",
+               "refused": "a command it needed was refused: headless, it cannot ask for the permission"}  # Q06
+
+
 def _ending_text(e: Any) -> str:
-    kind = {"limited": "usage limit", "signed_out": "not signed in", "missing": "not installed",
-            "sandbox": "its sandbox did not start"}.get(e.kind, e.kind)
+    kind = ENDING_TEXT.get(e.kind, e.kind)
     return kind + (f", resets {e.reset}" if e.reset else "")
 
 
@@ -1616,7 +1717,7 @@ def recheck(root: Path, cfg: Any, sf: SprintFile, tid: str, out=print) -> int:
     lg.append("state", {"task": tid, "state": "checking", "branch": branch, "by": "human", "recheck": True})
     review = s.get("role") == "worker" and getattr(cfg, "delegation", None) is not None  # D02: still the master's
     checks = _checks(wt, t, lambda: False, dt.datetime.max.replace(tzinfo=dt.timezone.utc),
-                     sprint_env(sf, t, branch, base_ref(root, sf)), capture=review)
+                     sprint_env(sf, t, branch, base_ref(root, sf)), capture=review, lock=(root, sid))
     clean, commit, lines = _clean_commit(wt) if wt != root else (True, None, [])
     ok, note = _verdict(checks, clean, lines)
     n = sum(c["exit"] == 0 for c in checks)

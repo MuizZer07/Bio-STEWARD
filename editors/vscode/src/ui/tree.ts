@@ -116,6 +116,9 @@ export class NodeTree implements vscode.TreeDataProvider<ViewNode>, vscode.Dispo
     if (node.path && node.command && ['openFile', 'openTaskFile', 'openDecisionLog', 'resume'].includes(node.command)) {
       item.contextValue += isMarkdown(node.path) ? ' markdown-file' : ' editor-file';
     }
+    if (node.kind === 'plan' && node.anchor?.path) {
+      item.contextValue += isMarkdown(node.anchor.path) ? ' markdown-file' : ' editor-file';
+    }
     item.command = { command: OPEN_ROW_COMMAND, title: 'Open', arguments: [node] };
     item.accessibilityInformation = { label: treeAccessibilityLabel(node.label, node.description) };
     return item;

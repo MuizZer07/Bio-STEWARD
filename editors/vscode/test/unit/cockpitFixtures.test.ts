@@ -9,7 +9,7 @@ import { join } from 'node:path';
 
 const fixtures = join(__dirname, '..', '..', '..', 'test', 'fixtures');
 
-interface Output { workspace: string; argv: string[]; exit_code: number; format: 'json' | 'text'; file: string;
+interface Output { workspace: string; argv: string[]; exit_code: number; format: 'json' | 'text' | 'svg'; file: string;
   normalised?: string[] }
 interface Cockpit {
   now: string;
@@ -45,7 +45,7 @@ describe('cockpit fixture corpus (U01)', () => {
       assert.ok(entry.workspace in manifest.workspaces, name);
       // `steward interface` describes the program, not a project: it takes no --repo.
       if (entry.argv[0] !== 'interface') assert.deepEqual(entry.argv.slice(-2), ['--repo', '<workspace>'], name);
-      assert.ok(entry.file.endsWith(entry.format === 'json' ? '.json' : '.txt'), name);
+      assert.ok(entry.file.endsWith(entry.format === 'json' ? '.json' : entry.format === 'svg' ? '.svg' : '.txt'), name);
       const body = text(name);
       if (entry.format === 'json') assert.doesNotThrow(() => JSON.parse(body), name);
       assert.ok(!/\/(tmp|var|private|Users|home)\//.test(body), `${name} names a local folder`);

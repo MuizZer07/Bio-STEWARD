@@ -108,6 +108,7 @@ const legacy = Object.freeze({
   // E04, the full forms: each command's versioned document, as `steward interface` lists it (CLI 0.21 and later).
   next: false,
   taskBoard: false,
+  plans: false,
   pendingJson: false,
   decisionsJson: false,
   timelineJson: false,
@@ -116,6 +117,9 @@ const legacy = Object.freeze({
   notifications: false,
   upgradeCheck: false,
   nextBrief: false,
+  // V01: `timeline --events` (CLI 0.24 and later), which also draws the schedule (`--format svg`) and reads the
+  // exchange's projects (`--all-projects`).
+  timelineEvents: false,
 });
 
 export type Capabilities = Readonly<Record<keyof typeof legacy, boolean>>;
@@ -198,6 +202,7 @@ export class FeatureDetector {
             skillsInventory: offers('skills', 'list'),
             next: offers('next', '--format', 'json'),
             taskBoard: offers('task', 'board', '--format', 'json'),
+            plans: offers('plans', '--format', 'json'),
             pendingJson: offers('authorize', 'pending', '--format', 'json'),
             decisionsJson: offers('decisions', '--format', 'json'),
             timelineJson: offers('timeline', '--format', 'json'),
@@ -206,6 +211,7 @@ export class FeatureDetector {
             notifications: offers('notifications'),
             upgradeCheck: offers('upgrade', '--check'),
             nextBrief: offers('next'),
+            timelineEvents: offers('timeline', '--events'),
           }),
         };
       }

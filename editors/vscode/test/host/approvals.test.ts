@@ -5,14 +5,15 @@
 // interactive sign-pending line once; the flag that skips the CLI's question appears nowhere; and closing the real
 // terminal at the CLI's question signs nothing.
 import { strict as assert } from 'node:assert';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { TestApi } from '../../src/extension';
-import { APPROVAL_DETAILS_COMMAND, pageLinks, SIGN_COMMAND, VIEW_PAYLOAD_COMMAND } from '../../src/model/approvals';
+import { APPROVAL_DETAILS_COMMAND, pageLinks, SIGN_COMMAND, usesJsonSigning, VIEW_PAYLOAD_COMMAND } from '../../src/model/approvals';
+import { parsePending } from '../../src/model/full';
 import { orderProjects } from '../../src/model/today';
 
 const EXTENSION_ID = 'MuizZer07.bio-steward';
@@ -34,6 +35,7 @@ const cli = () => vscode.workspace.getConfiguration('bioSteward').get<string>('c
 const steward = (root: string, ...args: string[]) => execFileSync(cli(), [...args.slice(0, 2), '--repo', root, ...args.slice(2)],
   { encoding: 'utf8', env: { ...process.env, STEWARD_NO_REGISTRY: '1' } });
 const pendingText = (root: string) => steward(root, 'authorize', 'pending', '--all-projects');
+const pendingJson = (root: string) => parsePending(steward(root, 'authorize', 'pending', '--all-projects', '--format', 'json'));
 const lines = (text: string) => text.replace(/\n$/, '').split('\n');
 const escape = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
   .replaceAll("'", '&#39;');
@@ -66,6 +68,7 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
     api = await vscode.extensions.getExtension<TestApi | undefined>(EXTENSION_ID)?.activate();
     assert.ok(api);
     await until(() => api?.projects.every((p) => p.state.cli.kind === 'ready' && p.state.approvals?.kind === 'ready'
+      && (!p.capabilities.pendingJson || p.state.pending?.kind === 'ready')
       && p.state.audit?.kind === 'ready') ?? false, 'CLI detection, authorize pending and audit progress in every project', 60000);
     await vscode.commands.executeCommand('bioSteward.approvals.refresh');
   });
@@ -213,7 +216,7 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
       assert.equal(typedAsked, 0);
     });
 
-    it('an accepted modal runs exactly the sign-pending line once, after showing the hash; nothing else is sent', async () => {
+    it('an accepted modal runs the bound sign command (or sign-pending on an older CLI) once, after showing the hash; nothing else is sent', async () => {
       assert.ok(api);
       const before = pendingText(root());
       const opened: vscode.TerminalOptions[] = [];
@@ -223,17 +226,30 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
       });
       assert.ok(outcome);
       const sha = createHash('sha256').update(readFileSync(payloadFile(WAITING))).digest('hex');
-      assert.deepEqual(shown, [{ project: api.project.name, action: 'spend', summary: 'Spend for the model comparison',
-        expires: '2099-01-01T00:00:00Z', sha256: sha, line: `${cli()} authorize sign-pending --repo ${root()}` }]);
+      const nonce = fullNonce(WAITING);
+      const jsonBound = usesJsonSigning(pendingJson(root()));
+      const expectedArgs = jsonBound
+        ? ['authorize', 'sign', nonce, '--expect-sha256', sha, '--repo', root()]
+        : ['authorize', 'sign-pending', '--repo', root()];
+      const expectedLine = `${cli()} ${expectedArgs.join(' ')}`;
+      if (jsonBound) {
+        const cliCmd = `steward authorize sign ${nonce} --expect-sha256 ${sha}`;
+        assert.ok(api.approvals.view.html.includes(`Sign command (steward authorize pending): <code>${cliCmd}</code>`));
+        assert.deepEqual(shown, [{ project: api.project.name, action: 'spend', summary: 'Spend for the model comparison',
+          expires: '2099-01-01T00:00:00Z', nonce, sha256: sha, line: expectedLine, cliCommand: cliCmd, mode: 'sign' }]);
+      } else {
+        assert.deepEqual(shown, [{ project: api.project.name, action: 'spend', summary: 'Spend for the model comparison',
+          expires: '2099-01-01T00:00:00Z', sha256: sha, line: expectedLine, mode: 'sign-pending' }]);
+      }
       assert.equal(opened.length, 1, 'once');
       assert.equal(opened[0].shellPath, cli());
-      assert.deepEqual(opened[0].shellArgs, ['authorize', 'sign-pending', '--repo', root()]);
+      assert.deepEqual(opened[0].shellArgs, expectedArgs);
       assert.equal(opened[0].cwd, root());
       // The whole environment comes from the extension host (U09): strictEnv, nothing added by VS Code.
       assert.equal(opened[0].strictEnv, true);
       assert.equal(opened[0].env?.PATH, process.env.PATH);
       assert.ok(!Object.keys(opened[0].env ?? {}).some((key) => key.startsWith('VSCODE_') || key.startsWith('ELECTRON_')));
-      assert.equal(outcome.line, `${cli()} authorize sign-pending --repo ${root()}`);
+      assert.equal(outcome.line, expectedLine);
       assert.ok(!JSON.stringify(opened).includes(SKIP_FLAG));
       assert.equal(pendingText(root()), before, 'the inert terminal ran nothing');
       assert.deepEqual(authorizationTags(), []);
@@ -361,10 +377,44 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
       }
     });
 
-    it('in a real terminal, the CLI waits at its question; closing it there signs nothing and reads the queue again', async function () {
+    it('in a real terminal, the CLI runs without signing when no key approves, and closing it reads the queue again', async function () {
       this.timeout(40000);
       assert.ok(api);
       const before = pendingText(root());
+      const jsonBound = usesJsonSigning(pendingJson(root()));
+      const reads = api.project.state.approvals;
+      if (jsonBound) {
+        // Isolate HOME and SSH_AUTH_SOCK so the real CLI process cannot reach a user signing key during tests.
+        const emptyHome = mkdtempSync(join(tmpdir(), 'bsw-sign-home-'));
+        try {
+          // A wrong --expect-sha256 is refused by the CLI before signing.
+          const mismatch = spawnSync(cli(), ['authorize', 'sign', fullNonce(WAITING), '--expect-sha256', '0'.repeat(64), '--repo', root()],
+            { encoding: 'utf8', env: { ...process.env, HOME: emptyHome, SSH_AUTH_SOCK: '', STEWARD_NO_REGISTRY: '1' } });
+          assert.notEqual(mismatch.status, 0);
+          assert.match(mismatch.stderr, /NOT AUTHORIZED/);
+          const outcome = await api.approvals.sign(...signArgs(WAITING), {
+            confirm: async () => true,
+            openTerminal: (options) => vscode.window.createTerminal({
+              ...options, env: { ...options.env, HOME: emptyHome, SSH_AUTH_SOCK: '' },
+            }),
+          });
+          assert.ok(outcome);
+          assert.ok(vscode.window.terminals.includes(outcome.terminal), 'a visible terminal of this window');
+          assert.equal(outcome.terminal.creationOptions.name, `Bio-STEWARD: sign · ${api.project.name}`);
+          const pid = await outcome.terminal.processId;
+          assert.ok(pid, 'the CLI process started');
+          await pause(1000);
+          outcome.terminal.dispose();
+          await until(() => api!.project.state.approvals !== reads, 'the queue to be read again after the terminal closed', 15000);
+          assert.equal(api.project.state.approvals?.kind, 'ready');
+          await until(() => { try { process.kill(pid, 0); return false; } catch { return true; } }, 'the CLI process to end', 10000);
+          assert.equal(pendingText(root()), before, 'still waiting');
+          assert.deepEqual(authorizationTags(), [], 'no signature exists afterwards');
+        } finally {
+          rmSync(emptyHome, { recursive: true, force: true });
+        }
+        return;
+      }
       const outcome = await api.approvals.sign(...signArgs(WAITING), { confirm: async () => true });
       assert.ok(outcome);
       assert.ok(vscode.window.terminals.includes(outcome.terminal), 'a visible terminal of this window');
@@ -377,7 +427,6 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
       assert.doesNotThrow(() => process.kill(pid, 0), 'the CLI process is alive');
       assert.equal(pendingText(root()), before, 'nothing signed while it waits');
       assert.deepEqual(authorizationTags(), []);
-      const reads = api.project.state.approvals;
       outcome.terminal.dispose();
       await until(() => api!.project.state.approvals !== reads, 'the queue to be read again after the terminal closed', 15000);
       assert.equal(api.project.state.approvals?.kind, 'ready');

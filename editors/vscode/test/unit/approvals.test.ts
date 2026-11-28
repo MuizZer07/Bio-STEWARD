@@ -4,12 +4,13 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { commands, isAllowed, type Invocation } from '../../src/cli/commands';
-import { signingArgs, signingCommand, signingEnvironment } from '../../src/cli/signing';
+import { boundSigningArgs, boundSigningCommand, expectedCliSignArgv, matchesCliSignCommand, signingArgs, signingCommand, signingEnvironment } from '../../src/cli/signing';
 import {
-  actionIcon, APPROVAL_DETAILS_COMMAND, approvalsHtml, approvalsSummary, bindCard, cardUri, needsTypedName, pageLinks, parsePayload, parsePendingText,
-  printedLine, queueCode, SIGN_BUTTON, SIGN_COMMAND, signDialog, signedTag, typedNamePrompt, VIEW_PAYLOAD_COMMAND,
+  actionIcon, APPROVAL_DETAILS_COMMAND, approvalsHtml, approvalsSummary, bindApprovalsCard, bindCard, bindJsonCard, cardUri, needsTypedName, pageLinks, parsePayload, parsePendingText,
+  printedLine, queueCode, SIGN_BUTTON, SIGN_COMMAND, signDialog, signedTag, typedNamePrompt, usesJsonSigning, VIEW_PAYLOAD_COMMAND,
   type ApprovalsBlock, type ApprovalsState, type Binding, type PayloadFields, type PayloadRead,
 } from '../../src/model/approvals';
+import type { PendingDocument, PendingItem } from '../../src/model/full';
 import { parseToml } from '../../src/model/toml';
 import { PAYLOAD_LIMIT_BYTES, payloadRead, pendingNames, readPendingPayload } from '../../src/pendingPayload';
 
@@ -32,7 +33,7 @@ const SKIP_FLAG = ['-', '-', 'y', 'e', 's'].join('');
 const escape = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
   .replaceAll("'", '&#39;');
 const FULL = 'd3e83e998137' + 'a'.repeat(20);
-const BOUND: Binding = { kind: 'bound', line: { text: '', kind: 'payload' }, fields: {} as PayloadFields };
+const BOUND: Binding = { kind: 'bound', mode: 'text', line: { text: '', kind: 'payload' }, fields: {} as PayloadFields };
 const bound = (nonce: string, sha256: string): PayloadRead => ({ kind: 'read', nonce, sha256, binding: BOUND });
 
 // A payload in the format CLI 0.20.6 `authorize.prepare` writes.
@@ -286,7 +287,7 @@ describe('Approvals (U04b, cards)', () => {
     it('binds when exactly one line under this project\'s code holds the prefix and describes the bytes read', () => {
       const result = bindCard(queue(line('GEO', FULL), line('PEER', '7b274a7e9224' + 'c'.repeat(20))), 'GEO', FULL, payloadText(FULL));
       assert.equal(result.kind, 'bound');
-      if (result.kind === 'bound') assert.deepEqual([result.fields.action, result.line.state], ['spend', 'waiting']);
+      if (result.kind === 'bound' && result.mode === 'text') assert.deepEqual([result.fields.action, result.line.state], ['spend', 'waiting']);
     });
 
     it('fails closed on a duplicate prefix of a peer, another project\'s code, a changed file, a stale or failed read', () => {
@@ -409,9 +410,146 @@ describe('Approvals (U04b, cards)', () => {
       // Only Approvals (sign-pending) and Upgrade CLI (upgrade --to, E03) open a dedicated visible terminal with strictEnv.
       assert.deepEqual(holding(/createTerminal\(/), ['/src/ui/approvals.ts', '/src/ui/upgrade.ts']);
       assert.deepEqual(holding(/signingCommand\(/), ['/src/cli/signing.ts', '/src/ui/approvals.ts']);
+      assert.deepEqual(holding(/boundSigningCommand\(/), ['/src/cli/signing.ts', '/src/ui/approvals.ts']);
+      assert.deepEqual(holding(/--expect-sha256/), ['/src/cli/signing.ts', '/src/model/approvals.ts', '/src/ui/approvals.ts']);
       assert.deepEqual(holding(/shellPath/), ['/src/ui/approvals.ts', '/src/ui/upgrade.ts']);
       // Only the signing module, and the panel's words about it, name the signing command; the allow-list does not.
       assert.deepEqual(holding(/sign-pending/), ['/src/cli/signing.ts', '/src/model/approvals.ts', '/src/ui/approvals.ts']);
+    });
+  });
+
+  describe('JSON-bound ✍ Sign (V03, CLI 0.24.0+)', () => {
+    const body = payloadText(FULL);
+    const sha = createHash('sha256').update(body).digest('hex');
+    const argv = ['steward', 'authorize', 'sign', FULL, '--expect-sha256', sha];
+    const cmd = argv.join(' ');
+    const item = (extra: Partial<PendingItem> = {}): PendingItem => ({
+      nonce: FULL,
+      payload_sha256: sha,
+      repo_id: `${'0'.repeat(8)}-0000-4000-8000-${'0'.repeat(12)}`,
+      project: 'GEO',
+      peer: null,
+      requester: null,
+      action: 'spend',
+      object: 'models/compare',
+      scope: 'run=compare',
+      budget: '10 USD',
+      expires: '2099-01-01T00:00:00Z',
+      baseline: '1'.repeat(40),
+      state: 'waiting',
+      summary: 'Spend for the model comparison',
+      tag: `steward/auth/${FULL}`,
+      path: `.steward/pending/${FULL}.txt`,
+      sign_argv: argv,
+      sign_command: cmd,
+      ...extra,
+    });
+    const doc = (items: PendingItem[] = [item()]): PendingDocument => ({
+      schema: 'steward.authorize_pending/0.1',
+      items,
+      waiting: items.filter((i) => i.state === 'waiting').length,
+      skipped: [],
+    });
+
+    it('builds the hash-bound authorize sign command without a shell or skip flag, and validates the CLI command', () => {
+      assert.deepEqual(expectedCliSignArgv(FULL, sha), argv);
+      assert.deepEqual(boundSigningArgs(FULL, sha, '/w/geo'), ['authorize', 'sign', FULL, '--expect-sha256', sha, '--repo', '/w/geo']);
+      assert.deepEqual(boundSigningCommand('/opt/bin/steward', FULL, sha, '/w/geo'), {
+        program: '/opt/bin/steward',
+        args: ['authorize', 'sign', FULL, '--expect-sha256', sha, '--repo', '/w/geo'],
+        line: `/opt/bin/steward authorize sign ${FULL} --expect-sha256 ${sha} --repo /w/geo`,
+        cliCommand: cmd,
+      });
+      assert.equal(matchesCliSignCommand(argv, cmd, FULL, sha), true);
+      assert.equal(matchesCliSignCommand([...argv, SKIP_FLAG], `${cmd} ${SKIP_FLAG}`, FULL, sha), false);
+      assert.equal(matchesCliSignCommand([...argv, '--repo', '/w/other'], `${cmd} --repo /w/other`, FULL, sha), false);
+      assert.equal(matchesCliSignCommand(['steward', 'authorize', 'sign', FULL, '--expect-sha256', '0'.repeat(64)],
+        `steward authorize sign ${FULL} --expect-sha256 ${'0'.repeat(64)}`, FULL, sha), false);
+      assert.equal(matchesCliSignCommand(argv, 'steward authorize sign other', FULL, sha), false);
+      assert.equal(matchesCliSignCommand(null, null, FULL, sha), false);
+      for (const bad of ['short', FULL.toUpperCase(), `${FULL}0`]) {
+        assert.throws(() => boundSigningCommand('/opt/bin/steward', bad, sha, '/w/geo'), /Invalid nonce/);
+      }
+      for (const bad of ['short', 'f'.repeat(63), 'g'.repeat(64)]) {
+        assert.throws(() => boundSigningCommand('/opt/bin/steward', FULL, bad, '/w/geo'), /Invalid SHA-256/);
+      }
+    });
+
+    it('binds when the JSON item, full nonce, SHA-256, bytes and CLI sign command all agree, even with a peer prefix collision', () => {
+      const peerSamePrefix = item({
+        nonce: 'd3e83e998137' + 'b'.repeat(20),
+        project: 'PEER',
+        peer: 'PEER',
+      });
+      const result = bindJsonCard(doc([item(), peerSamePrefix]), 'GEO', FULL, sha, body);
+      assert.equal(result.kind, 'bound');
+      if (result.kind === 'bound' && result.mode === 'json') {
+        assert.equal(result.item.nonce, FULL);
+        assert.deepEqual(result.signArgv, argv);
+        assert.equal(result.signCommand, cmd);
+        assert.equal(result.fields.action, 'spend');
+      } else {
+        assert.fail('expected json binding');
+      }
+    });
+
+    it('fails closed on every U09 violation or tampered sign command', () => {
+      const multiline = payloadText(FULL, 'Short\nSecond line');
+      const multilineSha = createHash('sha256').update(multiline).digest('hex');
+      const multilineArgv = ['steward', 'authorize', 'sign', FULL, '--expect-sha256', multilineSha];
+      const ctrl = payloadText(FULL, 'a\u001b[2Jb');
+      const ctrlSha = createHash('sha256').update(ctrl).digest('hex');
+      const ctrlArgv = ['steward', 'authorize', 'sign', FULL, '--expect-sha256', ctrlSha];
+      const cases: [PendingDocument | undefined, string | undefined, string, string, string, RegExp][] = [
+        [undefined, 'GEO', FULL, sha, body, /no fresh/],
+        [doc(), undefined, FULL, sha, body, /queue code/],
+        [doc([item(), item()]), 'GEO', FULL, sha, body, /in 2 queue items/],
+        [doc([item({ nonce: 'a'.repeat(32) })]), 'GEO', FULL, sha, body, /is not in the queue/],
+        [doc([item({ peer: 'PEER', project: 'PEER' })]), 'GEO', FULL, sha, body, /not this project's GEO/],
+        [doc([item({ path: '.steward/pending/other.txt' })]), 'GEO', FULL, sha, body, /path does not match/],
+        [doc([item({ payload_sha256: '0'.repeat(64) })]), 'GEO', FULL, sha, body, /SHA-256 does not match/],
+        [doc(), 'GEO', FULL, sha, payloadText(FULL, 'Changed summary'), /does not describe the payload/],
+        [doc([item({ state: 'expired', sign_argv: null, sign_command: null })]), 'GEO', FULL, sha, body, /is expired, not waiting/],
+        [doc([item({ state: 'foreign', sign_argv: null, sign_command: null })]), 'GEO', FULL, sha, body, /is foreign, not waiting/],
+        [doc([item({ sign_argv: [...argv, SKIP_FLAG], sign_command: `${cmd} ${SKIP_FLAG}` })]), 'GEO', FULL, sha, body, /CLI sign command does not match/],
+        [doc([item({ sign_argv: null, sign_command: null })]), 'GEO', FULL, sha, body, /CLI sign command does not match/],
+        [doc([item({ summary: 'Short\nSecond line', payload_sha256: multilineSha, sign_argv: multilineArgv, sign_command: multilineArgv.join(' ') })]),
+          'GEO', FULL, multilineSha, multiline, /spans lines or holds control characters/],
+        [doc([item({ summary: 'a\u001b[2Jb', payload_sha256: ctrlSha, sign_argv: ctrlArgv, sign_command: ctrlArgv.join(' ') })]),
+          'GEO', FULL, ctrlSha, ctrl, /spans lines or holds control characters/],
+      ];
+      for (const [pendingDoc, code, nonce, digest, rawBody, pattern] of cases) {
+        const result = bindJsonCard(pendingDoc, code, nonce, digest, rawBody);
+        assert.equal(result.kind, 'display-only', String(pattern));
+        if (result.kind === 'display-only') assert.match(result.reason, pattern);
+      }
+    });
+
+    it('uses JSON binding when CLI provides sign_argv/sign_command, and falls back to text binding on older CLIs', () => {
+      const legacy = doc([item({ sign_argv: undefined, sign_command: undefined })]);
+      assert.equal(usesJsonSigning(doc()), true);
+      assert.equal(usesJsonSigning(legacy), false);
+      const line = `GEO  ${FULL.slice(0, 12)}  waiting  spend          expires 2099-01-01T00:00:00Z  Spend for the model comparison`;
+      const queue = ready(`${line}\n1 waiting\n`);
+      const jsonBound = bindApprovalsCard(queue, doc(), 'GEO', FULL, sha, body);
+      assert.equal(jsonBound.kind === 'bound' && jsonBound.mode, 'json');
+      const textBound = bindApprovalsCard(queue, legacy, 'GEO', FULL, sha, body);
+      assert.equal(textBound.kind === 'bound' && textBound.mode, 'text');
+    });
+
+    it('words the modal for JSON-bound single-card signing with full nonce, --expect-sha256 and no skip flag', () => {
+      const command = boundSigningCommand('/opt/bin/steward', FULL, sha, '/w/geo');
+      const dialog = signDialog({
+        project: 'geo', action: 'spend', summary: 'Spend for the model comparison',
+        expires: '2099-01-01T00:00:00Z', nonce: FULL, sha256: sha, line: command.line, cliCommand: cmd, mode: 'sign',
+      });
+      assert.equal(dialog.title, 'Sign spend in geo?');
+      assert.ok(dialog.detail.includes(`Nonce: ${FULL}`));
+      assert.ok(dialog.detail.includes(`Payload SHA-256 (verified against steward authorize pending): ${sha}`));
+      assert.ok(dialog.detail.includes(`  ${command.line}`));
+      assert.match(dialog.detail.join('\n'), /--expect-sha256/);
+      assert.match(dialog.detail.join('\n'), /Your key's own prompt/);
+      assert.equal(dialog.detail.join('\n').includes(SKIP_FLAG), false);
     });
   });
 });

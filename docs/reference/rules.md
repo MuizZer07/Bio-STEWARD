@@ -474,6 +474,7 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
 - **Fix:** tie the claim to finished runs whose output matches the stated value
 - **Result codes:**
   - `R-40.contract_not_frozen`: a claim references a contract that has not been frozen
+  - `R-40.contradicted`: a current validation record has a contradicting outcome for this claim
   - `R-40.derived_binary64`: a derived value is computed in binary floating point
   - `R-40.invalid_tolerance`: a claim's numeric tolerance is negative or not finite
   - `R-40.no_run`: claimed without a run record
@@ -1690,3 +1691,32 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
   - `R-88.leftover`: a merged sprint branch or worktree is still present in the repository
   - `R-88.stale_page`: a handoff or index page is older than its threshold or behind the latest tag
   - `R-88.stale_task`: an open task on the board has been untouched longer than stale_days
+
+
+## validation
+
+
+### R-90 `validation.records`
+
+*project governance · rule version 1*
+
+- **Checks:** Advisory: each validation record (development/validation/<ID>.toml) is well formed; its claim (a claim-map entry, a values-registry key or a paper section), its study and its evidence exist, and an evidence file keeps the SHA-256 recorded with it. A committed record is never edited or deleted: a new record supersedes it, as the decisions log is append-only (R-38). A current contradicting outcome is listed, and named in the claim map's result (R-40) and in steward path; a paper that still states the claim is flagged until a later record supersedes the contradiction or the paper names the record. With [validation] require_validated, each claim in the claim map needs a current validation past planned.
+- **Why:** A result that contradicts a claim is easy to lose when a supporting one comes later, or when an outcome is edited in place; a paper can keep stating a claim its own validation contradicts.
+- **A PASS does not mean:** That the evidence is strong or the claim true: the records are declared facts, and their statistics and assay files are a scientist's call.
+- **Fix:** record a new validation that supersedes the old one (steward validation new --supersedes ID); never edit one
+- **Result codes:**
+  - `R-90.claim_map_unreadable`: the claim map is invalid (R-40)
+  - `R-90.claim_missing`: the claim names a claim-map entry, but [evidence] is not configured
+  - `R-90.claim_unvalidated`: a claim in the claim map has no current validation past planned
+  - `R-90.contradicts`: a current validation record has a contradicting outcome, kept visible
+  - `R-90.evidence_changed`: an evidence file no longer has the SHA-256 recorded with the validation
+  - `R-90.evidence_missing`: an evidence file named by a validation record is missing
+  - `R-90.history_unavailable`: git could not list the validation records in history
+  - `R-90.invalid`: a validation record cannot be parsed or does not match its schema
+  - `R-90.paper_states_contradicted`: a paper still states a claim that a current validation contradicts
+  - `R-90.record_edited`: a committed validation record was edited instead of superseded
+  - `R-90.record_removed`: a committed validation record was deleted instead of superseded
+  - `R-90.study_missing`: the study record a validation names does not exist
+  - `R-90.superseded_twice`: two records supersede the same validation record
+  - `R-90.supersedes_loop`: the supersedes chain returns to itself
+  - `R-90.supersedes_unknown`: a validation record supersedes a record that does not exist

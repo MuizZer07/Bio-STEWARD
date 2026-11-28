@@ -1,0 +1,250 @@
+{
+  "schema": "steward.path/0.1",
+  "stages": [
+    {
+      "areas": [
+        "review"
+      ],
+      "contradictions": [],
+      "id": "review",
+      "label": "Review",
+      "next": "Record the reviewer comments when they arrive.",
+      "records": [],
+      "rules": [],
+      "state": "NOT_APPLICABLE",
+      "summary": "No applicable checks or stage records."
+    },
+    {
+      "areas": [
+        "paper"
+      ],
+      "contradictions": [],
+      "id": "submission",
+      "label": "Submission",
+      "next": "Check the final paper and save its submission manifest.",
+      "records": [
+        "paper/venue.toml",
+        "paper/main.log"
+      ],
+      "rules": [
+        {
+          "id": "R-13",
+          "path": "paper/venue.toml",
+          "state": "PASS",
+          "summary": "machine-checkable venue rules are met"
+        },
+        {
+          "id": "R-12",
+          "path": "paper/main.log",
+          "state": "PASS",
+          "summary": "build log clean"
+        }
+      ],
+      "state": "INCOMPLETE",
+      "summary": "A configured paper has no recorded submission manifest."
+    },
+    {
+      "areas": [
+        "paper"
+      ],
+      "contradictions": [],
+      "id": "manuscript",
+      "label": "Manuscript",
+      "next": "Continue to the next applicable stage.",
+      "records": [
+        "paper/venue.toml",
+        "paper/values.toml",
+        "paper/spec.toml",
+        "paper/refs.bib",
+        "paper/main.tex",
+        "paper/main.log",
+        "paper/displays.toml"
+      ],
+      "rules": [
+        {
+          "id": "R-15",
+          "path": "paper/values.toml",
+          "state": "PASS",
+          "summary": "2 assertion(s) hold"
+        },
+        {
+          "id": "R-13",
+          "path": "paper/venue.toml",
+          "state": "PASS",
+          "summary": "machine-checkable venue rules are met"
+        },
+        {
+          "id": "R-12",
+          "path": "paper/main.log",
+          "state": "PASS",
+          "summary": "build log clean"
+        },
+        {
+          "id": "R-11",
+          "path": "paper/displays.toml",
+          "state": "PASS",
+          "summary": "2 display(s) built from declared scripts and inputs, cited and current"
+        },
+        {
+          "id": "R-10",
+          "path": "paper/values.toml",
+          "state": "PASS",
+          "summary": "12 value(s) match their sources; 5 reference(s) resolve"
+        },
+        {
+          "id": "R-08",
+          "path": "paper/venue.toml",
+          "state": "PASS",
+          "summary": "paper 'main' venue profile is consistent with its schema"
+        },
+        {
+          "id": "R-08",
+          "path": "paper/spec.toml",
+          "state": "PASS",
+          "summary": "paper 'main' spec is consistent with its schema"
+        },
+        {
+          "id": "R-14",
+          "path": null,
+          "state": "PASS",
+          "summary": "2 cited key(s) resolve; 2 entr(ies) well-formed (existence not verified)"
+        },
+        {
+          "id": "R-09",
+          "path": null,
+          "state": "PASS",
+          "summary": "no placeholder markers (5 file(s), draft mode)"
+        }
+      ],
+      "state": "PASS",
+      "summary": "2 assertion(s) hold"
+    },
+    {
+      "areas": [
+        "validation"
+      ],
+      "contradictions": [],
+      "id": "validation",
+      "label": "Validation",
+      "next": "Record a validation outcome for the claim.",
+      "records": [],
+      "rules": [],
+      "state": "NOT_APPLICABLE",
+      "summary": "No applicable checks or stage records."
+    },
+    {
+      "areas": [
+        "run",
+        "evidence"
+      ],
+      "contradictions": [],
+      "id": "runs-and-results",
+      "label": "Runs and results",
+      "next": "Record the run and link its results to the claims.",
+      "records": [],
+      "rules": [],
+      "state": "NOT_APPLICABLE",
+      "summary": "No applicable checks or stage records."
+    },
+    {
+      "areas": [
+        "benchmark",
+        "contract"
+      ],
+      "contradictions": [],
+      "id": "benchmark",
+      "label": "Benchmark",
+      "next": "Continue to the next applicable stage.",
+      "records": [
+        "data/samples.csv",
+        "benchmarks/splits/validation.txt",
+        "benchmarks/splits/train.txt",
+        "benchmarks/splits/test.txt",
+        "benchmarks/expr-clf.contract.toml"
+      ],
+      "rules": [
+        {
+          "id": "R-49",
+          "path": "benchmarks/expr-clf.contract.toml",
+          "state": "PASS",
+          "summary": "7 undetectable leakage types declared, not verified"
+        },
+        {
+          "id": "R-45",
+          "path": "benchmarks/expr-clf.contract.toml",
+          "state": "PASS",
+          "summary": "splits checked for ID, group and temporal overlap as declared (ids, groups); undeclared leakage types are not checked"
+        },
+        {
+          "id": "R-03",
+          "path": "benchmarks/expr-clf.contract.toml",
+          "state": "PASS",
+          "summary": "contract cross-references are consistent"
+        },
+        {
+          "id": "R-02",
+          "path": "benchmarks/expr-clf.contract.toml",
+          "state": "PASS",
+          "summary": "contract is consistent with steward.contract/0.1"
+        },
+        {
+          "id": "R-04",
+          "path": null,
+          "state": "PASS",
+          "summary": "1 confirmatory contract(s) present"
+        }
+      ],
+      "state": "PASS",
+      "summary": "7 undetectable leakage types declared, not verified"
+    },
+    {
+      "areas": [
+        "studies",
+        "data"
+      ],
+      "contradictions": [],
+      "id": "data-and-studies",
+      "label": "Data and studies",
+      "next": "Record the study, its inputs and their fingerprints.",
+      "records": [],
+      "rules": [],
+      "state": "NOT_APPLICABLE",
+      "summary": "No applicable checks or stage records."
+    },
+    {
+      "areas": [
+        "prior-work",
+        "research"
+      ],
+      "contradictions": [],
+      "id": "prior-work",
+      "label": "Prior work",
+      "next": "Continue to the next applicable stage.",
+      "records": [
+        "development/prior_work/expr-clf.prior.toml"
+      ],
+      "rules": [
+        {
+          "id": "R-41",
+          "path": "development/prior_work/expr-clf.prior.toml",
+          "state": "PASS",
+          "summary": "1 claimed difference(s) link to existing contracts"
+        },
+        {
+          "id": "R-05",
+          "path": "development/prior_work/expr-clf.prior.toml",
+          "state": "PASS",
+          "summary": "record is consistent with steward.prior_work/0.1"
+        },
+        {
+          "id": "R-06",
+          "path": null,
+          "state": "PASS",
+          "summary": "prior-work record with a closest_method work present"
+        }
+      ],
+      "state": "PASS",
+      "summary": "1 claimed difference(s) link to existing contracts"
+    }
+  ]
+}

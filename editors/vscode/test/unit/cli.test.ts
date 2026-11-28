@@ -114,8 +114,9 @@ describe('CLI layer', () => {
     const builders = Object.keys(commands);
     assert.deepEqual(builders.sort(), [
       'auditProgress', 'authorizePending', 'authorizePendingJson', 'check', 'decisions', 'exchangeStatus', 'explain',
-      'init', 'interface', 'next', 'nextBrief', 'notifications', 'report', 'skillsList', 'sprintStatus', 'taskBoard',
-      'taskBrief', 'taskDone', 'taskStart', 'timeline', 'timelineFull', 'tokensReport', 'upgradeCheck', 'version',
+      'init', 'interface', 'next', 'nextBrief', 'notifications', 'plans', 'report', 'skillsList', 'sprintStatus', 'taskBoard',
+      'taskBrief', 'taskDone', 'taskStart', 'timeline', 'timelineEvents', 'timelineFull', 'tokensReport', 'upgradeCheck',
+      'version',
     ]);
     for (const name of denied) {
       assert.equal(Object.hasOwn(commands, name), false, name);
@@ -332,9 +333,9 @@ describe('CLI layer', () => {
     assert.equal(full.mode, 'full');
     assert.equal(full.newerThanTested, true);
     assert.deepEqual(full.capabilities, { checkReport: true, explainJson: true, digest: false,
-      initPreviewJson: false, skillsInventory: false, next: false, taskBoard: false, pendingJson: false, decisionsJson: false,
+      initPreviewJson: false, skillsInventory: false, next: false, taskBoard: false, plans: false, pendingJson: false, decisionsJson: false,
       timelineJson: false, sprintStatusJson: false, tokensJson: false,
-      notifications: false, upgradeCheck: false, nextBrief: false });
+      notifications: false, upgradeCheck: false, nextBrief: false, timelineEvents: false });
     assert.equal(interfaceCalls, 2);
     answer = completed('{"schema":"steward.interface/1","json_commands":"explain"}');
     assert.equal((await detector.detect({ ...runner, cliPath: '/another/steward' })).mode, 'unreadable');
@@ -353,9 +354,9 @@ describe('CLI layer', () => {
     const published = await detector.detect(runner);
     assert.equal(published.mode, 'full');
     assert.deepEqual(published.capabilities, { checkReport: true, explainJson: true, digest: true,
-      initPreviewJson: true, skillsInventory: true, next: true, taskBoard: false, pendingJson: false, decisionsJson: false,
+      initPreviewJson: true, skillsInventory: true, next: true, taskBoard: false, plans: false, pendingJson: false, decisionsJson: false,
       timelineJson: false, sprintStatusJson: false, tokensJson: false,
-      notifications: true, upgradeCheck: true, nextBrief: true });
+      notifications: true, upgradeCheck: true, nextBrief: true, timelineEvents: false });
     // Clearing the cache forces a fresh interface probe (used after Upgrade CLI).
     const beforeClear = interfaceCalls;
     detector.clear();

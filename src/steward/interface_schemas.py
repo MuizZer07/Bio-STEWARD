@@ -11,9 +11,12 @@ from .audit import WITHHELD
 from .interface import ERROR_SCHEMA, INTERFACE_SCHEMA, OTHER_SCHEMAS, READ_COMMANDS, TAGGED_COMMANDS
 from .issues import LastError
 from .milestones import Outcome
-from .models import Hex64, PinDeprecation
+from .models import Hex64, PaperSpec, PathStageId, PinDeprecation, Venue
 from .records import Study as StudyRecord
+from .report import ResultItem, Summary
 from .sprint import Limits, Window
+from .status import Status
+from .talk import TalkPlan
 
 Object = dict[str, JsonValue]
 Sha256Ref = Annotated[str, Field(pattern=r"^sha256:[0-9a-f]{64}$")]
@@ -496,6 +499,62 @@ def _add_tag(tag, name, **fields):
     SCHEMAS[f"{stem}-{version}.schema.json"] = _document(name, tag, **fields)
 
 
+class PaperSpecRef(TypedDict):
+    path: str
+    record: PaperSpec | None
+
+
+class VenueRef(TypedDict):
+    path: str
+    record: Venue | None
+
+
+class PaperBuild(TypedDict):
+    state: Literal["built", "missing"]
+    pdf: str | None
+
+
+class ManifestState(TypedDict):
+    state: Literal["complete", "incomplete"]
+    not_present: list[str]
+
+
+class PaperReadiness(TypedDict):
+    summary: Summary
+    results: list[ResultItem]
+    submission_manifest: ManifestState
+
+
+class PaperStatus(TypedDict):
+    name: str
+    spec: PaperSpecRef
+    venue: VenueRef
+    build: PaperBuild
+    readiness: PaperReadiness
+
+
+class TalkPlanRef(TypedDict):
+    path: str
+    record: TalkPlan | None
+
+
+class TalkExport(TypedDict):
+    state: Literal["available", "missing"]
+    path: str | None
+
+
+class TalkStatus(TypedDict):
+    name: str
+    plan: TalkPlanRef
+    engine: Literal["beamer", "quarto", "pptx", "keynote", "unknown"]
+    export: TalkExport
+    layout_checks: list[ResultItem]
+
+
+_add_tag(OTHER_SCHEMAS["paper status"], "PapersStatus", papers=list[PaperStatus])
+_add_tag(OTHER_SCHEMAS["talk status"], "TalksStatus", talks=list[TalkStatus])
+
+
 _add_tag(OTHER_SCHEMAS["plans"], "Plans", plans=list[Plan],
          history=Literal["available", "unavailable", "shallow", "partial"], notes=list[str])
 
@@ -516,6 +575,139 @@ class GitState(TypedDict):
 _add_tag("steward.submission_manifest/0.1", "SubmissionManifest", paper=str, git=GitState | Literal["unknown"],
          files=list[ManifestFile], not_present=list[str])
 _add_tag("steward.shards/0.1", "Shards", shards=list[list[str]], totals=list[float], merge=str)
+
+
+# 0.25.0 (Q02, C13): review rounds. The record files have schemas too, so an editor or agent can validate them.
+class ReviewMissing(TypedDict):
+    comment: str
+    missing: list[Literal["disposition", "reason", "response"]]
+
+
+class ReviewGate(TypedDict):
+    eligible: bool
+    blocking: list[ReviewMissing]
+    notes: list[str]
+
+
+class ReviewComment(TypedDict):
+    id: str
+    path: str
+    reviewer: str
+    comment: str
+    disposition: Literal["accepted", "partly", "declined"] | None
+    reason: str | None
+    tasks: list[str]
+    changes: list[str]
+    response: str
+    missing: list[Literal["disposition", "reason", "response"]]
+
+
+class ReviewInvalid(TypedDict):
+    path: str
+    error: str
+
+
+class ReviewCounts(TypedDict):
+    comments: int
+    accepted: int
+    partly: int
+    declined: int
+    answered: int
+
+
+class ReviewRound(TypedDict):
+    id: str
+    path: str
+    paper: str
+    title: str | None
+    received: str
+    manifest: str
+    comments: list[ReviewComment]
+    invalid: list[ReviewInvalid]
+    counts: ReviewCounts
+    gate: ReviewGate
+
+
+class ReviewChange(TypedDict):
+    kind: Literal["number", "figure", "table", "text", "build"]
+    ref: str
+    path: str | None
+    state: Literal["added", "removed", "changed"]
+    before: str | None
+    after: str | None
+    explained_by: list[str]
+    unexplained: bool
+
+
+class ReviewLinked(TypedDict):
+    comment: str
+    change: str
+
+
+from .review_rounds import CommentFile as ReviewCommentFile, RoundFile as ReviewRoundFile  # noqa: E402
+
+SCHEMAS["steward.review_round_file-0.1.schema.json"] = ReviewRoundFile
+SCHEMAS["steward.review_comment-0.1.schema.json"] = ReviewCommentFile
+_add_tag(OTHER_SCHEMAS["review status"], "ReviewRounds", rounds=list[ReviewRound])
+_add_tag(OTHER_SCHEMAS["review impact"], "ReviewImpact", round=str, paper=str, manifest=str,
+         numbers_from=Literal["manifest file", "git", "none", "unavailable"], changes=list[ReviewChange],
+         unexplained=int, linked_but_unchanged=list[ReviewLinked], notes=list[str])
+
+
+# 0.25.0 (Q03, C16): validation records. The record file has a schema too.
+class ValidationClaim(TypedDict):
+    text: str
+    where: str  # claim_map:<id>, value:<key> or paper:<name>#<section>
+
+
+class ValidationEvidence(TypedDict):
+    kind: Literal["file", "accession", "doi", "planned"]
+    ref: str | None
+    sha256: str | None
+    state: Literal["match", "changed", "missing"] | None  # a file's bytes against the recorded SHA-256
+
+
+class ValidationRecordDoc(TypedDict):
+    id: str
+    path: str
+    dated: str
+    by: str
+    model: str | None
+    kind: Literal["orthogonal_assay", "independent_cohort", "replication", "perturbation", "literature", "simulation",
+                  "other"]
+    note: str | None
+    outcome: Literal["planned", "running", "supports", "contradicts", "inconclusive"]
+    claim: ValidationClaim
+    study: str
+    evidence: ValidationEvidence
+    supersedes: str | None
+    superseded_by: list[str]
+    current: bool
+
+
+class ValidationOutcome(TypedDict):
+    id: str
+    outcome: Literal["planned", "running", "supports", "contradicts", "inconclusive"]
+
+
+class ValidatedClaim(TypedDict):
+    where: str
+    text: str
+    records: list[str]
+    current: list[ValidationOutcome]
+    contradicted: bool
+
+
+class ValidationInvalid(TypedDict):
+    path: str
+    error: str
+
+
+from .validation import ValidationFile  # noqa: E402
+
+SCHEMAS["steward.validation-0.1.schema.json"] = ValidationFile
+_add_tag(OTHER_SCHEMAS["validation list"], "Validations", dir=str, records=list[ValidationRecordDoc],
+         claims=list[ValidatedClaim], contradictions=list[str], invalid=list[ValidationInvalid])
 _add_tag(OTHER_SCHEMAS["decisions"], "Decisions", entries=list[RecordedDecision], open_decisions=list[OpenDecision])
 _add_tag(OTHER_SCHEMAS["upgrade --check"], "Upgrade", installed_version=str, latest_version=str | None,
          source=Literal["exchange", "pypi"] | None, install_method=Literal["uv-tool", "pipx", "pip", "channel", "unknown"],
@@ -770,6 +962,7 @@ class SprintCheck(TypedDict):
     command: str
     exit: int | None
     note: NotRequired[str]
+    serial: NotRequired[bool]  # Q06: present (true) when the command ran under the sprint's serial lock
 
 
 class SprintCommit(TypedDict):
@@ -1091,11 +1284,45 @@ class TimelineEvents(BaseModel):
 SCHEMAS[OTHER_SCHEMAS["timeline --events"].replace("/", "-") + ".schema.json"] = TimelineEvents
 
 
+class PathRule(TypedDict):
+    id: str
+    state: Status
+    summary: str
+    path: str | None
+
+
+class PathContradiction(TypedDict):
+    path: str
+    claim: str
+
+
+class PathStage(TypedDict):
+    id: PathStageId
+    label: str
+    state: Status
+    summary: str
+    next: str
+    areas: list[str]
+    rules: list[PathRule]
+    records: list[str]
+    contradictions: list[PathContradiction]
+
+
+_add_tag(OTHER_SCHEMAS["path"], "PublicationPath", stages=list[PathStage])
+
+
 # X05 (0.22.0): each document says the order of its lists, so a reader can sort. The text views print the newest
 # entry first; these documents keep the order they had in 0.21 (a contract).
 _TEXT = " The text view prints the newest entry first."
 _UNDATED = "Order: its lists are not ordered by date; each keeps the order of its source (a file, a declaration, a name)."
 ORDER = {
+    "path": "Order: stages from review back to prior work. Areas follow the stage table. Records, contradictions "
+            "and rule results are newest first by file modification time, with natural ID as a fallback.",
+    "paper_status": "Order: papers by spec modification time, newest first, then by natural name, highest first. "
+                    "Missing specs come last. Missing manifest paths use descending natural order. "
+                    "Check results and record contents retain their source order.",
+    "talk_status": "Order: talks by plan modification time, newest first, then by natural name, highest first. "
+                   "Missing plans come last. Check results and record contents retain their source order.",
     "authorize_keys": "Order: keys as the allowed-signers file lists them.",
     "authorize_list": "Order: authorization tags, then anchor tags, each by tag name (A to Z)." + _TEXT,
     "authorize_pending": "Order: this project's queue first, then each peer's (by peer code); within one, by nonce "
@@ -1116,6 +1343,14 @@ ORDER = {
              "Sprint tasks use their latest ledger event, with natural ID as a fallback. Milestone progress retains "
              "the order used by timeline.",
     "research_list": "Order: records newest first (by date).",
+    "review_round": "Order: rounds newest first (by the date the reviews came, then by natural ID, highest first); "
+                    "within a round, comments in reviewer order (natural ID order, as the letter answers them).",
+    "review_impact": "Order: changes by kind (numbers, figures, tables, text, build outputs), then by reference in "
+                     "natural order; `explained_by` and `linked_but_unchanged` by comment in natural order.",
+    "review_round_file": "A review round record (development/reviews/<round>/round.toml). Order: `numbers` by key "
+                         "(A to Z).",
+    "review_comment": "A reviewer comment and its answer (development/reviews/<round>/comments/<comment>.toml). "
+                      "Order: `tasks` and `changes` in the order they were linked.",
     "sprint_status": "Order: tasks in dispatch order (each after the tasks it waits for, else as the sprint file "
                      "lists them)." + _TEXT,
     "study_list": "Order: studies by ID (A to Z); `invalid` by path." + _TEXT,
@@ -1126,6 +1361,11 @@ ORDER = {
                      "files most read first, tool outputs largest first, windows oldest first, attempts newest "
                      "first; `issues` A to Z."
                      + _TEXT,
+    "validations": "Order: records newest first (by date, then by natural ID, highest first); `claims` by their "
+                   "newest record, each with its records and current outcomes newest first; `contradictions` newest "
+                   "first; `invalid` by path; `superseded_by` by natural ID, highest first.",
+    "validation": "A validation record (development/validation/<ID>.toml): one validation of one claim, superseded "
+                  "by a new record, never edited. Order: its lists are not ordered by date.",
 }
 
 

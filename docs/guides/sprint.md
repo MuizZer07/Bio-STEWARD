@@ -40,6 +40,25 @@ done = ["python -m pytest -q", "steward check --gate default"]
 needs = ["spend"]            # signatures it will need: policy.change, spend, unseal, amend, waiver
 ```
 
+**Checks that must not run together (0.25.0).** Some checks fail when two start at once: several editor test hosts
+starting together, for example, abort during application registration on macOS. Mark such a command `serial`:
+
+```toml
+done = ["npm run lint", { command = "npm test", serial = true }]
+```
+
+A serial command waits for the sprint's serial lock (`.steward/sprints/<sprint>/serial.lock`) and holds it while it
+runs, so parallel tasks run such checks one at a time; the other commands do not wait. Every done command of a task
+with `requires = ["display"]` is serial without the mark. The dispatcher and `steward sprint recheck` take the same
+lock. `sprint check` lists the serial commands (`serial: T1: npm test (marked serial; …)`), and each serial check's
+result says `"serial": true` in `sprint status --format json`. A stop or the end of the window while a command waits
+leaves it not run.
+
+![Three tasks finish together: their plain commands run side by side, while their serial commands wait for the sprint's serial lock and run one after another, each holding the lock](../assets/serial-checks.svg)
+
+The lock covers the done commands the sprint runs (the dispatcher's and `sprint recheck`'s). It does not cover tests an
+agent starts by itself during its run, and it is per sprint: two sprints running at once do not share it.
+
 `steward sprint check day1` validates it (no cycles, every task has `done` commands), prints the permissions each task
 runs with, and lists the signatures needed. Optional settings under `[sprint]`: `base = "main"` (the branch the work
 starts from and merges into; default: the branch checked out) and `worktree_root = "~/wt"` (where the worktrees go;
@@ -135,7 +154,11 @@ available worker, and a worker that cannot run (a usage limit, not signed in, no
 start) hands it to the next one on the same branch (**redelegated**), or to the master, or makes it wait until the
 earliest reset time (**waiting**), as `on_limit` says. A task that names a worker (`agent = "codex"` or
 `"antigravity"`) moves the same way when that worker cannot run, and a Codex run stopped by a limit has its partial
-work committed first. A worker's task whose done commands pass ends in **review**
+work committed first. 0.25.0: a headless Antigravity run that ends because a command needed a permission it could not
+ask for ("… permission … auto-denied") is a "cannot run" ending too: its uncommitted work is committed and the task
+re-delegated. Auto tasks and re-delegated ones go only to an agent that can offer what the task `requires`:
+Antigravity offers no network, so a task with `requires = ["network"]` goes to Codex or the master, and `sprint check`
+says which agents a task's requirements rule out. A worker's task whose done commands pass ends in **review**
 with a brief for the master, until `sprint accept` or `sprint rework`. See
 [Delegate to other agents](delegation.md).
 

@@ -1,0 +1,178 @@
+{
+  "$defs": {
+    "ReviewChange": {
+      "additionalProperties": false,
+      "properties": {
+        "after": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "After"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Before"
+        },
+        "explained_by": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Explained By",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "number",
+            "figure",
+            "table",
+            "text",
+            "build"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Path"
+        },
+        "ref": {
+          "title": "Ref",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "added",
+            "removed",
+            "changed"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "unexplained": {
+          "title": "Unexplained",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "ref",
+        "path",
+        "state",
+        "before",
+        "after",
+        "explained_by",
+        "unexplained"
+      ],
+      "title": "ReviewChange",
+      "type": "object"
+    },
+    "ReviewLinked": {
+      "additionalProperties": false,
+      "properties": {
+        "change": {
+          "title": "Change",
+          "type": "string"
+        },
+        "comment": {
+          "title": "Comment",
+          "type": "string"
+        }
+      },
+      "required": [
+        "comment",
+        "change"
+      ],
+      "title": "ReviewLinked",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: changes by kind (numbers, figures, tables, text, build outputs), then by reference in natural order; `explained_by` and `linked_but_unchanged` by comment in natural order.",
+  "properties": {
+    "changes": {
+      "items": {
+        "$ref": "#/$defs/ReviewChange"
+      },
+      "title": "Changes",
+      "type": "array"
+    },
+    "linked_but_unchanged": {
+      "items": {
+        "$ref": "#/$defs/ReviewLinked"
+      },
+      "title": "Linked But Unchanged",
+      "type": "array"
+    },
+    "manifest": {
+      "title": "Manifest",
+      "type": "string"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+    },
+    "numbers_from": {
+      "enum": [
+        "manifest file",
+        "git",
+        "none",
+        "unavailable"
+      ],
+      "title": "Numbers From",
+      "type": "string"
+    },
+    "paper": {
+      "title": "Paper",
+      "type": "string"
+    },
+    "round": {
+      "title": "Round",
+      "type": "string"
+    },
+    "schema": {
+      "const": "steward.review_impact/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "unexplained": {
+      "title": "Unexplained",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema",
+    "round",
+    "paper",
+    "manifest",
+    "numbers_from",
+    "changes",
+    "unexplained",
+    "linked_but_unchanged",
+    "notes"
+  ],
+  "title": "ReviewImpact",
+  "type": "object"
+}

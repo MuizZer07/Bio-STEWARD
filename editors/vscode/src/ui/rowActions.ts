@@ -7,6 +7,7 @@ import { MILESTONES_FILE } from '../model/drift';
 import { projectFiles, resultAnchors } from '../model/findings';
 import type { ResultItem } from '../model/report';
 import type { PanelId } from '../model/panels';
+import { planRowId, planSummary, planTasks, PLANS_SOURCE } from '../model/plans';
 import { skillsResult } from '../model/skills';
 import { tasksNewestFirst, waitsForOrder } from '../model/sprint';
 import { nextMilestone, progressLines } from '../model/timeline';
@@ -32,6 +33,8 @@ const SOURCES: Record<TreePanel, string> = {
   tokens: 'steward tokens report',
   decisions: 'Decisions logs named by steward.toml',
   drift: 'steward timeline',
+  timeline: 'steward timeline --events',
+  plans: PLANS_SOURCE,
   sprint: 'Sprint plan and ledger under development/sprints',
   skills: 'Skill folders and the R-60 result from steward check',
 };
@@ -94,10 +97,12 @@ export class RowActions {
 
   async open(row: Row, asText = false): Promise<vscode.Uri | undefined> {
     const { node, project } = row;
+    if (node.kind === 'plan') return this.openPlan(row, asText);
     switch (node.command) {
       case 'openTaskFile': return openTaskFile(this.projects(), node, asText);
       case 'openDecisionLog': return openDecisions(this.projects(), node, asText);
-      case 'openFile': return project && node.path ? this.projectFile(project, node.path, asText) : undefined;
+      // V01: a Timeline event opens its source at the line the CLI names; V03: a Since row at its anchor's line.
+      case 'openFile': return project && node.path ? this.projectFile(project, node.path, asText, 'open', node.line ?? node.anchor?.line) : undefined;
       case 'resume': {
         const uri = await this.resume.show(project, asText);
         if (uri || asText) return uri;
@@ -174,9 +179,30 @@ export class RowActions {
     return undefined;
   }
 
+  private planFor({ node, project }: Row) {
+    const plans = project?.state.plans;
+    if (node.kind !== 'plan' || !project?.capabilities.plans || plans?.kind !== 'ready') return;
+    return plans.doc.plans.find((plan) => planRowId(project.root, plan) === node.id);
+  }
+
+  // A Markdown plan (a release specification, the index) opens in preview; Open as text gives the source.
+  async openPlan(row: Row, asText = false): Promise<vscode.Uri | undefined> {
+    const plan = this.planFor(row);
+    if (!plan || !row.project) return;
+    return this.projectFile(row.project, plan.path, asText, 'open', plan.line);
+  }
+
+  async showPlanTasks(row: Row): Promise<vscode.Uri | undefined> {
+    const plan = this.planFor(row);
+    if (!plan) return;
+    return this.details.show(plan.title, PLANS_SOURCE, planTasks(plan), 'Open the plan source for its scope and context.');
+  }
+
   async handToAgent(row: Row): Promise<string | undefined> {
     const { node, project } = row;
     if (!project) return;
+    const plan = this.planFor(row);
+    if (node.kind === 'plan' && !plan) return;
     if (node.ref) return copyForAgent(project, node);
     const task = node.kind === 'task-file' ? await this.taskPath(row) : undefined;
     if (node.kind === 'task-file' && !task) return;
@@ -190,7 +216,13 @@ export class RowActions {
     const command = task ? 'steward task brief' : 'steward next --brief';
     const result = await project.rowRead(invocation);
     if (result?.kind === 'completed' && result.exitCode === 0 && result.stdout.trim()) {
-      return copyBriefText(command, result.stdout);
+      if (!plan) return copyBriefText(command, result.stdout);
+      if (this.planFor(row) !== plan) return;
+      const context = [
+        `Plan (${plan.kind}): ${plan.id} · ${plan.title}`, `Source: ${plan.path}:${plan.line}`,
+        ...planSummary(plan), '', planTasks(plan),
+      ].join('\n');
+      return copyBriefText(`steward plans and ${command}`, `${context}\n\nProject brief:\n${result.stdout}`);
     }
     void vscode.window.showWarningMessage(task ? 'Bio-STEWARD: Could not generate the task brief. See the Bio-STEWARD log.'
       : 'Bio-STEWARD: Could not generate the next-step brief. This action needs steward 0.21 or newer and a configured project.');

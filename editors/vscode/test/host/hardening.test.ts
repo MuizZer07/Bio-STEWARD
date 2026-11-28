@@ -66,6 +66,8 @@ if (example === 'restricted') {
       // U05: Decisions and Drift show nothing, read nothing and open no file in Restricted Mode.
       assert.deepEqual(api.decisions.view.tree.nodes, []);
       assert.deepEqual(api.drift.tree.nodes, []);
+      assert.deepEqual(api.plans.tree.nodes, []);
+      assert.equal(api.project.state.plans, undefined);
       assert.equal(api.project.state.decisions, undefined, 'the decisions log was not looked for');
       assert.equal(await api.decisions.open(api.project.root), undefined);
       assert.equal(vscode.window.visibleTextEditors.some((e) => e.document.uri.scheme === 'file'), false, 'no file was opened');

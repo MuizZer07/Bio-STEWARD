@@ -13,6 +13,7 @@
 // payload, sign), and each carries only the card's full nonce, the project index and the page's render generation
 // (U09). The handler in src/ui/approvals.ts accepts a link only for a card of the page now shown, then binds it again
 // to a fresh `authorize pending` read and a fresh payload read (bindCard below), and fails closed on any doubt.
+import { isSha256, matchesCliSignCommand } from '../cli/signing';
 import type { PendingDocument, PendingItem } from './full';
 import { PANELS } from './panels';
 import type { TomlTable } from './toml';
@@ -105,11 +106,35 @@ export interface SignDetails {
   readonly expires: string;
   readonly sha256: string;
   readonly line: string;
+  // V03 (CLI 0.24.0+): when bound to an `authorize pending --format json` item, the card's full nonce,
+  // the CLI's own command line (`sign_command`) and mode `'sign'`.
+  readonly nonce?: string;
+  readonly cliCommand?: string;
+  readonly mode?: 'sign' | 'sign-pending';
 }
 
 export const SIGN_BUTTON = 'Sign in a Terminal';
 
 export function signDialog(details: SignDetails): { readonly title: string; readonly detail: readonly string[] } {
+  if (details.mode === 'sign') {
+    return {
+      title: `Sign ${details.action} in ${details.project}?`,
+      detail: [
+        `Action: ${details.action}`,
+        `Summary: ${details.summary}`,
+        `Expires: ${details.expires}`,
+        ...(details.nonce ? [`Nonce: ${details.nonce}`] : []),
+        `Payload SHA-256 (verified against steward authorize pending): ${details.sha256}`,
+        '',
+        'Bio-STEWARD then runs the CLI\'s signing command for this card in a new terminal:',
+        `  ${details.line}`,
+        '',
+        'This dialog and the preview show what Bio-STEWARD read just now. The CLI checks --expect-sha256 against ' +
+          'the payload bytes on disk before signing and refuses if anything changed. Your key\'s own prompt ' +
+          '(passphrase, agent confirmation or hardware touch) completes the signature.',
+      ],
+    };
+  }
   return {
     title: `Sign ${details.action} in ${details.project}?`,
     detail: [
@@ -226,12 +251,68 @@ export function queueCode(toml: TomlTable): string | undefined {
 }
 
 export type Binding =
-  | { readonly kind: 'bound'; readonly line: PendingLine; readonly fields: PayloadFields }
+  | {
+    readonly kind: 'bound';
+    readonly mode: 'json';
+    readonly item: PendingItem;
+    readonly fields: PayloadFields;
+    readonly signArgv: readonly string[];
+    readonly signCommand: string;
+  }
+  | {
+    readonly kind: 'bound';
+    readonly mode: 'text';
+    readonly line: PendingLine;
+    readonly fields: PayloadFields;
+  }
   | { readonly kind: 'display-only'; readonly reason: string };
 
 const CONTROL = /\p{Cc}/u;
 
-// Whether a queue read and one payload read describe the same card, for this project only.
+// Whether a JSON pending document carries the CLI's per-item signing commands (CLI 0.24.0+, P03 / V03).
+export function usesJsonSigning(pending: PendingDocument | undefined): boolean {
+  return Boolean(pending?.items.some((item) => item.sign_argv !== undefined || item.sign_command !== undefined));
+}
+
+// Whether a fresh `authorize pending --format json` document and one payload read describe the same waiting card,
+// for this project only (V03). Every U09 safeguard stays: exact full nonce, matching SHA-256, parsed bytes equal to
+// the JSON item, no multiline or control characters, and exact match with the CLI's `--expect-sha256` command.
+export function bindJsonCard(pending: PendingDocument | undefined, code: string | undefined, nonce: string, sha256: string,
+  text: string): Binding {
+  const refuse = (reason: string): Binding => ({ kind: 'display-only', reason });
+  if (!pending) return refuse('no fresh steward authorize pending --format json read');
+  if (code === undefined) return refuse('steward.toml does not give this project\'s queue code');
+  if (!isNonce(nonce) || !isSha256(sha256)) return refuse('the payload nonce or SHA-256 is not valid');
+  const same = pending.items.filter((item) => item.nonce === nonce);
+  if (same.length !== 1) return refuse(same.length ? `the nonce ${nonce} is in ${same.length} queue items` : `${nonce.slice(0, 12)} is not in the queue`);
+  const [item] = same;
+  if (item.peer !== null || item.project !== code) {
+    return refuse(`the queue item of ${nonce.slice(0, 12)} is under ${item.project}, not this project's ${code}`);
+  }
+  if (item.path !== `.steward/pending/${nonce}.txt`) return refuse('the queue item path does not match this project\'s pending file');
+  if (item.payload_sha256 !== sha256) return refuse('the queue item SHA-256 does not match the payload read now');
+  const fields = parsePayload(text);
+  if (!fields || fields.nonce !== nonce) return refuse('the payload file is not one the CLI would list under this name');
+  if (item.action !== fields.action || item.expires !== fields.expires || item.object !== fields.object
+    || item.scope !== fields.scope || item.budget !== fields.budget || item.baseline !== fields.baseline
+    || item.repo_id !== fields.repo_id || (item.summary ?? '') !== fields.summary) {
+    return refuse('the queue item does not describe the payload read now');
+  }
+  if (fields.summary.includes('\n') || CONTROL.test(fields.summary) || CONTROL.test(fields.action) || CONTROL.test(fields.expires)) {
+    return refuse('the payload\'s summary spans lines or holds control characters');
+  }
+  if (item.state !== 'waiting') return refuse(`the queue item is ${item.state}, not waiting`);
+  if (!matchesCliSignCommand(item.sign_argv, item.sign_command, nonce, sha256)) {
+    return refuse('the CLI sign command does not match this payload\'s nonce and SHA-256');
+  }
+  return {
+    kind: 'bound', mode: 'json', item, fields,
+    signArgv: Object.freeze([...item.sign_argv!]),
+    signCommand: item.sign_command!,
+  };
+}
+
+// Whether a queue read and one payload read describe the same card, for this project only (CLI 0.20.6 – 0.23.x).
 export function bindCard(state: ApprovalsState | undefined, code: string | undefined, nonce: string, text: string): Binding {
   const refuse = (reason: string): Binding => ({ kind: 'display-only', reason });
   if (state?.kind !== 'ready') return refuse('no fresh steward authorize pending read');
@@ -249,11 +330,17 @@ export function bindCard(state: ApprovalsState | undefined, code: string | undef
     return refuse('the payload\'s summary spans lines or holds control characters');
   }
   if (printedLine(code, fields, line.state ?? '') !== line.text) return refuse('the queue line does not describe the payload read now');
-  return { kind: 'bound', line, fields };
+  return { kind: 'bound', mode: 'text', line, fields };
+}
+
+// Bind to the JSON item when the CLI provides per-item signing commands (CLI 0.24.0+); otherwise bind to the queue line.
+export function bindApprovalsCard(state: ApprovalsState | undefined, pending: PendingDocument | undefined,
+  code: string | undefined, nonce: string, sha256: string, text: string): Binding {
+  return usesJsonSigning(pending) ? bindJsonCard(pending, code, nonce, sha256, text) : bindCard(state, code, nonce, text);
 }
 
 // What the extension read of `.steward/pending/<nonce>.txt` for one card (src/pendingPayload.ts), and whether the
-// queue line binds to it (a card without a `bound` binding has no ✍ Sign).
+// queue binds to it (a card without a `bound` binding has no ✍ Sign).
 export type PayloadRead =
   | { readonly kind: 'read'; readonly nonce: string; readonly sha256: string; readonly binding?: Binding }
   | { readonly kind: 'unreadable'; readonly reason: string };
@@ -273,19 +360,24 @@ export interface ApprovalsBlock {
   // Per 12-character prefix: the payload files of this project's own `.steward/pending/`. A prefix not here is a
   // peer's payload (or a file the extension cannot read): its card has no View and no Sign.
   readonly payloads: ReadonlyMap<string, PayloadRead>;
-  // E04: `authorize pending --all-projects --format json`, when the CLI offers it. Its fields are shown on the card
-  // whose line names the same project and nonce prefix; signing still binds to the line and the file (bindCard).
+  // E04 / V03: `authorize pending --all-projects --format json`, when the CLI offers it. With CLI 0.24.0+,
+  // ✍ Sign binds to its full nonce, `--expect-sha256` and signing command (bindJsonCard).
   readonly pending?: PendingDocument;
 }
 
 export const APPROVALS_FULL_NOTE = 'The text of steward authorize pending --all-projects, as the CLI printed it ' +
-  '(newest first), one card per payload line, with each payload\'s scope, budget, object, who asked and hashes from ' +
-  'authorize pending --format json. The payload and the SHA-256 that ✍ Sign shows are read from the file ' +
-  '.steward/pending/<nonce>.txt.';
+  '(newest first), one card per payload line, with each payload\'s scope, budget, object, who asked, hashes and ' +
+  'signing command from authorize pending --format json. With steward 0.24 or newer, ✍ Sign binds to the JSON ' +
+  'item (full nonce, --expect-sha256 and the CLI\'s command line), verified against .steward/pending/<nonce>.txt.';
 
-// The JSON item of a card: the one item of that project whose nonce starts with the line's prefix.
-export function pendingItem(pending: PendingDocument | undefined, line: PendingLine): PendingItem | undefined {
+// The JSON item of a card: exact full nonce when known, else the one item of that project with the line's prefix.
+export function pendingItem(pending: PendingDocument | undefined, line: PendingLine, fullNonce?: string): PendingItem | undefined {
   if (!pending || !line.nonce) return undefined;
+  if (fullNonce) {
+    const exact = pending.items.filter((item) => item.project === line.code && item.nonce === fullNonce);
+    if (exact.length === 1) return exact[0];
+    if (exact.length > 1) return undefined;
+  }
   const items = pending.items.filter((item) => item.project === line.code && item.nonce.startsWith(line.nonce!));
   return items.length === 1 ? items[0] : undefined;
 }
@@ -296,6 +388,7 @@ function detailRows(item: PendingItem | undefined): string[] {
     ['Scope', item.scope], ['Budget', item.budget], ['Object', item.object], ['Asked by', item.requester ?? 'not recorded'],
     ['Peer', item.peer], ['Baseline', item.baseline], ['Payload SHA-256 (steward authorize pending)', item.payload_sha256],
     ['Signed tag', item.tag],
+    ...(item.sign_command ? [['Sign command (steward authorize pending)', item.sign_command] as [string, string]] : []),
   ];
   return [`<p>${rows.filter(([, value]) => value !== null)
     .map(([key, value]) => `${escapeHtml(key)}: <code>${escapeHtml(value!)}</code>`).join('<br>')}</p>`];
@@ -335,7 +428,7 @@ function card(line: PendingLine, block: ApprovalsBlock, generation: number, posi
       `${escapeHtml(line.state ?? '')}</small></h3>`,
     `<p>${escapeHtml(line.summary ?? '')}</p>`,
     `<p>expires ${escapeHtml(line.expires ?? '')}</p>`,
-    ...detailRows(pendingItem(block.pending, line)),
+    ...detailRows(pendingItem(block.pending, line, read?.kind === 'read' ? read.nonce : undefined)),
   ];
   if (read?.kind === 'read') parts.push(`<p>Payload SHA-256 <i>(read from the file)</i>:<br><code>${escapeHtml(read.sha256)}</code></p>`);
   if (read?.kind === 'read') {

@@ -10,7 +10,7 @@
       "python": "fixture"
     },
     "tool": "steward",
-    "tool_version": "0.22.0"
+    "tool_version": "0.24.0"
   },
   "schema": "steward.report/0.1",
   "verdict": {
@@ -1291,6 +1291,17 @@
         "rule_version": 1,
         "status": "NOT_APPLICABLE",
         "subject": "."
+      },
+      {
+        "area": "agents",
+        "details": [],
+        "evidence": [],
+        "name": "delegation.installed",
+        "reason": "[delegation] is not configured",
+        "rule": "R-89",
+        "rule_version": 1,
+        "status": "NOT_APPLICABLE",
+        "subject": "."
       }
     ],
     "scope": {
@@ -1302,7 +1313,7 @@
       "counts": {
         "FAIL": 2,
         "INCOMPLETE": 1,
-        "NOT_APPLICABLE": 54,
+        "NOT_APPLICABLE": 55,
         "PASS": 22,
         "UNKNOWN": 2
       },

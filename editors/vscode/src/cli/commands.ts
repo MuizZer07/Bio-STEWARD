@@ -214,6 +214,15 @@ export const commands = Object.freeze({
   decisions: () => jsonCommand(['decisions']),
   // The timeline as a versioned document: the milestones and the drift fields.
   timelineFull: () => jsonCommand(['timeline']),
+  // V01 (CLI 0.24 and later): every dated record on one time axis, as JSON for the Timeline panel or as the SVG of
+  // the Schedule page; with `allProjects`, also the projects the exchange names that are on disk. Read-only.
+  timelineEvents(options: { format: 'json' | 'svg'; allProjects?: boolean }): Invocation {
+    const spec = command(['timeline']);
+    spec.args.push('--events', '--format', choice(options.format, ['json', 'svg']));
+    if (options.allProjects === true) spec.args.push('--all-projects');
+    return spec.finish();
+  },
+  plans: () => jsonCommand(['plans']),
   authorizePendingJson(): Invocation {
     const spec = command(['authorize', 'pending']);
     spec.args.push('--all-projects', '--format', 'json');

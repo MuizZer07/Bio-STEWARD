@@ -5,11 +5,11 @@
 <text x="8" y="17" fill="#bbbbbb" font-size="11" font-weight="700">⌄  WORK · TASKS</text>
 <text x="748" y="17" fill="#9d9d9d" font-size="12" text-anchor="end">⟳  ?</text>
 <text x="23" y="41.5" fill="#75beff" font-weight="700" font-size="12.5">i</text><text x="40" y="41" fill="#cccccc">Tasks<tspan dx="7" fill="#9d9d9d">steward task board · latest change first</tspan></text>
-<text x="23" y="63.5" fill="#9d9d9d" font-weight="700" font-size="12.5">☰</text><text x="40" y="63" fill="#cccccc">GEO-006 · GEO-006-notes.md<tspan dx="7" fill="#9d9d9d">(none)</tspan></text>
-<text x="23" y="85.5" fill="#9d9d9d" font-weight="700" font-size="12.5">☰</text><text x="40" y="85" fill="#cccccc">GEO-005 · GEO-005-methods.md<tspan dx="7" fill="#9d9d9d">GO recorded</tspan></text>
-<text x="23" y="107.5" fill="#9d9d9d" font-weight="700" font-size="12.5">☰</text><text x="40" y="107" fill="#cccccc">GEO-004 · GEO-004-figures.md<tspan dx="7" fill="#9d9d9d">in review</tspan></text>
-<text x="23" y="129.5" fill="#9d9d9d" font-weight="700" font-size="12.5">☰</text><text x="40" y="129" fill="#cccccc">GEO-003 · GEO-003-annotate.md<tspan dx="7" fill="#9d9d9d">blocked — waiting on the annotation release</tspan></text>
-<text x="23" y="151.5" fill="#9d9d9d" font-weight="700" font-size="12.5">☰</text><text x="40" y="151" fill="#cccccc">GEO-001 · GEO-001-load-series.md<tspan dx="7" fill="#9d9d9d">in progress</tspan></text>
+<text x="23" y="63.5" fill="#cca700" font-weight="700" font-size="12.5">◐</text><text x="40" y="63" fill="#cccccc">GEO-006 · GEO-006-notes.md<tspan dx="7" fill="#9d9d9d">(none) · stale · owner fixtures</tspan></text>
+<text x="23" y="85.5" fill="#cca700" font-weight="700" font-size="12.5">◐</text><text x="40" y="85" fill="#cccccc">GEO-005 · GEO-005-methods.md<tspan dx="7" fill="#9d9d9d">GO recorded · stale · owner fixtures</tspan></text>
+<text x="23" y="107.5" fill="#cca700" font-weight="700" font-size="12.5">◐</text><text x="40" y="107" fill="#cccccc">GEO-004 · GEO-004-figures.md<tspan dx="7" fill="#9d9d9d">in review · stale · owner fixtures · implementer agent</tspan></text>
+<text x="23" y="129.5" fill="#cca700" font-weight="700" font-size="12.5">◐</text><text x="40" y="129" fill="#cccccc">GEO-003 · GEO-003-annotate.md<tspan dx="7" fill="#9d9d9d">blocked — waiting on the annotation release · stale · owner fixtures</tspan></text>
+<text x="23" y="151.5" fill="#cca700" font-weight="700" font-size="12.5">◐</text><text x="40" y="151" fill="#cccccc">GEO-001 · GEO-001-load-series.md<tspan dx="7" fill="#9d9d9d">in progress · stale · owner fixtures · implementer agent</tspan></text>
 <text x="8" y="173" fill="#9d9d9d" font-size="12">›</text><text x="23" y="173.5" fill="#9d9d9d" font-weight="700" font-size="12.5">✓</text><text x="40" y="173" fill="#cccccc">Closed (1)<tspan dx="7" fill="#9d9d9d">steward task board</tspan></text>
 <rect x="0" y="194" width="760" height="430" fill="#181818"/>
 <text x="8" y="211" fill="#bbbbbb" font-size="11" font-weight="700">⌄  WORK · TOKENS</text>
@@ -62,7 +62,7 @@
 <text x="37" y="1173.5" fill="#9d9d9d" font-weight="700" font-size="12.5">⇄</text><text x="54" y="1173" fill="#cccccc">release before review<tspan dx="7" fill="#9d9d9d">started: GEO-002</tspan></text>
 <text x="8" y="1195" fill="#9d9d9d" font-size="12">⌄</text><text x="23" y="1195.5" fill="#cca700" font-weight="700" font-size="12.5">◐</text><text x="40" y="1195" fill="#cccccc">Changes without a decision (1)<tspan dx="7" fill="#9d9d9d">steward timeline</tspan></text>
 <text x="37" y="1217.5" fill="#cca700" font-weight="700" font-size="12.5">◉</text><text x="54" y="1217" fill="#cccccc">review: due changed<tspan dx="7" fill="#9d9d9d">2099-06-01T00:00:00+00:00 → 2099-07-01T00:00:00+00:00 · 2000-01-01 · 0000000000…</tspan></text>
-<text x="16" y="1260" font-size="11.5" fill="#8b949e">Drawing of the Tasks, Tokens, Decisions, and Milestones and Drift panels in their full forms on CLI 0.22, rendered by</text>
+<text x="16" y="1260" font-size="11.5" fill="#8b949e">Drawing of the Tasks, Tokens, Decisions, and Milestones and Drift panels in their full forms on CLI 0.24, rendered by</text>
 <text x="16" y="1276" font-size="11.5" fill="#8b949e">their view models from the fixture outputs of steward task board, steward tokens report (a recorded sprint with</text>
 <text x="16" y="1292" font-size="11.5" fill="#8b949e">stand-in agent logs: the tasks with counts show their tokens by model, the others say why they have none), steward</text>
 <text x="16" y="1308" font-size="11.5" fill="#8b949e">decisions and steward timeline (not a screenshot).</text>

@@ -1,0 +1,914 @@
+{
+  "$defs": {
+    "ChecklistItem": {
+      "additionalProperties": false,
+      "properties": {
+        "item": {
+          "title": "Item",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "human",
+            "auto"
+          ],
+          "title": "Kind",
+          "type": "string"
+        }
+      },
+      "required": [
+        "item",
+        "kind"
+      ],
+      "title": "ChecklistItem",
+      "type": "object"
+    },
+    "Contribution": {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^(contract|value|display|run|claim):.+$",
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Evidence"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "strength": {
+          "enum": [
+            "demonstrates",
+            "suggests",
+            "explores"
+          ],
+          "title": "Strength",
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Text"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "strength"
+      ],
+      "title": "Contribution",
+      "type": "object"
+    },
+    "Counts": {
+      "additionalProperties": false,
+      "properties": {
+        "FAIL": {
+          "title": "Fail",
+          "type": "integer"
+        },
+        "INCOMPLETE": {
+          "title": "Incomplete",
+          "type": "integer"
+        },
+        "NOT_APPLICABLE": {
+          "title": "Not Applicable",
+          "type": "integer"
+        },
+        "PASS": {
+          "title": "Pass",
+          "type": "integer"
+        },
+        "UNKNOWN": {
+          "title": "Unknown",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "PASS",
+        "FAIL",
+        "INCOMPLETE",
+        "UNKNOWN",
+        "NOT_APPLICABLE"
+      ],
+      "title": "Counts",
+      "type": "object"
+    },
+    "EvidenceItem": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "title": "EvidenceItem",
+      "type": "object"
+    },
+    "ManifestState": {
+      "additionalProperties": false,
+      "properties": {
+        "not_present": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Not Present",
+          "type": "array"
+        },
+        "state": {
+          "enum": [
+            "complete",
+            "incomplete"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "not_present"
+      ],
+      "title": "ManifestState",
+      "type": "object"
+    },
+    "PaperBuild": {
+      "additionalProperties": false,
+      "properties": {
+        "pdf": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pdf"
+        },
+        "state": {
+          "enum": [
+            "built",
+            "missing"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "pdf"
+      ],
+      "title": "PaperBuild",
+      "type": "object"
+    },
+    "PaperReadiness": {
+      "additionalProperties": false,
+      "properties": {
+        "results": {
+          "items": {
+            "$ref": "#/$defs/ResultItem"
+          },
+          "title": "Results",
+          "type": "array"
+        },
+        "submission_manifest": {
+          "$ref": "#/$defs/ManifestState"
+        },
+        "summary": {
+          "$ref": "#/$defs/Summary"
+        }
+      },
+      "required": [
+        "summary",
+        "results",
+        "submission_manifest"
+      ],
+      "title": "PaperReadiness",
+      "type": "object"
+    },
+    "PaperSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "contributions": {
+          "items": {
+            "$ref": "#/$defs/Contribution"
+          },
+          "title": "Contributions",
+          "type": "array"
+        },
+        "data_availability": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Data Availability"
+        },
+        "limitations": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Limitations"
+        },
+        "names": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "enum": [
+                  "TBD",
+                  "unknown"
+                ],
+                "type": "string"
+              }
+            ]
+          },
+          "title": "Names",
+          "type": "object"
+        },
+        "never_claim": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Never Claim",
+          "type": "array"
+        },
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/Question"
+          },
+          "title": "Questions",
+          "type": "array"
+        },
+        "schema": {
+          "const": "steward.paper_spec/0.1",
+          "title": "Schema",
+          "type": "string"
+        },
+        "sections": {
+          "items": {
+            "$ref": "#/$defs/SectionPlan"
+          },
+          "title": "Sections",
+          "type": "array"
+        },
+        "story": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Story"
+        },
+        "title_candidates": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Title Candidates"
+        },
+        "type": {
+          "enum": [
+            "preprint",
+            "conference",
+            "journal",
+            "thesis",
+            "other"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema",
+        "type",
+        "title_candidates",
+        "story",
+        "limitations"
+      ],
+      "title": "PaperSpec",
+      "type": "object"
+    },
+    "PaperSpecRef": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "record": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PaperSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "record"
+      ],
+      "title": "PaperSpecRef",
+      "type": "object"
+    },
+    "PaperStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "build": {
+          "$ref": "#/$defs/PaperBuild"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "readiness": {
+          "$ref": "#/$defs/PaperReadiness"
+        },
+        "spec": {
+          "$ref": "#/$defs/PaperSpecRef"
+        },
+        "venue": {
+          "$ref": "#/$defs/VenueRef"
+        }
+      },
+      "required": [
+        "name",
+        "spec",
+        "venue",
+        "build",
+        "readiness"
+      ],
+      "title": "PaperStatus",
+      "type": "object"
+    },
+    "Question": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Text"
+        }
+      },
+      "required": [
+        "id",
+        "text"
+      ],
+      "title": "Question",
+      "type": "object"
+    },
+    "ResultItem": {
+      "additionalProperties": false,
+      "properties": {
+        "area": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Area"
+        },
+        "details": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "title": "Details",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "$ref": "#/$defs/EvidenceItem"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "rule": {
+          "pattern": "^R-\\d{2}$",
+          "title": "Rule",
+          "type": "string"
+        },
+        "rule_version": {
+          "title": "Rule Version",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "INCOMPLETE",
+            "UNKNOWN",
+            "NOT_APPLICABLE"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "subject": {
+          "title": "Subject",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "name",
+        "rule_version",
+        "subject",
+        "status",
+        "reason",
+        "details",
+        "evidence"
+      ],
+      "title": "ResultItem",
+      "type": "object"
+    },
+    "SectionPlan": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "purpose": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "default": "TBD",
+          "title": "Purpose"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ],
+      "title": "SectionPlan",
+      "type": "object"
+    },
+    "Summary": {
+      "additionalProperties": false,
+      "properties": {
+        "counts": {
+          "$ref": "#/$defs/Counts"
+        },
+        "worst": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "INCOMPLETE",
+            "UNKNOWN",
+            "NOT_APPLICABLE"
+          ],
+          "title": "Worst",
+          "type": "string"
+        }
+      },
+      "required": [
+        "counts",
+        "worst"
+      ],
+      "title": "Summary",
+      "type": "object"
+    },
+    "Venue": {
+      "additionalProperties": false,
+      "properties": {
+        "anonymity": {
+          "$ref": "#/$defs/VenueAnonymity"
+        },
+        "checklist": {
+          "items": {
+            "$ref": "#/$defs/ChecklistItem"
+          },
+          "title": "Checklist",
+          "type": "array"
+        },
+        "figures": {
+          "$ref": "#/$defs/VenueFigures"
+        },
+        "kind": {
+          "enum": [
+            "preprint",
+            "conference",
+            "journal"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "limits": {
+          "$ref": "#/$defs/VenueLimits"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "required": {
+          "$ref": "#/$defs/VenueRequired"
+        },
+        "retrieved": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "type": "string"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Retrieved"
+        },
+        "schema": {
+          "const": "steward.venue/0.1",
+          "title": "Schema",
+          "type": "string"
+        },
+        "source_url": {
+          "anyOf": [
+            {
+              "pattern": "^url:https?://\\S+$",
+              "type": "string"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Source Url"
+        }
+      },
+      "required": [
+        "schema",
+        "name",
+        "kind",
+        "source_url",
+        "retrieved"
+      ],
+      "title": "Venue",
+      "type": "object"
+    },
+    "VenueAnonymity": {
+      "additionalProperties": false,
+      "properties": {
+        "double_blind": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "default": "TBD",
+          "title": "Double Blind"
+        }
+      },
+      "title": "VenueAnonymity",
+      "type": "object"
+    },
+    "VenueFigures": {
+      "additionalProperties": false,
+      "properties": {
+        "formats": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "default": "TBD",
+          "title": "Formats"
+        },
+        "min_dpi": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "default": "TBD",
+          "title": "Min Dpi"
+        }
+      },
+      "title": "VenueFigures",
+      "type": "object"
+    },
+    "VenueLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "abstract_words": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "const": "none",
+              "type": "string"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "default": "TBD",
+          "title": "Abstract Words"
+        },
+        "pages_main": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "const": "none",
+              "type": "string"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "default": "TBD",
+          "title": "Pages Main"
+        },
+        "pages_total": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "const": "none",
+              "type": "string"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "default": "TBD",
+          "title": "Pages Total"
+        },
+        "title_words": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "const": "none",
+              "type": "string"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "default": "TBD",
+          "title": "Title Words"
+        }
+      },
+      "title": "VenueLimits",
+      "type": "object"
+    },
+    "VenueRef": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "record": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Venue"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "record"
+      ],
+      "title": "VenueRef",
+      "type": "object"
+    },
+    "VenueRequired": {
+      "additionalProperties": false,
+      "properties": {
+        "declarations": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "default": "TBD",
+          "title": "Declarations"
+        },
+        "sections": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "default": "TBD",
+          "title": "Sections"
+        }
+      },
+      "title": "VenueRequired",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: papers by spec modification time, newest first, then by natural name, highest first. Missing specs come last. Missing manifest paths use descending natural order. Check results and record contents retain their source order.",
+  "properties": {
+    "papers": {
+      "items": {
+        "$ref": "#/$defs/PaperStatus"
+      },
+      "title": "Papers",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.paper_status/0.1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "papers"
+  ],
+  "title": "PapersStatus",
+  "type": "object"
+}

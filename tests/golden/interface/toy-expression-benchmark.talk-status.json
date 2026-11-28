@@ -1,0 +1,103 @@
+{
+  "schema": "steward.talk_status/0.1",
+  "talks": [
+    {
+      "engine": "beamer",
+      "export": {
+        "path": "talks/progress-update/slides.pdf",
+        "state": "available"
+      },
+      "layout_checks": [
+        {
+          "details": [
+            {
+              "code": "R-28.engine",
+              "value": "beamer"
+            },
+            {
+              "code": "R-28.contrast",
+              "message": "minimum 4.5",
+              "value": 17.4
+            },
+            {
+              "code": "R-28.slides",
+              "message": "maximum 10",
+              "value": 6
+            },
+            {
+              "code": "R-28.min_font",
+              "message": "minimum 14.0 pt (960 pt wide slide)",
+              "value": 23.1
+            }
+          ],
+          "evidence": [],
+          "name": "talk.visual",
+          "reason": "talk 'progress-update': slide count, fonts, bounds and contrast within limits",
+          "rule": "R-28",
+          "rule_version": 1,
+          "status": "PASS",
+          "subject": "talks/progress-update"
+        }
+      ],
+      "name": "progress-update",
+      "plan": {
+        "path": "talks/progress-update/talk.toml",
+        "record": {
+          "audience": "technical",
+          "claims": [
+            {
+              "evidence": [
+                "contract:expr-clf"
+              ],
+              "id": "c1",
+              "status": "implemented",
+              "text": "The benchmark contract and donor-level splits are fixed before training",
+              "where": "slide: What exists"
+            }
+          ],
+          "context_profile": null,
+          "duration_min": 10.0,
+          "evidence": [
+            "contract:expr-clf",
+            "paper:main"
+          ],
+          "feedback": "targeted",
+          "format": "talk",
+          "max_slides": "auto",
+          "outline": [
+            {
+              "role": "motivation",
+              "title": "Why donor-level splits"
+            },
+            {
+              "role": "architecture",
+              "title": "Benchmark design"
+            },
+            {
+              "role": "implemented",
+              "title": "What exists"
+            },
+            {
+              "role": "decisions-needed",
+              "title": "Decisions we need"
+            },
+            {
+              "role": "next-steps",
+              "title": "Next steps"
+            }
+          ],
+          "overrides": {},
+          "pattern": null,
+          "purpose": "progress-update",
+          "required_sections": [],
+          "schema": "steward.talk/0.1",
+          "stage": "development",
+          "stage_source": "confirmed",
+          "unresolved_decisions": [
+            "Bootstrap resamples: keep 2000 or raise to 5000?"
+          ]
+        }
+      }
+    }
+  ]
+}

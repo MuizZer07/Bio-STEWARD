@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="860" height="689" viewBox="0 0 860 689" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
-<rect width="860" height="689" rx="10" fill="#1f1f1f"/>
-<rect width="860" height="639" rx="10" fill="#181818"/>
-<text x="20" y="24" fill="#bbbbbb" font-size="11" font-weight="700">BIO-STEWARD · ONE CONTAINER, FIVE GROUPS, TEN PANELS</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="767" viewBox="0 0 860 767" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+<rect width="860" height="767" rx="10" fill="#1f1f1f"/>
+<rect width="860" height="717" rx="10" fill="#181818"/>
+<text x="20" y="24" fill="#bbbbbb" font-size="11" font-weight="700">BIO-STEWARD · ONE CONTAINER, FIVE GROUPS, TWELVE PANELS</text>
 <text x="36" y="66" fill="#ffffff" font-size="14" font-weight="700">Now</text>
 <text x="52" y="88" fill="#cccccc" font-size="12.5" font-weight="700">Now · Today</text>
 <text x="824" y="88" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
@@ -36,21 +36,29 @@
 <text x="270" y="410" fill="#9d9d9d" font-size="12.5">this machine.</text>
 <rect x="20" y="290" width="820" height="134" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
 <text x="36" y="454" fill="#ffffff" font-size="14" font-weight="700">Direction</text>
-<text x="52" y="476" fill="#cccccc" font-size="12.5" font-weight="700">Direction · Milestones and Drift</text>
+<text x="52" y="476" fill="#cccccc" font-size="12.5" font-weight="700">Direction · Plans</text>
 <text x="824" y="476" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="476" fill="#9d9d9d" font-size="12.5">Milestones and Drift shows whether the work your agents do keeps to the plan,</text>
-<text x="270" y="493" fill="#9d9d9d" font-size="12.5">the latest target first.</text>
-<text x="52" y="515" fill="#cccccc" font-size="12.5" font-weight="700">Direction · Decisions</text>
+<text x="270" y="476" fill="#9d9d9d" font-size="12.5">Plans shows the state, progress and drift of each plan, with a link to its</text>
+<text x="270" y="493" fill="#9d9d9d" font-size="12.5">source.</text>
+<text x="52" y="515" fill="#cccccc" font-size="12.5" font-weight="700">Direction · Milestones and Drift</text>
 <text x="824" y="515" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="515" fill="#9d9d9d" font-size="12.5">Decisions keeps the owner's decisions one click away, so you and your agents</text>
-<text x="270" y="532" fill="#9d9d9d" font-size="12.5">work from the same record.</text>
-<rect x="20" y="434" width="820" height="112" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
-<text x="36" y="576" fill="#ffffff" font-size="14" font-weight="700">Agents</text>
-<text x="52" y="598" fill="#cccccc" font-size="12.5" font-weight="700">Agents · Agent Skills</text>
-<text x="824" y="598" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="598" fill="#9d9d9d" font-size="12.5">Agent Skills shows whether every agent in this project reads the same working</text>
-<text x="270" y="615" fill="#9d9d9d" font-size="12.5">rules.</text>
-<rect x="20" y="556" width="820" height="73" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
-<text x="16" y="661" font-size="11.5" fill="#8b949e">The ten panels grouped by the job they help with, each header named with its group, and the sentence each panel's empty state and ?</text>
-<text x="16" y="677" font-size="11.5" fill="#8b949e">help open with (from the extension's panel list). Every panel has a refresh button (⟳) and a ? help in its title bar.</text>
+<text x="270" y="515" fill="#9d9d9d" font-size="12.5">Milestones and Drift shows whether the work your agents do keeps to the plan,</text>
+<text x="270" y="532" fill="#9d9d9d" font-size="12.5">the latest target first.</text>
+<text x="52" y="554" fill="#cccccc" font-size="12.5" font-weight="700">Direction · Decisions</text>
+<text x="824" y="554" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="554" fill="#9d9d9d" font-size="12.5">Decisions keeps the owner's decisions one click away, so you and your agents</text>
+<text x="270" y="571" fill="#9d9d9d" font-size="12.5">work from the same record.</text>
+<text x="52" y="593" fill="#cccccc" font-size="12.5" font-weight="700">Direction · Timeline</text>
+<text x="824" y="593" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="593" fill="#9d9d9d" font-size="12.5">Timeline puts everything your records date on one axis, newest first, so you and</text>
+<text x="270" y="610" fill="#9d9d9d" font-size="12.5">your agents see what happened when.</text>
+<rect x="20" y="434" width="820" height="190" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
+<text x="36" y="654" fill="#ffffff" font-size="14" font-weight="700">Agents</text>
+<text x="52" y="676" fill="#cccccc" font-size="12.5" font-weight="700">Agents · Agent Skills</text>
+<text x="824" y="676" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="676" fill="#9d9d9d" font-size="12.5">Agent Skills shows whether every agent in this project reads the same working</text>
+<text x="270" y="693" fill="#9d9d9d" font-size="12.5">rules.</text>
+<rect x="20" y="634" width="820" height="73" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
+<text x="16" y="739" font-size="11.5" fill="#8b949e">The twelve panels grouped by the job they help with, each header named with its group, and the sentence each panel's empty state and</text>
+<text x="16" y="755" font-size="11.5" fill="#8b949e">? help open with (from the extension's panel list). Every panel has a refresh button (⟳) and a ? help in its title bar.</text>
 </svg>

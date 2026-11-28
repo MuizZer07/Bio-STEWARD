@@ -108,6 +108,7 @@ RULES: dict[str, tuple[str, int]] = {
     "R-86": ("model.records", 1),
     "R-88": ("tidy.stale", 1),
     "R-89": ("delegation.installed", 1),
+    "R-90": ("validation.records", 1),
 }
 
 AREAS: dict[str, tuple[str, ...]] = {
@@ -150,6 +151,7 @@ AREAS: dict[str, tuple[str, ...]] = {
     "compare": ("R-84",),
     "models": ("R-86",),
     "tidy": ("R-88",),
+    "validation": ("R-90",),
 }
 
 
@@ -2605,6 +2607,11 @@ def r40(ctx: Ctx) -> list[Result]:
                 bad("value_mismatch", message=f"stated {_plain(stated)}, evidence {_plain(actual)}, tolerance {_plain(tol)}")
         if c.contract and c.contract not in frozen_contracts:
             bad("contract_not_frozen", Status.INCOMPLETE, message=c.contract)
+    from .validation import contradicted_claims
+
+    for row in contradicted_claims(ctx):  # 0.25.0 (C16): a contradicted claim is named in the claim map's result
+        details.append({"code": "R-40.contradicted", "value": row["claim"], "path": row["path"],
+                        "message": f"validation {row['record']} contradicts this claim; see steward validation show"})
     status = combine(causes)
     return [result("R-40", rel, status, _reason(status, "a claim does not match recorded, current evidence",
                    "claims are incomplete", "claims have unknown fields",
@@ -3440,6 +3447,13 @@ def r89(ctx: Ctx) -> list[Result]:
                    "not installed: " + ", ".join(f"{n} ({r})" for n, r in gone) + " (steward agents setup)", details)]
 
 
+def r90(ctx: Ctx) -> list[Result]:
+    """Advisory (0.25.0, C16): validation records, superseded and never edited, with contradictions kept visible."""
+    from .validation import r90 as validation_records
+
+    return validation_records(ctx)
+
+
 RULE_FUNCS: dict[str, Callable[[Ctx], list[Result]]] = {
     "R-83": r83,
     "R-01": r01, "R-02": r02, "R-03": r03, "R-04": r04, "R-05": r05, "R-06": r06, "R-07": r07,
@@ -3464,5 +3478,6 @@ RULE_FUNCS: dict[str, Callable[[Ctx], list[Result]]] = {
     "R-88": lambda c: __import__("steward.cockpit", fromlist=["r88"]).r88(c),
     "R-86": r86,
     "R-89": r89,
+    "R-90": r90,
     "R-66": lambda c: _process("r66", c), "R-64": lambda c: _process("r64", c), "R-65": lambda c: _process("r65", c), "R-67": lambda c: _process("r67", c),
 }
