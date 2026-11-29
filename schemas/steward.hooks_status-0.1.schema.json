@@ -1,0 +1,73 @@
+{
+  "$defs": {
+    "HookStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "executable": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Executable"
+        },
+        "name": {
+          "enum": [
+            "pre-commit",
+            "pre-push"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "managed",
+            "modified",
+            "unmanaged",
+            "missing"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "path",
+        "state",
+        "executable"
+      ],
+      "title": "HookStatus",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: hooks by file modification time, newest first, with missing hooks last and ties by name descending. Executable reports whether a regular hook file has an execute bit.",
+  "properties": {
+    "hooks": {
+      "items": {
+        "$ref": "#/$defs/HookStatus"
+      },
+      "title": "Hooks",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.hooks_status/0.1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "hooks"
+  ],
+  "title": "HooksStatus",
+  "type": "object"
+}

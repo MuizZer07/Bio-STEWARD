@@ -1,0 +1,123 @@
+{
+  "$defs": {
+    "ReadinessItem": {
+      "additionalProperties": false,
+      "properties": {
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "fix": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Fix"
+        },
+        "id": {
+          "enum": [
+            "versions",
+            "changelog",
+            "gate",
+            "schemas",
+            "sprints",
+            "findings",
+            "worktree",
+            "tag",
+            "public-release",
+            "notices"
+          ],
+          "title": "Id",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "pass",
+            "fail",
+            "unknown",
+            "not applicable"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "state",
+        "detail",
+        "fix"
+      ],
+      "title": "ReadinessItem",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The checklist for the next release (`steward release readiness [VERSION]`), read from the records the project\nalready keeps. Advisory: the command signs nothing, tags nothing and writes nothing. `version` is the version\nchecked and `tag` its tag (v + version); `previous` is the highest release tag below it (null when there is none,\nor the tags could not be read). `state` is `not ready` when any item fails, else `unknown` when any item could\nnot be read, else `ready`. Each item has an `id`, a `title`, a `state` (pass, fail, unknown or not applicable), a\n`detail` and a `fix` (the command or repository file to act on; null for an item that passes). Order: `items` in\nchecklist order (versions, changelog, gate, schemas, sprints, findings, worktree, tag, public-release, notices),\na fixed list rather than a dated one; tags named in a detail are newest first.",
+  "properties": {
+    "items": {
+      "items": {
+        "$ref": "#/$defs/ReadinessItem"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "previous": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Previous"
+    },
+    "project": {
+      "title": "Project",
+      "type": "string"
+    },
+    "schema": {
+      "const": "steward.release_readiness/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "state": {
+      "enum": [
+        "ready",
+        "not ready",
+        "unknown"
+      ],
+      "title": "State",
+      "type": "string"
+    },
+    "tag": {
+      "title": "Tag",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "project",
+    "version",
+    "tag",
+    "previous",
+    "state",
+    "items"
+  ],
+  "title": "ReleaseReadiness",
+  "type": "object"
+}

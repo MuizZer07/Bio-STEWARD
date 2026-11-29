@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="100%" role="img" aria-labelledby="charts-title charts-desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 348" width="100%" role="img" aria-labelledby="charts-title charts-desc">
   <title id="charts-title">The chart index of a project</title>
-  <desc id="charts-desc">steward charts lists five charts, newest first. Research map: steward research map --format svg, available, drawn from the studies folder, the benchmark contract, the run ledger and the paper folder. Research schedule: steward timeline --events --format svg, available, drawn from the milestones file and the paper's venue record. Observed tokens by task: steward tokens report --svg, unavailable because steward.toml names no agent logs. Runs compared, peak memory: steward diff runs --metric memory --svg -, available from the run ledger. Run duration: steward diff runs --metric duration --svg -, available from the run ledger.</desc>
+  <desc id="charts-desc">steward charts lists six charts, newest first. Observed tokens by sprint: steward tokens trend --format svg, unavailable because steward.toml names no agent logs. Research map: steward research map --format svg, available, drawn from the studies folder, the benchmark contract, the run ledger and the paper folder. Research schedule: steward timeline --events --format svg, available, drawn from the milestones file and the paper's venue record. Observed tokens by task: steward tokens report --svg, unavailable because steward.toml names no agent logs. Runs compared, peak memory: steward diff runs --metric memory --svg -, available from the run ledger. Run duration: steward diff runs --metric duration --svg -, available from the run ledger.</desc>
   <style>
     .bg { fill: #f6f8fb; } .box { fill: #ffffff; stroke: #c7cfdc; stroke-width: 1.2; } .ink { fill: #1d2330; }
     .muted { fill: #5b6475; } .ok { fill: #3d9a5b; } .no { fill: #8a8f98; }
@@ -11,37 +11,43 @@
     text { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
     .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; } .small { font-size: 12px; }
   </style>
-  <rect class="bg" x="0" y="0" width="960" height="300" rx="14"/>
+  <rect class="bg" x="0" y="0" width="960" height="348" rx="14"/>
   <text class="ink" x="24" y="34" font-weight="600" font-size="17">steward charts</text>
   <text class="muted small" x="170" y="34">one row per chart, newest first; each names the command that prints its SVG</text>
 
   <rect class="box" x="24" y="52" width="912" height="42" rx="8"/>
-  <circle class="ok" cx="44" cy="73" r="6"/>
-  <text class="ink" x="60" y="78">Research map</text>
-  <text class="muted mono" x="250" y="78">steward research map --format svg</text>
-  <text class="muted small" x="640" y="78">available · studies, contract, runs.jsonl, paper</text>
+  <circle class="no" cx="44" cy="73" r="6"/>
+  <text class="ink" x="60" y="78">Tokens by sprint</text>
+  <text class="muted mono" x="250" y="78">steward tokens trend --format svg</text>
+  <text class="muted small" x="640" y="78">unavailable: no agent logs in [tokens]</text>
 
   <rect class="box" x="24" y="100" width="912" height="42" rx="8"/>
   <circle class="ok" cx="44" cy="121" r="6"/>
-  <text class="ink" x="60" y="126">Research schedule</text>
-  <text class="muted mono" x="250" y="126">steward timeline --events --format svg</text>
-  <text class="muted small" x="640" y="126">available · milestones.toml, venue.toml</text>
+  <text class="ink" x="60" y="126">Research map</text>
+  <text class="muted mono" x="250" y="126">steward research map --format svg</text>
+  <text class="muted small" x="640" y="126">available · studies, contract, runs.jsonl, paper</text>
 
   <rect class="box" x="24" y="148" width="912" height="42" rx="8"/>
-  <circle class="no" cx="44" cy="169" r="6"/>
-  <text class="ink" x="60" y="174">Tokens by task</text>
-  <text class="muted mono" x="250" y="174">steward tokens report --svg</text>
-  <text class="muted small" x="640" y="174">unavailable: no agent logs in [tokens]</text>
+  <circle class="ok" cx="44" cy="169" r="6"/>
+  <text class="ink" x="60" y="174">Research schedule</text>
+  <text class="muted mono" x="250" y="174">steward timeline --events --format svg</text>
+  <text class="muted small" x="640" y="174">available · milestones.toml, venue.toml</text>
 
   <rect class="box" x="24" y="196" width="912" height="42" rx="8"/>
-  <circle class="ok" cx="44" cy="217" r="6"/>
-  <text class="ink" x="60" y="222">Runs compared</text>
-  <text class="muted mono" x="250" y="222">steward diff runs --metric memory --svg -</text>
-  <text class="muted small" x="640" y="222">available · development/runs.jsonl</text>
+  <circle class="no" cx="44" cy="217" r="6"/>
+  <text class="ink" x="60" y="222">Tokens by task</text>
+  <text class="muted mono" x="250" y="222">steward tokens report --svg</text>
+  <text class="muted small" x="640" y="222">unavailable: no agent logs in [tokens]</text>
 
   <rect class="box" x="24" y="244" width="912" height="42" rx="8"/>
   <circle class="ok" cx="44" cy="265" r="6"/>
-  <text class="ink" x="60" y="270">Run duration</text>
-  <text class="muted mono" x="250" y="270">steward diff runs --metric duration --svg -</text>
+  <text class="ink" x="60" y="270">Runs compared</text>
+  <text class="muted mono" x="250" y="270">steward diff runs --metric memory --svg -</text>
   <text class="muted small" x="640" y="270">available · development/runs.jsonl</text>
+
+  <rect class="box" x="24" y="292" width="912" height="42" rx="8"/>
+  <circle class="ok" cx="44" cy="313" r="6"/>
+  <text class="ink" x="60" y="318">Run duration</text>
+  <text class="muted mono" x="250" y="318">steward diff runs --metric duration --svg -</text>
+  <text class="muted small" x="640" y="318">available · development/runs.jsonl</text>
 </svg>

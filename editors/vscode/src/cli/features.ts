@@ -109,6 +109,9 @@ const legacy = Object.freeze({
   next: false,
   taskBoard: false,
   plans: false,
+  researchRecords: false,
+  studies: false,
+  recordPaths: false,
   validationList: false,
   publicationPath: false,
   reviewStatus: false,
@@ -127,6 +130,8 @@ const legacy = Object.freeze({
   // W01: `paper status` and `talk status` as JSON (CLI 0.25 and later), for the Papers and Talks panels.
   paperStatus: false,
   talkStatus: false,
+  researchMap: false,
+  charts: false,
 });
 
 export type Capabilities = Readonly<Record<keyof typeof legacy, boolean>>;
@@ -210,6 +215,9 @@ export class FeatureDetector {
             next: offers('next', '--format', 'json'),
             taskBoard: offers('task', 'board', '--format', 'json'),
             plans: offers('plans', '--format', 'json'),
+            researchRecords: offers('research', 'list', '--format', 'json'),
+            studies: offers('study', 'list', '--format', 'json'),
+            recordPaths: offers('research', 'map', '--format', 'json'),
             validationList: offers('validation', 'list', '--format', 'json'),
             publicationPath: offers('path', '--format', 'json'),
             reviewStatus: offers('review', 'status', '--format', 'json'),
@@ -225,6 +233,8 @@ export class FeatureDetector {
             timelineEvents: offers('timeline', '--events'),
             paperStatus: offers('paper', 'status', '--format', 'json'),
             talkStatus: offers('talk', 'status', '--format', 'json'),
+            researchMap: offers('research', 'map', '--format', 'json'),
+            charts: offers('charts', '--format', 'json'),
           }),
         };
       }

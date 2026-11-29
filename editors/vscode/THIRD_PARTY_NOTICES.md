@@ -11,6 +11,15 @@ following packages, each under its own licence. The exact versions are in `packa
 | json-schema-traverse | 1.0.0 | MIT | dependency of ajv |
 | require-from-string | 2.0.2 | MIT | dependency of ajv |
 
+The built-in PDF viewer also ships, outside the bundle, these files of one more package, unchanged:
+
+| Package | Version | Licence | Files | Why |
+|---|---|---|---|---|
+| pdfjs-dist | 6.5.438 | Apache-2.0 | `media/pdf/pdfjs/pdf.min.mjs`, `media/pdf/pdfjs/pdf.worker.min.mjs`, and its licence as `media/pdf/pdfjs/LICENSE` | pdf.js (Mozilla) draws the pages of a PDF in the viewer's webview; only its core library and worker are shipped, not its viewer, sandbox, fonts or wasm |
+
+The build copies them from `node_modules/pdfjs-dist` (`esbuild.mjs`), and `npm ci` reproduces that version from
+`package-lock.json`.
+
 The development tools (TypeScript, esbuild, ESLint, mocha, the VS Code test runner, `@vscode/vsce` and their
 dependencies) build and test the extension and are not distributed with it.
 

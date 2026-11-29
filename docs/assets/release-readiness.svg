@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="100%" role="img" aria-labelledby="t d">
+  <title id="t">Release readiness: ten items, each with its state and fix</title>
+  <desc id="d">steward release readiness 1.2.0 on an example project: not ready. 1 versions pass. 2 changelog fail, fix CHANGELOG.md. 3 gate pass. 4 schemas pass. 5 sprints pass. 6 findings not applicable (no findings record). 7 worktree fail, fix git status. 8 tag pass. 9 public-release unknown (the published tags cannot be read here). 10 notices not applicable (no declared consumers). Not ready because two items fail; advisory, it signs, tags and writes nothing.</desc>
+  <style>
+    .bg { fill: #f6f8fb; } .ink { fill: #1d2330; } .muted { fill: #5b6475; } .rule { stroke: #dde3ec; stroke-width: 1; }
+    .pass { fill: #e3f4e8; stroke: #3d9a5b; stroke-width: 1.2; } .fail { fill: #fbe7e7; stroke: #c44b4b; stroke-width: 1.2; }
+    .unk { fill: #fdf1dc; stroke: #c98a1b; stroke-width: 1.2; } .na { fill: #eef1f5; stroke: #aab3c2; stroke-width: 1.2; }
+    .verdict { fill: #fbe7e7; stroke: #c44b4b; stroke-width: 1.5; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f1219; } .ink { fill: #e6e9ef; } .muted { fill: #9aa3b5; } .rule { stroke: #2a3140; }
+      .pass { fill: #13301d; stroke: #4caf6e; } .fail { fill: #3a1818; stroke: #d06060; }
+      .unk { fill: #3a2a10; stroke: #d9a03a; } .na { fill: #1b2029; stroke: #4a5366; } .verdict { fill: #3a1818; stroke: #d06060; }
+    }
+    text { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
+    .small { font-size: 12.5px; } .mono { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+    .tag { font-size: 11.5px; font-weight: 600; }
+  </style>
+  <rect class="bg" x="0" y="0" width="960" height="400" rx="14"/>
+  <text class="ink" x="24" y="32" style="font-size:16px;font-weight:600">steward release readiness 1.2.0</text>
+  <rect class="verdict" x="800" y="14" width="136" height="28" rx="8"/>
+  <text class="ink" x="868" y="33" text-anchor="middle" style="font-weight:600">NOT READY</text>
+  <text class="muted small" x="24" y="56">One checklist from the records the project keeps; each item names its fix.</text>
+  <line class="rule" x1="24" y1="68" x2="936" y2="68"/>
+
+  <text class="muted small" x="24" y="94">1</text><rect class="pass" x="44" y="80" width="104" height="20" rx="5"/><text class="ink tag" x="96" y="94" text-anchor="middle">pass</text>
+  <text class="ink mono" x="164" y="95">versions</text><text class="muted small" x="320" y="95">1.2.0 in pyproject.toml, the package __init__, CITATION.cff</text>
+
+  <text class="muted small" x="24" y="122">2</text><rect class="fail" x="44" y="108" width="104" height="20" rx="5"/><text class="ink tag" x="96" y="122" text-anchor="middle">fail</text>
+  <text class="ink mono" x="164" y="123">changelog</text><text class="muted small" x="320" y="123">the top entry is 1.1.0</text><text class="ink small" x="936" y="123" text-anchor="end">fix: CHANGELOG.md</text>
+
+  <text class="muted small" x="24" y="150">3</text><rect class="pass" x="44" y="136" width="104" height="20" rx="5"/><text class="ink tag" x="96" y="150" text-anchor="middle">pass</text>
+  <text class="ink mono" x="164" y="151">gate</text><text class="muted small" x="320" y="151">ELIGIBLE (steward check)</text>
+
+  <text class="muted small" x="24" y="178">4</text><rect class="pass" x="44" y="164" width="104" height="20" rx="5"/><text class="ink tag" x="96" y="178" text-anchor="middle">pass</text>
+  <text class="ink mono" x="164" y="179">schemas</text><text class="muted small" x="320" y="179">tools/regenerate_schemas.py --check exits 0</text>
+
+  <text class="muted small" x="24" y="206">5</text><rect class="pass" x="44" y="192" width="104" height="20" rx="5"/><text class="ink tag" x="96" y="206" text-anchor="middle">pass</text>
+  <text class="ink mono" x="164" y="207">sprints</text><text class="muted small" x="320" y="207">no task running or failed in an open sprint</text>
+
+  <text class="muted small" x="24" y="234">6</text><rect class="na" x="44" y="220" width="104" height="20" rx="5"/><text class="ink tag" x="96" y="234" text-anchor="middle">not applicable</text>
+  <text class="ink mono" x="164" y="235">findings</text><text class="muted small" x="320" y="235">no findings record</text>
+
+  <text class="muted small" x="24" y="262">7</text><rect class="fail" x="44" y="248" width="104" height="20" rx="5"/><text class="ink tag" x="96" y="262" text-anchor="middle">fail</text>
+  <text class="ink mono" x="164" y="263">worktree</text><text class="muted small" x="320" y="263">1 uncommitted path (process ledgers left out)</text><text class="ink small" x="936" y="263" text-anchor="end">fix: git status</text>
+
+  <text class="muted small" x="24" y="290">8</text><rect class="pass" x="44" y="276" width="104" height="20" rx="5"/><text class="ink tag" x="96" y="290" text-anchor="middle">pass</text>
+  <text class="ink mono" x="164" y="291">tag</text><text class="muted small" x="320" y="291">v1.2.0 is not tagged yet</text>
+
+  <text class="muted small" x="24" y="318">9</text><rect class="unk" x="44" y="304" width="104" height="20" rx="5"/><text class="ink tag" x="96" y="318" text-anchor="middle">unknown</text>
+  <text class="ink mono" x="164" y="319">public-release</text><text class="muted small" x="320" y="319">the published tags cannot be read here</text><text class="ink small" x="936" y="319" text-anchor="end">fix: steward release status</text>
+
+  <text class="muted small" x="16" y="346">10</text><rect class="na" x="44" y="332" width="104" height="20" rx="5"/><text class="ink tag" x="96" y="346" text-anchor="middle">not applicable</text>
+  <text class="ink mono" x="164" y="347">notices</text><text class="muted small" x="320" y="347">no declared consumers</text>
+
+  <line class="rule" x1="24" y1="364" x2="936" y2="364"/>
+  <text class="muted small" x="24" y="386">Not ready: any fail. Unknown: none fail, one could not be read. Exit 0 ready, 1 not ready, 3 unknown. Advisory: signs, tags and writes nothing.</text>
+</svg>

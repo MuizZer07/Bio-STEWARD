@@ -30,7 +30,7 @@ import { Buffer } from 'node:buffer';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync,
+  cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
@@ -438,6 +438,27 @@ const VOLATILE_MARK = 'not compared: written with the date or time of the run';
 const WORKSPACES = {
   'geo': { base: 'geo', about: '`steward example biology`, unchanged' },
   'toy': { base: 'toy', about: 'examples/toy-expression-benchmark from the release tag, unchanged' },
+  'geo-records': {
+    base: 'geo',
+    about: 'Research Records and Studies with custom paths, different verdicts and an invalid record',
+    seed: (dir) => {
+      edit(dir, 'steward.toml', (text) => text.replace('[research]\ndir = "development/research"',
+        '[research]\ndir = "development/record-notes"'));
+      for (const [id, date, status, title] of [
+        ['gap-10', '2025-01-02', 'draft', 'Follow-up on an open question'],
+        ['gap-2', '2025-01-02', 'done', 'Earlier entry on the same day'],
+        ['gap-99', '2025-01-01', 'done', 'Prior question'],
+      ]) {
+        write(dir, `development/record-notes/${id}.toml`,
+          `schema = "steward.research/1"\nid = "${id}"\ntitle = "${title}"\nkind = "gaps"\nstatus = "${status}"\ndate = ${date}\n` +
+          '[[gaps]]\ntext = "An open question"\nkind = "gap"\nstatus = "open"\n');
+      }
+      write(dir, 'development/record-notes/gap-invalid.toml', 'unfinished = [\n');
+      write(dir, 'development/studies/study-10.toml',
+        'schema = "steward.study/1"\nid = "study-10"\ntitle = "Study with a missing input"\n' +
+        '[[inputs]]\nid = "fixture-input"\nfiles = [{ path = "results/missing.tsv" }]\n');
+    },
+  },
   'geo-fail-date-symbol': {
     base: 'geo',
     about: 'FAIL at a file: a gene symbol in results/top_genes.tsv turned into a date (README "Break it on purpose")',
@@ -724,6 +745,18 @@ const COCKPIT = {
     about: 'Schedule: the SVG the CLI draws from the same events, with its title and text alternative' },
   // V04 (CLI 0.24): the Plans panel's document, on both worked examples and the two cockpit workspaces (for the
   // Plans figure and the parity test).
+  'full/research-map/geo': { workspace: 'geo', format: 'json', argv: ['research', 'map', '--format', 'json'],
+    about: 'Research map nodes for the biology example' },
+  'full/research-map/toy': { workspace: 'toy', format: 'json', argv: ['research', 'map', '--format', 'json'],
+    about: 'Research map nodes for the toy benchmark example' },
+  'full/research-map-svg/geo': { workspace: 'geo', format: 'svg', argv: ['research', 'map', '--format', 'svg'],
+    about: 'Research map image for the biology example' },
+  'full/research-map-svg/toy': { workspace: 'toy', format: 'svg', argv: ['research', 'map', '--format', 'svg'],
+    about: 'Research map image for the toy benchmark example' },
+  'full/charts/geo': { workspace: 'geo', format: 'json', argv: ['charts', '--format', 'json'],
+    about: 'Chart index for the biology example' },
+  'full/charts/toy': { workspace: 'toy', format: 'json', argv: ['charts', '--format', 'json'],
+    about: 'Chart index for the toy benchmark example' },
   'full/plans/geo': { workspace: 'geo', format: 'json', volatile: volatilePlans, argv: ['plans', '--format', 'json'],
     about: 'Plans: the GEO example as published' },
   'full/plans/toy': { workspace: 'toy', format: 'json', volatile: volatilePlans, argv: ['plans', '--format', 'json'],
@@ -743,6 +776,12 @@ const COCKPIT = {
     about: 'Talks: the GEO example as published, which declares no talk' },
   'full/talk-status/toy': { workspace: 'toy', format: 'json', argv: ['talk', 'status', '--format', 'json'],
     about: 'Talks: the toy benchmark example as published (a Beamer talk, its PDF export, the layout check)' },
+  'full/research-list/geo-records': { workspace: 'geo-records', format: 'json', argv: ['research', 'list', '--format', 'json'],
+    about: 'Research records with dates and checks, plus the path of an invalid record' },
+  'full/study-list/geo-records': { workspace: 'geo-records', format: 'json', argv: ['study', 'list', '--format', 'json'],
+    about: 'Study records with the CLI fingerprint verdicts' },
+  'full/record-paths/geo-records': { workspace: 'geo-records', format: 'json', argv: ['research', 'map', '--format', 'json'],
+    about: 'The research map supplies the file paths for valid research records and studies' },
   // W04 (CLI 0.25): the Path, Review Rounds and Validation panels' documents, on both worked examples (for the
   // Publication figure and a parity test).
   'full/path/geo': { workspace: 'geo', format: 'json', argv: ['path', '--format', 'json'],
@@ -774,6 +813,12 @@ function normaliseDays(text, values) {
 function runCockpit(root, inputsDir, name, dues) {
   const spec = COCKPIT[name];
   const workspace = join(root, spec.workspace);
+  // Publication Path orders records by file modification time. Seed a common time for this
+  // capture so the CLI's tie-breaker applies consistently across filesystem copies.
+  if (spec.argv[0] === 'path') {
+    const stamp = new Date('2000-01-01T00:00:00Z');
+    for (const file of findFiles(workspace, () => true)) utimesSync(join(workspace, file), stamp, stamp);
+  }
   const argv = spec.argv.map((a) => (typeof a === 'string' ? a : join(inputsDir, a.input)));
   // `steward interface` takes no --repo (it describes the program, not a project); it runs from the workspace.
   const repo = spec.argv[0] === 'interface' ? [] : ['--repo'];

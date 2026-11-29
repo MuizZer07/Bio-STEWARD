@@ -1,5 +1,49 @@
 # Release software and containers
 
+## Release readiness: one checklist before you tag
+
+`steward release readiness [VERSION]` reads the records the project already keeps and prints one checklist for the
+next release. VERSION defaults to the version `pyproject.toml` names; `1.2.0` and `v1.2.0` mean the same release.
+The command is advisory: it signs nothing, tags nothing and writes nothing, and it opens no network connection.
+
+![Release readiness of an example project at 1.2.0: NOT READY. Ten rows, each with its state badge (pass in green, fail in red, unknown in amber, not applicable in grey), its id, its detail and, for a fail or unknown, the fix: the changelog and the working tree fail, the public release is unknown, findings and notices are not applicable](../assets/release-readiness.svg)
+
+```bash
+steward release readiness 1.2.0                  # the checklist as text
+steward release readiness 1.2.0 --format json    # steward.release_readiness/0.1, for CI and agents
+```
+
+| # | Item (`id`) | Passes when | Fix it with |
+|---|---|---|---|
+| 1 | `versions` | `pyproject.toml`, the package `__init__`, `CITATION.cff` and the plugin manifest (where present) all say VERSION | the file named |
+| 2 | `changelog` | the top `## ` entry of `CHANGELOG.md` is VERSION | `CHANGELOG.md` |
+| 3 | `gate` | the default gate is ELIGIBLE | `steward check --summary` |
+| 4 | `schemas` | `tools/regenerate_schemas.py --check` exits 0 (when the project has that script) | `python tools/regenerate_schemas.py` |
+| 5 | `sprints` | no task is running or failed in a sprint whose window is open | `steward sprint status ID` |
+| 6 | `findings` | no critical or high finding is open in the findings record | the findings record |
+| 7 | `worktree` | `git status` is clean, apart from the process ledgers (sprint, run, exchange and other configured ledgers) | `git status` |
+| 8 | `tag` | no tag vVERSION exists yet | choose the next version |
+| 9 | `public-release` | every earlier release tag is public (`steward release status`) | `steward release publish TAG --dry-run` |
+| 10 | `notices` | every declared consumer has a notice of the previous tag (`steward exchange status`) | `steward exchange announce TAG` |
+
+Each item is `pass`, `fail`, `unknown` (the record could not be read, for example outside a git repository) or
+`not applicable` (the project does not keep that record), with a `detail` and a `fix` (the command or file to act
+on). The overall state is `not ready` when any item fails, else `unknown` when any item could not be read, else
+`ready`; the exit code is 0, 1 or 3 to match. A release still needs your own tag and, where the project requires it,
+a signed approval: readiness only says what is left.
+
+```text
+Release readiness for demo 1.2.0 (v1.2.0): NOT READY
+   1. PASS    versions        1.2.0 in pyproject.toml, src/demo/__init__.py, CITATION.cff
+   2. FAIL    changelog       the top entry of CHANGELOG.md is `1.1.0`, not 1.2.0
+                              fix: CHANGELOG.md
+   3. PASS    gate            ELIGIBLE (PASS 24, FAIL 0, INCOMPLETE 0, UNKNOWN 0)
+   ...
+Advisory: this signs nothing, tags nothing and writes nothing.
+```
+
+## Building and recording a release
+
 - **Python packages:** build, then `steward release audit` (no development files, secrets or private terms in the
   distributions) and `steward release manifest --version X.Y.Z` (hashes of what ships). R-42 checks them;
   `steward check --final` requires them.

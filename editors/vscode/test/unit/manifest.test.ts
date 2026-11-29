@@ -1,7 +1,7 @@
 // Unit suite (plain Node, mocha). T01 holds the manifest's safety-relevant declarations; T02 onwards add the model,
 // the builders, the allow-list and freshness here.
 import { strict as assert } from 'node:assert';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PANELS, panelTitle } from '../../src/model/panels';
 
@@ -18,18 +18,17 @@ describe('manifest', () => {
   it('names the extension and the CLI it was tested with', () => {
     assert.equal(manifest.name, 'bio-steward');
     assert.equal(manifest.publisher, 'MuizZer07');
-    // W01 (RELEASE_v0.25.0_SPEC): tested with the CLI release 0.25.0, the first with `paper status` and `talk status`.
-    // W02: CLI 0.25.0 adds Path and Review Rounds.
-    assert.deepEqual(manifest.bioSteward, { minimumCli: '0.20.6', testedWithCli: '0.25.0' });
+    assert.deepEqual(manifest.bioSteward, { minimumCli: '0.20.6', testedWithCli: '0.26.0' });
   });
 
   // F5 numbered the builds before the first public release 0.0.x; the roadmap to v1.0 made 0.3.0 the MVP. Each
   // version is sideloaded, not published, until the Marketplace step after v1.0.
-  it('is version 0.5.0, to publication, with a CHANGELOG entry for it on top (W04)', () => {
-    assert.equal(manifest.version, '0.5.0');
+  it('is version 0.6.0, research map, with a CHANGELOG entry for it on top (N04)', () => {
+    assert.equal(manifest.version, '0.6.0');
     const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
     const entries = [...changelog.matchAll(/^## (\d+\.\d+\.\d+) \(/gm)].map((m) => m[1]);
-    assert.deepEqual(entries.slice(0, 3), ['0.5.0', '0.4.0', '0.3.0'], 'the newest entry comes first');
+    assert.deepEqual(entries.slice(0, 4), ['0.6.0', '0.5.0', '0.4.0', '0.3.0'], 'the newest entry comes first');
+    assert.match(changelog, /^## 0\.6\.0 \(research map, /m);
     const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
     assert.equal(lock.version, manifest.version);
     assert.equal(lock.packages[''].version, manifest.version);
@@ -73,6 +72,8 @@ describe('manifest', () => {
       'bioSteward.tokens.geminiLogs': [[], 'machine'],
       // E03: urgent notification toasts setting; machine-scoped so a repository cannot mute urgent alerts.
       'bioSteward.notifications.toasts': [true, 'machine'],
+      // N03: where Open PDF and Open Export show a PDF: the built-in viewer, or VS Code's.
+      'bioSteward.pdf.viewer': ['builtin', 'window'],
     };
     assert.deepEqual(Object.keys(settings).sort(), Object.keys(expected).sort());
     for (const [key, [def, scope]] of Object.entries(expected)) {
@@ -100,16 +101,34 @@ describe('manifest', () => {
   it('gives every panel a help button that opens the bundled plain-language help (0.0.3)', () => {
     const titles: { command: string; when: string }[] = manifest.contributes.menus['view/title'];
     for (const panel of ['today', 'approvals', 'overview', 'results', 'skills', 'sprint', 'tasks', 'tokens', 'decisions', 'drift',
-      'timeline', 'validation', 'path', 'reviews']) {
+      'timeline', 'validation', 'path', 'reviews', 'researchRecords', 'studies']) {
       assert.ok(titles.some((m) => m.command === `bioSteward.help.${panel}` && m.when === `view == bioSteward.${panel}`), panel);
       assert.ok(manifest.contributes.commands.some((c: { command: string }) => c.command === `bioSteward.help.${panel}`), panel);
     }
     const help = readFileSync(join(root, 'media', 'help', 'panels.md'), 'utf8');
     for (const heading of ['### Today', '### Where am I?', '### Approvals', '### Tasks', '### Tokens', '### Decisions',
-      '### Milestones and Drift', '### Timeline', '### Validation', '### Overview', '### Results', '### Agent Skills', '### Sprint', '### Path', '### Review Rounds']) {
+      '### Milestones and Drift', '### Timeline', '### Validation', '### Overview', '### Results', '### Agent Skills', '### Sprint', '### Path', '### Review Rounds', '### Research Records', '### Studies']) {
       assert.ok(help.includes(heading), heading);
     }
     assert.match(readFileSync(join(root, '.vscodeignore'), 'utf8'), /^!media\/help\/panels\.md$/m);
+  });
+
+  it('shows the Research map group and the PDF viewer as figures in the bundled help, shipped in the .vsix (N04)', () => {
+    const help = readFileSync(join(root, 'media', 'help', 'panels.md'), 'utf8');
+    const ignore = readFileSync(join(root, '.vscodeignore'), 'utf8');
+    const images = [...help.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)].map((m) => m[1]);
+    assert.deepEqual(images, ['../readme/pdf-viewer.svg', '../readme/research-map.svg']);
+    for (const image of images) {
+      const shipped = join('media', 'help', image).split('\\').join('/');
+      assert.ok(existsSync(join(root, shipped)), shipped);
+      assert.ok(ignore.split('\n').includes(`!${shipped}`), `${shipped} is packaged`);
+      const svg = readFileSync(join(root, shipped), 'utf8');
+      assert.doesNotMatch(svg, /<script|\son\w+=|href=|https?:\/\/(?!www\.w3\.org\/2000\/svg)/i, `${shipped} loads and runs nothing`);
+    }
+    for (const [heading, image] of [['### Papers\n', 'pdf-viewer.svg'], ['### Research map\n', 'research-map.svg']]) {
+      const section = help.slice(help.indexOf(heading), help.indexOf('\n### ', help.indexOf(heading) + 1));
+      assert.ok(section.includes(`(../readme/${image})`), `${heading.trim()} shows ${image}`);
+    }
   });
 
   it('puts Today first, names its sources in its help, and gives the Where am I? page its help and brief buttons (U02)', () => {
@@ -234,14 +253,22 @@ describe('manifest', () => {
   // E01 (RELEASE_vscode_0.3.0_SPEC): the panels by job, a refresh button in every title bar, no "reduced" left,
   // and every empty state and help section opening with the panel's sentence on how it helps.
   // W01 adds Publication (Papers, Talks) between Direction and Agents.
-  it('groups the panels as Now, Quality, Work, Direction, Publication and Agents, in that order (E01, W01)', () => {
+  it('groups the panels by job, with Research map between Publication and Agents', () => {
     const views: { id: string; name: string }[] = manifest.contributes.views.bioSteward;
     const panels = Object.values(PANELS);
     assert.deepEqual(views.map((v) => v.id), panels.map((p) => p.view));
     assert.deepEqual(views.map((v) => v.name), panels.map(panelTitle));
     const groups = panels.map((p) => p.group).filter((g, i, all) => all.indexOf(g) === i);
-    assert.deepEqual(groups, ['Now', 'Quality', 'Work', 'Direction', 'Publication', 'Agents']);
+    assert.deepEqual(groups, ['Now', 'Quality', 'Work', 'Direction', 'Publication', 'Research map', 'Agents']);
+    assert.deepEqual(panels.filter((p) => p.group === 'Research map').map((p) => p.name), ['Research map', 'Charts', 'Research Records', 'Studies']);
     assert.deepEqual(panels.filter((p) => p.group === 'Publication').map((p) => p.name), ['Path', 'Papers', 'Review Rounds', 'Talks']);
+  });
+
+  it('offers bundled help for Research map and Charts', () => {
+    const titles: { command: string; when: string }[] = manifest.contributes.menus['view/title'];
+    for (const panel of ['researchMap', 'charts'] as const) {
+      assert.ok(titles.some((item) => item.command === `bioSteward.help.${panel}` && item.when === `view == ${PANELS[panel].view}`));
+    }
   });
 
   it('offers Open PDF, Pin / Unpin and Open Export only on the rows that have them (W01)', () => {

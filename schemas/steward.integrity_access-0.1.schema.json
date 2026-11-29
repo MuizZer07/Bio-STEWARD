@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: its lists are not ordered by date; each keeps the order of its source (a file, a declaration, a name).",
+  "properties": {
+    "allowed": {
+      "title": "Allowed",
+      "type": "boolean"
+    },
+    "consumer": {
+      "title": "Consumer",
+      "type": "string"
+    },
+    "dataset": {
+      "title": "Dataset",
+      "type": "string"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
+    },
+    "schema": {
+      "const": "steward.integrity_access/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "use": {
+      "enum": [
+        "develop",
+        "confirm",
+        "metadata"
+      ],
+      "title": "Use",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "dataset",
+    "consumer",
+    "use",
+    "allowed",
+    "reason"
+  ],
+  "title": "IntegrityAccess",
+  "type": "object"
+}

@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1552 362" role="img" aria-labelledby="map-title map-desc">
+<title id="map-title">Research map</title>
+<desc id="map-desc">6 nodes · 7 edges · 0 dangling references
+question:prior work:expr-clf — Does a donor-aware classifier predict responders from expression better than logistic regression? (recorded)
+question:paper:main:Q1 — Does a donor-aware classifier exceed logistic regression by at least 0.05 AUROC under donor-level splits? (draft)
+prior work:expr-clf — Does a donor-aware classifier predict responders from expression better than logistic regression? (recorded)
+benchmark:expr-clf — Responder classification from synthetic expression profiles (confirmatory)
+paper:main — Donor-level splits for a synthetic responder benchmark (draft)
+talk:progress-update — progress-update (development)
+paper:main → benchmark:expr-clf (contract)
+paper:main → benchmark:expr-clf (value)
+paper:main → question:paper:main:Q1 (question)
+prior work:expr-clf → benchmark:expr-clf (evidence)
+prior work:expr-clf → question:prior work:expr-clf (question)
+talk:progress-update → benchmark:expr-clf (contract)
+talk:progress-update → paper:main (paper)</desc>
+<style>
+  .bg { fill: #ffffff; } .ink { fill: #1d2330; } .muted { fill: #5b6475; } .grid { stroke: #e3e6ec; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #14171f; } .ink { fill: #e8ebf2; } .muted { fill: #a3abba; } .grid { stroke: #2a2f3b; }
+  }
+  text { font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 12px; }
+</style>
+<style>
+  .map-node { fill: #f7f9fc; stroke: #8995aa; }
+  .map-title { font-size: 19px; }
+  .map-heading { font-size: 15px; }
+  .map-card-title { font-size: 14px; }
+  .map-link { fill: none; stroke: #66768e; stroke-opacity: .8; }
+  .map-arrow { fill: #66768e; }
+  .map-warning { fill: #fff2ed; stroke: #ae4025; }
+  .map-warning-label { fill: #9e341f; }
+  .map-dead-end { stroke-dasharray: 5 3; }
+  @media (prefers-color-scheme: dark) {
+    .map-node { fill: #222a38; stroke: #8f9bb0; }
+    .map-link { stroke: #a3abba; }
+    .map-arrow { fill: #a3abba; }
+    .map-warning { fill: #402723; stroke: #ffa995; }
+    .map-warning-label { fill: #ffb5a5; }
+  }
+</style>
+<defs><marker id="map-arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path class="map-arrow" d="M 0 0 L 8 4 L 0 8 Z"/></marker></defs>
+<rect class="bg" width="1552" height="362" rx="10"/>
+<text class="ink map-title" x="16" y="26" font-weight="700">Research map</text>
+<text class="muted" x="16" y="46">6 nodes · 7 edges · 0 dangling references</text>
+<path class="map-link" d="M 1264 136 H 1254 V 77 H 922 V 136 H 912" marker-end="url(#map-arrow)"/>
+<path class="map-link" d="M 1264 136 H 1254 V 81 H 922 V 136 H 912" marker-end="url(#map-arrow)"/>
+<path class="map-link" d="M 1264 136 H 1254 V 85 H 298 V 222 H 288" marker-end="url(#map-arrow)"/>
+<path class="map-link" d="M 288 308 H 298 V 89 H 630 V 136 H 640" marker-end="url(#map-arrow)"/>
+<path class="map-link" d="M 288 302 C 302 302, 302 142, 288 142" marker-end="url(#map-arrow)"/>
+<path class="map-link" d="M 1264 222 H 1254 V 81 H 922 V 136 H 912" marker-end="url(#map-arrow)"/>
+<path class="map-link" d="M 1536 216 C 1560 216, 1560 142, 1536 142" marker-end="url(#map-arrow)"/>
+<text class="ink map-heading" x="16" y="67" font-weight="700">Questions and research</text>
+<g><title>Does a donor-aware classifier predict responders from expression better than logistic regression?</title>
+<rect class="map-node" x="16" y="100" width="272" height="72" rx="6"/>
+<text class="muted" x="26" y="117">question</text>
+<text class="ink map-card-title" x="26" y="134">Does a donor-aware classifier</text>
+<text class="ink map-card-title" x="26" y="149">predict responders from</text>
+<text class="ink map-card-title" x="26" y="164">expression better than logistic…</text>
+</g>
+<g><title>Does a donor-aware classifier exceed logistic regression by at least 0.05 AUROC under donor-level splits?</title>
+<rect class="map-node" x="16" y="186" width="272" height="72" rx="6"/>
+<text class="muted" x="26" y="203">question</text>
+<text class="ink map-card-title" x="26" y="220">Does a donor-aware classifier</text>
+<text class="ink map-card-title" x="26" y="235">exceed logistic regression by at</text>
+<text class="ink map-card-title" x="26" y="250">least 0.05 AUROC under donor-…</text>
+</g>
+<g><title>Does a donor-aware classifier predict responders from expression better than logistic regression?</title>
+<rect class="map-node" x="16" y="272" width="272" height="72" rx="6"/>
+<text class="muted" x="26" y="289">prior work</text>
+<text class="ink map-card-title" x="26" y="306">Does a donor-aware classifier</text>
+<text class="ink map-card-title" x="26" y="321">predict responders from</text>
+<text class="ink map-card-title" x="26" y="336">expression better than logistic…</text>
+</g>
+<text class="ink map-heading" x="328" y="67" font-weight="700">Studies</text>
+<text class="ink map-heading" x="640" y="67" font-weight="700">Benchmarks and runs</text>
+<g><title>Responder classification from synthetic expression profiles</title>
+<rect class="map-node" x="640" y="100" width="272" height="72" rx="6"/>
+<text class="muted" x="650" y="117">benchmark</text>
+<text class="ink map-card-title" x="650" y="134">Responder classification from</text>
+<text class="ink map-card-title" x="650" y="149">synthetic expression profiles</text>
+</g>
+<text class="ink map-heading" x="952" y="67" font-weight="700">Results and validations</text>
+<text class="ink map-heading" x="1264" y="67" font-weight="700">Papers and talks</text>
+<g><title>Donor-level splits for a synthetic responder benchmark</title>
+<rect class="map-node" x="1264" y="100" width="272" height="72" rx="6"/>
+<text class="muted" x="1274" y="117">paper</text>
+<text class="ink map-card-title" x="1274" y="134">Donor-level splits for a</text>
+<text class="ink map-card-title" x="1274" y="149">synthetic responder benchmark</text>
+</g>
+<g><title>progress-update</title>
+<rect class="map-node" x="1264" y="186" width="272" height="72" rx="6"/>
+<text class="muted" x="1274" y="203">talk</text>
+<text class="ink map-card-title" x="1274" y="220">progress-update</text>
+</g>
+</svg>

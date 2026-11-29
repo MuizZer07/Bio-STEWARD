@@ -55,7 +55,7 @@
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "The SVG charts this CLI draws for the project (`steward charts`). Each chart has an `id`, a `title`, `argv`\n(the exact `steward` command, run in the project, that prints the SVG to standard output), `available` (false\nwith a `reason` when the project has no records to draw it from, or this CLI cannot draw it; `reason` is null\nwhen available) and `source` (the repository-relative records it is drawn from; for tokens per task,\nsteward.toml, whose [tokens] table names the agents' logs). Order: `charts` newest first by the release that\nfirst drew the chart (then by ID, highest first); `source` of the research schedule newest first (each path at\nits newest event), else in the order the chart reads them.",
+  "description": "The SVG charts this CLI draws for the project (`steward charts`). Each chart has an `id`, a `title`, `argv`\n(the exact `steward` command, run in the project, that prints the SVG to standard output), `available` (false\nwith a `reason` when the project has no records to draw it from, or this CLI cannot draw it; `reason` is null\nwhen available) and `source` (the repository-relative records it is drawn from; for tokens per task and\nthe token trend, steward.toml, whose [tokens] table names the agents' logs). Order: `charts` newest first by the release that\nfirst drew the chart (then by ID, highest first); `source` of the research schedule newest first (each path at\nits newest event), else in the order the chart reads them.",
   "properties": {
     "charts": {
       "items": {

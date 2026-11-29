@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
-import { Invocation, isAllowed } from './commands';
+import { chartInvocation, Invocation, isAllowed } from './commands';
 import { gitEnvironment, isGitAllowed } from './git';
 import { boundedLog, confinedPath, existingFile } from './paths';
 
@@ -73,6 +73,12 @@ export class CliRunner {
 
   get cliPath(): string {
     return this.options.cli;
+  }
+
+  runChart(argv: readonly string[], options: RunOptions = {}): Promise<RunResult> {
+    const invocation = argv[0] === 'steward' ? chartInvocation(argv.slice(1)) : undefined;
+    if (!invocation) return Promise.resolve({ kind: 'process-error', message: 'Disallowed chart invocation' });
+    return this.run(invocation, options);
   }
 
   run(invocation: Invocation, options: RunOptions = {}): Promise<RunResult> {

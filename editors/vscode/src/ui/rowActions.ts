@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { join, relative, sep } from 'node:path';
 import * as vscode from 'vscode';
+import { RECORD_SOURCES } from '../model/records';
 import { commands } from '../cli/commands';
 import { unlinkedFile } from '../cli/paths';
 import { MILESTONES_FILE } from '../model/drift';
@@ -9,6 +10,7 @@ import { PATH_SOURCE, REVIEW_SOURCE } from '../model/pathReview';
 import type { ResultItem } from '../model/report';
 import type { PanelId } from '../model/panels';
 import { planRowId, planSummary, planTasks, PLANS_SOURCE } from '../model/plans';
+import { CHARTS_SOURCE, RESEARCH_MAP_SOURCE } from '../model/researchMap';
 import {
   isPdf, PAPERS_SOURCE, paperRowId, paperSummary, TALKS_SOURCE, talkRowId, talkSummary,
 } from '../model/publication';
@@ -40,7 +42,10 @@ const SOURCES: Record<TreePanel, string> = {
   drift: 'steward timeline',
   timeline: 'steward timeline --events',
   plans: PLANS_SOURCE,
+  researchMap: RESEARCH_MAP_SOURCE,
+  charts: CHARTS_SOURCE,
   validation: VALIDATION_SOURCE,
+  ...RECORD_SOURCES,
   path: PATH_SOURCE,
   reviews: REVIEW_SOURCE,
   papers: PAPERS_SOURCE,
@@ -89,6 +94,10 @@ export class RowActions {
     private readonly state: vscode.Memento,
     private readonly updateToday: () => Promise<void>,
     private readonly trusted: () => boolean,
+    // N03: shows a PDF in the built-in viewer, or hands it to VS Code (bioSteward.pdf.viewer).
+    private readonly showPdf: (uri: vscode.Uri) => Promise<void> = async (uri) => {
+      await vscode.commands.executeCommand('vscode.open', uri, { preview: true });
+    },
   ) {}
 
   resolve(input: unknown): Row | undefined {
@@ -184,8 +193,8 @@ export class RowActions {
     const uri = vscode.Uri.joinPath(vscode.Uri.file(project.root), rel);
     if (action === 'copy') await copyText(uri.fsPath);
     else if (action === 'reveal') await vscode.commands.executeCommand('revealInExplorer', uri);
-    // W01: a PDF goes to the editor VS Code has for it (a viewer; nothing in the extension writes to it).
-    else if (action === 'view') await vscode.commands.executeCommand('vscode.open', uri, { preview: true });
+    // N03: a PDF opens in the built-in viewer (or VS Code's, by the setting); nothing in the extension writes to it.
+    else if (action === 'view') await this.showPdf(uri);
     else await openFile(uri, asText, line);
     return uri;
   }
@@ -217,7 +226,7 @@ export class RowActions {
     return path ? this.projectFile(row.project, path, asText) : undefined;
   }
 
-  // Open PDF: the built PDF the CLI names, in VS Code's viewer. Only a path inside the project, not through a link.
+  // Open PDF: the built PDF the CLI names, in the PDF viewer. Only a path inside the project, not through a link.
   async openPdf(row: Row): Promise<vscode.Uri | undefined> {
     const pdf = this.paperFor(row)?.build.pdf;
     if (!row.project || !pdf) {
@@ -227,7 +236,7 @@ export class RowActions {
     return this.projectFile(row.project, pdf, false, 'view');
   }
 
-  // Open the exported deck: a PDF in VS Code's viewer; a deck VS Code cannot show (a .pptx) is revealed in Explorer.
+  // Open the exported deck: a PDF in the PDF viewer; a deck VS Code cannot show (a .pptx) is revealed in Explorer.
   async openExport(row: Row): Promise<vscode.Uri | undefined> {
     const path = this.talkFor(row)?.export.path;
     if (!row.project || !path) {

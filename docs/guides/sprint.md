@@ -7,6 +7,32 @@ merges, approves or signs for an agent.
 
 ![A sprint task's states: proposed, planned, ready, running, checking, then done or failed; a failed task is retried or rechecked](../assets/sprint-states.svg)
 
+## Browse sprint history
+
+```bash
+steward sprint list
+steward sprint list --format json
+```
+
+![This repository's sprint history, newest first: five finished sprints, each a row with one cell per task (done in green, skipped in grey), the elapsed time, the agents and how many tasks each ran, and the counts accepted by the master and merged](../assets/sprint-history.svg)
+
+The command lists the plans in `development/sprints/` by window start, newest first. For each sprint it shows
+the plan path, window, dispatch mode, parallel limit, and task counts. State counts come from the same ledger
+state calculation as `steward sprint status`. Agent counts use recorded runs, newest agent activity first.
+A task counts once per agent that ran it, even across retries. A task that moves between agents counts for
+each agent that ran it.
+
+Accepted and reworked totals count distinct tasks with the corresponding ledger events. The merged total
+counts done tasks whose branch tip is in the sprint base, using the same local Git check as the sprint report.
+The report path appears when the report exists. Started and finished are the timestamps of the first and last
+ledger entries. The elapsed time is their difference in seconds. JSON uses `null` for a missing report or
+missing ledger times.
+
+The JSON document is tagged `steward.sprints/0.1`. Each entry in `sprints` carries `task_count` and
+`state_counts`, `agents` with an agent and its task count, `merged`, `accepted`, `reworked`, `report`,
+`started`, `finished`, and `elapsed_seconds` alongside the plan details. The command reads local files and Git
+and makes no network calls. An invalid plan or ledger produces a diagnostic and exits with status 65.
+
 ## 1. Plan
 ```bash
 steward sprint plan day1                       # from the board's open tasks

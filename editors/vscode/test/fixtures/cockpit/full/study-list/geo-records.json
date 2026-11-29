@@ -1,0 +1,26 @@
+{
+  "invalid": [],
+  "schema": "steward.study_list/0.1",
+  "studies": [
+    {
+      "check": "PASS",
+      "id": "pd-substantia-nigra",
+      "inputs": 1,
+      "kind": "reanalysis",
+      "papers": [
+        "main"
+      ],
+      "status": "active",
+      "title": "Parkinson's disease substantia nigra expression (GSE7621)"
+    },
+    {
+      "check": "FAIL",
+      "id": "study-10",
+      "inputs": 1,
+      "kind": "study",
+      "papers": [],
+      "status": "active",
+      "title": "Study with a missing input"
+    }
+  ]
+}

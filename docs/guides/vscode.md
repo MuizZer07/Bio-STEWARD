@@ -4,9 +4,9 @@ The Bio-STEWARD extension for VS Code shows what `steward check` says about your
 code: the gate verdict in the status bar, every result in a tree, the files they name in **Problems**, and the rule
 behind each one a click away. It uses the `steward` program you installed; it decides nothing itself.
 
-!!! note "Version 0.5.0, sideloaded"
-    This is extension 0.5.0 development build, tested with CLI 0.25.0. It is installed from a `.vsix` file and is not on the
-    VS Code Marketplace or Open VSX: it goes there after v1.0, when both the CLI and the extension are stable.
+!!! note "Version 0.6.0, sideloaded"
+    This development build is tested with CLI 0.26.0 and installed from a `.vsix` file. Marketplace and Open VSX
+    publication follows v1.0, when both the CLI and the extension are stable.
 
 <p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/overview.png" alt="The Overview and the status bar for the GEO example with a seeded fault: gate default NOT ELIGIBLE, 2 blocking results" width="92%"></p>
 
@@ -17,6 +17,16 @@ behind each one a click away. It uses the `steward` program you installed; it de
 | 🛡️ **The CLI decides** | every status, count and gate is read off the report |
 | 🔒 **Restricted Mode runs nothing** | in an untrusted workspace no CLI command runs |
 | ✍️ **It never signs for you** | no command signs, approves, publishes or spends by itself. **✍ Sign** in the Approvals panel asks you first, then starts the CLI's own signing in a terminal, where the CLI asks again and your key completes it |
+
+**New in 0.6.0** (research map, with CLI 0.26)
+
+| | |
+|---|---|
+| 🕸️ **The Research map group** | Research map, Charts, Research Records and Studies in a seventh group ([the cockpit](#the-cockpit)) |
+| 🗺️ **Research map** | the map's nodes by kind, newest first, dead ends and contradictions marked in words; **Open Research Map** shows the map the CLI draws, as an image ([Research map and Charts](#research-map-and-charts)) |
+| 📊 **Charts** | every chart the CLI can draw; an available one opens as an image, an unavailable one says why |
+| 🗃️ **Research Records and Studies** | records newest first with **Needs attention**; each study with its fingerprint verdict ([Research Records and Studies](#research-records-and-studies)) |
+| 📄 **A built-in PDF viewer** | Open PDF and Open Export show a PDF with no other extension: read-only, offline, pages drawn as you scroll ([The PDF viewer](#the-pdf-viewer)) |
 
 **New in 0.5.0** (to publication, with CLI 0.25)
 
@@ -74,8 +84,8 @@ number on screen is a number in the report.
 
 | Step | Do |
 |---|---|
-| 1. The CLI | `uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.25.0"` (or `pipx install …` with the same address). The package is `bio-steward`; its `--version` must read 0.20.6 or newer (this extension is tested with 0.25.0) |
-| 2. The extension | in VS Code, **Extensions: Install from VSIX…** and pick `bio-steward-0.5.0.vsix` (built from `editors/vscode` with `npm run package`; the same commit gives the same bytes) |
+| 1. The CLI | `uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.26.0"` (or `pipx install …` with the same address). The package is `bio-steward`; its `--version` must read 0.20.6 or newer (this extension is tested with 0.26.0) |
+| 2. The extension | in VS Code, **Extensions: Install from VSIX…** and pick `bio-steward-0.6.0.vsix` (about 0.7 MB, most of it the PDF viewer; built from `editors/vscode` with `npm run package`, and the same commit gives the same bytes) |
 | 3. A project | open a folder with a `steward.toml`. Without one, the **Set up a Bio-STEWARD project** walkthrough runs `steward init` for you, after showing the CLI's dry run |
 | 4. Trust | trust the workspace when VS Code asks. In Restricted Mode the extension runs nothing |
 
@@ -175,7 +185,7 @@ File changes only ever downgrade. Changes under `.steward/` and git's own bookke
 does. The word *current* is not used: this version of the extension cannot show that a report still matches the
 files.
 
-**The CLI version.** The extension is tested with CLI 0.25.0 and works from 0.20.6 on. It reads the interface a CLI
+**The CLI version.** The extension is tested with CLI 0.26.0 and works from 0.20.6 on. It reads the interface a CLI
 publishes (`steward interface`) to choose each panel's form, and says "CLI newer than tested" in the log for a newer
 one. When a newer release notice is on this machine, **Upgrade CLI** offers the upgrade (see
 [Today](#today-and-where-am-i)). Explain, Agent Skills,
@@ -196,7 +206,7 @@ attention?*
 **Panels by job.** The panels sit in one Bio-STEWARD container, grouped by the job they help with; each panel's
 header names its group (*Work · Tasks*, for example).
 
-<p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/panels.png" alt="The panels grouped as Now, Quality, Work, Direction, Publication and Agents, each with the sentence its empty state and ? help open with, and a refresh and ? button in every title bar" width="92%"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/panels.png" alt="The panels grouped as Now, Quality, Work, Direction, Publication, Research map and Agents, with refresh and help buttons in every title bar" width="92%"></p>
 
 | Group | Panels | The question it answers |
 |---|---|---|
@@ -205,6 +215,7 @@ header names its group (*Work · Tasks*, for example).
 | **Work** | Tasks, Sprint, Tokens | What are my agents doing, what did it cost, and what's next? |
 | **Direction** | Plans, Milestones and Drift, Decisions, Timeline, Validation | Am I on plan, why did we decide what we did, and what happened when? |
 | **Publication** | Path, Papers, Review Rounds, Talks | Where is this work on its way to publication, is each paper or talk ready, and are reviewers answered? |
+| **Research map** | Research map, Charts, Research Records, Studies | How do the research records connect, which figures are available, which records need attention, and what are the study fingerprint verdicts? |
 | **Agents** | Agent Skills (with **Copy as Agent Brief**) | Do my agents work by this project's rules? |
 
 **Newest first.** Every list puts the newest entry on top: by its latest change, then by its ID, highest first
@@ -233,6 +244,10 @@ the panel uses the available output or tells you which CLI version to install.
 | **Validation** | which claims have been checked, and what were the outcomes? | `steward validation list --format json` (steward 0.25 or newer): claim outcomes newest first, with links to their records | a row says it needs steward 0.25 |
 | **Papers** | is each paper built and ready to submit, and where is its PDF? | `steward paper status --format json` (steward 0.25 or newer): each paper's venue, build state, built PDF, readiness and submission manifest; pinned papers first, then newest first | a row says it needs steward 0.25, with **Upgrade CLI** |
 | **Talks** | is each talk planned, exported and within its layout limits? | `steward talk status --format json` (steward 0.25 or newer): each talk's engine, plan, export and layout checks, newest first | a row says it needs steward 0.25, with **Upgrade CLI** |
+| **Research map** | how do the questions, records, studies, results and papers connect? | `steward research map --format json` (steward 0.26 or newer): nodes by kind, newest first, with state and marks; **Open Research Map** shows `--format svg` as an image | a row says it needs steward 0.26 |
+| **Charts** | which figures can this project draw? | `steward charts --format json` (steward 0.26 or newer), then the chart's own `steward` command for its SVG | a row says it needs steward 0.26 |
+| **Research Records** | which research records need attention? | `steward research list --format json` (steward 0.26 or newer), newest first, with paths from `steward research map --format json` | a row says it needs a CLI that offers `steward research list --format json` |
+| **Studies** | what is each study's fingerprint verdict? | `steward study list --format json` (steward 0.26 or newer), highest ID first, with paths from `steward research map --format json` | a row says it needs a CLI that offers `steward study list --format json` |
 
 With several projects open, every panel except Timeline shows one block per project and never mixes their rows.
 Timeline is one time axis, so it shows one timeline across the projects, each row naming its project. Projects come in
@@ -420,6 +435,20 @@ Click a plan or choose **Open Plan Source** to open its file at the reported lin
 the task data returned for that plan. For milestones, this is the task totals and open or unknown IDs. **Hand to
 Agent** copies the selected plan context and the project-wide brief from `steward next --brief` to the clipboard.
 
+### Research Records and Studies
+
+**Research map · Research Records** lists each project's research records newest first. It reads the date, kind and
+check from `steward research list --format json` and marks incomplete checks and invalid files **Needs attention**.
+
+**Research map · Studies** shows the study status and fingerprint verdict from `steward study list --format json`.
+Studies are ordered by highest ID because the list has no dates. **Fingerprint: unavailable** means the CLI gave
+no verdict for that study.
+
+Click a row to open the record file. The extension uses `steward research map --format json` (CLI 0.26 or newer)
+for valid record paths, and the list's own paths for invalid records. A row with no path still shows the CLI verdict.
+With several open projects, records stay grouped by project. Use the refresh button in either panel to reread its list
+and paths.
+
 ### Validation
 
 **Direction · Validation** shows each project's validation records newest first. Each row names the claim,
@@ -444,7 +473,7 @@ panels have a group of their own. Both read the CLI (steward 0.25 or newer) and 
 |---|---|
 | **A row** | the paper's name and venue, then *PDF built* or *no PDF built yet*, its **readiness** (the worst status of the paper area's results) and its **submission manifest** (*complete*, or how many files it names are not there yet) |
 | **Expanded** | **Build** (the built PDF's path), **Readiness** (each paper-area result with its status and reason), **Submission manifest** (each missing file), **Spec** and **Venue** (each opens its file) |
-| **Open PDF** | the PDF button on a built paper, or a click on its Build row: the built PDF opens in VS Code, which shows it with the PDF viewer you installed (an extension). The extension never writes to it |
+| **Open PDF** | the PDF button on a built paper, or a click on its Build row: the built PDF opens in Bio-STEWARD's own **PDF viewer** ([below](#the-pdf-viewer)), with no other extension needed. The extension never writes to it |
 | **Pin / Unpin** | a pinned paper comes first. Pinned papers keep the CLI's order between them, as do the others: newest first, by when the spec last changed. Pins are kept on this machine only, in VS Code's own storage; nothing is written to the repository and nothing is synchronised |
 | **Click** | opens the paper's spec. **Show Details** opens a page with its state in words; **Hand to Agent** copies that state and `steward next --brief` |
 
@@ -455,11 +484,53 @@ first by when its plan last changed.
 |---|---|
 | **A row** | the talk's engine (Beamer, Quarto, PPTX, Keynote), its plan (purpose, audience, length, stage), whether it is exported, and the worst status of its layout checks (rule R-28) |
 | **Expanded** | **Plan** (opens the plan file), **Export** (the exported deck's path) and **Layout checks** (each with its status and reason) |
-| **Open Export** | an exported PDF opens in VS Code as Open PDF does; an export VS Code cannot show, such as a `.pptx`, is revealed in the Explorer |
+| **Open Export** | an exported PDF opens in the PDF viewer as Open PDF does; an export that is not a PDF, such as a `.pptx`, is revealed in the Explorer |
 | **Click** | opens the talk's plan; **Show Details** and **Hand to Agent** work as in Papers |
 
 Use **Refresh Papers** after you build a paper and **Refresh Talks** after you export a talk. With several projects
 open, each project has its own block.
+
+#### The PDF viewer
+
+Open PDF and Open Export show a PDF inside VS Code with no PDF extension installed: read-only, offline and light.
+
+<p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/pdf-viewer.png" alt="The PDF viewer tab: the toolbar with Page n of N, Fit width (pressed), Fit page, minus, the zoom and plus; page 1 drawn at fit width, page 2 drawn as it comes into view; pages far from the view are empty boxes" width="80%"></p>
+
+| | |
+|---|---|
+| 📄 **One tab per file** | opening the same file again brings its tab forward and shows the file as it is now, so a rebuilt paper shows its new pages |
+| 🔎 **Toolbar** | *Page n of N*, then **Fit width** (the default), **Fit page**, **−** and **+** (also the `-` and `+` keys), from 25 % to 400 % |
+| 🪶 **Light** | pages are drawn as you scroll to them and released when they leave the view; a hidden tab keeps no pages; closing the tab frees everything. The viewer's code loads only when you first open a PDF |
+| 🔒 **Safe** | the extension reads the file and hands the page its bytes (the page has no file access); a strict Content Security Policy lets the page load only its own scripts from the extension and nothing from the network; pdf.js runs with eval, scripting and forms off, and the page draws pixels only, with no links |
+| ⚙️ **Your own viewer** | set `bioSteward.pdf.viewer` to `vscode` to hand PDFs to VS Code, which shows them with the PDF viewer extension you installed (as in 0.5.0) |
+
+The viewer is pdf.js (Mozilla, `pdfjs-dist`, Apache-2.0): its core library
+and worker only, at the version pinned in the extension's `package-lock.json` and named in its
+`THIRD_PARTY_NOTICES.md`. It has no search and no text selection yet.
+
+### Research map and Charts
+
+The **Research map** group answers how the research connects: which questions, records, studies and results lead to
+a paper or talk, which figures the project can draw, and which records need attention.
+
+<p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/research-map.png" alt="The Research map group: Research map with the GEO example's question, three research records, two studies, three results and the paper grouped by kind, Open Research Map on top; Charts with the research map and schedule available and three charts with the CLI's reason (no agent logs, no runs yet); Research Records newest first, one INCOMPLETE and one invalid file marked Needs attention; Studies with Fingerprint FAIL and PASS" width="88%"></p>
+
+In **Research map · Research map**, choose **Open Research Map** to see the SVG from
+`steward research map --format svg`. The tree uses `steward research map --format json` to group records by kind,
+newest first within each group. Marks such as **Dead end** and **Contradicts** appear in words. Select a record to
+open its source file. Markdown opens in preview. **Refresh** rereads the records and redraws the map.
+
+In **Research map · Charts**, the rows follow the newest-first order of `steward charts --format json`. Select an
+available chart to run the CLI command listed for it and display the resulting SVG. Unavailable rows show the
+CLI's reason. **Refresh** rereads the index. Select a chart again to redraw it.
+
+Both panels use steward 0.26 or newer and group records and charts by project when several projects are open. The
+SVG pages display data URI images in script-free webviews. This is the map **Open Research Map** shows for the GEO
+example:
+
+<p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/research-map-image.png" alt="The research map of the GEO example as the CLI draws it: a question, a study, three results and a paper in columns by kind, with the references between them" width="92%"></p>
+ See the [research map guide](research-map.md) and
+[chart index guide](charts.md) for their CLI forms.
 
 ## 5. Working with agents
 

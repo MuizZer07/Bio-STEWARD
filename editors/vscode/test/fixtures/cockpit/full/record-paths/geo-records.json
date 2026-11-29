@@ -1,0 +1,126 @@
+{
+  "dangling": [
+    {
+      "from": "study:study-10",
+      "path": "development/studies/study-10.toml",
+      "reason": "missing",
+      "reference": "results/missing.tsv",
+      "relation": "input"
+    }
+  ],
+  "edges": [
+    {
+      "from": "paper:main",
+      "relation": "question",
+      "to": "question:paper:main:Q1"
+    },
+    {
+      "from": "paper:main",
+      "relation": "value",
+      "to": "result:results/summary.toml"
+    },
+    {
+      "from": "result:results/de.tsv",
+      "relation": "study",
+      "to": "study:pd-substantia-nigra"
+    },
+    {
+      "from": "result:results/summary.toml",
+      "relation": "study",
+      "to": "study:pd-substantia-nigra"
+    },
+    {
+      "from": "result:results/top_genes.tsv",
+      "relation": "study",
+      "to": "study:pd-substantia-nigra"
+    },
+    {
+      "from": "study:pd-substantia-nigra",
+      "relation": "paper",
+      "to": "paper:main"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "question:paper:main:Q1",
+      "kind": "question",
+      "marks": [],
+      "path": "paper/spec.toml",
+      "state": "draft",
+      "title": "Which probe sets differ between Parkinson's disease and control substantia nigra in GSE7621?"
+    },
+    {
+      "id": "research record:gap-10",
+      "kind": "research record",
+      "marks": [],
+      "path": "development/record-notes/gap-10.toml",
+      "state": "draft",
+      "title": "Follow-up on an open question"
+    },
+    {
+      "id": "research record:gap-2",
+      "kind": "research record",
+      "marks": [],
+      "path": "development/record-notes/gap-2.toml",
+      "state": "done",
+      "title": "Earlier entry on the same day"
+    },
+    {
+      "id": "research record:gap-99",
+      "kind": "research record",
+      "marks": [],
+      "path": "development/record-notes/gap-99.toml",
+      "state": "done",
+      "title": "Prior question"
+    },
+    {
+      "id": "study:study-10",
+      "kind": "study",
+      "marks": [],
+      "path": "development/studies/study-10.toml",
+      "state": "active",
+      "title": "Study with a missing input"
+    },
+    {
+      "id": "study:pd-substantia-nigra",
+      "kind": "study",
+      "marks": [],
+      "path": "development/studies/pd-substantia-nigra.toml",
+      "state": "active",
+      "title": "Parkinson's disease substantia nigra expression (GSE7621)"
+    },
+    {
+      "id": "result:results/top_genes.tsv",
+      "kind": "result",
+      "marks": [],
+      "path": "results/top_genes.tsv",
+      "state": "recorded",
+      "title": "top_genes.tsv"
+    },
+    {
+      "id": "result:results/summary.toml",
+      "kind": "result",
+      "marks": [],
+      "path": "results/summary.toml",
+      "state": "recorded",
+      "title": "summary.toml"
+    },
+    {
+      "id": "result:results/de.tsv",
+      "kind": "result",
+      "marks": [],
+      "path": "results/de.tsv",
+      "state": "recorded",
+      "title": "de.tsv"
+    },
+    {
+      "id": "paper:main",
+      "kind": "paper",
+      "marks": [],
+      "path": "paper/spec.toml",
+      "state": "draft",
+      "title": "A provenance-checked reanalysis of Parkinson's disease substantia nigra expression (GSE7621)"
+    }
+  ],
+  "schema": "steward.research_map/0.1"
+}

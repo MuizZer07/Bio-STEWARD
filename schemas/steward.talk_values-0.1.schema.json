@@ -1,0 +1,69 @@
+{
+  "$defs": {
+    "ReadProblem": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "title": "ReadProblem",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: its lists are not ordered by date; each keeps the order of its source (a file, a declaration, a name).",
+  "properties": {
+    "errors": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ReadProblem"
+      },
+      "title": "Errors",
+      "type": "object"
+    },
+    "paper": {
+      "title": "Paper",
+      "type": "string"
+    },
+    "path": {
+      "title": "Path",
+      "type": "string"
+    },
+    "schema": {
+      "const": "steward.talk_values/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "talk": {
+      "title": "Talk",
+      "type": "string"
+    },
+    "values": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Values",
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema",
+    "talk",
+    "paper",
+    "path",
+    "values",
+    "errors"
+  ],
+  "title": "TalkValues",
+  "type": "object"
+}

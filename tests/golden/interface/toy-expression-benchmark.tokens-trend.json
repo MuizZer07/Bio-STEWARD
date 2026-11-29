@@ -1,0 +1,417 @@
+{
+  "agent": {
+    "by": "agent",
+    "groups": [
+      {
+        "cache_read": 20,
+        "cache_write": 10,
+        "first": "2026-11-25T12:01:00+00:00",
+        "input": 130,
+        "issues": [],
+        "key": "claude",
+        "label": "claude",
+        "last": "2026-11-26T09:00:00+00:00",
+        "output": 50,
+        "reasoning": null,
+        "records": 2,
+        "status": "available",
+        "tasks": 2,
+        "tokens": 180,
+        "unavailable": [
+          {
+            "field": "reasoning",
+            "reason": "2 of 2 usage records do not record it (claude)",
+            "records": 2
+          }
+        ],
+        "unknown_records": 0
+      },
+      {
+        "cache_read": 7,
+        "cache_write": null,
+        "first": "2026-11-25T11:59:00+00:00",
+        "input": 25,
+        "issues": [],
+        "key": "codex",
+        "label": "codex",
+        "last": "2026-11-25T12:02:00+00:00",
+        "output": 11,
+        "reasoning": 6,
+        "records": 3,
+        "status": "available",
+        "tasks": 1,
+        "tokens": 36,
+        "unavailable": [
+          {
+            "field": "cache_write",
+            "reason": "3 of 3 usage records do not record it (codex)",
+            "records": 3
+          }
+        ],
+        "unknown_records": 0
+      },
+      {
+        "cache_read": 5,
+        "cache_write": null,
+        "first": "2026-11-25T12:01:00+00:00",
+        "input": 24,
+        "issues": [],
+        "key": "gemini",
+        "label": "gemini",
+        "last": "2026-11-25T12:01:00+00:00",
+        "output": 11,
+        "reasoning": 3,
+        "records": 1,
+        "status": "available",
+        "tasks": 1,
+        "tokens": 35,
+        "unavailable": [
+          {
+            "field": "cache_write",
+            "reason": "1 of 1 usage records do not record it (gemini)",
+            "records": 1
+          }
+        ],
+        "unknown_records": 0
+      }
+    ],
+    "issues": [
+      "run ledger development/runs.jsonl is unavailable"
+    ],
+    "project": "toy-expression-benchmark",
+    "reason": null,
+    "schema": "steward.tokens_trend/0.1",
+    "sources": {
+      "claude": {
+        "files": [
+          {
+            "issues": [],
+            "path": "claude log 1",
+            "status": "available"
+          },
+          {
+            "issues": [],
+            "path": "claude log 2",
+            "status": "available"
+          }
+        ],
+        "status": "available"
+      },
+      "codex": {
+        "files": [
+          {
+            "issues": [],
+            "path": "codex log 1",
+            "status": "available"
+          }
+        ],
+        "status": "available"
+      },
+      "gemini": {
+        "files": [
+          {
+            "issues": [],
+            "path": "gemini log 1",
+            "status": "available"
+          }
+        ],
+        "status": "available"
+      }
+    },
+    "tasks_without_usage": [
+      {
+        "issues": [
+          "no usable counts matched the task window"
+        ],
+        "task": "A4"
+      }
+    ],
+    "totals": {
+      "cache_read": 32,
+      "cache_write": null,
+      "input": 179,
+      "output": 72,
+      "reasoning": null,
+      "records": 6,
+      "tasks": 4,
+      "tokens": 251,
+      "unavailable": [
+        {
+          "field": "cache_write",
+          "reason": "4 of 6 usage records do not record it (codex, gemini)",
+          "records": 4
+        },
+        {
+          "field": "reasoning",
+          "reason": "2 of 6 usage records do not record it (claude)",
+          "records": 2
+        }
+      ],
+      "unknown_records": 0
+    }
+  },
+  "day": {
+    "by": "day",
+    "groups": [
+      {
+        "cache_read": 0,
+        "cache_write": 0,
+        "first": "2026-11-26T09:00:00+00:00",
+        "input": 70,
+        "issues": [],
+        "key": "2026-11-26",
+        "label": "2026-11-26",
+        "last": "2026-11-26T09:00:00+00:00",
+        "output": 30,
+        "reasoning": null,
+        "records": 1,
+        "status": "available",
+        "tasks": 1,
+        "tokens": 100,
+        "unavailable": [
+          {
+            "field": "reasoning",
+            "reason": "1 of 1 usage records do not record it (claude)",
+            "records": 1
+          }
+        ],
+        "unknown_records": 0
+      },
+      {
+        "cache_read": 32,
+        "cache_write": null,
+        "first": "2026-11-25T11:59:00+00:00",
+        "input": 109,
+        "issues": [],
+        "key": "2026-11-25",
+        "label": "2026-11-25",
+        "last": "2026-11-25T12:02:00+00:00",
+        "output": 42,
+        "reasoning": null,
+        "records": 5,
+        "status": "available",
+        "tasks": 3,
+        "tokens": 151,
+        "unavailable": [
+          {
+            "field": "cache_write",
+            "reason": "4 of 5 usage records do not record it (codex, gemini)",
+            "records": 4
+          },
+          {
+            "field": "reasoning",
+            "reason": "1 of 5 usage records do not record it (claude)",
+            "records": 1
+          }
+        ],
+        "unknown_records": 0
+      }
+    ],
+    "issues": [
+      "run ledger development/runs.jsonl is unavailable"
+    ],
+    "project": "toy-expression-benchmark",
+    "reason": null,
+    "schema": "steward.tokens_trend/0.1",
+    "sources": {
+      "claude": {
+        "files": [
+          {
+            "issues": [],
+            "path": "claude log 1",
+            "status": "available"
+          },
+          {
+            "issues": [],
+            "path": "claude log 2",
+            "status": "available"
+          }
+        ],
+        "status": "available"
+      },
+      "codex": {
+        "files": [
+          {
+            "issues": [],
+            "path": "codex log 1",
+            "status": "available"
+          }
+        ],
+        "status": "available"
+      },
+      "gemini": {
+        "files": [
+          {
+            "issues": [],
+            "path": "gemini log 1",
+            "status": "available"
+          }
+        ],
+        "status": "available"
+      }
+    },
+    "tasks_without_usage": [
+      {
+        "issues": [
+          "no usable counts matched the task window"
+        ],
+        "task": "A4"
+      }
+    ],
+    "totals": {
+      "cache_read": 32,
+      "cache_write": null,
+      "input": 179,
+      "output": 72,
+      "reasoning": null,
+      "records": 6,
+      "tasks": 4,
+      "tokens": 251,
+      "unavailable": [
+        {
+          "field": "cache_write",
+          "reason": "4 of 6 usage records do not record it (codex, gemini)",
+          "records": 4
+        },
+        {
+          "field": "reasoning",
+          "reason": "2 of 6 usage records do not record it (claude)",
+          "records": 2
+        }
+      ],
+      "unknown_records": 0
+    }
+  },
+  "sprint": {
+    "by": "sprint",
+    "groups": [
+      {
+        "cache_read": 27,
+        "cache_write": null,
+        "first": "2026-11-25T11:59:00+00:00",
+        "input": 155,
+        "issues": [],
+        "key": "2026-11-25-s1",
+        "label": "2026-11-25-s1",
+        "last": "2026-11-26T09:00:00+00:00",
+        "output": 61,
+        "reasoning": null,
+        "records": 5,
+        "status": "available",
+        "tasks": 3,
+        "tokens": 216,
+        "unavailable": [
+          {
+            "field": "cache_write",
+            "reason": "3 of 5 usage records do not record it (codex)",
+            "records": 3
+          },
+          {
+            "field": "reasoning",
+            "reason": "2 of 5 usage records do not record it (claude)",
+            "records": 2
+          }
+        ],
+        "unknown_records": 0
+      },
+      {
+        "cache_read": 5,
+        "cache_write": null,
+        "first": "2026-11-25T12:01:00+00:00",
+        "input": 24,
+        "issues": [],
+        "key": null,
+        "label": "outside sprints",
+        "last": "2026-11-25T12:01:00+00:00",
+        "output": 11,
+        "reasoning": 3,
+        "records": 1,
+        "status": "available",
+        "tasks": 1,
+        "tokens": 35,
+        "unavailable": [
+          {
+            "field": "cache_write",
+            "reason": "1 of 1 usage records do not record it (gemini)",
+            "records": 1
+          }
+        ],
+        "unknown_records": 0
+      }
+    ],
+    "issues": [
+      "run ledger development/runs.jsonl is unavailable"
+    ],
+    "project": "toy-expression-benchmark",
+    "reason": null,
+    "schema": "steward.tokens_trend/0.1",
+    "sources": {
+      "claude": {
+        "files": [
+          {
+            "issues": [],
+            "path": "claude log 1",
+            "status": "available"
+          },
+          {
+            "issues": [],
+            "path": "claude log 2",
+            "status": "available"
+          }
+        ],
+        "status": "available"
+      },
+      "codex": {
+        "files": [
+          {
+            "issues": [],
+            "path": "codex log 1",
+            "status": "available"
+          }
+        ],
+        "status": "available"
+      },
+      "gemini": {
+        "files": [
+          {
+            "issues": [],
+            "path": "gemini log 1",
+            "status": "available"
+          }
+        ],
+        "status": "available"
+      }
+    },
+    "tasks_without_usage": [
+      {
+        "issues": [
+          "no usable counts matched the task window"
+        ],
+        "task": "A4"
+      }
+    ],
+    "totals": {
+      "cache_read": 32,
+      "cache_write": null,
+      "input": 179,
+      "output": 72,
+      "reasoning": null,
+      "records": 6,
+      "tasks": 4,
+      "tokens": 251,
+      "unavailable": [
+        {
+          "field": "cache_write",
+          "reason": "4 of 6 usage records do not record it (codex, gemini)",
+          "records": 4
+        },
+        {
+          "field": "reasoning",
+          "reason": "2 of 6 usage records do not record it (claude)",
+          "records": 2
+        }
+      ],
+      "unknown_records": 0
+    }
+  }
+}

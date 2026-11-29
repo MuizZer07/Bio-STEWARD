@@ -1,0 +1,83 @@
+{
+  "$defs": {
+    "StudyFingerprint": {
+      "additionalProperties": false,
+      "properties": {
+        "actual": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Actual"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "recorded": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Recorded"
+        },
+        "state": {
+          "enum": [
+            "ok",
+            "missing",
+            "unrecorded",
+            "changed"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "recorded",
+        "actual",
+        "state"
+      ],
+      "title": "StudyFingerprint",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: files by modification time, newest first, with unavailable files last and ties by natural path, highest first.",
+  "properties": {
+    "files": {
+      "items": {
+        "$ref": "#/$defs/StudyFingerprint"
+      },
+      "title": "Files",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.study_fingerprint/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "study": {
+      "title": "Study",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "study",
+    "files"
+  ],
+  "title": "StudyFingerprints",
+  "type": "object"
+}

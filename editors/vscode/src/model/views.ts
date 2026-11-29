@@ -20,8 +20,10 @@ import type {
 import type { NotificationsState } from './notifications';
 import type { UpgradeState } from './upgrade';
 import type { PathDocument, ReviewRoundsDocument } from './full';
+import type { RecordPaths, ResearchRecordsDocument, StudiesDocument } from './records';
 import type { ReviewImpacts } from './pathReview';
 import type { TimelineEventsDocument } from './events';
+import type { ChartImage, ChartsDocument, ResearchMapDocument } from './researchMap';
 import { formatArgv } from '../cli/upgrade';
 
 // ── State ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -79,6 +81,12 @@ export interface ProjectState {
   readonly next?: FullRead<NextDocument>;
   readonly board?: FullRead<BoardDocument>;
   readonly plans?: FullRead<PlansDocument>;
+  readonly researchMap?: FullRead<ResearchMapDocument>;
+  readonly researchMapImage?: FullRead<ChartImage>;
+  readonly charts?: FullRead<ChartsDocument>;
+  readonly researchRecords?: FullRead<ResearchRecordsDocument>;
+  readonly studies?: FullRead<StudiesDocument>;
+  readonly recordPaths?: FullRead<RecordPaths>;
   readonly validations?: FullRead<ValidationsDocument>;
   readonly publicationPath?: FullRead<PathDocument>;
   readonly reviews?: FullRead<ReviewRoundsDocument>;
@@ -189,6 +197,9 @@ export type NodeKind =
   | 'tokens-item' | 'tokens-issue' | 'tokens-use-folder' | 'tokens-empty'
   | 'decisions-note' | 'decisions-project' | 'decisions-log' | 'decisions-missing' | 'decisions-group' | 'decisions-entry'
   | 'plans-project' | 'plans-note' | 'plan'
+  | 'research-map-project' | 'research-map-note' | 'research-map-kind' | 'research-map-file' | 'research-map-image'
+  | 'charts-project' | 'charts-note' | 'chart'
+  | 'records-project' | 'records-note' | 'records-file'
   | 'validation-project' | 'validation-note' | 'validation-record'
   | 'publication-project' | 'publication-note' | 'path-stage' | 'publication-file' | 'publication-detail'
   | 'review-round' | 'review-comment' | 'review-impact'

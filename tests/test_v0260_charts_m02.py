@@ -45,7 +45,8 @@ def test_M02_charts_goldens(cli, machine_example, monkeypatch, no_network):  # n
     assert doc["schema"] == "steward.charts/0.1" and out == _golden_bytes(doc)
     _check_golden(GOLDEN / f"{name}.charts.json", out)
     ids = [c["id"] for c in doc["charts"]]
-    assert ids == ["research-map", "research-schedule", "tokens-per-task", "runs-compared", "run-duration"]
+    assert ids == ["tokens-trend", "research-map", "research-schedule", "tokens-per-task", "runs-compared",
+                   "run-duration"]  # A03 (0.27.0) adds the token trend, newest first
     for c in doc["charts"]:
         assert c["argv"][0] == "steward"
         assert (c["reason"] is None) == c["available"], c
@@ -87,8 +88,8 @@ def test_M02_research_map_follows_the_parser(cli, machine_example, monkeypatch, 
     for has_map in (True, False):
         monkeypatch.setattr(chart_index, "_has_research_map", lambda has_map=has_map: has_map)
         code, out, _ = cli("charts", "--repo", root, "--format", "json")
-        entry = json.loads(out)["charts"][0]
-        assert entry["id"] == "research-map" and entry["argv"] == ["steward", "research", "map", "--format", "svg"]
+        entry = next(c for c in json.loads(out)["charts"] if c["id"] == "research-map")
+        assert entry["argv"] == ["steward", "research", "map", "--format", "svg"]
         assert entry["available"] is has_map
         assert entry["reason"] == (None if has_map else "this steward has no `research map` command")
 

@@ -1,0 +1,64 @@
+{
+  "schema": "steward.sprints/0.1",
+  "sprints": [
+    {
+      "accepted": 1,
+      "agents": [
+        {
+          "agent": "shell",
+          "tasks": 1
+        },
+        {
+          "agent": "claude-code",
+          "tasks": 1
+        },
+        {
+          "agent": "codex",
+          "tasks": 1
+        }
+      ],
+      "dispatch": "auto",
+      "elapsed_seconds": 5.0,
+      "finished": "2026-11-28T14:00:05Z",
+      "id": "a-new",
+      "max_parallel": 2,
+      "merged": 0,
+      "path": "development/sprints/a-new.toml",
+      "report": "development/sprints/a-new-report.md",
+      "reworked": 1,
+      "started": "2026-11-28T14:00:00Z",
+      "state_counts": {
+        "done": 1,
+        "running": 1
+      },
+      "task_count": 2,
+      "window": {
+        "end": "2026-11-28T17:00:00-05:00",
+        "start": "2026-11-28T09:00:00-05:00"
+      }
+    },
+    {
+      "accepted": 0,
+      "agents": [],
+      "dispatch": "auto",
+      "elapsed_seconds": null,
+      "finished": null,
+      "id": "z-old",
+      "max_parallel": 2,
+      "merged": 0,
+      "path": "development/sprints/z-old.toml",
+      "report": null,
+      "reworked": 0,
+      "started": null,
+      "state_counts": {
+        "planned": 1,
+        "ready": 1
+      },
+      "task_count": 2,
+      "window": {
+        "end": "2026-11-28T17:00:00+02:00",
+        "start": "2026-11-28T15:00:00+02:00"
+      }
+    }
+  ]
+}

@@ -2,6 +2,94 @@
 
 Pre-release. Not published on PyPI. Versions follow semantic versioning once released.
 
+## 0.27.0 (2026-11-28): the agent workspace: handoff and sprint history, token trends, release readiness
+Per development/design/RELEASE_v0.27.0_SPEC.md (sprint `2026-11-28-s6`, A01 – A05 side by side, then A06).
+`steward release readiness` puts the next release's checklist in one place, each item with its fix. `steward tokens
+trend` groups the observed tokens by sprint, agent or day and draws them as bars. `steward sprint list` is the sprint
+history, and `steward session history` reads every committed handoff with the work recorded between them. Six more
+read commands gain `--format json`. Every existing `--json` and `--format json` output is byte-identical to 0.26.0,
+except the two discovery documents that list commands (`steward interface`, `steward charts`), which gain entries by
+addition only. The check report is unchanged (no rule is added). No command opens a network connection unless asked.
+
+### Added
+- **JSON for six more read commands** (A05, the rest of C9), each with its schema and listed in `steward interface`:
+ - `steward authorize verify TAG --format json` (`steward.authorize_verify/0.1`): the result for an existing tag,
+ with the action, object, signer, expiry and trust source, or the step that rejected it (exit 1);
+ - `steward constitution --format json` (`steward.constitution/0.1`): the bundled version and the articles'
+ headings, the last article first;
+ - `steward hooks status [--format json]` (`steward.hooks_status/0.1`, a new read): each pre-commit and pre-push
+ hook at Git's effective hooks path (`core.hooksPath` included) as managed, modified, unmanaged or missing, and
+ whether it is executable; nothing is run;
+ - `steward integrity access DATASET … --format json` (`steward.integrity_access/0.1`): the policy verdict and its
+ reason (a denial exits 1);
+ - `steward study fingerprint ID --format json` (`steward.study_fingerprint/0.1`): each file's state with its
+ recorded and actual digests, newest first by modification time (a changed or missing file exits 65);
+ - `steward talk values --format json` (`steward.talk_values/0.1`): the computed values and each value's error.
+
+ The audit of every text-only read, and why the rest keep text (a brief, a letter or a template is the deliverable;
+ a preview belongs to its write), is in the task record. See [the CI page](docs/ci.md#more-json-documents-0270).
+- **`steward release readiness [VERSION] [--format text|json]`** (A04; `steward.release_readiness/0.1`): ten items
+ in checklist order, each with `id`, `title`, `state` (pass, fail, unknown, not applicable), `detail` and `fix`
+ (the command or file to act on): the version in every place the project writes it, the CHANGELOG's top entry, the
+ default gate, the schemas, open sprint tasks, high-severity findings, a clean working tree (the process ledgers
+ left out), no tag yet, the last public release and the release notices. The overall state is `ready`, `not
+ ready` or `unknown` (exit 0, 1 or 3). It signs, tags and writes nothing. See
+ [Release readiness](docs/guides/release.md#release-readiness-one-checklist-before-you-tag).
+- **`steward tokens trend [--by sprint|agent|day] [--format text|json|svg]`** (A03; `steward.tokens_trend/0.1`):
+ the totals `tokens report` computes, grouped by sprint (the default), agent or UTC day, newest first. Each group has
+ its input, output, cache and reasoning tokens where the logs record them, the usage records counted, the records
+ missing or incomplete, and the task count. A count a log does not record is null and named in `unavailable` with
+ its reason, never shown as zero. The SVG draws one column per group, split into input and output, with light and
+ dark colours, a title, a text alternative and no script. The totals equal `tokens report`. See
+ [See the trend](docs/guides/tokens.md#see-the-trend-0270).
+- **`steward charts`** gains the entry `tokens-trend` ("Observed tokens by sprint", `steward tokens trend --format
+ svg`), first; unavailable, with the reason, when `steward.toml` names no agent log under `[tokens]` (A03).
+- **`steward sprint list [--format text|json]`** (A02; `steward.sprints/0.1`): every sprint file, newest first by
+ window start, with its window, dispatch mode and `max_parallel`; the task count and the count per state (as
+ `sprint status` computes them); the agents and how many tasks each ran; the tasks merged, accepted by the master
+ and reworked; its report; and the first and last ledger times with the elapsed seconds. See
+ [Browse sprint history](docs/guides/sprint.md#browse-sprint-history).
+- **`steward session history [--limit N] [--format text|json]`** (A01; `steward.handoffs/0.1`): every committed
+ version of the handoff file (default `development/HANDOFF.md`), newest first, read from local git. Each has its
+ commit, date and path; its state lines, tests, next steps, open decisions, open items, working agreements,
+ read-first paths and signature; and `since_previous`: the commits, task records and dated decisions added since the
+ handoff before it (counts and paths, no contents). With no committed handoff it shows the current file and says so.
+ See [Read session handoff history](docs/guides/single-project.md#read-session-handoff-history).
+- Guides with figures: release readiness, the token trend, sprint history (this repository's sprints) and handoff
+ history (this repository's handoffs); the chart index figure with its sixth row; the CI page's 0.27.0 section.
+
+### Changed
+- `steward interface` lists the ten new JSON forms with their schemas, by addition only.
+- `steward charts --format json` has one more entry, first; every other entry is unchanged.
+- The token log readers keep a reasoning count where the log records one (Codex, Gemini; it is part of the output
+ count). Claude transcripts record none. No existing document shows it, and no attribution changes.
+
+### Upgrade notes (from 0.26.0)
+- **Nothing to migrate.** No configuration or record changes are required.
+- **A script that compares the whole `steward interface` or `steward charts` document byte for byte** sees the new
+ entries. Read the entries by name instead.
+- **Readiness runs the full check and the project's own schema script.** Item 3 takes as long as `steward check`,
+ and on a gate that is not eligible (an INCOMPLETE result included) readiness says `not ready` even when `check
+ --summary` shows `FAIL 0`. Item 4 runs `tools/regenerate_schemas.py --check` when the project has that file; it is
+ the one program readiness runs.
+- **Readiness has no "not applicable" CHANGELOG.** A project without a CHANGELOG fails item 2. A task in `checking`
+ counts as running for item 5. In a worktree or clone without the staging clone (`.steward/publish`), the last
+ public release is `unknown`, not a fail.
+- **The token trend reads the logs `[tokens]` names**, and takes no `--claude`, `--codex`, `--gemini`, `--task` or
+ `--since`. Without a log under `[tokens]` it has nothing to draw and says why. The default grouping is `--by
+ sprint`; a project without sprints has one "outside sprints" group, so use `--by day`. A task whose window was
+ opened by hand (`steward task start`) belongs to no sprint, even when the same ID is a sprint task.
+- **The SVG's time axis runs oldest on the left**, as a time axis reads; the JSON, the text and the SVG's text
+ alternative are newest first.
+- **Sprint history reads `development/sprints/`**, as the other sprint commands do; there is no separate setting.
+ The merged count uses the sprint report's local git check, which counts a done task whose branch tip is in the
+ sprint base; a task the report cannot confirm that way counts zero, so an earlier sprint can show `merged 0`
+ although its work is on the main branch. An invalid plan or ledger exits 65.
+- **`--format json` refuses the write and history modes** (a usage error): `study fingerprint --write` or `--accept`, `talk
+ values --write`, and `constitution --version` or `--changes`. Those keep their text forms.
+- **No `ledger` read is added.** The only `ledger` command, `recover`, writes. The ledgers' chain diagnostics are
+ `steward check --rule R-31 --format json`.
+
 ## 0.26.0 (2026-11-28): the research map and the chart index
 Per development/design/RELEASE_v0.26.0_SPEC.md (sprint `2026-11-28-s5`, M01 and M02 side by side, then M03).
 `steward research map` puts a project's questions, research records, prior work, studies, benchmarks, runs, results,

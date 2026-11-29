@@ -186,6 +186,31 @@ describe('a refresh button on every panel (E01)', () => {
     assert.equal(api.projects[0].state.reviews?.kind, 'ready');
   });
 
+  it('Research map refresh reads the map records and redraws the SVG', async function () {
+    this.timeout(60000);
+    const { runs } = await refresh('researchMap');
+    assert.deepEqual(runs, ['research map --format json', 'research map --format svg']);
+    assert.equal(api?.project.state.researchMap?.kind, 'ready');
+    assert.equal(api?.project.state.researchMapImage?.kind, 'ready');
+  });
+
+  it('Charts refresh reads the chart index', async function () {
+    this.timeout(60000);
+    const { runs } = await refresh('charts');
+    assert.deepEqual(runs, ['charts --format json']);
+    assert.equal(api?.project.state.charts?.kind, 'ready');
+  });
+  for (const [panel, command] of [['researchRecords', 'research list'], ['studies', 'study list']] as const) {
+    it(`Research map · ${PANELS[panel].name} reloads its list and the file paths`, async function () {
+      this.timeout(60000);
+      assert.ok(api);
+      const { runs } = await refresh(panel);
+      assert.deepEqual(runs, [`${command} --format json`, 'research map --format json']);
+      assert.equal(api.projects[0].state[panel]?.kind, 'ready');
+      assert.equal(api.projects[0].state.recordPaths?.kind, 'ready');
+    });
+  }
+
   it('Agents · Agent Skills lists the skill folders again', async function () {
     this.timeout(60000);
     assert.ok(api);

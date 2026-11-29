@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="860" height="1006" viewBox="0 0 860 1006" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
-<rect width="860" height="1006" rx="10" fill="#1f1f1f"/>
-<rect width="860" height="956" rx="10" fill="#181818"/>
-<text x="20" y="24" fill="#bbbbbb" font-size="11" font-weight="700">BIO-STEWARD · ONE CONTAINER, SIX GROUPS, 17 PANELS</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="1206" viewBox="0 0 860 1206" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+<rect width="860" height="1206" rx="10" fill="#1f1f1f"/>
+<rect width="860" height="1156" rx="10" fill="#181818"/>
+<text x="20" y="24" fill="#bbbbbb" font-size="11" font-weight="700">BIO-STEWARD · ONE CONTAINER, SEVEN GROUPS, 21 PANELS</text>
 <text x="36" y="66" fill="#ffffff" font-size="14" font-weight="700">Now</text>
 <text x="52" y="88" fill="#cccccc" font-size="12.5" font-weight="700">Now · Today</text>
 <text x="824" y="88" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
@@ -75,12 +75,30 @@
 <text x="270" y="832" fill="#9d9d9d" font-size="12.5">Talks shows each talk's plan, its exported deck and its layout checks, so you</text>
 <text x="270" y="849" fill="#9d9d9d" font-size="12.5">know what is ready to present.</text>
 <rect x="20" y="673" width="820" height="190" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
-<text x="36" y="893" fill="#ffffff" font-size="14" font-weight="700">Agents</text>
-<text x="52" y="915" fill="#cccccc" font-size="12.5" font-weight="700">Agents · Agent Skills</text>
+<text x="36" y="893" fill="#ffffff" font-size="14" font-weight="700">Research map</text>
+<text x="52" y="915" fill="#cccccc" font-size="12.5" font-weight="700">Research map · Research map</text>
 <text x="824" y="915" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="915" fill="#9d9d9d" font-size="12.5">Agent Skills shows whether every agent in this project reads the same working</text>
-<text x="270" y="932" fill="#9d9d9d" font-size="12.5">rules.</text>
-<rect x="20" y="873" width="820" height="73" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
-<text x="16" y="978" font-size="11.5" fill="#8b949e">The 17 panels grouped by the job they help with, each header named with its group, and the sentence each panel's empty state and ?</text>
-<text x="16" y="994" font-size="11.5" fill="#8b949e">help open with (from the extension's panel list). Every panel has a refresh button (⟳) and a ? help in its title bar.</text>
+<text x="270" y="915" fill="#9d9d9d" font-size="12.5">Research map shows how questions, evidence and outputs connect, so you can point</text>
+<text x="270" y="932" fill="#9d9d9d" font-size="12.5">your agents to the records behind a claim.</text>
+<text x="52" y="954" fill="#cccccc" font-size="12.5" font-weight="700">Research map · Charts</text>
+<text x="824" y="954" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="954" fill="#9d9d9d" font-size="12.5">Charts opens the figures your project can draw, so you and your agents can</text>
+<text x="270" y="971" fill="#9d9d9d" font-size="12.5">review the same research records.</text>
+<text x="52" y="993" fill="#cccccc" font-size="12.5" font-weight="700">Research map · Research Records</text>
+<text x="824" y="993" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="993" fill="#9d9d9d" font-size="12.5">Research Records shows recent research decisions and checks so you and your</text>
+<text x="270" y="1010" fill="#9d9d9d" font-size="12.5">agents can find records that need attention.</text>
+<text x="52" y="1032" fill="#cccccc" font-size="12.5" font-weight="700">Research map · Studies</text>
+<text x="824" y="1032" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="1032" fill="#9d9d9d" font-size="12.5">Studies shows the CLI fingerprint verdict for each study so you and your agents</text>
+<text x="270" y="1049" fill="#9d9d9d" font-size="12.5">can check its recorded inputs.</text>
+<rect x="20" y="873" width="820" height="190" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
+<text x="36" y="1093" fill="#ffffff" font-size="14" font-weight="700">Agents</text>
+<text x="52" y="1115" fill="#cccccc" font-size="12.5" font-weight="700">Agents · Agent Skills</text>
+<text x="824" y="1115" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="1115" fill="#9d9d9d" font-size="12.5">Agent Skills shows whether every agent in this project reads the same working</text>
+<text x="270" y="1132" fill="#9d9d9d" font-size="12.5">rules.</text>
+<rect x="20" y="1073" width="820" height="73" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
+<text x="16" y="1178" font-size="11.5" fill="#8b949e">The 21 panels grouped by the job they help with, each header named with its group, and the sentence each panel's empty state and ?</text>
+<text x="16" y="1194" font-size="11.5" fill="#8b949e">help open with (from the extension's panel list). Every panel has a refresh button (⟳) and a ? help in its title bar.</text>
 </svg>

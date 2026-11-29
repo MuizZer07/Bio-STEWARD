@@ -1,0 +1,437 @@
+{
+  "$defs": {
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "items": {
+            "$ref": "#/$defs/SourceFile"
+          },
+          "title": "Files",
+          "type": "array"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "files"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "SourceFile": {
+      "additionalProperties": false,
+      "properties": {
+        "issues": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Issues",
+          "type": "array"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "status",
+        "issues"
+      ],
+      "title": "SourceFile",
+      "type": "object"
+    },
+    "TrendGroup": {
+      "additionalProperties": false,
+      "properties": {
+        "cache_read": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cache Read"
+        },
+        "cache_write": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cache Write"
+        },
+        "first": {
+          "title": "First",
+          "type": "string"
+        },
+        "input": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Input"
+        },
+        "issues": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Issues",
+          "type": "array"
+        },
+        "key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Key"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "last": {
+          "title": "Last",
+          "type": "string"
+        },
+        "output": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Output"
+        },
+        "reasoning": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reasoning"
+        },
+        "records": {
+          "title": "Records",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "available",
+            "partial",
+            "unavailable"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "tasks": {
+          "title": "Tasks",
+          "type": "integer"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tokens"
+        },
+        "unavailable": {
+          "items": {
+            "$ref": "#/$defs/TrendUnavailable"
+          },
+          "title": "Unavailable",
+          "type": "array"
+        },
+        "unknown_records": {
+          "title": "Unknown Records",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tokens",
+        "input",
+        "output",
+        "cache_read",
+        "cache_write",
+        "reasoning",
+        "records",
+        "unknown_records",
+        "tasks",
+        "unavailable",
+        "key",
+        "label",
+        "first",
+        "last",
+        "status",
+        "issues"
+      ],
+      "title": "TrendGroup",
+      "type": "object"
+    },
+    "TrendTask": {
+      "additionalProperties": false,
+      "properties": {
+        "issues": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Issues",
+          "type": "array"
+        },
+        "task": {
+          "title": "Task",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task",
+        "issues"
+      ],
+      "title": "TrendTask",
+      "type": "object"
+    },
+    "TrendTotals": {
+      "additionalProperties": false,
+      "properties": {
+        "cache_read": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cache Read"
+        },
+        "cache_write": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cache Write"
+        },
+        "input": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Input"
+        },
+        "output": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Output"
+        },
+        "reasoning": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reasoning"
+        },
+        "records": {
+          "title": "Records",
+          "type": "integer"
+        },
+        "tasks": {
+          "title": "Tasks",
+          "type": "integer"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tokens"
+        },
+        "unavailable": {
+          "items": {
+            "$ref": "#/$defs/TrendUnavailable"
+          },
+          "title": "Unavailable",
+          "type": "array"
+        },
+        "unknown_records": {
+          "title": "Unknown Records",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tokens",
+        "input",
+        "output",
+        "cache_read",
+        "cache_write",
+        "reasoning",
+        "records",
+        "unknown_records",
+        "tasks",
+        "unavailable"
+      ],
+      "title": "TrendTotals",
+      "type": "object"
+    },
+    "TrendUnavailable": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "enum": [
+            "input",
+            "output",
+            "cache_read",
+            "cache_write",
+            "reasoning"
+          ],
+          "title": "Field",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "records": {
+          "title": "Records",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "field",
+        "records",
+        "reason"
+      ],
+      "title": "TrendUnavailable",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: `groups` newest first (by the time of the group's last event, then by key, highest first); `tasks_without_usage` newest first (by the start of the task's latest window, then by task, highest first); `unavailable` in the order input, output, cache read, cache write, reasoning; `issues` A to Z.",
+  "properties": {
+    "by": {
+      "enum": [
+        "sprint",
+        "agent",
+        "day"
+      ],
+      "title": "By",
+      "type": "string"
+    },
+    "groups": {
+      "items": {
+        "$ref": "#/$defs/TrendGroup"
+      },
+      "title": "Groups",
+      "type": "array"
+    },
+    "issues": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Issues",
+      "type": "array"
+    },
+    "project": {
+      "title": "Project",
+      "type": "string"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Reason"
+    },
+    "schema": {
+      "const": "steward.tokens_trend/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "sources": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Source"
+      },
+      "title": "Sources",
+      "type": "object"
+    },
+    "tasks_without_usage": {
+      "items": {
+        "$ref": "#/$defs/TrendTask"
+      },
+      "title": "Tasks Without Usage",
+      "type": "array"
+    },
+    "totals": {
+      "$ref": "#/$defs/TrendTotals"
+    }
+  },
+  "required": [
+    "schema",
+    "project",
+    "by",
+    "reason",
+    "groups",
+    "totals",
+    "tasks_without_usage",
+    "sources",
+    "issues"
+  ],
+  "title": "TokensTrend",
+  "type": "object"
+}

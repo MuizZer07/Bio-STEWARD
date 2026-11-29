@@ -317,7 +317,7 @@ def build_parser() -> argparse.ArgumentParser:
     di = dsub.add_parser("impact", parents=[common], help="results made stale by changed inputs or code")
     add_json_options(di, "diff impact")
 
-    prl = sub.add_parser("release", parents=[common], help="release manifest and distribution audit")
+    prl = sub.add_parser("release", parents=[common], help="release manifest, distribution audit and readiness")
     rsub = prl.add_subparsers(dest="release_command", required=True, parser_class=_Parser)
     rpb = rsub.add_parser("publish", parents=[common], help="publish a release tag to the public repository (model A, 0.19.0)")
     rpb.add_argument("tag")
@@ -325,6 +325,11 @@ def build_parser() -> argparse.ArgumentParser:
     rpb.add_argument("--dry-run", action="store_true", help="export and scan only")
     rls = rsub.add_parser("status", parents=[common], help="the last public release and what is not yet published")
     add_json_format(rls, "release status")
+    rrd = rsub.add_parser("readiness", parents=[common],
+                          help="one advisory checklist for the next release; signs, tags and writes nothing (0.27.0)")
+    rrd.add_argument("version", nargs="?", metavar="VERSION",
+                     help="the version to release (default: the version pyproject.toml names)")
+    add_json_format(rrd, "release readiness")
     rgp = rsub.add_parser("go-public", parents=[common],
                           help="go public with a release mirror: readiness, the plan, and with --apply the steps (0.20.3)")
     rgp.add_argument("--owner", required=True, help="the GitHub owner (user or organisation)")
@@ -438,6 +443,9 @@ def build_parser() -> argparse.ArgumentParser:
     ssub2 = pss.add_subparsers(dest="session_command", required=True, parser_class=_Parser)
     sss = ssub2.add_parser("start", parents=[common], help="print the constitution version and the handoff, nothing else")
     add_json_format(sss, "session start")
+    ssh = ssub2.add_parser("history", parents=[common], help="read committed handoffs, newest first")
+    add_json_format(ssh, "session history")
+    ssh.add_argument("--limit", type=int, metavar="N", help="show at most N handoffs")
     sc_ = ssub2.add_parser("close", parents=[common], help="check the records and write one bounded handoff")
     sc_.add_argument("--decisions-logged", action="store_true",
                      help="you confirm that every owner decision of this session is in the decisions log")
@@ -482,6 +490,8 @@ def build_parser() -> argparse.ArgumentParser:
     psp = sub.add_parser("sprint", parents=[common],
                          help="a supervised sequence of agent tasks for a window of time (0.13.0)")
     spsub = psp.add_subparsers(dest="sprint_command", required=True, parser_class=_Parser)
+    sph = spsub.add_parser("list", parents=[common], help="show sprint history, newest first")
+    add_json_format(sph, "sprint list")
     spl = spsub.add_parser("plan", parents=[common], help="draft a sprint file from the board, the exchange or a milestone")
     spl.add_argument("id")
     spl.add_argument("--from", dest="source", choices=["board", "exchange"], default="board")
@@ -575,6 +585,7 @@ def build_parser() -> argparse.ArgumentParser:
     stf.add_argument("id")
     stf.add_argument("--write", action="store_true")
     stf.add_argument("--accept", metavar="PATH", help="record a changed file's new bytes on purpose (0.20.2)")
+    add_json_format(stf, "study fingerprint", write_option="--write")
     pst_ = sub.add_parser("stranger-test", parents=[common],
                           help="a newcomer's first hour with a release, by an agent that has never seen it (0.20.2)")
     stsub_ = pst_.add_subparsers(dest="stranger_command", required=True, parser_class=_Parser)
@@ -667,6 +678,11 @@ def build_parser() -> argparse.ArgumentParser:
         for agent in ("claude", "codex", "gemini"):
             action.add_argument(f"--{agent}", action="append", type=Path, metavar="FILE", default=[],
                                 help=f"read this {agent} session log (may be repeated)")
+    # 0.27.0 (A03): the report's totals grouped over time
+    tot = tosub.add_parser("trend", parents=[common], help="observed tokens per sprint, agent or day, newest first")
+    tot.add_argument("--by", choices=["sprint", "agent", "day"], default="sprint", help="how to group (default sprint)")
+    tot.add_argument("--format", choices=["text", "json", "svg"], default="text",
+                     help="print text, versioned JSON or the SVG chart")
     ppn = sub.add_parser("pins", parents=[common], help="pinned dependencies: deprecate, retire (keep the artifact), restore (0.17.0)")
     pnsub = ppn.add_subparsers(dest="pins_command", required=True, parser_class=_Parser)
     pns = pnsub.add_parser("status", parents=[common], help="each pin's state and why, and the object a retirement approval signs")
@@ -801,9 +817,12 @@ def build_parser() -> argparse.ArgumentParser:
     pco = sub.add_parser("constitution", parents=[common], help="print the Bio-STEWARD constitution (C-1)")
     pco.add_argument("--version", action="store_true", dest="const_version", help="print its version only")
     pco.add_argument("--changes", action="store_true", help="print its version history")
+    add_json_format(pco, "constitution")
 
     ph = sub.add_parser("hooks", parents=[common], help="git hooks")
     hsub = ph.add_subparsers(dest="hooks_command", required=True, parser_class=_Parser)
+    hs = hsub.add_parser("status", parents=[common], help="show the current pre-commit and pre-push hooks")
+    add_json_format(hs, "hooks status")
     hi = hsub.add_parser("install", parents=[common], help="pre-commit (blocks on FAIL) and pre-push (protected branches, gate)")
     hi.add_argument("--force", action="store_true", help="replace existing hooks")
     hi.add_argument("--gate", default="default")
@@ -844,6 +863,7 @@ def build_parser() -> argparse.ArgumentParser:
     av.add_argument("tag")
     av.add_argument("--action")
     av.add_argument("--object", help="recompute and require this object (file or sha256:)")
+    add_json_format(av, "authorize verify")
     als = asub.add_parser("list", parents=[common], help="list authorization and anchor tags with their status")
     add_json_format(als, "authorize list")
     apd = asub.add_parser("pending", parents=[common], help="list prepared payloads waiting for a signature (deferred signing)")
@@ -909,6 +929,7 @@ def build_parser() -> argparse.ArgumentParser:
     iac.add_argument("dataset")
     iac.add_argument("--consumer", required=True, help="the study or paper ID")
     iac.add_argument("--use", required=True, choices=["develop", "confirm", "metadata"])
+    add_json_format(iac, "integrity access")
 
     pt = sub.add_parser("talk", parents=[common], help="PresentationKit helpers")
     tsub = pt.add_subparsers(dest="talk_command", required=True, parser_class=_Parser)
@@ -921,6 +942,7 @@ def build_parser() -> argparse.ArgumentParser:
     tv = tsub.add_parser("values", parents=[common], help="Quarto: write _variables.yml from the linked paper's registry")
     tv.add_argument("name", nargs="?")
     tv.add_argument("--write", action="store_true")
+    add_json_format(tv, "talk values", write_option="--write")
     te = tsub.add_parser("export", parents=[common], help="Keynote: export the .key file to PDF (macOS; opens Keynote)")
     te.add_argument("name", nargs="?")
     tf = tsub.add_parser("prefs", parents=[common], help="show resolved preferences, or set one (explicit write)")
@@ -948,6 +970,11 @@ def main(argv: list[str] | None = None) -> int:
         write_option = getattr(args, "json_write_option", None)
         if write_option and args.format == "json" and getattr(args, write_option[2:].replace("-", "_")):
             parser.error(f"--format json cannot be used with {write_option}")
+        if args.command == "constitution" and wants_json(args) and (args.const_version or args.changes):
+            parser.error("--format json cannot be used with --version or --changes")
+        if (args.command == "study" and args.study_command == "fingerprint"
+                and wants_json(args) and args.accept is not None):
+            parser.error("--format json cannot be used with --accept")
     except SystemExit as e:  # usage errors (64), --help and --version (0)
         return e.code if isinstance(e.code, int) else EXIT_USAGE
     finally:
@@ -998,6 +1025,8 @@ def _dispatch(args: argparse.Namespace) -> int:
             return cmd_run(args)
         if args.command == "hooks":
             return cmd_hooks(args)
+        if args.command == "release" and args.release_command == "readiness":
+            return cmd_release_readiness(args)
         if args.command == "release" and args.release_command in ("publish", "status", "setup", "go-public"):
             from . import cli_research as cr
 
@@ -1073,7 +1102,12 @@ def _dispatch(args: argparse.Namespace) -> int:
             from .resources import CONSTITUTION_VERSION, constitution_text
 
             text = constitution_text()
-            if args.const_version:
+            if wants_json(args):
+                articles = re.findall(r"^## Article ([IVXLCDM]+)\. (.+)$", text, re.MULTILINE)
+                write_json(args, {"version": CONSTITUTION_VERSION,
+                                  "articles": [{"article": number, "heading": heading}
+                                               for number, heading in reversed(articles)]})
+            elif args.const_version:
                 print(CONSTITUTION_VERSION)
             elif args.changes:
                 print(text.split("Version history:", 1)[-1].strip())
@@ -1993,6 +2027,11 @@ def cmd_authorize(args: argparse.Namespace) -> int:
         elif args.auth_command == "verify":
             exp = az.object_hash(root, args.object) if args.object else None
             v = az.verify(root, cfg, args.tag, action=args.action, expected_object=exp)
+            if wants_json(args):
+                write_json(args, {"result": {"tag": v.tag, "verified": True, "action": v.payload["action"],
+                                             "object": v.payload["object"], "principal": v.principal,
+                                             "expires": v.payload["expires"], "trust_source": v.trust_source}})
+                return EXIT_OK
             print(f"VERIFIED {v.tag}: {v.payload['action']} {v.payload['object']} by {v.principal}, expires {v.payload['expires']}"
                   + ("" if v.trust_source != "working-tree" else "  [trust root UNPINNED: steward authorize pin]"))
         elif args.auth_command == "list":
@@ -2048,6 +2087,9 @@ def cmd_authorize(args: argparse.Namespace) -> int:
             sys.stdout.write(path.read_text())
             print(f"\nTo anchor, run in your own terminal:  steward authorize sign {nonce}")
     except az.AuthError as e:
+        if args.auth_command == "verify" and wants_json(args):
+            write_json(args, {"result": {"tag": args.tag, "verified": False, "step": e.step, "message": e.message}})
+            return 1
         print(f"steward: NOT AUTHORIZED: {e.step}: {e.message}", file=sys.stderr)
         return 1
     return EXIT_OK
@@ -2197,7 +2239,11 @@ def cmd_integrity(args: argparse.Namespace) -> int:
         except (ig.IntegrityError, ValueError) as e:
             print(f"steward: {e}", file=sys.stderr)
             return EXIT_USAGE
-        print(f"{'ALLOW' if ok else 'DENY'} {args.dataset} for {args.consumer} ({args.use}): {why}")
+        if wants_json(args):
+            write_json(args, {"dataset": args.dataset, "consumer": args.consumer, "use": args.use,
+                              "allowed": ok, "reason": why})
+        else:
+            print(f"{'ALLOW' if ok else 'DENY'} {args.dataset} for {args.consumer} ({args.use}): {why}")
         return EXIT_OK if ok else 1
 
     def authorized(tag: str, action: str, obj: str, decision: str | None):
@@ -2960,6 +3006,22 @@ def cmd_session(args: argparse.Namespace) -> int:
     if cfg is None:
         return EXIT_USAGE
     sc = cfg.session or SessionSection()
+    if args.session_command == "history":
+        from . import handoff_history as history
+
+        if args.limit is not None and args.limit < 1:
+            print("steward: --limit must be a positive integer", file=sys.stderr)
+            return EXIT_USAGE
+        try:
+            document = history.document(root, cfg, sc.handoff, args.limit)
+        except history.HistoryError as e:
+            print(f"steward: {e}", file=sys.stderr)
+            return EXIT_DATAERR
+        if wants_json(args):
+            write_json(args, document)
+        else:
+            print(history.render(document))
+        return EXIT_OK
     if cfg.session is None:
         cfg.session = sc
     if args.session_command == "start":
@@ -3240,6 +3302,19 @@ def cmd_sprint(args: argparse.Namespace) -> int:
     if cfg is None:
         return EXIT_USAGE
     c = args.sprint_command
+    if c == "list":
+        from . import sprint_history
+
+        try:
+            history = sprint_history.history(root)
+        except (OSError, ValueError) as e:
+            print(f"steward: {e}", file=sys.stderr)
+            return EXIT_DATAERR
+        if wants_json(args):
+            write_json(args, history)
+        else:
+            sprint_history.show(history)
+        return EXIT_OK
     if c == "plan":
         if not re.match(r"^[a-z0-9][a-z0-9._-]{0,63}$", args.id):
             print("steward: a sprint id is lower-case letters, digits, '.', '_' or '-'", file=sys.stderr)
@@ -3763,6 +3838,27 @@ def cmd_charts(args: argparse.Namespace) -> int:
     else:
         print(chart_index.render(doc))
     return EXIT_OK
+
+
+def cmd_release_readiness(args: argparse.Namespace) -> int:
+    """`steward release readiness` (0.27.0, A04): the advisory checklist for the next release."""
+    from . import release_readiness as rr
+    from .status import EXIT_FAIL, EXIT_UNKNOWN
+
+    root, cfg = _config(args)
+    if cfg is None:
+        return EXIT_USAGE
+    version = args.version or rr.default_version(root)
+    if not version:
+        print("steward: no file names the project's version; give VERSION, e.g. steward release readiness 1.0.0",
+              file=sys.stderr)
+        return EXIT_USAGE
+    doc = rr.document(root, cfg, version)
+    if args.format == "json":
+        write_document(doc)
+    else:
+        print(rr.render(doc))
+    return {"ready": EXIT_OK, "not ready": EXIT_FAIL}.get(doc["state"], EXIT_UNKNOWN)
 
 
 def cmd_decisions(args: argparse.Namespace) -> int:
@@ -4826,6 +4922,20 @@ def cmd_hooks(args: argparse.Namespace) -> int:
             return hk.run_pre_commit(Path.cwd(), args.gate)
         return hk.run_pre_push(Path.cwd(), args.gate, args.protect, args.unconfigured, sys.stdin.read().splitlines())
 
+    if args.hooks_command == "status":
+        try:
+            rows = hk.status(_require_root(args))
+        except (OSError, RuntimeError) as e:
+            print(f"steward: {e}", file=sys.stderr)
+            return EXIT_DATAERR
+        if wants_json(args):
+            write_json(args, {"hooks": rows})
+        else:
+            for row in rows:
+                mode = "" if row["executable"] is None else " (executable)" if row["executable"] else " (not executable)"
+                print(f"{row['path']}: {row['state']}{mode}")
+        return EXIT_OK
+
     root, cfg = _config(args)
     if cfg is None:
         return EXIT_USAGE
@@ -4976,6 +5086,11 @@ def cmd_talk_values(args: argparse.Namespace) -> int:
     pp = root_cfg.paper[tt.paper]
     vf = v.ValuesFile.model_validate(tomllib.loads((root / pp.rel(pp.values)).read_text(encoding="utf-8")))
     comp = v.compute(root, vf)
+    if wants_json(args):
+        write_json(args, {"talk": name, "paper": tt.paper, "path": pp.rel(pp.values), "values": comp.text,
+                          "errors": {key: {"code": code, "message": message}
+                                     for key, (code, message) in comp.errors.items()}})
+        return 1 if comp.errors else EXIT_OK
     for k in sorted(vf.values):
         print(f"{k} = {comp.text.get(k, 'ERROR (' + comp.errors.get(k, ('', '?'))[1] + ')')}")
     if comp.errors:

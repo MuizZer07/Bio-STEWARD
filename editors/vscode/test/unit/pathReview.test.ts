@@ -7,12 +7,15 @@ import type { RunResult } from '../../src/cli/runner';
 import { parsePublicationPath, parseReviewImpact, parseReviewRounds } from '../../src/model/full';
 import { pathNodes, reviewsNodes } from '../../src/model/pathReview';
 
+// The pinned CLI (package.json bioSteward.testedWithCli): the fixtures come from it.
+const PIN: string = JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'package.json'), 'utf8')).bioSteward.testedWithCli;
+
 const project = { root: '/workspace', name: 'Research', supported: true };
 const reviewDocument = (rounds: unknown[]) => JSON.stringify({ schema: 'steward.review_round/0.1', rounds });
 
 describe('Path and Review Rounds (W02)', () => {
   it('detects the published commands on 0.25.0, and offers guidance on 0.20.6', async () => {
-    const pin = '0.25.0';
+    const pin = PIN;
     const source = join(__dirname, '..', '..', '..', 'test', 'fixtures', 'cockpit', 'full', 'interface.json');
     for (const version of [pin, '0.20.6']) {
       const detected = await new FeatureDetector({ minimumCli: '0.20.6', testedWithCli: pin }).detect({

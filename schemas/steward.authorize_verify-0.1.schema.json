@@ -1,0 +1,106 @@
+{
+  "$defs": {
+    "AuthorizationVerification": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "title": "Action",
+          "type": "string"
+        },
+        "expires": {
+          "title": "Expires",
+          "type": "string"
+        },
+        "object": {
+          "title": "Object",
+          "type": "string"
+        },
+        "principal": {
+          "title": "Principal",
+          "type": "string"
+        },
+        "tag": {
+          "title": "Tag",
+          "type": "string"
+        },
+        "trust_source": {
+          "title": "Trust Source",
+          "type": "string"
+        },
+        "verified": {
+          "const": true,
+          "title": "Verified",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "tag",
+        "verified",
+        "action",
+        "principal",
+        "trust_source",
+        "object",
+        "expires"
+      ],
+      "title": "AuthorizationVerification",
+      "type": "object"
+    },
+    "UnverifiedAuthorization": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "step": {
+          "title": "Step",
+          "type": "string"
+        },
+        "tag": {
+          "title": "Tag",
+          "type": "string"
+        },
+        "verified": {
+          "const": false,
+          "title": "Verified",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "tag",
+        "verified",
+        "step",
+        "message"
+      ],
+      "title": "UnverifiedAuthorization",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: its lists are not ordered by date; each keeps the order of its source (a file, a declaration, a name).",
+  "properties": {
+    "result": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AuthorizationVerification"
+        },
+        {
+          "$ref": "#/$defs/UnverifiedAuthorization"
+        }
+      ],
+      "title": "Result"
+    },
+    "schema": {
+      "const": "steward.authorize_verify/0.1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "result"
+  ],
+  "title": "AuthorizeVerify",
+  "type": "object"
+}

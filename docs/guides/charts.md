@@ -1,11 +1,11 @@
 # Find the charts a project can draw
 
 The CLI draws its charts as SVG from the project's own records: the research schedule, the research map, runs side
-by side, run duration and tokens per task. `steward charts` lists them for this project, with the command that
+by side, run duration, tokens per task and the token trend. `steward charts` lists them for this project, with the command that
 prints each one and whether the records to draw it exist yet. It draws nothing itself, reads only local records and
 opens no network connection.
 
-![The chart index: five rows, newest first. Each names the chart, the steward command that prints its SVG to standard output, and whether it is available, with the reason when not and the records it is drawn from](../assets/chart-index.svg)
+![The chart index: six rows, newest first, the token trend on top. Each names the chart, the steward command that prints its SVG to standard output, and whether it is available, with the reason when not and the records it is drawn from](../assets/chart-index.svg)
 
 ## List the charts
 
@@ -18,7 +18,7 @@ Each chart has:
 
 | Field | What it holds |
 |---|---|
-| `id` | A stable name: `research-map`, `research-schedule`, `tokens-per-task`, `runs-compared`, `run-duration`. |
+| `id` | A stable name: `tokens-trend`, `research-map`, `research-schedule`, `tokens-per-task`, `runs-compared`, `run-duration`. |
 | `title` | The chart's title. |
 | `argv` | The exact `steward` command, as a list, that prints the SVG to standard output when run in the project. |
 | `available` | Whether the project has the records to draw it, and this CLI the command. |
@@ -29,13 +29,14 @@ The charts come newest first, by the release that first drew each one:
 
 | Chart | Command | Available when |
 |---|---|---|
+| Observed tokens by sprint (0.27.0) | `steward tokens trend --format svg` | `steward.toml` names agent logs under `[tokens]` |
 | Research map (0.26.0) | `steward research map --format svg` | this CLI's `research` command has `map` (read from its parser) |
 | Research schedule (0.24.0) | `steward timeline --events --format svg` | at least one record carries a date |
 | Observed tokens by task (0.19.0) | `steward tokens report --svg` | `steward.toml` names agent logs under `[tokens]` |
 | Runs compared: peak memory (0.18.0) | `steward diff runs --metric memory --svg -` | a run in the run ledger records its peak memory |
 | Run duration (0.18.0) | `steward diff runs --metric duration --svg -` | a run in the run ledger records its duration |
 
-For tokens per task, `source` names `steward.toml`: the log files it lists may lie outside the repository, so they are
+For tokens per task and the token trend, `source` names `steward.toml`: the log files it lists may lie outside the repository, so they are
 not repeated.
 
 ## Print a chart

@@ -1,0 +1,138 @@
+{
+  "authorize verify": {
+    "exit": 1,
+    "stdout": {
+      "result": {
+        "message": "the tag is not an annotated tag",
+        "step": "tag",
+        "tag": "fixture",
+        "verified": false
+      },
+      "schema": "steward.authorize_verify/0.1"
+    }
+  },
+  "constitution": {
+    "exit": 0,
+    "stdout": {
+      "articles": [
+        {
+          "article": "X",
+          "heading": "Amendment"
+        },
+        {
+          "article": "IX",
+          "heading": "Privacy and attribution"
+        },
+        {
+          "article": "VIII",
+          "heading": "Continuity"
+        },
+        {
+          "article": "VII",
+          "heading": "Releases"
+        },
+        {
+          "article": "VI",
+          "heading": "Review"
+        },
+        {
+          "article": "V",
+          "heading": "Change"
+        },
+        {
+          "article": "IV",
+          "heading": "Records"
+        },
+        {
+          "article": "III",
+          "heading": "Results"
+        },
+        {
+          "article": "II",
+          "heading": "Authority"
+        },
+        {
+          "article": "I",
+          "heading": "Scope"
+        }
+      ],
+      "schema": "steward.constitution/0.1",
+      "version": "2"
+    }
+  },
+  "hooks status": {
+    "exit": 0,
+    "stdout": {
+      "hooks": [
+        {
+          "executable": null,
+          "name": "pre-push",
+          "path": "fixture-hooks/pre-push",
+          "state": "missing"
+        },
+        {
+          "executable": null,
+          "name": "pre-commit",
+          "path": "fixture-hooks/pre-commit",
+          "state": "missing"
+        }
+      ],
+      "schema": "steward.hooks_status/0.1"
+    }
+  },
+  "integrity access": {
+    "exit": 1,
+    "stdout": {
+      "allowed": false,
+      "consumer": "example",
+      "dataset": "example",
+      "reason": "development data cannot confirm",
+      "schema": "steward.integrity_access/0.1",
+      "use": "confirm"
+    }
+  },
+  "study fingerprint": {
+    "exit": 65,
+    "stdout": {
+      "files": [
+        {
+          "actual": "128ad17d8fa462647ec5c88f46dc706f05bae1625adca9e00bbd2ff97e02d279",
+          "path": "data/example-new.txt",
+          "recorded": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "state": "changed"
+        },
+        {
+          "actual": "96b9f6459c75d4da775df463f308060982b4e83a315d06a52eedd613451624a6",
+          "path": "data/example-old.txt",
+          "recorded": null,
+          "state": "unrecorded"
+        },
+        {
+          "actual": null,
+          "path": "data/example-missing.txt",
+          "recorded": null,
+          "state": "missing"
+        }
+      ],
+      "schema": "steward.study_fingerprint/0.1",
+      "study": "example"
+    }
+  },
+  "talk values": {
+    "exit": 0,
+    "stdout": {
+      "errors": {},
+      "paper": "main",
+      "path": "paper/values.toml",
+      "schema": "steward.talk_values/0.1",
+      "talk": "progress-update",
+      "values": {
+        "n_control": "9",
+        "n_pd": "16",
+        "n_samples": "25",
+        "n_significant": "106",
+        "n_tested": "6899"
+      }
+    }
+  }
+}

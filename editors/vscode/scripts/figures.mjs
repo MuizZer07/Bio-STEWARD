@@ -37,6 +37,9 @@ const events = model('events');
 const plans = model('plans');
 const publication = model('publication');
 const pathReview = model('pathReview');
+const researchMap = model('researchMap');
+const records = model('records');
+const pdfModel = model('pdfViewer');
 const signing = require(join(here, 'out', 'src', 'cli', 'signing.js'));
 const outDir = join(here, 'media', 'readme');
 const verify = process.argv.includes('--verify');
@@ -491,6 +494,126 @@ function publicationFigure() {
     'Drawing of the Publication group with both worked examples open, rendered by its view models from the fixture outputs of steward path, steward paper status, steward review status and steward talk status --format json (not a screenshot). Path lists each stage from review back to prior work with the CLI\'s state; the toy example\'s Submission stage is open, with the records and rules behind it. The toy paper is pinned and built; the GEO paper has no PDF yet and its submission manifest names three files that are not there. Neither example records a review round. The toy talk is exported and its layout check passed; the GEO example declares no talk. Open PDF, Pin, Build Letter and Open Export are the rows\' inline actions.');
 }
 
+// N04: the Research map group (Research map, Charts, Research Records, Studies), drawn by its view models from the
+// fixture outputs of CLI 0.26.0. The map, records and studies are the GEO example with seeded research records and a
+// study (the geo-records workspace); Charts is the GEO example as published, the only chart index in the fixtures.
+function researchMapFigure() {
+  const width = 1000;
+  const root = ROOT.replace(/geo-cockpit$/, 'geo');
+  const one = { root, name: 'geo', supported: true };
+  const mapText = cockpit('full/record-paths/geo-records.json');
+  const map = researchMap.researchMapNodes([{ ...one,
+    read: { kind: 'ready', doc: researchMap.parseResearchMap(mapText) },
+    image: { kind: 'ready', doc: researchMap.parseChartImage(cockpit('full/research-map-svg/geo.svg')) } }]);
+  const charts = researchMap.chartNodes([{ ...one,
+    read: { kind: 'ready', doc: researchMap.parseCharts(cockpit('full/charts/geo.json')) } }]);
+  const paths = { kind: 'ready', doc: records.parseRecordPaths(mapText) };
+  const researchRecords = records.recordsNodes('researchRecords', [{ ...one, recordPaths: paths,
+    researchRecords: { kind: 'ready', doc: records.parseResearchRecords(cockpit('full/research-list/geo-records.json')) } }]);
+  const studies = records.recordsNodes('studies', [{ ...one, recordPaths: paths,
+    studies: { kind: 'ready', doc: records.parseStudies(cockpit('full/study-list/geo-records.json')) } }]);
+  const panels = [
+    ['RESEARCH MAP · RESEARCH MAP', map, '⟳  ?'],
+    ['RESEARCH MAP · CHARTS', charts, '⟳  ?'],
+    ['RESEARCH MAP · RESEARCH RECORDS', researchRecords, '⟳  ?'],
+    ['RESEARCH MAP · STUDIES', studies, '⟳  ?'],
+  ];
+  let y = 0;
+  const bodies = [];
+  for (const [title, nodes, actions] of panels) {
+    const p = panel({ x: 0, y, width, title, nodes, actions });
+    bodies.push(p.body);
+    y += p.height + 8;
+  }
+  const height = y - 8;
+  return svg(width, height, `<rect width="${width}" height="${height}" rx="10" fill="${C.side}"/>\n${bodies.join('\n')}`,
+    'Drawing of the Research map group on CLI 0.26, rendered by its view models (not a screenshot). Research map, Research Records and Studies read the GEO example with three seeded research records, an invalid record and a second study: the map\'s nodes grouped by kind in the CLI\'s order, newest first, each opening its file, with Open Research Map on top; the records newest first, an incomplete check and the invalid file marked Needs attention; each study with its fingerprint verdict. Charts reads the GEO example as published: each chart the CLI can draw, and the CLI\'s reason for each one it cannot yet.');
+}
+
+// N04: the Open Research Map page's image is the CLI's own SVG; this is the fixture output of steward research map
+// --format svg on the GEO example, byte for byte.
+const researchMapImage = () => cockpit('full/research-map-svg/geo.svg');
+
+// N04: the PDF viewer's tab. The toolbar's labels are read from the page the extension builds (pdfViewer.viewerHtml);
+// the pages are drawn as grey boxes, since the figure renders no PDF.
+function pdfViewerFigure() {
+  const width = 760;
+  const html = pdfModel.viewerHtml({ nonce: 'n', source: 's', script: 'viewer.js', title: 'main.pdf' });
+  const label = (id) => {
+    const m = html.match(new RegExp(`<button id="${id}"[^>]*>([^<]*)</button>`));
+    if (!m) throw new Error(`the viewer page has no ${id} button`);
+    return m[1];
+  };
+  const tabH = 34;
+  const barY = tabH;
+  const barH = 30;
+  const top = barY + barH;
+  const out = [];
+  // The editor tab.
+  out.push(`<rect x="0" y="0" width="${width}" height="${tabH}" rx="10" fill="${C.bar}"/>`);
+  out.push(`<rect x="0" y="${tabH - 10}" width="${width}" height="10" fill="${C.bar}"/>`);
+  out.push(`<rect x="0" y="0" width="170" height="${tabH}" rx="10" fill="${C.bg}"/>`);
+  out.push(`<rect x="0" y="${tabH - 10}" width="170" height="10" fill="${C.bg}"/>`);
+  out.push(`<text x="16" y="22" fill="${C.failed}" font-weight="700" font-size="12">PDF</text>`);
+  out.push(`<text x="48" y="22" fill="#ffffff">main.pdf</text><text x="150" y="22" fill="${C.dim}">×</text>`);
+  // The toolbar: the status on the left, the zoom buttons on the right.
+  out.push(`<rect x="0" y="${barY}" width="${width}" height="${barH}" fill="${C.box}"/>`);
+  out.push(`<line x1="0" y1="${top}" x2="${width}" y2="${top}" stroke="${C.boxLine}"/>`);
+  out.push(`<text x="14" y="${barY + 20}" fill="${C.text}">Page 1 of N</text>`);
+  const buttons = [[label('fit-width'), true], [label('fit-page')], [label('zoom-out')], ['100%', false, true], [label('zoom-in')]];
+  let bx = width - 12;
+  const drawn = [];
+  for (const [text, pressed, plain] of buttons.reverse()) {
+    const w = Math.ceil(text.length * 7.2 + (plain ? 4 : 18));
+    bx -= w;
+    if (!plain) drawn.push(`<rect x="${bx}" y="${barY + 5}" width="${w}" height="20" rx="2" fill="${pressed ? C.accent : '#3a3d41'}"/>`);
+    drawn.push(`<text x="${bx + w / 2}" y="${barY + 19.5}" fill="#ffffff" font-size="12.5" text-anchor="middle">${esc(text)}</text>`);
+    bx -= 6;
+  }
+  out.push(...drawn);
+  // The pages: the one in view is drawn, the next is drawn as it comes near, the rest are empty boxes.
+  const pageW = 300;
+  const pageH = 388;
+  const px = (width - pageW) / 2 - 80;
+  const pages = [[top + 14, 'drawn'], [top + 14 + pageH + 12, 'near']];
+  const viewH = 470;
+  for (const [py, state] of pages) {
+    const h = Math.min(pageH, top + viewH - py);
+    if (h <= 0) continue;
+    out.push(`<rect x="${px}" y="${py}" width="${pageW}" height="${h}" fill="#ffffff"/>`);
+    if (state === 'drawn') {
+      out.push(`<rect x="${px + 40}" y="${py + 34}" width="${pageW - 80}" height="10" fill="#9a9a9a"/>`);
+      for (let i = 0; i < 16; i += 1) {
+        const lw = i % 5 === 4 ? 130 : pageW - 60;
+        out.push(`<rect x="${px + 30}" y="${py + 70 + i * 17}" width="${lw}" height="6" fill="#c4c4c4"/>`);
+      }
+    } else {
+      for (let i = 0; 30 + i * 17 + 6 < h - 8; i += 1) out.push(`<rect x="${px + 30}" y="${py + 30 + i * 17}" width="${pageW - 60}" height="6" fill="#c4c4c4"/>`);
+    }
+  }
+  const height = top + viewH;
+  // Notes on the right, in the figure's own words.
+  const nx = px + pageW + 30;
+  const notes = [
+    [top + 40, 'Page 1, in view: drawn to a canvas'],
+    [top + 60, 'at fit width (the default).'],
+    [top + 14 + pageH + 30, 'Page 2, coming into view: drawn'],
+    [top + 14 + pageH + 50, 'when it nears the view.'],
+    [top + 140, 'Pages far from the view are'],
+    [top + 160, 'empty boxes: their canvases are'],
+    [top + 180, 'released, and a hidden tab'],
+    [top + 200, 'keeps no pages.'],
+    [top + 250, 'Read-only and offline: the'],
+    [top + 270, 'extension reads the file and'],
+    [top + 290, 'hands the page its bytes; no'],
+    [top + 310, 'script, form or link in the PDF'],
+    [top + 330, 'runs.'],
+  ];
+  for (const [ny, text] of notes) out.push(`<text x="${nx}" y="${ny}" fill="${C.dim}" font-size="12.5">${esc(text)}</text>`);
+  return svg(width, height, `<rect width="${width}" height="${height}" rx="10" fill="${C.bg}"/>\n${out.join('\n')}`,
+    'Drawing of the PDF viewer tab that Open PDF and Open Export open (not a screenshot): the toolbar with Page n of N and the zoom buttons, whose labels are read from the page the extension builds, and the pages, drawn as grey boxes. The page count and the zoom value stand in for those of the file you open.');
+}
+
 // V01: the Schedule page's image is the CLI's own SVG; this is the fixture output of steward timeline --events
 // --format svg on geo-cockpit, byte for byte.
 const scheduleFigure = () => cockpit('full/timeline-schedule/geo-cockpit.svg');
@@ -668,6 +791,7 @@ const FIGURES = {
   'how-it-works': [howItWorks], overview: [overview], results: [results], 'status-bar': [statusBar], freshness: [freshness],
   panels: [panelsFigure], today: [todayFigure], cockpit: [cockpitFigure], approvals: [approvalsFigure], 'sign-flow': [signFlowFigure],
   timeline: [timelineFigure], schedule: [scheduleFigure], plans: [plansFigure], publication: [publicationFigure],
+  'research-map': [researchMapFigure], 'research-map-image': [researchMapImage], 'pdf-viewer': [pdfViewerFigure],
   icon: [icon, 'media/icon.svg', 'icon.png', 1],
 };
 

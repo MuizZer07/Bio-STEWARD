@@ -18,10 +18,12 @@ Hook files are written only inside the hooks directory and never through a symbo
 
 from __future__ import annotations
 
+import errno
 import os
 import posixpath
 import re
 import shlex
+import stat
 import sys
 import tempfile
 import unicodedata
@@ -124,7 +126,7 @@ class _HooksDir:
     """The checked hooks directory, held open: every read, write, rename and unlink goes through its descriptor, so
     a directory replaced after the check cannot redirect them (K6, the Q7 limit)."""
 
-    def __init__(self, root: Path, create: bool):
+    def __init__(self, root: Path, create: bool, *, missing_ok: bool = False):
         from .fsutil import LinkRefused, open_dir_beneath
 
         self.path = hooks_dir(root)
@@ -132,25 +134,33 @@ class _HooksDir:
         try:
             self.fd = open_dir_beneath(base, parts, create=create)
         except LinkRefused as e:
+            if missing_ok and e.errno == errno.ENOENT:
+                raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), self.path) from None
             raise RuntimeError(f"the hooks directory {self.path} cannot be opened without links: {e.strerror or e}") from None
 
     def close(self) -> None:
         os.close(self.fd)
 
-    def kind(self, name: str) -> str | None:
-        import stat as st
-
+    def stat(self, name: str) -> os.stat_result | None:
         try:
-            m = os.stat(name, dir_fd=self.fd, follow_symlinks=False).st_mode
+            return os.stat(name, dir_fd=self.fd, follow_symlinks=False)
         except FileNotFoundError:
             return None
-        return "link" if st.S_ISLNK(m) else "file" if st.S_ISREG(m) else "other"
+
+    def kind(self, name: str) -> str | None:
+        info = self.stat(name)
+        if info is None:
+            return None
+        mode = info.st_mode
+        return "link" if stat.S_ISLNK(mode) else "file" if stat.S_ISREG(mode) else "other"
 
     def read(self, name: str) -> bytes:
-        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=self.fd)
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=self.fd)
         try:
             from .ledger import _read_all
 
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise RuntimeError(f"{self.path / name} is not a regular file")
             return _read_all(fd)
         finally:
             os.close(fd)
@@ -293,6 +303,40 @@ def git_common(root: Path) -> Path | None:
 
     c = git_run(root, "rev-parse", "--path-format=absolute", "--git-common-dir", text=True, safe_config=False)
     return Path(c.stdout.strip()) if c.returncode == 0 and c.stdout.strip() else None
+
+
+def status(root: Path) -> list[dict]:
+    """Inspect the current files without creating the hooks directory or invoking the hooks."""
+    from .newest import newest_first
+
+    names = ("pre-commit", "pre-push")
+    try:
+        hd = _HooksDir(root, create=False, missing_ok=True)
+    except FileNotFoundError as e:
+        directory = Path(e.filename)
+        entries = [(name, "missing", None, None) for name in names]
+    else:
+        directory = hd.path
+        try:
+            manifest = hd.manifest()
+            entries = []
+            for name in names:
+                info = hd.stat(name)
+                if info is None:
+                    entries.append((name, "missing", None, None))
+                    continue
+                regular = stat.S_ISREG(info.st_mode)
+                state = "modified" if name in manifest else "unmanaged"
+                if regular and hd.ours(name, manifest):
+                    state = "managed"
+                executable = bool(info.st_mode & 0o111) if regular else None
+                entries.append((name, state, executable, info.st_mtime_ns))
+        finally:
+            hd.close()
+    if directory.is_relative_to(root):
+        directory = directory.relative_to(root)
+    return [{"name": name, "path": (directory / name).as_posix(), "state": state, "executable": executable}
+            for name, state, executable, _ in newest_first(entries, lambda row: row[3], lambda row: row[0])]
 
 
 def install(root: Path, protected: list[str], gate: str, force: bool, dry_run: bool = False,

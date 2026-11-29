@@ -70,10 +70,20 @@ if (example === 'restricted') {
       assert.deepEqual(api.validation.view.tree.nodes, []);
       assert.equal(api.project.state.plans, undefined);
       assert.equal(api.project.state.validations, undefined);
+      assert.deepEqual(api.researchRecords.tree.nodes, []);
+      assert.deepEqual(api.studies.tree.nodes, []);
+      assert.equal(api.project.state.researchRecords, undefined);
+      assert.equal(api.project.state.studies, undefined);
+      assert.equal(api.project.state.recordPaths, undefined);
       assert.deepEqual(api.path.tree.nodes, []);
       assert.deepEqual(api.reviews.tree.nodes, []);
       assert.equal(api.project.state.publicationPath, undefined);
       assert.equal(api.project.state.reviews, undefined);
+      assert.deepEqual(api.researchMap.mapTree.nodes, []);
+      assert.deepEqual(api.researchMap.chartsTree.nodes, []);
+      assert.equal(api.project.state.researchMap, undefined);
+      assert.equal(api.project.state.researchMapImage, undefined);
+      assert.equal(api.project.state.charts, undefined);
       assert.equal(api.project.state.plans, undefined);
       // W01: Papers and Talks show and read nothing, and no pin is kept, in Restricted Mode.
       assert.deepEqual(api.papers.view.tree.nodes, []);
@@ -194,8 +204,16 @@ if (example?.startsWith('offline-')) {
         assert.match(api.statusBar.view?.accessibility ?? '', /gate default (?:NOT )?ELIGIBLE, .*fresh/);
         await vscode.commands.executeCommand('bioSteward.explainRule', 'R-60');
         assert.match(api.explain.html ?? '', /Copy CLI command/);
+        await vscode.commands.executeCommand('bioSteward.researchRecords.refresh');
+        await vscode.commands.executeCommand('bioSteward.studies.refresh');
+        assert.equal(api.project.state.recordPaths?.kind, 'ready');
         await vscode.commands.executeCommand('bioSteward.path.refresh');
         await vscode.commands.executeCommand('bioSteward.reviews.refresh');
+        await vscode.commands.executeCommand('bioSteward.researchMap.refresh');
+        await vscode.commands.executeCommand('bioSteward.charts.refresh');
+        assert.equal(api.project.state.researchMap?.kind, 'ready');
+        assert.equal(api.project.state.researchMapImage?.kind, 'ready');
+        assert.equal(api.project.state.charts?.kind, 'ready');
         assert.equal(api.project.state.publicationPath?.kind, 'ready');
         assert.equal(api.project.state.reviews?.kind, 'ready');
         const calls = process.env.BIO_STEWARD_TEST_CLI_CALLS;

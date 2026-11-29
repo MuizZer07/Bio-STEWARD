@@ -8,7 +8,7 @@
 // Papers and Talks answer another job's question, "is this paper or talk ready to submit or give, and where is it?",
 // and the rest of S4 (path to publication, review rounds) belongs with them, not with the check verdict.
 
-export type PanelGroup = 'Now' | 'Quality' | 'Work' | 'Direction' | 'Publication' | 'Agents';
+export type PanelGroup = 'Now' | 'Quality' | 'Work' | 'Direction' | 'Publication' | 'Research map' | 'Agents';
 
 export interface Panel {
   readonly view: string;
@@ -85,6 +85,22 @@ export const PANELS = Object.freeze({
   talks: {
     view: 'bioSteward.talks', group: 'Publication', name: 'Talks', refresh: 'bioSteward.talks.refresh',
     helps: 'Talks shows each talk\'s plan, its exported deck and its layout checks, so you know what is ready to present.',
+  },
+  researchMap: {
+    view: 'bioSteward.researchMap', group: 'Research map', name: 'Research map', refresh: 'bioSteward.researchMap.refresh',
+    helps: 'Research map shows how questions, evidence and outputs connect, so you can point your agents to the records behind a claim.',
+  },
+  charts: {
+    view: 'bioSteward.charts', group: 'Research map', name: 'Charts', refresh: 'bioSteward.charts.refresh',
+    helps: 'Charts opens the figures your project can draw, so you and your agents can review the same research records.',
+  },
+  researchRecords: {
+    view: 'bioSteward.researchRecords', group: 'Research map', name: 'Research Records', refresh: 'bioSteward.researchRecords.refresh',
+    helps: 'Research Records shows recent research decisions and checks so you and your agents can find records that need attention.',
+  },
+  studies: {
+    view: 'bioSteward.studies', group: 'Research map', name: 'Studies', refresh: 'bioSteward.studies.refresh',
+    helps: 'Studies shows the CLI fingerprint verdict for each study so you and your agents can check its recorded inputs.',
   },
   skills: {
     view: 'bioSteward.skills', group: 'Agents', name: 'Agent Skills', refresh: 'bioSteward.refreshSkills',

@@ -27,7 +27,7 @@ process.on('exit', () => rmSync(scratch, { recursive: true, force: true }));
 const windows = platform() === 'win32';
 const steward = resolve('.cli', windows ? 'Scripts' : 'bin', windows ? 'steward.exe' : 'steward');
 const cli = existsSync(steward) ? steward : '';
-const examples = cli ? ['geo', 'toy', 'fresh', 'multi', 'init', 'offline-geo', 'offline-toy', 'cockpit', 'multi-cockpit'] : ['empty'];
+const examples = cli ? ['geo', 'toy', 'fresh', 'multi', 'init', 'offline-geo', 'offline-toy', 'cockpit', 'multi-cockpit', 'geo-records'] : ['empty'];
 if (cli) {
   const made = spawnSync(process.execPath, ['scripts/fixtures.mjs', '--workspaces', scratch], { stdio: 'inherit' });
   if (made.status !== 0) throw new Error(`could not prepare the CLI fixture workspaces (${made.status})`);
@@ -108,7 +108,8 @@ export default defineConfig(examples.map((example) => {
   }, null, 2));
   return {
     label: hardening ? example : `trusted-${example}`,
-    files: hardening ? 'out/test/host/hardening.test.js' : 'out/test/host/**/*.test.js',
+    files: hardening ? 'out/test/host/hardening.test.js' : example === 'geo-records'
+      ? 'out/test/host/records.test.js' : 'out/test/host/**/*.test.js',
     version: VSCODE_VERSION,
     useInstallation: { fromPath: isRestricted ? trustLauncher : vscodeExecutable },
     workspaceFolder,

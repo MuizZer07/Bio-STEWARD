@@ -40,7 +40,7 @@ Every `steward` command with its one-line purpose. `steward COMMAND --help` list
 | `steward path` | publication stages, records and next steps |
 | `steward pins` | pinned dependencies: deprecate, retire (keep the artifact), restore (0.17.0) |
 | `steward plans` | project plans, progress and drift |
-| `steward release` | release manifest and distribution audit |
+| `steward release` | release manifest, distribution audit and readiness |
 | `steward report` | render an existing JSON report |
 | `steward repro` | reproduction gate: re-derived outputs against a reference manifest |
 | `steward research` | literature reviews, novelty maps, gaps, dead ends (0.18.0) |

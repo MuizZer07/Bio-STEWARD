@@ -63,6 +63,7 @@ class Usage:
     output: int  # all output, including reasoning when recorded
     cache_read: int | None
     cache_write: int | None
+    reasoning: int | None = None  # A03: part of `output`, where the log records it (Codex, Gemini); else unknown
 
     @property
     def tokens(self) -> int:
@@ -178,13 +179,19 @@ def _codex_counts(value: Any) -> Usage | None:
     total = data.get("total_tokens")
     if total is not None and _count(total) != inp + out:
         return None
-    return Usage(inp, out, read, write)
+    reasoning = _count(data.get("reasoning_output_tokens"))
+    return Usage(inp, out, read, write, reasoning if reasoning is not None and reasoning <= out else None)
+
+
+def _counts(usage: Usage) -> tuple:
+    """The counts that identify a snapshot (A03: the reasoning count is reported, never compared)."""
+    return usage.input, usage.output, usage.cache_read, usage.cache_write
 
 
 def _successive_codex_usage(total: Usage, previous: Usage | None, last: Usage) -> bool:
     """Check that a cumulative snapshot advances by exactly one recorded response."""
     if previous is None:
-        return total == last
+        return _counts(total) == _counts(last)
     for field in ("input", "output", "cache_read", "cache_write"):
         cumulative, before, response = (getattr(value, field) for value in (total, previous, last))
         if None not in (cumulative, before, response) and cumulative - before != response:
@@ -210,7 +217,7 @@ def _codex(rows: Iterable[dict], log: Log) -> None:
             data = _object(info)
             last = _codex_counts(data.get("last_token_usage"))
             total = _codex_counts(data.get("total_token_usage"))
-            if total is not None and total == previous:
+            if total is not None and previous is not None and _counts(total) == _counts(previous):
                 continue
             missing = last is None or (data.get("total_token_usage") is not None and total is None)
             if total and last:
@@ -256,7 +263,7 @@ def _gemini_usage(data: dict) -> Usage | None:
     output = out + thoughts
     if total not in (inp + output, inp + output + tool):
         return None
-    return Usage(total - output, output, cached, None)
+    return Usage(total - output, output, cached, None, thoughts if "thoughts" in data else None)
 
 
 def _gemini(rows: Iterable[dict], log: Log) -> None:

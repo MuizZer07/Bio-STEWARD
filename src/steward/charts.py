@@ -405,3 +405,91 @@ def research_map(doc: dict[str, Any]) -> str:
         out.append(f'<text class="muted" x="16" y="{height - 15}">{limit_note}</text>')
     out.append("</svg>")
     return "\n".join(out) + "\n"
+
+
+# ---------------------------------------------------------------- the token trend (0.27.0, A03)
+TREND_STYLE = """<style>
+  .trend-input { fill: #4c7bd9; } .trend-output { fill: #2f9e66; } .trend-none { fill: none; stroke: #8a8f98; }
+  @media (prefers-color-scheme: dark) {
+    .trend-input { fill: #7ea3ee; } .trend-output { fill: #5cc08d; } .trend-none { stroke: #a3abba; }
+  }
+</style>"""
+TREND_LIMIT = 60  # the newest groups drawn; the text alternative names every group
+
+
+def _short(n: float) -> str:
+    for size, unit in ((1e9, "G"), (1e6, "M"), (1e3, "k")):
+        if n >= size:
+            return f"{n / size:.3g}{unit}"
+    return f"{n:.3g}"
+
+
+def trend(doc: dict[str, Any], title: str = "Observed tokens", width: int = 720) -> str:
+    """The token trend (`steward tokens trend --format svg`): one column per group, oldest on the left so time runs
+    left to right, each split into input and output tokens. A group whose counts are unavailable is drawn as an empty
+    dashed column marked n/a. It has a title, a text alternative (`<desc>`, newest first) and no script."""
+    groups = doc["groups"]
+    shown = list(reversed(groups[:TREND_LIMIT]))  # drawn oldest first
+    left, right, top, bottom_pad = 64, 20, 64, 64
+    col = max(14, min(56, (width - left - right) // max(1, len(shown))))
+    width = max(width, left + right + col * len(shown))
+    height = 320
+    plot_h = height - top - bottom_pad
+    vmax = max([g["tokens"] for g in shown if g["tokens"] is not None] + [1])
+    total = doc["totals"]["tokens"]
+    desc = [f"{len(groups)} group(s) by {doc['by']}"
+            + (f" from {groups[-1]['first'][:10]} to {groups[0]['last'][:10]}" if groups else "")
+            + (f"; {total:,} observed tokens in all." if total is not None else ".")]
+    if doc.get("reason"):
+        desc.append(f"Unavailable: {doc['reason']}.")
+    if len(groups) > len(shown):
+        desc.append(f"The {len(shown)} newest groups are drawn; all are listed here.")
+    if groups:
+        desc.append("Newest first: " + "; ".join(
+            f"{g['label']} " + (f"{g['tokens']:,} tokens (input {g['input']:,}, output {g['output']:,})"
+                                if g["tokens"] is not None else "token usage unavailable")
+            + (f", {g['unknown_records']} usage record(s) missing" if g["unknown_records"] else "")
+            + "".join(f", {u['field'].replace('_', ' ')} unavailable" for u in g["unavailable"]
+                      if u["field"] not in ("input", "output"))
+            for g in groups) + ".")
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" role="img" '
+           'aria-labelledby="trend-title trend-desc">',
+           f'<title id="trend-title">{escape(title)}</title>',
+           f'<desc id="trend-desc">{_map_xml(" ".join(desc))}</desc>', STYLE, TREND_STYLE,
+           f'<rect class="bg" width="{width}" height="{height}" rx="10"/>',
+           f'<text class="ink" x="16" y="26" font-weight="600" font-size="15">{escape(title)}</text>',
+           f'<text class="muted" x="16" y="44">{escape(desc[0])}</text>',
+           f'<rect class="trend-input" x="{width - 190}" y="16" width="10" height="10" rx="2"/>'
+           f'<text class="muted" x="{width - 176}" y="25">input</text>',
+           f'<rect class="trend-output" x="{width - 120}" y="16" width="10" height="10" rx="2"/>'
+           f'<text class="muted" x="{width - 106}" y="25">output</text>']
+    base = top + plot_h
+    for k in range(5):
+        y = base - plot_h * k / 4
+        out.append(f'<line class="grid" x1="{left}" y1="{y:.1f}" x2="{width - right}" y2="{y:.1f}"/>')
+        out.append(f'<text class="muted" x="{left - 6}" y="{y + 4:.1f}" text-anchor="end">{_short(vmax * k / 4)}</text>')
+    if not shown:
+        out.append(f'<text class="muted" x="{left + 10}" y="{top + plot_h / 2:.1f}">'
+                   f'{escape(doc.get("reason") or "No usage to draw.")}</text>')
+    step = max(1, -(-len(shown) * 64 // max(1, width - left - right)))  # label every step-th column so labels fit
+    for i, g in enumerate(shown):
+        x = left + i * col + 2
+        w = col - 4
+        label = escape(str(g["label"]))
+        if g["tokens"] is None:
+            out.append(f'<rect class="trend-none" x="{x}" y="{base - 24}" width="{w}" height="24" rx="3" '
+                       f'stroke-dasharray="3 3"><title>{label}: token usage unavailable</title></rect>')
+            out.append(f'<text class="muted" x="{x + w / 2:.1f}" y="{base - 30}" text-anchor="middle" '
+                       'font-size="10">n/a</text>')
+        else:
+            hi, ho = plot_h * g["input"] / vmax, plot_h * g["output"] / vmax
+            tip = (f"<title>{label}: {g['tokens']:,} tokens (input {g['input']:,}, output {g['output']:,}; "
+                   f"{g['tasks']} task(s), {escape(g['status'])})</title>")
+            out.append(f'<rect class="trend-input" x="{x}" y="{base - hi:.1f}" width="{w}" height="{hi:.1f}">{tip}</rect>')
+            out.append(f'<rect class="trend-output" x="{x}" y="{base - hi - ho:.1f}" width="{w}" height="{ho:.1f}">'
+                       f'{tip}</rect>')
+        if i % step == 0:
+            out.append(f'<text class="muted" x="{x + w / 2:.1f}" y="{base + 16}" text-anchor="middle" '
+                       f'font-size="10">{escape(str(g["label"])[:12])}</text>')
+    out.append("</svg>")
+    return "\n".join(out) + "\n"

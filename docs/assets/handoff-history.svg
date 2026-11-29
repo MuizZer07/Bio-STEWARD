@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="100%" role="img" aria-labelledby="t d">
+  <title id="t">Handoff history: three committed handoffs, newest first</title>
+  <desc id="d">steward session history on this repository, newest first. Handoff 2056606 of 2026-11-28, version 0.26.0: 3 next steps, no open decisions; since the handoff before it, 28 commits, 7 task records and 2 decisions. Handoff 2256b29 of 2026-11-28, version 0.25.0: 3 next steps, no open decisions; since the one before, 384 commits, 137 task records and 55 decisions. Handoff 99ec3c4 of 2026-11-24, version 0.17.0: 3 next steps, 2 open decisions; the oldest, with no interval.</desc>
+  <style>
+    .bg { fill: #f6f8fb; } .box { fill: #ffffff; stroke: #c7cfdc; stroke-width: 1.5; } .ink { fill: #1d2330; }
+    .muted { fill: #5b6475; } .line { stroke: #8792a6; stroke-width: 2; fill: none; }
+    .dot { fill: #4a72c4; } .new { fill: #e6eefb; stroke: #4a72c4; stroke-width: 1.5; }
+    .chip { fill: #e3f4e8; stroke: #3d9a5b; stroke-width: 1.2; } .warn { fill: #fdf1dc; stroke: #c98a1b; stroke-width: 1.2; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f1219; } .box { fill: #171b25; stroke: #3a4254; } .ink { fill: #e6e9ef; } .muted { fill: #9aa3b5; }
+      .line { stroke: #6b768b; } .dot { fill: #5b86d6; } .new { fill: #172440; stroke: #5b86d6; }
+      .chip { fill: #13301d; stroke: #4caf6e; } .warn { fill: #3a2a10; stroke: #d9a03a; }
+    }
+    text { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
+    .small { font-size: 12.5px; } .mono { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  </style>
+  <rect class="bg" x="0" y="0" width="960" height="400" rx="14"/>
+  <text class="ink" x="24" y="32" style="font-size:16px;font-weight:600">steward session history: each handoff, and the work recorded since the one before</text>
+
+  <path class="line" d="M48,70 V348"/>
+
+  <!-- newest -->
+  <circle class="dot" cx="48" cy="82" r="7"/>
+  <rect class="new" x="72" y="56" width="420" height="58" rx="10"/>
+  <text class="ink mono" x="88" y="80">2056606 · 2026-11-28</text>
+  <text class="muted small" x="88" y="101">state: version 0.26.0 · tests reported · signed</text>
+  <text class="ink small" x="480" y="80" text-anchor="end">3 next steps</text>
+  <text class="ink small" x="480" y="101" text-anchor="end">0 open decisions</text>
+
+  <rect class="chip" x="520" y="64" width="416" height="42" rx="8"/>
+  <text class="ink small" x="536" y="83">since the one before: 28 commits</text>
+  <text class="ink small" x="536" y="99">7 task records · 2 decisions (paths listed, no contents)</text>
+
+  <!-- middle -->
+  <circle class="dot" cx="48" cy="198" r="7"/>
+  <rect class="box" x="72" y="172" width="420" height="58" rx="10"/>
+  <text class="ink mono" x="88" y="196">2256b29 · 2026-11-28</text>
+  <text class="muted small" x="88" y="217">state: version 0.25.0 · tests reported · signed</text>
+  <text class="ink small" x="480" y="196" text-anchor="end">3 next steps</text>
+  <text class="ink small" x="480" y="217" text-anchor="end">0 open decisions</text>
+
+  <rect class="chip" x="520" y="180" width="416" height="42" rx="8"/>
+  <text class="ink small" x="536" y="199">since the one before: 384 commits</text>
+  <text class="ink small" x="536" y="215">137 task records · 55 decisions</text>
+
+  <!-- oldest -->
+  <circle class="dot" cx="48" cy="314" r="7"/>
+  <rect class="box" x="72" y="288" width="420" height="58" rx="10"/>
+  <text class="ink mono" x="88" y="312">99ec3c4 · 2026-11-24</text>
+  <text class="muted small" x="88" y="333">state: version 0.17.0 · tests reported · signed</text>
+  <text class="ink small" x="480" y="312" text-anchor="end">3 next steps</text>
+  <rect class="warn" x="356" y="320" width="128" height="20" rx="5"/>
+  <text class="ink small" x="476" y="334" text-anchor="end">2 open decisions</text>
+
+  <rect class="box" x="520" y="296" width="416" height="42" rx="8"/>
+  <text class="muted small" x="536" y="315">the oldest handoff: since_previous is null</text>
+  <text class="muted small" x="536" y="331">(no handoff before it to count from)</text>
+
+  <text class="muted small" x="24" y="382">Read from the git history of development/HANDOFF.md, locally; newest first. --limit N shows fewer and still counts the last one's interval.</text>
+</svg>

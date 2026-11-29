@@ -113,9 +113,9 @@ describe('CLI layer', () => {
     const runner = new CliRunner({ cli, root, isTrusted: () => true });
     const builders = Object.keys(commands);
     assert.deepEqual(builders.sort(), [
-      'auditProgress', 'authorizePending', 'authorizePendingJson', 'check', 'decisions', 'exchangeStatus', 'explain',
-      'init', 'interface', 'next', 'nextBrief', 'notifications', 'paperStatus', 'path', 'plans', 'report', 'reviewImpact',
-      'reviewLetter', 'reviewStatus', 'skillsList', 'sprintStatus', 'talkStatus', 'taskBoard',
+      'auditProgress', 'authorizePending', 'authorizePendingJson', 'charts', 'check', 'decisions', 'exchangeStatus', 'explain',
+      'init', 'interface', 'next', 'nextBrief', 'notifications', 'paperStatus', 'path', 'plans', 'recordPaths', 'report', 'researchList', 'researchMap', 'reviewImpact',
+      'reviewLetter', 'reviewStatus', 'skillsList', 'sprintStatus', 'studyList', 'talkStatus', 'taskBoard',
       'taskBrief', 'taskDone', 'taskStart', 'timeline', 'timelineEvents', 'timelineFull', 'tokensReport', 'upgradeCheck',
       'validationList', 'validationNew', 'version',
     ]);
@@ -138,6 +138,18 @@ describe('CLI layer', () => {
     assert.equal(result.kind, 'completed');
     if (result.kind === 'completed') {
       assert.deepEqual(JSON.parse(result.stdout), ['authorize', 'pending', '--repo', await realpath(root), '--all-projects']);
+    }
+  });
+
+  it('runs a chart through the configured steward with the project repository', async () => {
+    const cli = await stub('console.log(JSON.stringify(process.argv.slice(2)));');
+    const runner = new CliRunner({ cli, root, isTrusted: () => true });
+    const argv = ['diff', 'runs', '--metric', 'duration', '--svg', '-'];
+    const result = await runner.runChart(['steward', ...argv]);
+    assert.equal(result.kind, 'completed');
+    if (result.kind === 'completed') {
+      assert.equal(result.exitCode, 0);
+      assert.deepEqual(JSON.parse(result.stdout), [...argv, '--repo', await realpath(root)]);
     }
   });
 
@@ -336,9 +348,9 @@ describe('CLI layer', () => {
     assert.deepEqual(full.capabilities, { checkReport: true, explainJson: true, digest: false,
       initPreviewJson: false, skillsInventory: false, next: false, taskBoard: false, plans: false, pendingJson: false, decisionsJson: false,
       timelineJson: false, sprintStatusJson: false, tokensJson: false,
-      publicationPath: false, reviewImpact: false, reviewStatus: false,
+      publicationPath: false, reviewImpact: false, reviewStatus: false, researchRecords: false, studies: false, recordPaths: false,
       notifications: false, upgradeCheck: false, nextBrief: false, timelineEvents: false, paperStatus: false,
-      talkStatus: false, validationList: false });
+      talkStatus: false, validationList: false, researchMap: false, charts: false });
     assert.equal(interfaceCalls, 2);
     answer = completed('{"schema":"steward.interface/1","json_commands":"explain"}');
     assert.equal((await detector.detect({ ...runner, cliPath: '/another/steward' })).mode, 'unreadable');
@@ -353,15 +365,16 @@ describe('CLI layer', () => {
         explain: { argv: ['--all', '--format', 'json'] }, init: { argv: ['--dry-run', '--format', 'json'] },
         'skills list': { argv: ['--format', 'json'] }, next: { argv: ['--format', 'json'] },
         notifications: { argv: ['--format', 'json'] },
-        'upgrade --check': { argv: ['--check', '--format', 'json'] } }, exit_codes: {} }));
+        'upgrade --check': { argv: ['--check', '--format', 'json'] },
+        'research map': { argv: ['--format', 'json'] }, charts: { argv: ['--format', 'json'] } }, exit_codes: {} }));
     const published = await detector.detect(runner);
     assert.equal(published.mode, 'full');
     assert.deepEqual(published.capabilities, { checkReport: true, explainJson: true, digest: true,
       initPreviewJson: true, skillsInventory: true, next: true, taskBoard: false, plans: false, pendingJson: false, decisionsJson: false,
       timelineJson: false, sprintStatusJson: false, tokensJson: false,
-      publicationPath: false, reviewImpact: false, reviewStatus: false,
+      publicationPath: false, reviewImpact: false, reviewStatus: false, researchRecords: false, studies: false, recordPaths: true,
       notifications: true, upgradeCheck: true, nextBrief: true, timelineEvents: false, paperStatus: false,
-      talkStatus: false, validationList: false });
+      talkStatus: false, validationList: false, researchMap: true, charts: true });
     // Clearing the cache forces a fresh interface probe (used after Upgrade CLI).
     const beforeClear = interfaceCalls;
     detector.clear();

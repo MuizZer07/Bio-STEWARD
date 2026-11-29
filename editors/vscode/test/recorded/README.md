@@ -3,6 +3,12 @@
 `test/fixtures/` belongs to `scripts/fixtures.mjs` (every file there is regenerated from the pinned CLI and checked
 by `npm run fixtures -- --verify`). The files here are recorded once and kept unchanged.
 
+## `research-map/` (N01)
+
+The CLI 0.26.0 release commit includes goldens for the map JSON and SVG on both worked examples and the chart
+index on seeded workspaces. These files match those goldens byte for byte. The N01 unit suite uses them to
+check presentation, availability and command handling.
+
 ## `sprint/`: a sprint ledger recorded by CLI 0.20.6 (T13, AC-S9)
 
 - `2026-11-27-vscode-0.1.jsonl`: the sprint ledger that `steward sprint` (0.20.6) wrote while it ran this

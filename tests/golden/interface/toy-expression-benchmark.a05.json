@@ -1,0 +1,148 @@
+{
+  "authorize verify": {
+    "exit": 0,
+    "stdout": {
+      "result": {
+        "action": "waive",
+        "expires": "2099-12-31T00:00:00Z",
+        "object": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "principal": "fixture",
+        "tag": "fixture",
+        "trust_source": "working-tree",
+        "verified": true
+      },
+      "schema": "steward.authorize_verify/0.1"
+    }
+  },
+  "constitution": {
+    "exit": 0,
+    "stdout": {
+      "articles": [
+        {
+          "article": "X",
+          "heading": "Amendment"
+        },
+        {
+          "article": "IX",
+          "heading": "Privacy and attribution"
+        },
+        {
+          "article": "VIII",
+          "heading": "Continuity"
+        },
+        {
+          "article": "VII",
+          "heading": "Releases"
+        },
+        {
+          "article": "VI",
+          "heading": "Review"
+        },
+        {
+          "article": "V",
+          "heading": "Change"
+        },
+        {
+          "article": "IV",
+          "heading": "Records"
+        },
+        {
+          "article": "III",
+          "heading": "Results"
+        },
+        {
+          "article": "II",
+          "heading": "Authority"
+        },
+        {
+          "article": "I",
+          "heading": "Scope"
+        }
+      ],
+      "schema": "steward.constitution/0.1",
+      "version": "2"
+    }
+  },
+  "hooks status": {
+    "exit": 0,
+    "stdout": {
+      "hooks": [
+        {
+          "executable": true,
+          "name": "pre-push",
+          "path": "fixture-hooks/pre-push",
+          "state": "managed"
+        },
+        {
+          "executable": true,
+          "name": "pre-commit",
+          "path": "fixture-hooks/pre-commit",
+          "state": "modified"
+        }
+      ],
+      "schema": "steward.hooks_status/0.1"
+    }
+  },
+  "integrity access": {
+    "exit": 0,
+    "stdout": {
+      "allowed": true,
+      "consumer": "example",
+      "dataset": "example",
+      "reason": "development: develop allowed",
+      "schema": "steward.integrity_access/0.1",
+      "use": "develop"
+    }
+  },
+  "study fingerprint": {
+    "exit": 65,
+    "stdout": {
+      "files": [
+        {
+          "actual": "128ad17d8fa462647ec5c88f46dc706f05bae1625adca9e00bbd2ff97e02d279",
+          "path": "data/example-new.txt",
+          "recorded": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "state": "changed"
+        },
+        {
+          "actual": "96b9f6459c75d4da775df463f308060982b4e83a315d06a52eedd613451624a6",
+          "path": "data/example-old.txt",
+          "recorded": null,
+          "state": "unrecorded"
+        },
+        {
+          "actual": null,
+          "path": "data/example-missing.txt",
+          "recorded": null,
+          "state": "missing"
+        }
+      ],
+      "schema": "steward.study_fingerprint/0.1",
+      "study": "example"
+    }
+  },
+  "talk values": {
+    "exit": 0,
+    "stdout": {
+      "errors": {},
+      "paper": "main",
+      "path": "paper/values.toml",
+      "schema": "steward.talk_values/0.1",
+      "talk": "progress-update",
+      "values": {
+        "alpha": "0.05",
+        "min_gain": "0.05",
+        "n_donors": "40",
+        "n_samples": "120",
+        "n_test_donors": "8",
+        "n_test_samples": "24",
+        "n_train_donors": "24",
+        "n_train_samples": "72",
+        "n_val_donors": "8",
+        "n_val_samples": "24",
+        "resamples": "2000",
+        "samples_per_donor": "3"
+      }
+    }
+  }
+}

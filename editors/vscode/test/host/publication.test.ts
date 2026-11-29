@@ -68,7 +68,7 @@ describe('Papers and Talks panels (W01)', () => {
     }
   });
 
-  it('opens the built PDF in VS Code without changing it, and the spec on a click', async function () {
+  it('opens the built PDF in the PDF viewer without changing it, and the spec on a click', async function () {
     if (profile !== 'toy') this.skip();
     const { project } = api;
     const tree = api.papers.view.tree;
@@ -80,7 +80,8 @@ describe('Papers and Talks panels (W01)', () => {
 
     const opened = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.row.openPdf', row());
     assert.equal(opened.fsPath, pdf);
-    assert.ok(tabUris().includes(pdf), 'a tab shows the PDF');
+    // N03: the built-in viewer (the default of bioSteward.pdf.viewer) shows it; the viewer's own suite checks it.
+    assert.ok(api.pdfViewer.state(vscode.Uri.file(pdf)), 'a viewer panel shows the PDF');
     assert.equal(vscode.workspace.textDocuments.some((d) => d.uri.fsPath === pdf && d.isDirty), false);
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     // The Build row opens the same PDF on a click.
@@ -160,7 +161,7 @@ describe('Papers and Talks panels (W01)', () => {
     const before = sha256(pdf);
     const exported = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.row.openExport', row());
     assert.equal(exported.fsPath, pdf);
-    assert.ok(tabUris().includes(pdf));
+    assert.ok(api.pdfViewer.state(vscode.Uri.file(pdf)), 'a viewer panel shows the exported PDF');
     assert.equal(sha256(pdf), before);
     const layout = row().children!.find((child) => child.kind === 'talk-layout')!;
     assert.deepEqual(layout.children!.map((c) => c.label), ['R-28 talk.visual']);
@@ -176,6 +177,7 @@ describe('Papers and Talks panels (W01)', () => {
     assert.ok(row.description!.startsWith('no PDF built yet · '));
     assert.equal(await vscode.commands.executeCommand('bioSteward.row.openPdf', row), undefined);
     assert.equal(tabUris().length, 0);
+    assert.equal(api.pdfViewer.openCount, 0);
     assert.deepEqual(api.talks.tree.nodes.map((n) => [n.kind, n.label]),
       [['talks-note', 'No talks: steward.toml declares no [talk.NAME] table.']]);
   });
@@ -193,5 +195,6 @@ describe('Papers and Talks panels (W01)', () => {
     }
     assert.equal(api.papers.pins.has(pinKey(root, 'main')), false);
     assert.equal(tabUris().length, 0);
+    assert.equal(api.pdfViewer.openCount, 0);
   });
 });

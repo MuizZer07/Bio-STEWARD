@@ -319,11 +319,29 @@ def cmd_study(args: argparse.Namespace) -> int:
         except (ValueError, rc.RecordRefused) as e:
             print(f"steward: {e}", file=sys.stderr)
             return EXIT_USAGE
-        bad = 0
-        for path, rec, act in rows:
-            state = "missing" if act is None else "unrecorded" if rec is None else "ok" if rec == act else "CHANGED"
-            bad += state in ("missing", "CHANGED")
-            print(f"{state:<11} {path}  {act or ''}")
+        files = [{"path": path, "recorded": rec, "actual": act,
+                  "state": "missing" if act is None else "unrecorded" if rec is None else "ok" if rec == act else "changed"}
+                 for path, rec, act in rows]
+        bad = any(file["state"] in ("missing", "changed") for file in files)
+        if wants_json(args):
+            import os
+
+            from .newest import newest_first
+
+            def modified(file):
+                if file["actual"] is None:
+                    return None
+                try:
+                    with rc.open_rel(root, file["path"]) as stream:
+                        return os.fstat(stream.fileno()).st_mtime_ns
+                except OSError:
+                    return None
+
+            write_json(args, {"study": args.id, "files": newest_first(files, modified, lambda file: file["path"])})
+            return EXIT_DATAERR if bad else EXIT_OK
+        for file in files:
+            state = "CHANGED" if file["state"] == "changed" else file["state"]
+            print(f"{state:<11} {file['path']}  {file['actual'] or ''}")
         if args.write:
             wrote = sum(1 for _, rec, act in rows if rec is None and act is not None) - len(missed)
             print(f"recorded {wrote} digest(s); a recorded one is never overwritten (edit a changed one deliberately)")

@@ -74,6 +74,16 @@ def _tokens(root: Path, cfg: Any) -> dict[str, Any]:
     return {**entry, "available": True, "reason": None}
 
 
+def _tokens_trend(root: Path, cfg: Any) -> dict[str, Any]:
+    """0.27.0 (A03): observed tokens per sprint, from the same agent logs as tokens per task."""
+    entry = {"id": "tokens-trend", "title": "Observed tokens by sprint",
+             "argv": ["steward", "tokens", "trend", "--format", "svg"], "source": ["steward.toml"]}
+    logs = cfg.tokens is not None and any((cfg.tokens.claude, cfg.tokens.codex, cfg.tokens.gemini))
+    if not logs:
+        return {**entry, "available": False, "reason": "no agent logs named in steward.toml [tokens]"}
+    return {**entry, "available": True, "reason": None}
+
+
 def _runs(root: Path, cfg: Any) -> list[dict[str, Any]]:
     from .cli_research import run_rows
     from .models import RunSection
@@ -96,10 +106,11 @@ def _runs(root: Path, cfg: Any) -> list[dict[str, Any]]:
 
 
 def document(root: Path, cfg: Any) -> dict[str, Any]:
-    """The chart index, newest chart first (by the release that first drew it: the research map in 0.26.0, the
-    research schedule in 0.24.0, tokens per task in 0.19.0, the run charts in 0.18.0)."""
+    """The chart index, newest chart first (by the release that first drew it: the token trend in 0.27.0, the
+    research map in 0.26.0, the research schedule in 0.24.0, tokens per task in 0.19.0, the run charts in 0.18.0)."""
     return {"schema": SCHEMA, "project": cfg.steward.project,
-            "charts": [_research_map(root, cfg), _schedule(root, cfg), _tokens(root, cfg), *_runs(root, cfg)]}
+            "charts": [_tokens_trend(root, cfg), _research_map(root, cfg), _schedule(root, cfg), _tokens(root, cfg),
+                       *_runs(root, cfg)]}
 
 
 def render(doc: dict[str, Any]) -> str:

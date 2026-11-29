@@ -1050,6 +1050,36 @@ class Handoff(TypedDict):
     commit_date: str | None
 
 
+class AddedRecords(TypedDict):
+    count: int
+    paths: Annotated[list[str], Field(description="Unique paths, newest change first within the interval.")]
+
+
+class SinceHandoff(TypedDict):
+    commits: int
+    tasks: AddedRecords
+    decisions: AddedRecords
+
+
+class HandoffRevision(TypedDict):
+    commit: str | None
+    date: str | None
+    path: str
+    state: list[str]
+    tests: str | None
+    next_steps: list[str]
+    open_decisions: list[str]
+    open_items: list[str]
+    working_agreements: list[str]
+    read_first: list[str]
+    signature: str | None
+    since_previous: SinceHandoff | None
+
+
+_add_tag(OTHER_SCHEMAS["session history"], "HandoffHistory", path=str, note=str | None,
+         handoffs=Annotated[list[HandoffRevision], Field(description="Newest first in Git date order.")])
+
+
 class FrozenStatus(TypedDict):
     name: str
     sha256: str
@@ -1108,6 +1138,32 @@ class TalkSuggestion(TypedDict):
     max_slides_source: Literal["set", "auto"]
     density: str
     preferences: dict[str, Preference]
+
+
+class SprintAgentCount(TypedDict):
+    agent: str
+    tasks: int
+
+
+class SprintSummary(TypedDict):
+    id: str
+    path: str
+    window: Window
+    dispatch: Literal["order", "auto"]
+    max_parallel: int
+    task_count: int
+    state_counts: dict[str, int]
+    agents: list[SprintAgentCount]
+    merged: int
+    accepted: int
+    reworked: int
+    report: str | None
+    started: str | None
+    finished: str | None
+    elapsed_seconds: float | None
+
+
+_add_tag(OTHER_SCHEMAS["sprint list"], "Sprints", sprints=list[SprintSummary])
 
 
 _add_tag(READ_COMMANDS["task board"], "TaskBoard", board=str | None, tasks=list[BoardTask])
@@ -1315,8 +1371,8 @@ class Charts(BaseModel):
     """The SVG charts this CLI draws for the project (`steward charts`). Each chart has an `id`, a `title`, `argv`
     (the exact `steward` command, run in the project, that prints the SVG to standard output), `available` (false
     with a `reason` when the project has no records to draw it from, or this CLI cannot draw it; `reason` is null
-    when available) and `source` (the repository-relative records it is drawn from; for tokens per task,
-    steward.toml, whose [tokens] table names the agents' logs). Order: `charts` newest first by the release that
+    when available) and `source` (the repository-relative records it is drawn from; for tokens per task and
+    the token trend, steward.toml, whose [tokens] table names the agents' logs). Order: `charts` newest first by the release that
     first drew the chart (then by ID, highest first); `source` of the research schedule newest first (each path at
     its newest event), else in the order the chart reads them."""
 
@@ -1328,6 +1384,96 @@ class Charts(BaseModel):
 
 
 SCHEMAS[OTHER_SCHEMAS["charts"].replace("/", "-") + ".schema.json"] = Charts
+
+
+class TrendUnavailable(TypedDict):
+    field: Literal["input", "output", "cache_read", "cache_write", "reasoning"]
+    records: int
+    reason: str
+
+
+class TrendTotals(TypedDict):
+    tokens: int | None
+    input: int | None
+    output: int | None
+    cache_read: int | None
+    cache_write: int | None
+    reasoning: int | None
+    records: int
+    unknown_records: int
+    tasks: int
+    unavailable: list[TrendUnavailable]
+
+
+class TrendGroup(TrendTotals):
+    key: str | None
+    label: str
+    first: str
+    last: str
+    status: Literal["available", "partial", "unavailable"]
+    issues: list[str]
+
+
+class TrendTask(TypedDict):
+    task: str
+    issues: list[str]
+
+
+class TokensTrend(BaseModel):
+    """Observed tokens grouped by sprint, agent or day (`steward tokens trend`), from the events `tokens report`
+    attributes to tasks. Each group and the totals carry input, output, cache read, cache write and reasoning
+    tokens (reasoning is part of output), the usage `records` counted, the `unknown_records` that were missing or
+    incomplete, and the `tasks` with usage. A count a usage record lacks is null and named in `unavailable` (with how
+    many records lack it), never zero. `key` is the sprint ID, agent or UTC day; null for usage outside every sprint.
+    `reason` says why there is nothing to draw (no agent logs named, or no usage matched), else null."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_: Literal["steward.tokens_trend/0.1"] = Field(alias="schema")
+    project: str
+    by: Literal["sprint", "agent", "day"]
+    reason: str | None
+    groups: list[TrendGroup]
+    totals: TrendTotals
+    tasks_without_usage: list[TrendTask]
+    sources: dict[str, Source]
+    issues: list[str]
+
+
+SCHEMAS[OTHER_SCHEMAS["tokens trend"].replace("/", "-") + ".schema.json"] = TokensTrend
+
+
+class ReadinessItem(TypedDict):
+    id: Literal["versions", "changelog", "gate", "schemas", "sprints", "findings", "worktree", "tag",
+                "public-release", "notices"]
+    title: str
+    state: Literal["pass", "fail", "unknown", "not applicable"]
+    detail: str
+    fix: str | None
+
+
+class ReleaseReadiness(BaseModel):
+    """The checklist for the next release (`steward release readiness [VERSION]`), read from the records the project
+    already keeps. Advisory: the command signs nothing, tags nothing and writes nothing. `version` is the version
+    checked and `tag` its tag (v + version); `previous` is the highest release tag below it (null when there is none,
+    or the tags could not be read). `state` is `not ready` when any item fails, else `unknown` when any item could
+    not be read, else `ready`. Each item has an `id`, a `title`, a `state` (pass, fail, unknown or not applicable), a
+    `detail` and a `fix` (the command or repository file to act on; null for an item that passes). Order: `items` in
+    checklist order (versions, changelog, gate, schemas, sprints, findings, worktree, tag, public-release, notices),
+    a fixed list rather than a dated one; tags named in a detail are newest first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_: Literal["steward.release_readiness/0.1"] = Field(alias="schema")
+    project: str
+    version: str
+    tag: str
+    previous: str | None
+    state: Literal["ready", "not ready", "unknown"]
+    items: list[ReadinessItem]
+
+
+SCHEMAS[OTHER_SCHEMAS["release readiness"].replace("/", "-") + ".schema.json"] = ReleaseReadiness
 
 
 class PathRule(TypedDict):
@@ -1357,11 +1503,53 @@ class PathStage(TypedDict):
 _add_tag(OTHER_SCHEMAS["path"], "PublicationPath", stages=list[PathStage])
 
 
+class ConstitutionArticle(TypedDict):
+    article: str
+    heading: str
+
+
+class HookStatus(TypedDict):
+    name: Literal["pre-commit", "pre-push"]
+    path: str
+    state: Literal["managed", "modified", "unmanaged", "missing"]
+    executable: bool | None
+
+
+class StudyFingerprint(TypedDict):
+    path: str
+    recorded: Hex64 | None
+    actual: Hex64 | None
+    state: Literal["ok", "missing", "unrecorded", "changed"]
+
+
+class AuthorizationVerification(VerifiedAuthorization):
+    object: str
+    expires: str
+
+
+_add_tag(OTHER_SCHEMAS["authorize verify"], "AuthorizeVerify",
+         result=AuthorizationVerification | UnverifiedAuthorization)
+_add_tag(OTHER_SCHEMAS["constitution"], "Constitution", version=str, articles=list[ConstitutionArticle])
+_add_tag(OTHER_SCHEMAS["hooks status"], "HooksStatus", hooks=list[HookStatus])
+_add_tag(OTHER_SCHEMAS["integrity access"], "IntegrityAccess", dataset=str, consumer=str,
+         use=Literal["develop", "confirm", "metadata"], allowed=bool, reason=str)
+_add_tag(OTHER_SCHEMAS["study fingerprint"], "StudyFingerprints", study=str, files=list[StudyFingerprint])
+_add_tag(OTHER_SCHEMAS["talk values"], "TalkValues", talk=str, paper=str, path=str,
+         values=dict[str, str], errors=dict[str, ReadProblem])
+
+
 # X05 (0.22.0): each document says the order of its lists, so a reader can sort. The text views print the newest
 # entry first; these documents keep the order they had in 0.21 (a contract).
 _TEXT = " The text view prints the newest entry first."
 _UNDATED = "Order: its lists are not ordered by date; each keeps the order of its source (a file, a declaration, a name)."
 ORDER = {
+    "constitution": "Order: articles by number, highest first.",
+    "hooks_status": "Order: hooks by file modification time, newest first, with missing hooks last and ties by name "
+                    "descending. Executable reports whether a regular hook file has an execute bit.",
+    "study_fingerprint": "Order: files by modification time, newest first, with unavailable files last and ties "
+                         "by natural path, highest first.",
+    "sprints": "Order: sprints by window start, newest first, then ID highest first. Agents by latest recorded run. "
+               "Elapsed seconds span the first and last ledger entries.",
     "path": "Order: stages from review back to prior work. Areas follow the stage table. Records, contradictions "
             "and rule results are newest first by file modification time, with natural ID as a fallback.",
     "paper_status": "Order: papers by spec modification time, newest first, then by natural name, highest first. "
@@ -1409,6 +1597,10 @@ ORDER = {
                      "files most read first, tool outputs largest first, windows oldest first, attempts newest "
                      "first; `issues` A to Z."
                      + _TEXT,
+    "tokens_trend": "Order: `groups` newest first (by the time of the group's last event, then by key, highest "
+                    "first); `tasks_without_usage` newest first (by the start of the task's latest window, then by "
+                    "task, highest first); `unavailable` in the order input, output, cache read, cache write, "
+                    "reasoning; `issues` A to Z.",
     "validations": "Order: records newest first (by date, then by natural ID, highest first); `claims` by their "
                    "newest record, each with its records and current outcomes newest first; `contradictions` newest "
                    "first; `invalid` by path; `superseded_by` by natural ID, highest first.",
@@ -1420,7 +1612,7 @@ ORDER = {
 def _describe_order() -> None:
     for name, model in SCHEMAS.items():
         stem = name.removesuffix(".schema.json").rsplit("-", 1)[0].removeprefix("steward.")
-        if stem in ("agents_list", "agents_status", "timeline_events", "charts"):  # its docstring already says its order
+        if stem in ("agents_list", "agents_status", "timeline_events", "charts", "release_readiness"):  # its docstring already says its order
             continue
         own = (model.__doc__ or "").strip() if model in (ProgressAudit, LastError) else ""
         text = ORDER.get(stem, _UNDATED)

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 320" width="100%" role="img" aria-labelledby="trend-title trend-desc">
+<title id="trend-title">Observed tokens by day: toy-expression-benchmark</title>
+<desc id="trend-desc">7 group(s) by day from 2026-11-20 to 2026-11-26; 734,663 observed tokens in all. Newest first: 2026-11-26 117,332 tokens (input 94,666, output 22,666), cache read unavailable, cache write unavailable, reasoning unavailable; 2026-11-25 163,999 tokens (input 129,333, output 34,666), cache read unavailable, cache write unavailable, reasoning unavailable; 2026-11-24 85,333 tokens (input 69,333, output 16,000), cache read unavailable, cache write unavailable, reasoning unavailable; 2026-11-23 145,333 tokens (input 117,333, output 28,000), cache read unavailable, cache write unavailable, reasoning unavailable; 2026-11-22 48,000 tokens (input 40,000, output 8,000), cache read unavailable, cache write unavailable, reasoning unavailable; 2026-11-21 108,000 tokens (input 88,000, output 20,000), cache read unavailable, cache write unavailable, reasoning unavailable; 2026-11-20 66,666 tokens (input 54,666, output 12,000), cache read unavailable, cache write unavailable, reasoning unavailable.</desc>
+<style>
+  .bg { fill: #ffffff; } .ink { fill: #1d2330; } .muted { fill: #5b6475; } .grid { stroke: #e3e6ec; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #14171f; } .ink { fill: #e8ebf2; } .muted { fill: #a3abba; } .grid { stroke: #2a2f3b; }
+  }
+  text { font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 12px; }
+</style>
+<style>
+  .trend-input { fill: #4c7bd9; } .trend-output { fill: #2f9e66; } .trend-none { fill: none; stroke: #8a8f98; }
+  @media (prefers-color-scheme: dark) {
+    .trend-input { fill: #7ea3ee; } .trend-output { fill: #5cc08d; } .trend-none { stroke: #a3abba; }
+  }
+</style>
+<rect class="bg" width="720" height="320" rx="10"/>
+<text class="ink" x="16" y="26" font-weight="600" font-size="15">Observed tokens by day: toy-expression-benchmark</text>
+<text class="muted" x="16" y="44">7 group(s) by day from 2026-11-20 to 2026-11-26; 734,663 observed tokens in all.</text>
+<rect class="trend-input" x="530" y="16" width="10" height="10" rx="2"/><text class="muted" x="544" y="25">input</text>
+<rect class="trend-output" x="600" y="16" width="10" height="10" rx="2"/><text class="muted" x="614" y="25">output</text>
+<line class="grid" x1="64" y1="256.0" x2="700" y2="256.0"/>
+<text class="muted" x="58" y="260.0" text-anchor="end">0</text>
+<line class="grid" x1="64" y1="208.0" x2="700" y2="208.0"/>
+<text class="muted" x="58" y="212.0" text-anchor="end">41k</text>
+<line class="grid" x1="64" y1="160.0" x2="700" y2="160.0"/>
+<text class="muted" x="58" y="164.0" text-anchor="end">82k</text>
+<line class="grid" x1="64" y1="112.0" x2="700" y2="112.0"/>
+<text class="muted" x="58" y="116.0" text-anchor="end">123k</text>
+<line class="grid" x1="64" y1="64.0" x2="700" y2="64.0"/>
+<text class="muted" x="58" y="68.0" text-anchor="end">164k</text>
+<rect class="trend-input" x="66" y="192.0" width="52" height="64.0"><title>2026-11-20: 66,666 tokens (input 54,666, output 12,000; 1 task(s), available)</title></rect>
+<rect class="trend-output" x="66" y="178.0" width="52" height="14.0"><title>2026-11-20: 66,666 tokens (input 54,666, output 12,000; 1 task(s), available)</title></rect>
+<text class="muted" x="92.0" y="272" text-anchor="middle" font-size="10">2026-11-20</text>
+<rect class="trend-input" x="122" y="153.0" width="52" height="103.0"><title>2026-11-21: 108,000 tokens (input 88,000, output 20,000; 1 task(s), available)</title></rect>
+<rect class="trend-output" x="122" y="129.6" width="52" height="23.4"><title>2026-11-21: 108,000 tokens (input 88,000, output 20,000; 1 task(s), available)</title></rect>
+<text class="muted" x="148.0" y="272" text-anchor="middle" font-size="10">2026-11-21</text>
+<rect class="trend-input" x="178" y="209.2" width="52" height="46.8"><title>2026-11-22: 48,000 tokens (input 40,000, output 8,000; 1 task(s), available)</title></rect>
+<rect class="trend-output" x="178" y="199.8" width="52" height="9.4"><title>2026-11-22: 48,000 tokens (input 40,000, output 8,000; 1 task(s), available)</title></rect>
+<text class="muted" x="204.0" y="272" text-anchor="middle" font-size="10">2026-11-22</text>
+<rect class="trend-input" x="234" y="118.6" width="52" height="137.4"><title>2026-11-23: 145,333 tokens (input 117,333, output 28,000; 1 task(s), available)</title></rect>
+<rect class="trend-output" x="234" y="85.9" width="52" height="32.8"><title>2026-11-23: 145,333 tokens (input 117,333, output 28,000; 1 task(s), available)</title></rect>
+<text class="muted" x="260.0" y="272" text-anchor="middle" font-size="10">2026-11-23</text>
+<rect class="trend-input" x="290" y="174.8" width="52" height="81.2"><title>2026-11-24: 85,333 tokens (input 69,333, output 16,000; 1 task(s), available)</title></rect>
+<rect class="trend-output" x="290" y="156.1" width="52" height="18.7"><title>2026-11-24: 85,333 tokens (input 69,333, output 16,000; 1 task(s), available)</title></rect>
+<text class="muted" x="316.0" y="272" text-anchor="middle" font-size="10">2026-11-24</text>
+<rect class="trend-input" x="346" y="104.6" width="52" height="151.4"><title>2026-11-25: 163,999 tokens (input 129,333, output 34,666; 1 task(s), available)</title></rect>
+<rect class="trend-output" x="346" y="64.0" width="52" height="40.6"><title>2026-11-25: 163,999 tokens (input 129,333, output 34,666; 1 task(s), available)</title></rect>
+<text class="muted" x="372.0" y="272" text-anchor="middle" font-size="10">2026-11-25</text>
+<rect class="trend-input" x="402" y="145.2" width="52" height="110.8"><title>2026-11-26: 117,332 tokens (input 94,666, output 22,666; 1 task(s), available)</title></rect>
+<rect class="trend-output" x="402" y="118.6" width="52" height="26.5"><title>2026-11-26: 117,332 tokens (input 94,666, output 22,666; 1 task(s), available)</title></rect>
+<text class="muted" x="428.0" y="272" text-anchor="middle" font-size="10">2026-11-26</text>
+</svg>

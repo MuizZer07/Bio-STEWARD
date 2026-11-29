@@ -7,7 +7,7 @@ computational-biology repository against its declared rules. This extension show
 your repository (the gate verdict, every result, the files they name and the rule behind each one) inside VS Code,
 and, in its **cockpit** panels, what waits for you: signatures, open tasks, token costs, decisions and deadlines.
 
-> **0.5.0 development build, tested with CLI 0.25.0.** Not on the Marketplace: install the `.vsix` with **Extensions:
+> **0.6.0 development build, tested with CLI 0.26.0.** Not on the Marketplace: install the `.vsix` with **Extensions:
 > Install from VSIX…**. It is sideloaded in the adopting projects until the Marketplace step after v1.0.
 
 | | |
@@ -26,15 +26,15 @@ and, in its **cockpit** panels, what waits for you: signatures, open tasks, toke
 
 | Needs | |
 |---|---|
-| The CLI | the `bio-steward` package, **0.20.6 or newer** (tested with 0.25.0). The extension uses the `steward` program you installed; **Upgrade CLI** runs `steward upgrade --to VERSION` in a visible terminal only after you confirm the exact command |
+| The CLI | the `bio-steward` package, **0.20.6 or newer** (tested with 0.26.0). The extension uses the `steward` program you installed; **Upgrade CLI** runs `steward upgrade --to VERSION` in a visible terminal only after you confirm the exact command |
 | VS Code | 1.100 or newer: desktop, Remote-SSH, WSL and dev containers (the CLI runs where the files are). Not vscode.dev or github.dev. On Windows, use WSL |
 | A project | a folder with a `steward.toml`; without one, the **Set up a Bio-STEWARD project** walkthrough runs `steward init` with a preview first |
 
 Install the CLI (until it is on PyPI, from the release tag):
 
 ```bash
-uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.25.0"   # or pipx install "git+…@v0.25.0"
-steward --version                                                          # steward 0.25.0
+uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.26.0"   # or pipx install "git+…@v0.26.0"
+steward --version                                                          # steward 0.26.0
 ```
 
 The extension looks for `steward` on `PATH`, then in the pipx and uv tool folders, or uses `bioSteward.cliPath` from
@@ -73,15 +73,15 @@ The word **current** is never used: this version of the extension cannot show th
 
 ## The cockpit
 
-The panels are grouped by the job they help with: **Now**, **Quality**, **Work**, **Direction**, **Publication** and
-**Agents**. With
+The panels are grouped by the job they help with: **Now**, **Quality**, **Work**, **Direction**, **Publication**,
+**Research map** and **Agents**. With
 several projects open, each panel has one block per project, the most urgent first, except **Timeline**, which shows
 one timeline across them. Every panel has a **refresh**
 button in its title bar (it runs that panel's CLI commands again at once, with a progress bar), and every list shows
 the **newest entry first** (latest change, then the highest ID; milestones by the latest due date, while the
 countdown names the nearest). Each panel's first row names its source.
 
-![The panels grouped as Now, Quality, Work, Direction, Publication and Agents, each with the sentence its empty state and ? help open with](media/readme/panels.png)
+![The panels grouped as Now, Quality, Work, Direction, Publication, Research map and Agents, each with the sentence its empty state and ? help open with](media/readme/panels.png)
 
 A Markdown file opens in **preview** from every panel, Plans and **Where am I?** included; **Open as Text** on the row
 gives the source.
@@ -94,8 +94,26 @@ what changed since submission, with **Build Letter**; **Talks** shows each talk'
 
 ![The Publication group with both worked examples open: Path's stages with the toy example's Submission stage open, the toy paper pinned and built, the GEO paper with three submission files not present, no review rounds yet, and the toy talk exported with its layout check passed](media/readme/publication.png)
 
-**Open PDF** needs a PDF viewer extension (VS Code has none built in). A `.pptx` export is revealed in the Explorer,
-since VS Code cannot show it.
+**Open PDF** and **Open Export** (a PDF) show the file in Bio-STEWARD's own **PDF viewer**, so no other extension is
+needed: read-only and offline, one tab per file, *Page n of N*, **Fit width**, **Fit page**, **−** and **+**. Pages
+are drawn as you scroll to them and released when they leave the view. The viewer is pdf.js (Apache-2.0), loaded
+only when you first open a PDF; the extension reads the file and hands the page its bytes, and the page loads
+nothing from the network and runs no script, form or link from the PDF. Set `bioSteward.pdf.viewer` to `vscode` to
+use the PDF viewer extension you installed instead. A `.pptx` export is revealed in the Explorer, since VS Code
+cannot show it.
+
+![The PDF viewer tab: the toolbar with Page n of N, Fit width, Fit page, minus and plus, and the pages drawn as they come into view](media/readme/pdf-viewer.png)
+
+**Research map** (CLI 0.26 or newer) shows how the research connects: **Research map** lists the map's nodes by kind
+(questions, research records, studies, results, papers and the rest), newest first, with dead ends and contradictions
+marked in words, and **Open Research Map** shows the map the CLI draws, as an image; **Charts** lists every chart the
+CLI can draw and shows one as an image, or says why it is not available yet; **Research Records** and **Studies**
+list each record newest first with what needs attention, and each study with its fingerprint verdict. Every row
+opens its file.
+
+![The Research map group: the map's nodes grouped by kind with Open Research Map on top, Charts with the reason for each chart not yet available, Research Records newest first with Needs attention marks, and Studies with their fingerprint verdicts](media/readme/research-map.png)
+
+![The research map of the GEO example as the CLI draws it: a question, a study, three results and a paper in columns by kind, with the references between them](media/readme/research-map-image.png)
 
 **Timeline** (Direction, CLI 0.24 or newer) puts every dated record on one axis, newest first and grouped by month;
 each event opens its source at its line. **Show Schedule** shows the chart the CLI draws, as an image, with its text
@@ -128,6 +146,10 @@ a newer one.
 | Publication | **Papers** | each paper's venue, build state, readiness and submission manifest; pinned papers first, then newest first; **Open PDF** and **Pin** | `steward paper status --format json` (CLI 0.25) |
 | Publication | **Review Rounds** | reviewer comments, dispositions and responses, changes since submission, and **Build Letter** | `steward review status`, `steward review impact` and `steward review letter` (CLI 0.25) |
 | Publication | **Talks** | each talk's plan, export and layout checks, newest first; **Open Export** | `steward talk status --format json` (CLI 0.25) |
+| Research map | **Research map** | the map's nodes by kind, newest first, with their state and marks (Dead end, Contradicts, Superseded, Stale); each opens its file; **Open Research Map** shows the CLI's SVG as an image | `steward research map --format json` and `--format svg` (CLI 0.26) |
+| Research map | **Charts** | every chart the CLI can draw, in its order; an available one opens as an image, an unavailable one shows the CLI's reason | `steward charts --format json`, then the chart's own `steward` command (CLI 0.26) |
+| Research map | **Research Records** | research records newest first with their kind and check; **Needs attention** on an INCOMPLETE, FAIL or UNKNOWN check and on an invalid file | `steward research list --format json`, paths from `steward research map --format json` (CLI 0.26) |
+| Research map | **Studies** | each study, highest ID first, with its status and fingerprint verdict | `steward study list --format json`, paths from `steward research map --format json` (CLI 0.26) |
 
 Overview and Results (Quality), Sprint (Work) and Agent Skills (Agents) are described [above](#what-you-see). Every
 row opens something: Markdown in preview, other files in the editor, and a record that is not a file a read-only
@@ -178,7 +200,7 @@ repository can choose them; use 0.20.7 or later for signing.
 
 ### With a newer CLI
 
-This version is tested with CLI 0.25.0 and works from 0.20.6 on. It reads the interface a CLI publishes
+This version is tested with CLI 0.26.0 and works from 0.20.6 on. It reads the interface a CLI publishes
 (`steward interface`) to choose each panel's form, and names a CLI newer than the tested one in the log ("CLI newer
 than tested"). When a newer release notice is on this machine, the bell and Overview offer **Upgrade CLI**.
 Explain, Agent Skills, Initialize Project and freshness work the same way on every version. Their richer forms (structured explanations, a skills inventory, an init file list, *current* by digest), which CLI 0.22.0 can
@@ -263,6 +285,7 @@ extension's storage, never to the shared file.
 | `bioSteward.whereAmI.reopenAfterDays` | `3` | any level | how many days away count as "reopened" |
 | `bioSteward.tokens.claudeLogs` / `codexLogs` / `geminiLogs` | none | you only | the agents' log files or folders `steward tokens report` reads. Each file must still be inside the file or folder you named, reached without a link, when the CLI starts. The panel shows the CLI's counts, model names and the relative paths of files the agents read; when a log path cannot be used, the setup row names it |
 | `bioSteward.notifications.toasts` | `true` | you only | show VS Code notification toasts for the three urgent notification kinds (gate turned not eligible, approval waiting, task failed); turn off to keep notifications only in the bell and Today |
+| `bioSteward.pdf.viewer` | `builtin` | any level | where **Open PDF** and **Open Export** show a PDF: `builtin` (Bio-STEWARD's read-only viewer) or `vscode` (the PDF viewer extension you installed) |
 
 In an untrusted workspace VS Code ignores the workspace's values of the "any level" settings.
 

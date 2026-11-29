@@ -330,7 +330,7 @@ export interface Schedule {
 
 const ENTITIES: Readonly<Record<string, string>> = Object.freeze({ amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'' });
 
-function decode(value: string): string {
+export function decodeSvgText(value: string): string {
   return value.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, name: string) => {
     if (name[0] === '#') {
       const code = name[1].toLowerCase() === 'x' ? parseInt(name.slice(2), 16) : Number(name.slice(1));
@@ -348,10 +348,10 @@ export function parseSchedule(stdout: string): Schedule | undefined {
   const title = /<title(?:\s[^>]*)?>([^<]*)<\/title>/.exec(svg)?.[1];
   const description = /<desc(?:\s[^>]*)?>([^<]*)<\/desc>/.exec(svg)?.[1];
   if (title === undefined || description === undefined) return undefined;
-  return { svg, title: decode(title), description: decode(description) };
+  return { svg, title: decodeSvgText(title), description: decodeSvgText(description) };
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', '\'': '&#39;' })[char]!);
 }
 

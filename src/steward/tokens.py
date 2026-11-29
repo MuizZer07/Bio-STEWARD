@@ -51,6 +51,7 @@ class Window:
     ledger: str | None = None    # X05: the record the window was read from
     # D02: a sprint supervisor's attempt (agents ledger): (attempt, agent, model, outcome, reason)
     attempt: tuple[int, str, str | None, str | None, str | None] | None = None
+    sprint: str | None = None  # A03: the sprint the window belongs to, when a sprint record names it
 
     @property
     def tier(self) -> int:
@@ -127,7 +128,8 @@ def _windows(root: Path, cfg: StewardConfig) -> tuple[list[Window], set[str]]:
                         identifier(row.get("reason")))
                        if isinstance(row.get("sprint"), str) and isinstance(n, int) else None)
             windows.append(Window(task, start, end, agent=agent, model=None if model == "unknown" else model,
-                                  source="agents", ledger=(cfg.agents or AgentsSection()).ledger, attempt=attempt))
+                                  source="agents", ledger=(cfg.agents or AgentsSection()).ledger, attempt=attempt,
+                                  sprint=identifier(row.get("sprint"))))
         else:
             issues.add("agents ledger has attempts without a supported agent or usable dates")
     return windows, issues
@@ -170,7 +172,7 @@ def _sprint_windows(root: Path, rel: str, repo_id: str) -> tuple[list[Window], s
         if state == "running":
             agent = SPRINT_AGENTS.get(e.get("agent")) if isinstance(e.get("agent"), str) else None
             open_[task] = len(windows)
-            windows.append(Window(f"sprint {sid} {task}", when, agent=agent, source="sprint", ledger=rel))
+            windows.append(Window(f"sprint {sid} {task}", when, agent=agent, source="sprint", ledger=rel, sprint=sid))
     if open_:
         end = _sprint_end(root, sid)
         for index in open_.values():
@@ -357,7 +359,10 @@ def _priced(cfg: StewardConfig, model: str | None, events: list[Event]) -> dict:
             "cache_read": read, "cache_write": write, "cost": cost}
 
 
-def _report(cfg: StewardConfig, windows: list[Window], selected: set[str], logs, since: datetime | None, current: datetime):
+def _attribute(windows: list[Window], logs, since: datetime | None, current: datetime):
+    """Each event to the one task whose window holds it (windows by hand first, then sprint tasks, then runs): the
+    events per task as (agent, log path, event), the usage per supervisor attempt, and each task's coverage gaps.
+    `tokens report` totals these; `tokens trend` (A03) groups the same events."""
     by_task = defaultdict(list)
     by_attempt = defaultdict(list)
     gaps = defaultdict(set)
@@ -385,6 +390,11 @@ def _report(cfg: StewardConfig, windows: list[Window], selected: set[str], logs,
                         by_attempt[task, w.attempt].append(event)
                 if event.missing_usage:
                     gaps[task].add("usage records missing or incomplete")
+    return by_task, by_attempt, gaps
+
+
+def _report(cfg: StewardConfig, windows: list[Window], selected: set[str], logs, since: datetime | None, current: datetime):
+    by_task, by_attempt, gaps = _attribute(windows, logs, since, current)
     rows = []
     for task in sorted(selected):
         grouped = defaultdict(list)
@@ -506,6 +516,10 @@ def command(args) -> int:
         if args.command == "task":
             _mark(root, cfg, args)
             return EXIT_OK
+        if args.tokens_command == "trend":  # 0.27.0 (A03)
+            from . import tokens_trend
+
+            return tokens_trend.command(root, cfg, args)
         return _token_command(root, cfg, args)
     except (TokenError, LedgerError, OSError, LinkRefused) as error:
         print(f"steward: {error}", file=sys.stderr)
@@ -567,10 +581,23 @@ def _cfg_for(root: Path):
     return load_config(root)
 
 
+def log_paths(root: Path, cfg: StewardConfig, given: dict[str, list[Path]] | None = None) -> dict[str, list[Path]]:
+    """The agent logs to read: those named on the command line, else those steward.toml [tokens] names."""
+    paths = given or {agent: [] for agent in AGENTS}
+    if cfg.tokens is not None and not any(paths.values()):
+        try:
+            paths = {
+                agent: [root / Path(value).expanduser() for value in getattr(cfg.tokens, agent)]
+                for agent in AGENTS
+            }
+        except RuntimeError:
+            raise TokenError("a [tokens] log path names an unavailable home directory") from None
+    return paths
+
+
 def _token_command(root: Path, cfg: StewardConfig, args) -> int:
     checking = args.tokens_command == "check"
     hook, statusline = checking and args.claude_hook, checking and args.claude_statusline
-    paths = {agent: getattr(args, agent) for agent in AGENTS}
     session = None
     if hook or statusline:
         try:
@@ -583,14 +610,8 @@ def _token_command(root: Path, cfg: StewardConfig, args) -> int:
             print("{}" if hook else "Token usage unavailable")
             return EXIT_OK
         paths = {"claude": [Path(path)], "codex": [], "gemini": []}
-    elif cfg.tokens is not None and not any(paths.values()):
-        try:
-            paths = {
-                agent: [root / Path(value).expanduser() for value in getattr(cfg.tokens, agent)]
-                for agent in AGENTS
-            }
-        except RuntimeError:
-            raise TokenError("a [tokens] log path names an unavailable home directory") from None
+    else:
+        paths = log_paths(root, cfg, {agent: getattr(args, agent) for agent in AGENTS})
     since = None
     if not checking and args.since is not None:
         try:

@@ -1,10 +1,18 @@
 # Only dist/, the icons, the manifest, README, CHANGELOG, LICENSE and THIRD_PARTY_NOTICES go into the .vsix.
 # The README's figures (media/readme/) are not packaged: vsce points their links at the public repository.
+# N04: except the bundled help's two figures (SVG), which media/help/panels.md shows offline.
+# N03: the PDF viewer's page script, and pdf.js's core, worker and licence that the build copies into media/pdf/pdfjs/.
 **
 !dist/extension.js
 !dist/extension.js.LEGAL.txt
 !media/shield.svg
 !media/help/panels.md
+!media/readme/research-map.svg
+!media/readme/pdf-viewer.svg
+!media/pdf/viewer.js
+!media/pdf/pdfjs/pdf.min.mjs
+!media/pdf/pdfjs/pdf.worker.min.mjs
+!media/pdf/pdfjs/LICENSE
 !icon.png
 !package.json
 !README.md

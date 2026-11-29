@@ -53,16 +53,16 @@
       ],
       "rules": [
         {
+          "id": "R-85",
+          "path": "paper/data-availability.md",
+          "state": "PASS",
+          "summary": "paper 'main': names all 1 accession(s)"
+        },
+        {
           "id": "R-13",
           "path": "paper/venue.toml",
           "state": "PASS",
           "summary": "machine-checkable venue rules are met"
-        },
-        {
-          "id": "R-08",
-          "path": "paper/venue.toml",
-          "state": "PASS",
-          "summary": "paper 'main' venue profile is consistent with its schema"
         },
         {
           "id": "R-10",
@@ -72,15 +72,15 @@
         },
         {
           "id": "R-08",
+          "path": "paper/venue.toml",
+          "state": "PASS",
+          "summary": "paper 'main' venue profile is consistent with its schema"
+        },
+        {
+          "id": "R-08",
           "path": "paper/spec.toml",
           "state": "PASS",
           "summary": "paper 'main' spec is consistent with its schema"
-        },
-        {
-          "id": "R-85",
-          "path": "paper/data-availability.md",
-          "state": "PASS",
-          "summary": "paper 'main': names all 1 accession(s)"
         },
         {
           "id": "R-09",
@@ -90,7 +90,7 @@
         }
       ],
       "state": "PASS",
-      "summary": "machine-checkable venue rules are met"
+      "summary": "paper 'main': names all 1 accession(s)"
     },
     {
       "areas": [
@@ -143,17 +143,17 @@
       "label": "Data and studies",
       "next": "Continue to the next applicable stage.",
       "records": [
-        "development/studies/pd-substantia-nigra.toml",
         "results/top_genes.tsv",
         "results/de.tsv",
-        "paper/data-availability.md"
+        "paper/data-availability.md",
+        "development/studies/pd-substantia-nigra.toml"
       ],
       "rules": [
         {
-          "id": "R-75",
-          "path": "development/studies/pd-substantia-nigra.toml",
+          "id": "R-85",
+          "path": "paper/data-availability.md",
           "state": "PASS",
-          "summary": "7 recorded file(s) present and unchanged"
+          "summary": "paper 'main': names all 1 accession(s)"
         },
         {
           "id": "R-83",
@@ -168,14 +168,14 @@
           "summary": "table meets the declared contract"
         },
         {
-          "id": "R-85",
-          "path": "paper/data-availability.md",
+          "id": "R-75",
+          "path": "development/studies/pd-substantia-nigra.toml",
           "state": "PASS",
-          "summary": "paper 'main': names all 1 accession(s)"
+          "summary": "7 recorded file(s) present and unchanged"
         }
       ],
       "state": "PASS",
-      "summary": "7 recorded file(s) present and unchanged"
+      "summary": "paper 'main': names all 1 accession(s)"
     },
     {
       "areas": [

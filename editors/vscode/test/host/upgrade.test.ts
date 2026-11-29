@@ -149,7 +149,7 @@ describe('Upgrade CLI from the extension (E03)', () => {
     const stateFile = join(scratch, 'state.json');
     const reportCopy = join(scratch, 'geo.json');
     writeFileSync(reportCopy, readFileSync(fixtureReport, 'utf8'));
-    writeFileSync(stateFile, JSON.stringify({ version: '0.25.0', upgradeAvailable: true, latest: '0.26.0' }));
+    writeFileSync(stateFile, JSON.stringify({ version: '0.26.0', upgradeAvailable: true, latest: '0.27.0' }));
     writeStubCli(stubCli, stateFile, reportCopy);
 
     try {
@@ -169,7 +169,7 @@ describe('Upgrade CLI from the extension (E03)', () => {
       const upgradeRow = api.overview.tree.nodes.find((n) => n.kind === 'upgrade');
       assert.ok(upgradeRow, 'Upgrade CLI row shown in Overview');
       assert.equal(upgradeRow.label, 'Upgrade CLI');
-      assert.equal(upgradeRow.description, 'steward 0.25.0 → 0.26.0');
+      assert.equal(upgradeRow.description, 'steward 0.26.0 → 0.27.0');
       assert.equal(api.notifications.bell.view.unread, 1);
       // The upgrade notice itself never toasts. (Another project's urgent item, such as an approval read late after the
       // reset above, may toast; that is the bell working, not this notice.)
@@ -189,9 +189,9 @@ describe('Upgrade CLI from the extension (E03)', () => {
       assert.equal(declined, undefined);
       assert.equal(declinedCalls.length, 0);
       assert.ok(seenDetails);
-      assert.equal(seenDetails.installed, '0.25.0');
-      assert.equal(seenDetails.target, '0.26.0');
-      assert.ok(seenDetails.cliLine.includes('--to 0.26.0'));
+      assert.equal(seenDetails.installed, '0.26.0');
+      assert.equal(seenDetails.target, '0.27.0');
+      assert.ok(seenDetails.cliLine.includes('--to 0.27.0'));
 
       // Accepting the modal opens a visible terminal with exact args, strictEnv, and no skip flag.
       const acceptedCalls: vscode.TerminalOptions[] = [];
@@ -203,33 +203,33 @@ describe('Upgrade CLI from the extension (E03)', () => {
       assert.equal(acceptedCalls.length, 1);
       const [termOpts] = acceptedCalls;
       assert.equal(termOpts.shellPath, stubCli);
-      assert.deepEqual(termOpts.shellArgs, ['upgrade', '--repo', api.project.root, '--to', '0.26.0']);
+      assert.deepEqual(termOpts.shellArgs, ['upgrade', '--repo', api.project.root, '--to', '0.27.0']);
       assert.equal(termOpts.strictEnv, true);
       assert.equal((termOpts.shellArgs as string[]).includes(SKIP_FLAG), false);
 
-      // Simulate the upgrade succeeding: stub now reports 0.26.0 and no further upgrade.
-      writeFileSync(stateFile, JSON.stringify({ version: '0.26.0', upgradeAvailable: false, latest: null }));
+      // Simulate the upgrade succeeding: stub now reports 0.27.0 and no further upgrade.
+      writeFileSync(stateFile, JSON.stringify({ version: '0.27.0', upgradeAvailable: false, latest: null }));
 
       // Closing the terminal triggers re-detection and the post-upgrade contract check.
       outcome.terminal.dispose();
-      await until(() => api!.upgrade.lastContractCheck?.afterVersion === '0.26.0',
+      await until(() => api!.upgrade.lastContractCheck?.afterVersion === '0.27.0',
         'post-upgrade detection and contract check', 30000);
       const check = api.upgrade.lastContractCheck!;
       assert.equal(check.ok, true);
-      assert.equal(check.beforeVersion, '0.25.0');
-      assert.equal(check.afterVersion, '0.26.0');
+      assert.equal(check.beforeVersion, '0.26.0');
+      assert.equal(check.afterVersion, '0.27.0');
       assert.equal(check.upgraded, true);
       assert.equal(check.newerThanTested, true);
       assert.ok(check.checks.some((c) => c.name === 'interface' && c.ok));
       assert.ok(check.checks.some((c) => c.name === 'notifications' && c.ok));
       assert.ok(check.checks.some((c) => c.name === 'upgrade-check' && c.ok));
       assert.ok(check.checks.some((c) => c.name === 'report-schema' && c.ok));
-      assert.equal(api.project.cliVersion, '0.26.0');
+      assert.equal(api.project.cliVersion, '0.27.0');
       assert.equal(api.overview.tree.nodes.some((n) => n.kind === 'upgrade'), false, 'Upgrade CLI row gone once upgraded');
 
       // A broken CLI after upgrade fails the contract check cleanly.
-      writeFileSync(stateFile, JSON.stringify({ version: '0.27.0', brokenInterface: true }));
-      const failed = await api.upgrade.contractCheck(api.project, '0.26.0');
+      writeFileSync(stateFile, JSON.stringify({ version: '0.28.0', brokenInterface: true }));
+      const failed = await api.upgrade.contractCheck(api.project, '0.27.0');
       assert.equal(failed.ok, false);
       assert.equal(failed.afterVersion, undefined);
       assert.ok(failed.checks.some((c) => c.name === 'cli-detect' && !c.ok));

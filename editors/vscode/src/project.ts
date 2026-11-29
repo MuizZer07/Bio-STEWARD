@@ -25,7 +25,9 @@ import {
   type PendingDocument, type SprintStatusDocument,
 } from './model/full';
 import { NO_CAPABILITIES, type Capabilities } from './cli/features';
+import { parseRecordPaths, parseResearchRecords, parseStudies, type RecordsPanel } from './model/records';
 import { parseSchedule, parseTimelineEvents, type Schedule } from './model/events';
+import { parseChartImage, parseCharts, parseResearchMap, RESEARCH_MAP_SVG, type ChartImage } from './model/researchMap';
 import { parseAuditProgress, type AuditState } from './model/today';
 import { NO_LOGS, parseTokensReport, type LogSelection, type TokensState } from './model/tokens';
 import { parsePendingText, type ApprovalsState } from './model/approvals';
@@ -284,7 +286,10 @@ export class Project implements vscode.Disposable {
       this.#set({ ...this.#state, trusted: false });
       return;
     }
-    this.#set({ ...this.#state, trusted: true, plans: undefined, validations: undefined, papers: undefined, talks: undefined, publicationPath: undefined, reviews: undefined, reviewImpacts: undefined, cli: { kind: 'detecting' } });
+    this.#set({ ...this.#state, trusted: true, plans: undefined, validations: undefined, papers: undefined, talks: undefined,
+      publicationPath: undefined, reviews: undefined, reviewImpacts: undefined, researchMap: undefined,
+      researchMapImage: undefined, charts: undefined, researchRecords: undefined, studies: undefined, recordPaths: undefined,
+      cli: { kind: 'detecting' } });
     const { log } = this.options;
     const config = vscode.workspace.getConfiguration('bioSteward', vscode.Uri.file(this.root));
     try {
@@ -347,6 +352,9 @@ export class Project implements vscode.Disposable {
       void this.refreshAudit();
       void this.refreshTasks();
       void this.refreshPlans();
+      void this.refreshResearchMap();
+      void this.refreshCharts();
+      void this.refreshRecords();
       void this.refreshValidation();
       void this.refreshPublicationPath();
       void this.refreshReviews();
@@ -588,7 +596,7 @@ export class Project implements vscode.Disposable {
 
   // E04: one read of a full-form document on its own flight. Undefined when the read was superseded by a later one,
   // cancelled, or the workspace is not trusted (the state is then left as it is).
-  async #readDocument<T>(flight: string, invocation: Invocation, parse: (stdout: string) => T | undefined,
+  async #readDocument<T>(flight: string, invocation: Invocation | readonly string[], parse: (stdout: string) => T | undefined,
     allowFindings = false):
     Promise<FullRead<T> | undefined> {
     const cli = this.#cliPath;
@@ -600,7 +608,8 @@ export class Project implements vscode.Disposable {
     }
     const generation = (this.#fullGenerations.get(flight) ?? 0) + 1;
     this.#fullGenerations.set(flight, generation);
-    const result = await runner.run(invocation, { signal: this.#lifetime.signal });
+    const options = { signal: this.#lifetime.signal };
+    const result = await ('args' in invocation ? runner.run(invocation, options) : runner.runChart(invocation, options));
     if (generation !== this.#fullGenerations.get(flight) || runner !== this.#fullRunners.get(flight)) return undefined;
     if (result.kind === 'cancelled' || result.kind === 'superseded' || result.kind === 'untrusted') return undefined;
     let read: FullRead<T>;
@@ -614,7 +623,8 @@ export class Project implements vscode.Disposable {
       read = doc === undefined ? { kind: 'unreadable' } : { kind: 'ready', doc };
     }
     if (read.kind !== 'ready' && read.kind !== 'not-configured') {
-      this.options.log.warn(`[${this.name}] steward ${invocation.args.join(' ')}: ${read.kind}` +
+      const command = 'args' in invocation ? ['steward', ...invocation.args] : invocation;
+      this.options.log.warn(`[${this.name}] ${command.join(' ')}: ${read.kind}` +
         `${result.kind === 'completed' ? ` (exit ${result.exitCode})` : ''}`);
     }
     return read;
@@ -757,6 +767,61 @@ export class Project implements vscode.Disposable {
     const plans = await this.#readDocument('plans', commands.plans(), parsePlans);
     if (plans) this.#set({ ...this.#state, plans });
     return this.#state.plans;
+  }
+
+  async refreshResearchMap(): Promise<void> {
+    if (!this.capabilities.researchMap || !this.#trusted()) return;
+    if (!this.#state.researchMap) {
+      this.#set({ ...this.#state, researchMap: { kind: 'loading' }, researchMapImage: { kind: 'loading' } });
+    }
+    // Each request publishes independently, through the document reader's per-command generation check.
+    await Promise.all([
+      this.#readDocument('research-map-json', commands.researchMap(), parseResearchMap).then((researchMap) => {
+        if (researchMap) this.#set({ ...this.#state, researchMap });
+      }),
+      this.#readDocument('research-map-svg', RESEARCH_MAP_SVG, parseChartImage).then((researchMapImage) => {
+        if (researchMapImage) this.#set({ ...this.#state, researchMapImage });
+      }),
+    ]);
+  }
+
+  async refreshCharts(): Promise<void> {
+    if (!this.capabilities.charts || !this.#trusted()) return;
+    if (!this.#state.charts) this.#set({ ...this.#state, charts: { kind: 'loading' } });
+    const charts = await this.#readDocument('charts', commands.charts(), parseCharts);
+    if (charts) this.#set({ ...this.#state, charts });
+  }
+
+  readChart(id: string): Promise<FullRead<ChartImage> | undefined> {
+    const index = this.#state.charts;
+    const chart = index?.kind === 'ready' && index.doc.charts.find((entry) => entry.id === id);
+    if (!this.capabilities.charts || !chart || !chart.available) return Promise.resolve(undefined);
+    // The runner restricts argv to the CLI's known stdout-only chart forms.
+    return this.#readDocument(`chart-svg:${chart.id}`, chart.argv, parseChartImage);
+  }
+
+  async refreshRecords(panel?: RecordsPanel): Promise<void> {
+    if (!this.#trusted()) return;
+    const reads: Promise<void>[] = [];
+    if (panel !== 'studies' && this.capabilities.researchRecords) reads.push(this.#refreshResearchRecords());
+    if (panel !== 'researchRecords' && this.capabilities.studies) reads.push(this.#refreshStudies());
+    if (reads.length && this.capabilities.recordPaths) reads.push(this.#refreshRecordPaths());
+    await Promise.all(reads);
+  }
+
+  async #refreshResearchRecords(): Promise<void> {
+    const researchRecords = await this.#readDocument('research-list', commands.researchList(), parseResearchRecords);
+    if (researchRecords) this.#set({ ...this.#state, researchRecords });
+  }
+
+  async #refreshStudies(): Promise<void> {
+    const studies = await this.#readDocument('study-list', commands.studyList(), parseStudies);
+    if (studies) this.#set({ ...this.#state, studies });
+  }
+
+  async #refreshRecordPaths(): Promise<void> {
+    const recordPaths = await this.#readDocument('record-paths', commands.recordPaths(), parseRecordPaths);
+    if (recordPaths) this.#set({ ...this.#state, recordPaths });
   }
 
   async refreshValidation(): Promise<ProjectState['validations']> {

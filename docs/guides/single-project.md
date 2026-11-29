@@ -8,9 +8,11 @@ One repository, one owner, one or more agents. What it gives you:
   reference** names the `development/DECISIONS.md` entry giving the human go-ahead before work starts.
 - **Runs you can trace:** `steward run` with limits, slots and a record for every run (R-31, R-32).
 - **Branch and changelog discipline:** R-59 and R-58 (advisory unless a gate requires it).
-- **Hooks that block what the gate blocks:** `steward hooks install` (or `--chain` beside your own hooks).
+- **Hooks that block what the gate blocks:** `steward hooks install` (or `--chain` beside your own hooks);
+  `steward hooks status` (0.27.0) says whether each hook is Steward's, changed, someone else's or missing, and
+  whether it is executable.
 - **Session continuity:** `steward session close` writes one short handoff; the next session starts with
-  `steward session start` instead of a transcript.
+  `steward session start`. Use `steward session history` to see earlier handoffs and the work recorded between them.
 - **Private overlays:** `steward.local.toml` can add requirements on a private branch, never remove them.
 
 ## Read decisions and open questions
@@ -18,3 +20,28 @@ One repository, one owner, one or more agents. What it gives you:
 Run `steward decisions` for a summary or `steward decisions --format json` for `steward.decisions/0.1`: the dated
 decisions from the logs and the open questions from the project index and the session handoff, each with its file
 and line. See [Read decisions and open questions](decisions.md).
+
+## Read session handoff history
+
+```sh
+steward session history
+steward session history --limit 3 --format json
+```
+
+![This repository's three committed handoffs on a time line, newest first. Each card names its commit, date, version, next steps and open decisions; beside it, the work recorded since the handoff before it: 28 commits, 7 task records and 2 decisions; then 384 commits, 137 task records and 55 decisions; the oldest has no interval](../assets/handoff-history.svg)
+
+History reads committed versions of the configured `[session] handoff` file, which defaults to
+`development/HANDOFF.md`. It follows local Git history reachable from the checked-out commit, newest first in Git
+date order, with descendants before their ancestors. Each entry gives the full commit ID, commit date, file path,
+state, reported tests, next steps, open decisions, open items, working agreements, read-first paths and signature.
+Lists within a handoff keep the order the author wrote them in.
+
+The interval runs from the previous handoff's commit (exclusive) through the displayed handoff's commit
+(inclusive). It counts commits, task files newly present at the end of the interval, and new dated entries in
+the configured decision logs. The task and decision paths are listed once each, most recently changed first.
+The oldest handoff has no interval. A positive `--limit` caps the displayed entries and still includes the interval
+for the last displayed handoff when an older one exists.
+
+The command reads local data without changing the repository or contacting a remote. If there are no committed
+handoffs, it reports that and shows the current file, if present. JSON uses `steward.handoffs/0.1` and includes
+`note` for this case. The current file's `commit`, `date` and `since_previous` are null.

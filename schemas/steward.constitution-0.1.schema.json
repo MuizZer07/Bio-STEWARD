@@ -1,0 +1,51 @@
+{
+  "$defs": {
+    "ConstitutionArticle": {
+      "additionalProperties": false,
+      "properties": {
+        "article": {
+          "title": "Article",
+          "type": "string"
+        },
+        "heading": {
+          "title": "Heading",
+          "type": "string"
+        }
+      },
+      "required": [
+        "article",
+        "heading"
+      ],
+      "title": "ConstitutionArticle",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: articles by number, highest first.",
+  "properties": {
+    "articles": {
+      "items": {
+        "$ref": "#/$defs/ConstitutionArticle"
+      },
+      "title": "Articles",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.constitution/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "version": {
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "version",
+    "articles"
+  ],
+  "title": "Constitution",
+  "type": "object"
+}

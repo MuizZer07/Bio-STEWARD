@@ -100,8 +100,8 @@ def test_A4_no_option_selects_rules_by_budget():
     parser = build_parser()
     commands = parser._subparsers._group_actions[0].choices  # noqa: SLF001 (introspection in a test)
     for command, action in commands.items():
-        if command == "tokens":  # DESIGN_v0.5 A4 allows these names for usage reporting.
-            assert set(action._subparsers._group_actions[0].choices) == {"check", "report"}  # noqa: SLF001
+        if command == "tokens":  # DESIGN_v0.5 A4 allows these names for usage reporting (A03: the trend).
+            assert set(action._subparsers._group_actions[0].choices) == {"check", "report", "trend"}  # noqa: SLF001
             continue
         for a in action._actions:  # noqa: SLF001
             names += list(a.option_strings) + [a.dest]

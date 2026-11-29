@@ -1,0 +1,188 @@
+{
+  "$defs": {
+    "SprintAgentCount": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "title": "Agent",
+          "type": "string"
+        },
+        "tasks": {
+          "title": "Tasks",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "agent",
+        "tasks"
+      ],
+      "title": "SprintAgentCount",
+      "type": "object"
+    },
+    "SprintSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "accepted": {
+          "title": "Accepted",
+          "type": "integer"
+        },
+        "agents": {
+          "items": {
+            "$ref": "#/$defs/SprintAgentCount"
+          },
+          "title": "Agents",
+          "type": "array"
+        },
+        "dispatch": {
+          "enum": [
+            "order",
+            "auto"
+          ],
+          "title": "Dispatch",
+          "type": "string"
+        },
+        "elapsed_seconds": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Elapsed Seconds"
+        },
+        "finished": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Finished"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "max_parallel": {
+          "title": "Max Parallel",
+          "type": "integer"
+        },
+        "merged": {
+          "title": "Merged",
+          "type": "integer"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "report": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Report"
+        },
+        "reworked": {
+          "title": "Reworked",
+          "type": "integer"
+        },
+        "started": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Started"
+        },
+        "state_counts": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "State Counts",
+          "type": "object"
+        },
+        "task_count": {
+          "title": "Task Count",
+          "type": "integer"
+        },
+        "window": {
+          "$ref": "#/$defs/Window"
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "window",
+        "dispatch",
+        "max_parallel",
+        "task_count",
+        "state_counts",
+        "agents",
+        "merged",
+        "accepted",
+        "reworked",
+        "report",
+        "started",
+        "finished",
+        "elapsed_seconds"
+      ],
+      "title": "SprintSummary",
+      "type": "object"
+    },
+    "Window": {
+      "additionalProperties": false,
+      "properties": {
+        "end": {
+          "format": "date-time",
+          "title": "End",
+          "type": "string"
+        },
+        "start": {
+          "format": "date-time",
+          "title": "Start",
+          "type": "string"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "Window",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: sprints by window start, newest first, then ID highest first. Agents by latest recorded run. Elapsed seconds span the first and last ledger entries.",
+  "properties": {
+    "schema": {
+      "const": "steward.sprints/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "sprints": {
+      "items": {
+        "$ref": "#/$defs/SprintSummary"
+      },
+      "title": "Sprints",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "sprints"
+  ],
+  "title": "Sprints",
+  "type": "object"
+}

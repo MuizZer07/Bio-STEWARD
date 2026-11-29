@@ -35,6 +35,14 @@ TAGGED_COMMANDS = {
 
 # 0.21.0 (W02): documents of commands that have no legacy --json flag, and the error document (C6).
 OTHER_SCHEMAS = {
+    "authorize verify": "steward.authorize_verify/0.1",
+    "constitution": "steward.constitution/0.1",
+    "hooks status": "steward.hooks_status/0.1",
+    "integrity access": "steward.integrity_access/0.1",
+    "study fingerprint": "steward.study_fingerprint/0.1",
+    "talk values": "steward.talk_values/0.1",
+    "sprint list": "steward.sprints/0.1",
+    "session history": "steward.handoffs/0.1",
     "research map": "steward.research_map/0.1",
     "path": "steward.path/0.1",
     "paper status": "steward.paper_status/0.1",
@@ -65,6 +73,10 @@ OTHER_SCHEMAS = {
     "validation show": "steward.validations/0.1",
     # 0.26.0 (M02): the chart index
     "charts": "steward.charts/0.1",
+    # 0.27.0 (A03): token trends
+    "tokens trend": "steward.tokens_trend/0.1",
+    # 0.27.0 (A04): the release checklist
+    "release readiness": "steward.release_readiness/0.1",
 }
 # Read commands without a legacy --json option (W05, STW-050).
 READ_COMMANDS = {
@@ -136,6 +148,15 @@ def describe() -> dict[str, Any]:
         for name, schema in TAGGED_COMMANDS.items()
     }
     commands.update({
+        "authorize verify": {"argv": ["TAG", "--format", "json"], "schema": OTHER_SCHEMAS["authorize verify"]},
+        "constitution": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["constitution"]},
+        "hooks status": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["hooks status"]},
+        "integrity access": {"argv": ["DATASET", "--consumer", "CONSUMER", "--use", "USE", "--format", "json"],
+                             "schema": OTHER_SCHEMAS["integrity access"]},
+        "study fingerprint": {"argv": ["ID", "--format", "json"], "schema": OTHER_SCHEMAS["study fingerprint"]},
+        "talk values": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["talk values"]},
+        "sprint list": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["sprint list"]},
+        "session history": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["session history"]},
         "research map": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["research map"]},
         "path": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["path"]},
         "paper status": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["paper status"]},
@@ -161,6 +182,8 @@ def describe() -> dict[str, Any]:
         "validation list": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["validation list"]},
         "validation show": {"argv": ["ID", "--format", "json"], "schema": OTHER_SCHEMAS["validation show"]},
         "charts": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["charts"]},
+        "tokens trend": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["tokens trend"]},
+        "release readiness": {"argv": ["VERSION", "--format", "json"], "schema": OTHER_SCHEMAS["release readiness"]},
         "interface": {"argv": ["--format", "json"], "schema": INTERFACE_SCHEMA},
         "licence notices": {"argv": ["--format", "cyclonedx"], "schema": "CycloneDX/1.5"},
         "paper manifest": {"argv": [], "schema": "steward.submission_manifest/0.1"},

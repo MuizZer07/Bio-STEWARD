@@ -141,6 +141,26 @@ Usage and input errors can report a diagnostic on stderr and leave stdout empty.
 Discovery and the default read commands use local data. To query configured
 remote peers explicitly, use `steward exchange status --fetch --format json`.
 
+## More JSON documents (0.27.0)
+
+| Command | Schema | What it holds |
+|---|---|---|
+| `steward authorize verify TAG --format json` | `steward.authorize_verify/0.1` | The result for an existing tag. On success it includes the action, object, signer, expiry and trust source. On rejection it includes the failed step and exits 1. |
+| `steward constitution --format json` | `steward.constitution/0.1` | The bundled constitution version and article headings in descending article order. Use the text forms `steward constitution --version` and `steward constitution --changes` for the scalar version and version history. |
+| `steward hooks status --format json` | `steward.hooks_status/0.1` | Local pre-commit and pre-push hook paths, ordered by modification time with missing hooks last. Each hook is managed, modified, unmanaged or missing. The executable field reports whether a regular file has an execute bit. |
+| `steward integrity access DATASET --consumer STUDY --use develop --format json` | `steward.integrity_access/0.1` | The recorded policy verdict and its reason. A denial exits 1. |
+| `steward study fingerprint ID --format json` | `steward.study_fingerprint/0.1` | Recorded and actual digests and the state of each file, newest first by modification time. Changed or missing files exit 65. |
+| `steward talk values --format json` | `steward.talk_values/0.1` | The talk, linked paper, values registry path, computed values and per-value errors. A computation error exits 1. |
+| `steward release readiness [VERSION] --format json` | `steward.release_readiness/0.1` | The checklist for the next release: `version`, `tag`, the `previous` release tag, the overall `state` (`ready`, `not ready` or `unknown`) and ten `items` in checklist order, each with its `id`, `title`, `state` (`pass`, `fail`, `unknown`, `not applicable`), `detail` and `fix` (the command or file to act on). Exits 0, 1 or 3 to match the state. Advisory: it signs, tags and writes nothing; no network call. See [Release software and containers](guides/release.md#release-readiness-one-checklist-before-you-tag). |
+| `steward tokens trend --format json` | `steward.tokens_trend/0.1` | Observed tokens grouped by sprint (the default), agent or day (`--by`), newest first: each group's input, output, cache and reasoning tokens where the logs record them, the usage records counted and those missing, and the task count; a count the logs lack is null and named in `unavailable`, never zero. `--format svg` draws it. No network call. See [Track tokens per task](guides/tokens.md#see-the-trend-0270). |
+| `steward charts --format json` | `steward.charts/0.1` | Additions only: the entry `tokens-trend` (`steward tokens trend --format svg`), first. |
+| `steward sprint list --format json` | `steward.sprints/0.1` | Sprint plans by window start, newest first, with ledger state counts, agents and their task counts, merged, accepted and reworked counts, report paths and ledger times. See [Browse sprint history](guides/sprint.md#browse-sprint-history). |
+| `steward session history --format json` | `steward.handoffs/0.1` | Parsed handoffs, newest first, with commit, task and decision counts between entries and the paths of added records. See [Read session handoff history](guides/single-project.md#read-session-handoff-history). |
+
+Use `steward hooks status` for the terminal view of the current installation. It reads Git's effective hook
+location, including `core.hooksPath`, and checks the local files without running them. Use
+`steward check --rule R-31 --format json` for the configured ledgers' chain diagnostics.
+
 ## More JSON documents (0.26.0)
 
 | Command | Schema | What it holds |

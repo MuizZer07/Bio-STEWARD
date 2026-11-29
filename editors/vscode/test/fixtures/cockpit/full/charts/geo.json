@@ -1,0 +1,86 @@
+{
+  "charts": [
+    {
+      "argv": [
+        "steward",
+        "research",
+        "map",
+        "--format",
+        "svg"
+      ],
+      "available": true,
+      "id": "research-map",
+      "reason": null,
+      "source": [
+        "development/studies",
+        "paper"
+      ],
+      "title": "Research map"
+    },
+    {
+      "argv": [
+        "steward",
+        "timeline",
+        "--events",
+        "--format",
+        "svg"
+      ],
+      "available": true,
+      "id": "research-schedule",
+      "reason": null,
+      "source": [
+        "paper/venue.toml"
+      ],
+      "title": "Research schedule"
+    },
+    {
+      "argv": [
+        "steward",
+        "tokens",
+        "report",
+        "--svg"
+      ],
+      "available": false,
+      "id": "tokens-per-task",
+      "reason": "no agent logs named in steward.toml [tokens]",
+      "source": [
+        "steward.toml"
+      ],
+      "title": "Observed tokens by task"
+    },
+    {
+      "argv": [
+        "steward",
+        "diff",
+        "runs",
+        "--metric",
+        "memory",
+        "--svg",
+        "-"
+      ],
+      "available": false,
+      "id": "runs-compared",
+      "reason": "no runs yet",
+      "source": [],
+      "title": "Runs compared: peak memory"
+    },
+    {
+      "argv": [
+        "steward",
+        "diff",
+        "runs",
+        "--metric",
+        "duration",
+        "--svg",
+        "-"
+      ],
+      "available": false,
+      "id": "run-duration",
+      "reason": "no runs yet",
+      "source": [],
+      "title": "Run duration"
+    }
+  ],
+  "project": "biology-geo",
+  "schema": "steward.charts/0.1"
+}

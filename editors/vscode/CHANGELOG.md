@@ -4,6 +4,68 @@ The extension has its own version numbers and tags (`vscode-vX.Y.Z`). The builds
 numbered 0.0.x. Since then each extension version names the CLI it was tested with and is built as a `.vsix` that is
 sideloaded in the adopting projects; it goes to the Marketplace only after v1.0. Newest first.
 
+## 0.6.0 (research map, 2026-11-28)
+
+The S5 step of the roadmap to v1.0 (sprint 2026-11-28-s5, tasks N01 – N04): a **Research map** group with the
+research map, the charts the CLI draws, research records and studies, and a light built-in **PDF viewer** for Open
+PDF and Open Export. Tested with `bio-steward` 0.26.0 (`testedWithCli`); it still works from 0.20.6 on
+(`minimumCli`), where the new panels say which CLI version they need. Not published: install the `.vsix`.
+
+### Added
+- **The Research map group** (N01, N02), a seventh group between Publication and Agents. It answers its own
+  question: how do the research records connect, which figures can this project draw, and which records need
+  attention? Twenty-one panels in all, in seven groups.
+- **Research map** (N01), from `steward research map --format json`: the map's nodes grouped by kind (questions,
+  research records, prior work, studies, benchmarks, runs, results, validations, papers, talks), newest first within
+  each kind, with the CLI's state and the marks **Dead end**, **Contradicts**, **Superseded** and **Stale** in words.
+  Each node opens its file (Markdown in preview). **Open Research Map** shows the SVG that
+  `steward research map --format svg` draws, as an image in a webview whose CSP allows data images only, so no
+  script in the SVG runs.
+- **Charts** (N01), from `steward charts --format json`: one row per chart the CLI can draw, in the CLI's order
+  (newest first). Opening an available chart runs its `argv` through the CLI runner, which accepts only a command
+  that starts with `steward`, and shows the SVG as an image; an unavailable chart shows the CLI's reason.
+- **Research Records** (N02), from `steward research list --format json`: each research record newest first by its
+  date, then the highest ID, with its kind and check; a check that is INCOMPLETE, FAIL or UNKNOWN and an invalid file
+  are marked
+  **Needs attention**. Each row opens its file.
+- **Studies** (N02), from `steward study list --format json`: each study, highest ID first (the list has no dates),
+  with its status and **Fingerprint** verdict. Each row opens its file.
+- **The PDF viewer** (N03): **Open PDF** (Papers) and **Open Export** (Talks, a PDF) show the file in a read-only,
+  offline viewer, one tab per file and reused when the file opens again: *Page n of N*, **Fit width** (the default),
+  **Fit page**, **−** and **+**. Pages are drawn as they scroll into view and released off screen. The extension host
+  reads the bytes; the page has a strict nonce-bound CSP and no network source, and pdf.js runs with scripting, XFA
+  and forms off. The library is `pdfjs-dist` 6.5.438 (Apache-2.0, pinned; core and worker only, loaded on the first
+  PDF), named in THIRD_PARTY_NOTICES.md.
+- **`bioSteward.pdf.viewer`** (N03): `builtin` (the default) or `vscode`, which hands the PDF to VS Code and the
+  PDF viewer extension you installed, as 0.5.0 did.
+- ⟳ and ? in the title bar of each new panel; every new panel's bundled help opens with how it helps when developing
+  with agents.
+- Figures for the guide, this README and the bundled help (N04): the Research map group, the map the CLI draws, and
+  the PDF viewer. The help's two figures ship in the `.vsix`, so the help shows them offline.
+
+### Changed
+- `testedWithCli` is 0.26.0.
+- The panels figure shows seven groups, and Overview and Results are redrawn from the 0.26.0 fixtures.
+
+### Removed
+- The 0.5.0 known limit "Open PDF needs a PDF viewer extension": the built-in viewer needs none.
+
+### Known limits
+- **The PDF viewer has no search and no text selection.** It ships pdf.js's core and worker only, so a PDF that
+  relies on fonts it does not embed is drawn with substitutes, and CJK text that needs a CMap or JPEG 2000 and JBIG2
+  images may not draw correctly. Set `bioSteward.pdf.viewer` to `vscode` for such a file.
+- **The `.vsix` is larger:** about 0.7 MB, from about 0.2 MB in 0.5.0, almost all of it pdf.js.
+- **A `.pptx` export is still revealed in the Explorer**, not opened.
+- Research Records and Studies also read `steward research map --format json`, because the 0.26.0 lists give no
+  file path for a valid record; a row with no path says **File unavailable** and keeps its verdict.
+- The Research map group reads the CLI after it is detected and when you press ⟳, not on every file change.
+
+### Development
+- New fixtures from CLI 0.26.0: `research map` (JSON and SVG) and `charts` on both worked examples, and
+  `research list`, `study list` and the record paths on a seeded workspace, with parity tests for each panel.
+- Unit tests for the viewer's message protocol, CSP, page script and packaging; host tests for a fixture PDF's page
+  count, the bytes unchanged, the panel disposed on close, and ten open/close cycles leaving no panel.
+
 ## 0.5.0 (to publication, 2026-11-28)
 
 The S4 step of the roadmap to v1.0 (sprint 2026-11-28-s4, tasks W01 – W04): a **Publication** group with Path,

@@ -1,0 +1,211 @@
+{
+  "$defs": {
+    "AddedRecords": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        },
+        "paths": {
+          "description": "Unique paths, newest change first within the interval.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Paths",
+          "type": "array"
+        }
+      },
+      "required": [
+        "count",
+        "paths"
+      ],
+      "title": "AddedRecords",
+      "type": "object"
+    },
+    "HandoffRevision": {
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Commit"
+        },
+        "date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Date"
+        },
+        "next_steps": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Next Steps",
+          "type": "array"
+        },
+        "open_decisions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Open Decisions",
+          "type": "array"
+        },
+        "open_items": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Open Items",
+          "type": "array"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "read_first": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Read First",
+          "type": "array"
+        },
+        "signature": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Signature"
+        },
+        "since_previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SinceHandoff"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "items": {
+            "type": "string"
+          },
+          "title": "State",
+          "type": "array"
+        },
+        "tests": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tests"
+        },
+        "working_agreements": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Working Agreements",
+          "type": "array"
+        }
+      },
+      "required": [
+        "commit",
+        "date",
+        "path",
+        "state",
+        "tests",
+        "next_steps",
+        "open_decisions",
+        "open_items",
+        "working_agreements",
+        "read_first",
+        "signature",
+        "since_previous"
+      ],
+      "title": "HandoffRevision",
+      "type": "object"
+    },
+    "SinceHandoff": {
+      "additionalProperties": false,
+      "properties": {
+        "commits": {
+          "title": "Commits",
+          "type": "integer"
+        },
+        "decisions": {
+          "$ref": "#/$defs/AddedRecords"
+        },
+        "tasks": {
+          "$ref": "#/$defs/AddedRecords"
+        }
+      },
+      "required": [
+        "commits",
+        "tasks",
+        "decisions"
+      ],
+      "title": "SinceHandoff",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: its lists are not ordered by date; each keeps the order of its source (a file, a declaration, a name).",
+  "properties": {
+    "handoffs": {
+      "description": "Newest first in Git date order.",
+      "items": {
+        "$ref": "#/$defs/HandoffRevision"
+      },
+      "title": "Handoffs",
+      "type": "array"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Note"
+    },
+    "path": {
+      "title": "Path",
+      "type": "string"
+    },
+    "schema": {
+      "const": "steward.handoffs/0.1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "path",
+    "note",
+    "handoffs"
+  ],
+  "title": "HandoffHistory",
+  "type": "object"
+}

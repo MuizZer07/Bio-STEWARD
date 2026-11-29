@@ -1,0 +1,116 @@
+{
+  "handoffs": [
+    {
+      "commit": "ededf24d9e30a501705471e745a1aa1c58685e97",
+      "date": "2026-11-27",
+      "next_steps": [
+        "Review the Third records.",
+        "Record the outcome."
+      ],
+      "open_decisions": [
+        "Choose the next milestone."
+      ],
+      "open_items": [
+        "Review pending."
+      ],
+      "path": "development/HANDOFF.md",
+      "read_first": [
+        "development/INDEX.md",
+        "development/PROCEDURES.md"
+      ],
+      "signature": "Fixture · Third handoff",
+      "since_previous": {
+        "commits": 1,
+        "decisions": {
+          "count": 0,
+          "paths": []
+        },
+        "tasks": {
+          "count": 0,
+          "paths": []
+        }
+      },
+      "state": [
+        "Third"
+      ],
+      "tests": "Third checks passed.",
+      "working_agreements": [
+        "Record decisions in the log."
+      ]
+    },
+    {
+      "commit": "b68a92d55fb272b9c7edefdf4f87791f26688035",
+      "date": "2026-11-26",
+      "next_steps": [
+        "Review the Second records.",
+        "Record the outcome."
+      ],
+      "open_decisions": [
+        "Choose the next milestone."
+      ],
+      "open_items": [
+        "Review pending."
+      ],
+      "path": "development/HANDOFF.md",
+      "read_first": [
+        "development/INDEX.md",
+        "development/PROCEDURES.md"
+      ],
+      "signature": "Fixture · Second handoff",
+      "since_previous": {
+        "commits": 2,
+        "decisions": {
+          "count": 2,
+          "paths": [
+            "development/DECISIONS.md"
+          ]
+        },
+        "tasks": {
+          "count": 2,
+          "paths": [
+            "development/tasks/nested/third.md",
+            "development/tasks/second.md"
+          ]
+        }
+      },
+      "state": [
+        "Second"
+      ],
+      "tests": "Second checks passed.",
+      "working_agreements": [
+        "Record decisions in the log."
+      ]
+    },
+    {
+      "commit": "1eff8e42f513d0234ed988861eeaab666fd8f432",
+      "date": "2026-11-24",
+      "next_steps": [
+        "Review the First records.",
+        "Record the outcome."
+      ],
+      "open_decisions": [
+        "Choose the next milestone."
+      ],
+      "open_items": [
+        "Review pending."
+      ],
+      "path": "development/HANDOFF.md",
+      "read_first": [
+        "development/INDEX.md",
+        "development/PROCEDURES.md"
+      ],
+      "signature": "Fixture · First handoff",
+      "since_previous": null,
+      "state": [
+        "First"
+      ],
+      "tests": "First checks passed.",
+      "working_agreements": [
+        "Record decisions in the log."
+      ]
+    }
+  ],
+  "note": null,
+  "path": "development/HANDOFF.md",
+  "schema": "steward.handoffs/0.1"
+}

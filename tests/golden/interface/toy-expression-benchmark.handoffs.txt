@@ -1,0 +1,70 @@
+Handoff history for development/HANDOFF.md
+
+2026-11-27 ededf24d9e30a501705471e745a1aa1c58685e97
+State
+  Third
+Tests
+  Third checks passed.
+Next steps
+  Review the Third records.
+  Record the outcome.
+Open decisions
+  Choose the next milestone.
+Open items
+  Review pending.
+Working agreements
+  Record decisions in the log.
+Read first
+  development/INDEX.md
+  development/PROCEDURES.md
+Signature
+  Fixture · Third handoff
+Since previous handoff (1 commits)
+  0 tasks added
+  0 decisions added
+
+2026-11-26 b68a92d55fb272b9c7edefdf4f87791f26688035
+State
+  Second
+Tests
+  Second checks passed.
+Next steps
+  Review the Second records.
+  Record the outcome.
+Open decisions
+  Choose the next milestone.
+Open items
+  Review pending.
+Working agreements
+  Record decisions in the log.
+Read first
+  development/INDEX.md
+  development/PROCEDURES.md
+Signature
+  Fixture · Second handoff
+Since previous handoff (2 commits)
+  2 tasks added
+    development/tasks/nested/third.md
+    development/tasks/second.md
+  2 decisions added
+    development/DECISIONS.md
+
+2026-11-24 1eff8e42f513d0234ed988861eeaab666fd8f432
+State
+  First
+Tests
+  First checks passed.
+Next steps
+  Review the First records.
+  Record the outcome.
+Open decisions
+  Choose the next milestone.
+Open items
+  Review pending.
+Working agreements
+  Record decisions in the log.
+Read first
+  development/INDEX.md
+  development/PROCEDURES.md
+Signature
+  Fixture · First handoff

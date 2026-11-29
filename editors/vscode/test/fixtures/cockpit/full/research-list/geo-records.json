@@ -1,0 +1,29 @@
+{
+  "invalid": [
+    "development/record-notes/gap-invalid.toml"
+  ],
+  "records": [
+    {
+      "check": "INCOMPLETE",
+      "date": "2025-01-02",
+      "id": "gap-10",
+      "kind": "gaps",
+      "title": "Follow-up on an open question"
+    },
+    {
+      "check": "PASS",
+      "date": "2025-01-02",
+      "id": "gap-2",
+      "kind": "gaps",
+      "title": "Earlier entry on the same day"
+    },
+    {
+      "check": "PASS",
+      "date": "2025-01-01",
+      "id": "gap-99",
+      "kind": "gaps",
+      "title": "Prior question"
+    }
+  ],
+  "schema": "steward.research_list/0.1"
+}

@@ -149,6 +149,46 @@ path spellings. Output size counts UTF-8 bytes for text and compact JSON bytes f
 output may already be truncated. Steward returns counts, identifiers and paths. Prompt text, model replies, shell
 commands and tool result contents stay out of the report.
 
+## See the trend (0.27.0)
+
+`steward tokens trend` groups the totals `tokens report` computes over time: per sprint, per agent or per day. The
+usage is attributed to tasks exactly as the report attributes it (the same windows, in the same order of
+precedence), so the trend's total equals the sum of the report's task totals.
+
+```sh
+steward tokens trend                        # per sprint (the default), newest first
+steward tokens trend --by day               # per UTC day
+steward tokens trend --by agent             # per agent: claude, codex, gemini
+steward tokens trend --format json          # steward.tokens_trend/0.1, for CI, scripts and agents
+steward tokens trend --by day --format svg > token-trend.svg
+```
+
+![Observed tokens per day as columns, oldest on the left: each column is split into input tokens (blue) and output tokens (green); a legend in the top right corner names the two](../assets/tokens-trend.svg)
+
+Each group, and the totals, carries:
+
+| Field | What it holds |
+|---|---|
+| `key`, `label` | The sprint ID, agent or day. Usage outside every sprint has the key null and the label `outside sprints`. |
+| `first`, `last` | The times of the group's first and last usage records. |
+| `tokens`, `input`, `output` | Observed tokens; input includes cache reads and writes. |
+| `cache_read`, `cache_write`, `reasoning` | Where the logs record them. Reasoning tokens are part of output; Codex and Gemini logs record them, Claude Code transcripts do not. |
+| `records`, `unknown_records` | The usage records counted, and those that were missing or incomplete. |
+| `tasks` | The tasks with usage in the group. |
+| `unavailable` | Each count a usage record lacks: its `field`, how many `records` lack it, and the `reason` (which agents' logs). |
+| `status`, `issues` | `available`, `partial` (a record was missing, or a task's coverage has a gap) or `unavailable`, with the gaps named. |
+
+A count a log does not record is null and named in `unavailable`; it is never shown as zero. The text view prints it
+as, for example, `reasoning unavailable [3 of 3 usage records do not record it (claude)]`. The document also lists the
+tasks that have a window but no usage (`tasks_without_usage`, newest first), the log `sources` as the report names
+them, and a `reason` when there is nothing to draw (no agent logs named in `[tokens]`, or no usage matched). Groups
+are newest first, by their last usage record. The SVG draws the columns oldest on the left, so time runs left to
+right; its text alternative lists the groups newest first. A group with no usable count is drawn as an empty dashed
+column marked n/a.
+
+The trend reads the logs `[tokens]` names; it takes no `--claude`, `--codex` or `--gemini` flags. It reads only local
+files and makes no network call. `steward charts` lists it as `tokens-trend`.
+
 [Claude token accounting](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) · [Codex usage event definitions](https://github.com/openai/codex/blob/main/codex-rs/protocol/src/protocol.rs) · [Gemini CLI session record definitions](https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/services/chatRecordingTypes.ts)
 
 ---

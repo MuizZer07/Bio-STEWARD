@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="100%" role="img" aria-labelledby="t d">
+  <title id="t">Sprint history: five finished sprints, newest first</title>
+  <desc id="d">steward sprint list on this repository, newest first. 2026-11-28-s5: 7 tasks, 7 done, elapsed 2.5 h, agents shell 4 and codex 3, 3 accepted, 7 merged. 2026-11-28-s4: 11 tasks, 11 done, 4.9 h, shell 6, codex 4, antigravity 1, 5 accepted. 2026-11-28-s3: 8 tasks, 7 done and 1 skipped, 9.7 h, shell 4, antigravity 2, codex 2, 3 accepted. 2026-11-28-s2: 8 tasks, 8 done, 3.0 h, shell 4, codex 2, antigravity 2, 2 accepted. 2026-11-28-s1: 13 tasks, 10 done and 3 skipped, 5.8 h, shell 9, antigravity 1, codex 1, none accepted.</desc>
+  <style>
+    .bg { fill: #f6f8fb; } .ink { fill: #1d2330; } .muted { fill: #5b6475; } .rule { stroke: #dde3ec; stroke-width: 1; }
+    .done { fill: #3d9a5b; } .skip { fill: #c7cfdc; } .acc { fill: #4a72c4; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f1219; } .ink { fill: #e6e9ef; } .muted { fill: #9aa3b5; } .rule { stroke: #2a3140; }
+      .done { fill: #4caf6e; } .skip { fill: #3a4254; } .acc { fill: #5b86d6; }
+    }
+    text { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
+    .small { font-size: 12.5px; } .head { font-size: 12.5px; font-weight: 600; } .mono { font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  </style>
+  <rect class="bg" x="0" y="0" width="960" height="330" rx="14"/>
+  <text class="ink" x="24" y="32" style="font-size:16px;font-weight:600">steward sprint list: newest first</text>
+  <text class="muted head" x="24" y="62">sprint</text>
+  <text class="muted head" x="180" y="62">tasks by state</text>
+  <text class="muted head" x="500" y="62">elapsed</text>
+  <text class="muted head" x="580" y="62">agents (tasks run)</text>
+  <text class="muted head" x="820" y="62">accepted · merged</text>
+  <line class="rule" x1="24" y1="72" x2="936" y2="72"/>
+
+  <!-- 2026-11-28-s5: done 7 -->
+  <text class="ink mono" x="24" y="99">2026-11-28-s5</text>
+  <rect class="done" x="180" y="84" width="152" height="22" rx="4"/>
+  <text class="ink small" x="340" y="100">7 done</text>
+  <text class="ink" x="500" y="100">2.5 h</text>
+  <text class="ink small" x="580" y="100">shell 4 · codex 3</text>
+  <rect class="acc" x="820" y="88" width="42" height="14" rx="3"/><text class="ink small" x="870" y="100">3 · 7</text>
+
+  <!-- 2026-11-28-s4: done 11 -->
+  <text class="ink mono" x="24" y="143">2026-11-28-s4</text>
+  <rect class="done" x="180" y="128" width="240" height="22" rx="4"/>
+  <text class="ink small" x="428" y="144">11 done</text>
+  <text class="ink" x="500" y="144">4.9 h</text>
+  <text class="ink small" x="580" y="144">shell 6 · codex 4 · antigravity 1</text>
+  <rect class="acc" x="820" y="132" width="70" height="14" rx="3"/><text class="ink small" x="898" y="144">5 · 0</text>
+
+  <!-- 2026-11-28-s3: done 7, skipped 1 -->
+  <text class="ink mono" x="24" y="187">2026-11-28-s3</text>
+  <rect class="done" x="180" y="172" width="152" height="22" rx="4"/>
+  <rect class="skip" x="334" y="172" width="20" height="22" rx="4"/>
+  <text class="ink small" x="362" y="188">7 done · 1 skipped</text>
+  <text class="ink" x="500" y="188">9.7 h</text>
+  <text class="ink small" x="580" y="188">shell 4 · antigravity 2 · codex 2</text>
+  <rect class="acc" x="820" y="176" width="42" height="14" rx="3"/><text class="ink small" x="870" y="188">3 · 0</text>
+
+  <!-- 2026-11-28-s2: done 8 -->
+  <text class="ink mono" x="24" y="231">2026-11-28-s2</text>
+  <rect class="done" x="180" y="216" width="174" height="22" rx="4"/>
+  <text class="ink small" x="362" y="232">8 done</text>
+  <text class="ink" x="500" y="232">3.0 h</text>
+  <text class="ink small" x="580" y="232">shell 4 · codex 2 · antigravity 2</text>
+  <rect class="acc" x="820" y="220" width="28" height="14" rx="3"/><text class="ink small" x="856" y="232">2 · 0</text>
+
+  <!-- 2026-11-28-s1: done 10, skipped 3 -->
+  <text class="ink mono" x="24" y="275">2026-11-28-s1</text>
+  <rect class="done" x="180" y="260" width="218" height="22" rx="4"/>
+  <rect class="skip" x="400" y="260" width="64" height="22" rx="4"/>
+  <text class="ink small" x="472" y="276" text-anchor="start">13</text>
+  <text class="ink" x="500" y="276">5.8 h</text>
+  <text class="ink small" x="580" y="276">shell 9 · antigravity 1 · codex 1</text>
+  <text class="ink small" x="820" y="276">0 · 0</text>
+
+  <rect class="done" x="24" y="302" width="14" height="12" rx="2"/><text class="muted small" x="44" y="313">done</text>
+  <rect class="skip" x="92" y="302" width="14" height="12" rx="2"/><text class="muted small" x="112" y="313">skipped</text>
+  <rect class="acc" x="180" y="302" width="14" height="12" rx="2"/><text class="muted small" x="200" y="313">accepted by the master; merged counts a branch tip in the sprint base</text>
+  <text class="muted small" x="936" y="313" text-anchor="end">one cell per task; counts from the sprint ledgers</text>
+</svg>

@@ -50,7 +50,7 @@ def markdown_lines(text: str):
             yield number, line
 
 
-def entries(text: str, path: str) -> list[dict]:
+def entries(text: str, path: str, *, dated_heading: re.Pattern[str] = DATED) -> list[dict]:
     result = []
     lines = text.splitlines()
     headings = [(n, m[2]) for n, line in markdown_lines(text) if (m := HEADING.match(line)) and len(m[1]) <= 2]
@@ -75,7 +75,7 @@ def entries(text: str, path: str) -> list[dict]:
                        "decision": None, "consequences": effect, "body": "\n".join(body)})
     headings.sort()
     for (number, heading), (end, _) in zip(headings, [*headings[1:], (len(lines) + 1, "")]):
-        match = DATED.fullmatch(heading)
+        match = dated_heading.fullmatch(heading)
         if not match:
             continue
         date, title = match.groups()

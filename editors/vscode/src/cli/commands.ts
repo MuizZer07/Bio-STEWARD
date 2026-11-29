@@ -243,6 +243,11 @@ export const commands = Object.freeze({
     return spec.finish();
   },
   plans: () => jsonCommand(['plans']),
+  researchMap: () => jsonCommand(['research', 'map']),
+  charts: () => jsonCommand(['charts']),
+  researchList: () => jsonCommand(['research', 'list']),
+  studyList: () => jsonCommand(['study', 'list']),
+  recordPaths: () => jsonCommand(['research', 'map']),
   validationList: () => jsonCommand(['validation', 'list']),
   validationNew(draft: ValidationDraft): Invocation {
     const spec = command(['validation', 'new']);
@@ -340,6 +345,22 @@ export const commands = Object.freeze({
     return spec.finish(options.preview === undefined);
   },
 });
+
+const chartCommands: readonly (readonly string[])[] = [
+  ['research', 'map', '--format', 'svg'],
+  ['timeline', '--events', '--format', 'svg'],
+  ['tokens', 'report', '--svg'],
+  ['diff', 'runs', '--metric', 'memory', '--svg', '-'],
+  ['diff', 'runs', '--metric', 'duration', '--svg', '-'],
+];
+
+// Only the stdout SVG forms are on the allow-list. The index cannot supply an executable, a file destination,
+// a repository override, or extra flags.
+export function chartInvocation(args: readonly string[]): Invocation | undefined {
+  const match = chartCommands.find((allowed) =>
+    args.length === allowed.length && allowed.every((arg, index) => args[index] === arg));
+  return match && command(match).finish();
+}
 
 function jsonCommand(prefix: readonly string[], repo = true): Invocation {
   const spec = command(prefix, repo);

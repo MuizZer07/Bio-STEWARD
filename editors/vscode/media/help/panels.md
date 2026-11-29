@@ -23,11 +23,14 @@ The panels are grouped by the job they help with, in one Bio-STEWARD container:
 | **Publication** | **Papers** | is each paper built and ready to submit, and where is its PDF? | `steward paper status --format json` |
 | **Publication** | **Review Rounds** | which reviewer comments are answered, and what changed? | `steward review status` and `steward review impact` |
 | **Publication** | **Talks** | is each talk planned, exported and within its layout limits? | `steward talk status --format json` |
+| **Research map** | **Research map** | how do the research records connect? | `steward research map` |
+| **Research map** | **Charts** | which figures can this project draw? | `steward charts` |
+| **Research map** | **Research Records** | which records need attention? | `steward research list --format json` |
+| **Research map** | **Studies** | what is the fingerprint verdict for each study? | `steward study list --format json` |
 | **Agents** | **Agent Skills** | do my agents work by this project's rules? | the skill folders and rule R-60 |
 
-With steward 0.21 or newer each panel shows its **full form**, from the versioned documents the CLI publishes. With
-an older CLI each panel shows what that CLI offers, and a row says what needs a newer one. This help belongs to
-extension 0.5.0, tested with steward 0.25.0.
+Panels use the versioned documents the installed CLI offers. A row names the command and minimum version when a
+panel needs a newer CLI.
 
 **Every panel has a refresh button** (⟳) in its title bar. It runs that panel's CLI commands again at once, without
 waiting for the panel's own timers, and shows a progress bar in the panel while they run.
@@ -540,6 +543,8 @@ talk at a time.
 
 Papers shows whether each paper your agents write is built and ready to submit, with its PDF one click away.
 
+![The PDF viewer tab: the toolbar with Page n of N, Fit width, Fit page, minus and plus, and the pages drawn as they come into view](../readme/pdf-viewer.svg)
+
 **What it is:** every paper `steward.toml` declares (`[paper.NAME]`), as `steward paper status --format json` gives it
 (steward 0.25 or newer). The states, counts and words are the CLI's; the extension computes nothing.
 
@@ -548,9 +553,17 @@ Papers shows whether each paper your agents write is built and ready to submit, 
 - **Expand a paper** for its **Build** (the built PDF's path), its **Readiness** (each paper-area result with its
   status and reason; a result opens its details page), its **Submission manifest** (each file the manifest names that
   is not there yet), and its **Spec** and **Venue** files.
-- **Open PDF** (the PDF button on a built paper, or a click on its Build row) opens the built PDF in VS Code. The
-  extension only shows it and never writes to it. VS Code shows a PDF through the PDF viewer you installed (an
-  extension); without one, VS Code says it cannot display the file.
+- **Open PDF** (the PDF button on a built paper, or a click on its Build row) shows the built PDF in Bio-STEWARD's
+  own **PDF viewer**, with no other extension needed. The extension only shows it and never writes to it.
+  - **The viewer:** one tab per file, reused when you open the file again (it then shows the file as it is now).
+    The toolbar shows *Page n of N* and the zoom: **Fit width** (the default), **Fit page**, **−** and **+** (or the
+    `-` and `+` keys).
+  - **Light:** pages are drawn as you scroll to them and released when they leave the view; closing the tab frees
+    everything. The viewer's code (pdf.js, Apache-2.0) loads only when you first open a PDF.
+  - **Safe:** read-only and offline. The extension reads the file and hands the page its bytes; the page loads
+    nothing from the network and runs no script, form or link from the PDF.
+  - **Your own viewer:** set `bioSteward.pdf.viewer` to `vscode` to hand the PDF to VS Code instead, which shows it
+    with the PDF viewer extension you installed.
 - **Pin** (the pin button) puts a paper on top. Pinned papers come first, then the others; each group keeps the CLI's
   order, newest first (by when the paper's spec last changed). Pins are kept on this machine only, in VS Code's own
   storage: nothing is written to the repository, and pins are not synchronised. **Unpin** puts the paper back in
@@ -574,12 +587,57 @@ Talks shows each talk's plan, its exported deck and its layout checks, so you kn
   bounds where the CLI can assess them).
 - **Expand a talk** for its **Plan** (opens the plan file), its **Export** and its **Layout checks**, each with its
   status and reason.
-- Click a talk to open its plan. **Open Export** (the preview button) opens an exported PDF in VS Code, as Open PDF
-  does for a paper; an export VS Code cannot show, such as a `.pptx`, is revealed in the Explorer instead.
+- Click a talk to open its plan. **Open Export** (the preview button) shows an exported PDF in the PDF viewer, as
+  Open PDF does for a paper (and follows `bioSteward.pdf.viewer` the same way); an export that is not a PDF, such as
+  a `.pptx`, is revealed in the Explorer instead.
 - **Show Details** and **Hand to Agent** work as in Papers. Use **Refresh Talks** after you export a talk.
 - With steward older than 0.25, the panel says that Talks needs steward 0.25 or newer, with **Upgrade CLI**.
 
 **Use it:** to check that a talk is exported and within its layout limits before you present it.
+
+## Research map panels
+
+### Research map
+
+Research map shows how questions, evidence and outputs connect, so you can point your agents to the records behind a claim.
+
+![The Research map group: Research map with its nodes grouped by kind, Charts with each chart and the reason for those not yet available, Research Records newest first with Needs attention marks, and Studies with their fingerprint verdicts](../readme/research-map.svg)
+
+Choose **Open Research Map** to view the SVG drawn by `steward research map --format svg`. Expand a kind to browse
+its records in the newest-first order from `steward research map --format json`. Marks such as **Dead end** and
+**Contradicts** appear in words. Click a record to open its file. Markdown opens in preview.
+
+**Refresh** reads the list and redraws the image. With multiple projects open, each project has its own map and
+records. Use steward 0.26 or newer for this panel.
+
+### Charts
+
+Charts opens the figures your project can draw, so you and your agents can review the same research records.
+
+Select a chart to run its SVG command from `steward charts --format json` and view the returned image. The index
+shows the CLI's reason for each unavailable chart. **Refresh** rereads the index. Select a chart again to redraw
+its figure. Each open project has its own chart list. Use steward 0.26 or newer for this panel.
+
+The map and charts open as images in script-free webviews. Their pages use data URIs for the images.
+
+### Research Records
+
+Research Records shows recent research decisions and checks so you and your agents can find records that need attention.
+
+Open **Research map · Research Records** to see dated records from `steward research list --format json`.
+The newest date comes first, with higher IDs first on the same date. **Needs attention** marks incomplete
+checks and invalid records. Click a row to open its file. Valid entries use the path from
+`steward research map --format json` (CLI 0.26 or newer). If a path is unavailable, the row still shows the check.
+Use **Refresh Research Records** to reread the list and paths. Each open project has its own group.
+
+### Studies
+
+Studies shows the CLI fingerprint verdict for each study so you and your agents can check its recorded inputs.
+
+Open **Research map · Studies** to see `steward study list --format json`. Study records have no dates in this list,
+so the highest ID appears first. Each row shows the study status and its **Fingerprint** verdict. When the CLI
+gives no verdict, the row says **Fingerprint: unavailable**. Click a row to open the file at the path reported by
+the research map. Use **Refresh Studies** to reread the list and paths. Each open project has its own group.
 
 ## Agents
 

@@ -2,7 +2,7 @@
   "name": "bio-steward",
   "displayName": "Bio-STEWARD",
   "description": "See the Bio-STEWARD check verdict, results and rule explanations of a computational-biology repository inside VS Code. Uses the steward CLI you installed.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "publisher": "MuizZer07",
   "license": "MIT",
   "icon": "icon.png",
@@ -31,7 +31,7 @@
   ],
   "bioSteward": {
     "minimumCli": "0.20.6",
-    "testedWithCli": "0.25.0"
+    "testedWithCli": "0.26.0"
   },
   "extensionKind": [
     "workspace"
@@ -346,6 +346,32 @@
       {
         "command": "bioSteward.help.decisions",
         "title": "What does the Decisions panel show?",
+        "category": "Bio-STEWARD",
+        "icon": "$(question)"
+      },
+      {
+        "command": "bioSteward.researchMap.refresh",
+        "title": "Refresh Research map",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.help.researchMap",
+        "title": "What does the Research map panel show?",
+        "category": "Bio-STEWARD",
+        "icon": "$(question)"
+      },
+      {
+        "command": "bioSteward.charts.refresh",
+        "title": "Refresh Charts",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.help.charts",
+        "title": "What does the Charts panel show?",
         "category": "Bio-STEWARD",
         "icon": "$(question)"
       },
@@ -743,6 +769,32 @@
         "title": "Help: Validation",
         "category": "Bio-STEWARD",
         "icon": "$(question)"
+      },
+      {
+        "command": "bioSteward.researchRecords.refresh",
+        "title": "Refresh Research Records",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.help.researchRecords",
+        "title": "Help: Research Records",
+        "category": "Bio-STEWARD",
+        "icon": "$(question)"
+      },
+      {
+        "command": "bioSteward.studies.refresh",
+        "title": "Refresh Studies",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.help.studies",
+        "title": "Help: Studies",
+        "category": "Bio-STEWARD",
+        "icon": "$(question)"
       }
     ],
     "viewsContainers": {
@@ -835,6 +887,26 @@
         {
           "id": "bioSteward.talks",
           "name": "Publication · Talks",
+          "contextualTitle": "Bio-STEWARD"
+        },
+        {
+          "id": "bioSteward.researchMap",
+          "name": "Research map · Research map",
+          "contextualTitle": "Bio-STEWARD"
+        },
+        {
+          "id": "bioSteward.charts",
+          "name": "Research map · Charts",
+          "contextualTitle": "Bio-STEWARD"
+        },
+        {
+          "id": "bioSteward.researchRecords",
+          "name": "Research map · Research Records",
+          "contextualTitle": "Bio-STEWARD"
+        },
+        {
+          "id": "bioSteward.studies",
+          "name": "Research map · Studies",
           "contextualTitle": "Bio-STEWARD"
         },
         {
@@ -1026,6 +1098,26 @@
         "when": "bioSteward.decisionsEmpty == 'untrusted'"
       },
       {
+        "view": "bioSteward.researchMap",
+        "contents": "Research map shows how questions, evidence and outputs connect, so you can point your agents to the records behind a claim.\nOpen a folder that holds a steward.toml.",
+        "when": "bioSteward.researchMapEmpty == 'none'"
+      },
+      {
+        "view": "bioSteward.researchMap",
+        "contents": "Research map shows how questions, evidence and outputs connect, so you can point your agents to the records behind a claim.\n[Manage Workspace Trust](command:workbench.trust.manage) to read the project records.",
+        "when": "bioSteward.researchMapEmpty == 'untrusted'"
+      },
+      {
+        "view": "bioSteward.charts",
+        "contents": "Charts opens the figures your project can draw, so you and your agents can review the same research records.\nOpen a folder that holds a steward.toml.",
+        "when": "bioSteward.chartsEmpty == 'none'"
+      },
+      {
+        "view": "bioSteward.charts",
+        "contents": "Charts opens the figures your project can draw, so you and your agents can review the same research records.\n[Manage Workspace Trust](command:workbench.trust.manage) to read the project records.",
+        "when": "bioSteward.chartsEmpty == 'untrusted'"
+      },
+      {
         "view": "bioSteward.plans",
         "contents": "Plans shows the state, progress and drift of each plan, with a link to its source.\nOpen a folder that holds a steward.toml to see its plans.",
         "when": "bioSteward.plansEmpty == 'none'"
@@ -1114,6 +1206,26 @@
         "view": "bioSteward.validation",
         "contents": "Validation shows how claims held up to independent checks, so you and your agents can see what still needs work.\nTrust this workspace to see validation records.",
         "when": "bioSteward.validationEmpty == 'untrusted'"
+      },
+      {
+        "view": "bioSteward.researchRecords",
+        "contents": "Research Records shows recent research decisions and checks so you and your agents can find records that need attention.\nOpen a folder that holds a steward.toml to see its research records.",
+        "when": "bioSteward.researchRecordsEmpty == 'none'"
+      },
+      {
+        "view": "bioSteward.researchRecords",
+        "contents": "Research Records shows recent research decisions and checks so you and your agents can find records that need attention.\nTrust this workspace to see its research records.",
+        "when": "bioSteward.researchRecordsEmpty == 'untrusted'"
+      },
+      {
+        "view": "bioSteward.studies",
+        "contents": "Studies shows the CLI fingerprint verdict for each study so you and your agents can check its recorded inputs.\nOpen a folder that holds a steward.toml to see its studies.",
+        "when": "bioSteward.studiesEmpty == 'none'"
+      },
+      {
+        "view": "bioSteward.studies",
+        "contents": "Studies shows the CLI fingerprint verdict for each study so you and your agents can check its recorded inputs.\nTrust this workspace to see its studies.",
+        "when": "bioSteward.studiesEmpty == 'untrusted'"
       }
     ],
     "menus": {
@@ -1521,6 +1633,26 @@
           "group": "navigation@99"
         },
         {
+          "command": "bioSteward.researchMap.refresh",
+          "when": "view == bioSteward.researchMap && isWorkspaceTrusted",
+          "group": "navigation@90"
+        },
+        {
+          "command": "bioSteward.help.researchMap",
+          "when": "view == bioSteward.researchMap",
+          "group": "navigation@99"
+        },
+        {
+          "command": "bioSteward.charts.refresh",
+          "when": "view == bioSteward.charts && isWorkspaceTrusted",
+          "group": "navigation@90"
+        },
+        {
+          "command": "bioSteward.help.charts",
+          "when": "view == bioSteward.charts",
+          "group": "navigation@99"
+        },
+        {
           "command": "bioSteward.plans.refresh",
           "when": "view == bioSteward.plans && isWorkspaceTrusted",
           "group": "navigation@90"
@@ -1633,6 +1765,26 @@
         {
           "command": "bioSteward.help.validation",
           "when": "view == bioSteward.validation",
+          "group": "navigation@99"
+        },
+        {
+          "command": "bioSteward.researchRecords.refresh",
+          "when": "view == bioSteward.researchRecords && isWorkspaceTrusted",
+          "group": "navigation@90"
+        },
+        {
+          "command": "bioSteward.help.researchRecords",
+          "when": "view == bioSteward.researchRecords",
+          "group": "navigation@99"
+        },
+        {
+          "command": "bioSteward.studies.refresh",
+          "when": "view == bioSteward.studies && isWorkspaceTrusted",
+          "group": "navigation@90"
+        },
+        {
+          "command": "bioSteward.help.studies",
+          "when": "view == bioSteward.studies",
           "group": "navigation@99"
         }
       ],
@@ -1928,6 +2080,20 @@
           "default": true,
           "scope": "machine",
           "markdownDescription": "Show a VS Code notification toast for the three urgent notification kinds from `steward notifications`: a gate turned not eligible, an approval waits, or a sprint task failed. Turn off to see them only in the status-bar bell and Today. A workspace cannot set this."
+        },
+        "bioSteward.pdf.viewer": {
+          "type": "string",
+          "default": "builtin",
+          "scope": "window",
+          "enum": [
+            "builtin",
+            "vscode"
+          ],
+          "markdownEnumDescriptions": [
+            "Show the PDF in Bio-STEWARD's own read-only viewer (pdf.js, offline; no other extension needed).",
+            "Hand the PDF to VS Code, which shows it with the PDF viewer extension you installed."
+          ],
+          "markdownDescription": "Where **Open PDF** (Papers) and **Open Export** (Talks, a PDF) show the file."
         }
       }
     },
@@ -1981,6 +2147,7 @@
     "esbuild": "0.28.2",
     "eslint": "10.15.0",
     "mocha": "12.0.3",
+    "pdfjs-dist": "6.5.438",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0"
   }
