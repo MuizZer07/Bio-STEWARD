@@ -9,6 +9,8 @@ import pytest
 from test_v0120_features import gsh, xproj  # noqa: F401
 from test_v0190_publish import _dev
 
+pytestmark = pytest.mark.usefixtures("confirm_release")
+
 REPO = Path(__file__).parents[1]
 
 

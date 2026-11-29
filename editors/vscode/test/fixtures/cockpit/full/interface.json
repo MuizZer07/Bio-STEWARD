@@ -19,6 +19,7 @@
         "--format",
         "json"
       ],
+      "deprecated": "2.0",
       "legacy_argv": [
         "--json"
       ],
@@ -58,6 +59,7 @@
         "--format",
         "json"
       ],
+      "deprecated": "2.0",
       "legacy_argv": [
         "--json"
       ],
@@ -68,6 +70,7 @@
         "--format",
         "json"
       ],
+      "deprecated": "2.0",
       "legacy_argv": [
         "--json"
       ],
@@ -123,6 +126,7 @@
         "--format",
         "json"
       ],
+      "deprecated": "2.0",
       "legacy_argv": [
         "--json"
       ],
@@ -133,6 +137,7 @@
         "--format",
         "json"
       ],
+      "deprecated": "2.0",
       "legacy_argv": [
         "--json"
       ],
@@ -143,6 +148,7 @@
         "--format",
         "json"
       ],
+      "deprecated": "2.0",
       "legacy_argv": [
         "--json"
       ],
@@ -153,6 +159,7 @@
         "--format",
         "json"
       ],
+      "deprecated": "2.0",
       "legacy_argv": [
         "--json"
       ],
@@ -219,6 +226,7 @@
         "--format",
         "json"
       ],
+      "deprecated": "2.0",
       "legacy_argv": [
         "--json"
       ],
@@ -289,6 +297,7 @@
         "--format",
         "json"
       ],
+      "deprecated": "2.0",
       "legacy_argv": [
         "--json"
       ],
@@ -321,6 +330,7 @@
         "--format",
         "json"
       ],
+      "deprecated": "2.0",
       "legacy_argv": [
         "--json"
       ],
@@ -404,6 +414,7 @@
         "--format",
         "json"
       ],
+      "deprecated": "2.0",
       "legacy_argv": [
         "--json"
       ],
@@ -414,6 +425,7 @@
         "--format",
         "json"
       ],
+      "deprecated": "2.0",
       "legacy_argv": [
         "--json"
       ],
@@ -424,6 +436,7 @@
         "--format",
         "json"
       ],
+      "deprecated": "2.0",
       "legacy_argv": [
         "--json"
       ],
@@ -442,6 +455,7 @@
         "--format",
         "json"
       ],
+      "deprecated": "2.0",
       "legacy_argv": [
         "--json"
       ],
@@ -501,6 +515,7 @@
         "--format",
         "json"
       ],
+      "deprecated": "2.0",
       "legacy_argv": [
         "--json"
       ],
@@ -525,6 +540,7 @@
         "--format",
         "json"
       ],
+      "deprecated": "2.0",
       "legacy_argv": [
         "--json"
       ],
@@ -669,5 +685,5 @@
     "steward.values/0.1": "steward.values-0.1.schema.json",
     "steward.venue/0.1": "steward.venue-0.1.schema.json"
   },
-  "tool_version": "0.27.0"
+  "tool_version": "1.0.0"
 }

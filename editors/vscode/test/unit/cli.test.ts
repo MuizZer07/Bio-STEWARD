@@ -1,20 +1,21 @@
+import { cliVersions } from './cliVersions';
 import { strict as assert } from 'node:assert';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { chmod, mkdir, mkdtemp, readFile, realpath, rm, symlink, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, relative } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import Ajv from 'ajv';
-import { commands, Invocation, isAllowed } from '../../src/cli/commands';
+import { commands, Invocation, isAllowed, isRuleId, guidedInitCommands, skillsInstallCommands } from '../../src/cli/commands';
 import { FeatureDetector } from '../../src/cli/features';
 import { findProjectRoot, locateCli } from '../../src/cli/locator';
 import { parseJson, readJson } from '../../src/cli/output';
 import { confinedPath } from '../../src/cli/paths';
-import { CliRunner, RunResult } from '../../src/cli/runner';
+import { asUserRequest, CliRunner, RunResult } from '../../src/cli/runner';
 
 const extensionRoot = join(__dirname, '..', '..', '..');
 const manifestPath = join(extensionRoot, 'package.json');
-const versions = { minimumCli: '0.20.6', testedWithCli: '0.20.6' };
+const versions = cliVersions;
 const completed = (stdout = '', exitCode = 0): RunResult => ({ kind: 'completed', exitCode, stdout, stderr: '' });
 
 describe('CLI layer', () => {
@@ -80,15 +81,78 @@ describe('CLI layer', () => {
     assert.equal(await findProjectRoot(child, root), project);
   });
 
+  it('test_AH19_builds_supported_check_areas_kit_options_and_rule_ids', () => {
+    const areas = ['tidy', 'validation', 'review'] as const;
+    assert.deepEqual(commands.check({ mode: 'summary', areas }).args, ['check', '--summary', ...areas]);
+    const kits = ['core', 'paper', 'talk', 'manage', 'research', 'licence'] as const;
+    const options = { skills: ['.agents/skills'], kits };
+    for (const { args } of [guidedInitCommands(options).preview, skillsInstallCommands(options).preview]) {
+      assert.equal(args[args.indexOf('--kits') + 1], kits.join(','));
+    }
+    assert.deepEqual(commands.explain('R-100').args, ['explain', 'R-100']);
+    assert.ok(isRuleId('R-99999'));
+    assert.equal(isRuleId('R-1'), false);
+    assert.equal(isRuleId('R-100x'), false);
+  });
+
+  it('test_AH5_caps_processes_across_roots', async function () {
+    this.timeout(15000);
+    const cli = await stub(`
+      const start = Date.now();
+      setTimeout(() => console.log(JSON.stringify([start, Date.now()])), 500);
+    `);
+    const roots = await Promise.all(Array.from({ length: 6 }, async (_, n) => {
+      const path = join(scratch, `project-${n}`);
+      await mkdir(path);
+      return path;
+    }));
+    const results = await Promise.all(roots.map((root) =>
+      new CliRunner({ cli, root, isTrusted: () => true }).run(commands.version())));
+    const events = results.flatMap((result) => {
+      assert.equal(result.kind, 'completed');
+      assert.equal(result.exitCode, 0);
+      const [start, end] = JSON.parse(result.stdout) as [number, number];
+      return [{ time: start, change: 1 }, { time: end, change: -1 }];
+    }).sort((a, b) => a.time - b.time || a.change - b.change);
+    let running = 0;
+    let peak = 0;
+    for (const { change } of events) {
+      running += change;
+      peak = Math.max(peak, running);
+    }
+    assert.equal(peak, 3);
+  });
+
+  it('test_AH5_a_user_request_runs_past_the_cap', async function () {
+    this.timeout(15000);
+    const cli = await stub(`setTimeout(() => console.log(String(Date.now())), 800);`);
+    const roots = await Promise.all(Array.from({ length: 4 }, async (_, n) => {
+      const path = join(scratch, `user-${n}`);
+      await mkdir(path);
+      return path;
+    }));
+    const runner = (root: string) => new CliRunner({ cli, root, isTrusted: () => true });
+    const started = Date.now();
+    const background = roots.slice(0, 3).map((root) => runner(root).run(commands.version()));
+    await delay(100);
+    // Three background reads hold every slot; the user's refresh does not wait for one of them to end.
+    const user = await asUserRequest(() => runner(roots[3]).run(commands.version()));
+    assert.equal(user.kind, 'completed');
+    assert.ok(Number((user as { stdout: string }).stdout) - started < 1500, 'the user request did not queue');
+    // A background read queued behind the full pool still waits for a slot.
+    const queued = runner(join(scratch, 'user-0')).run(commands.version());
+    await Promise.all([...background, queued]);
+  });
+
   it('builds the released forms and separates confirmation from preview', () => {
     assert.deepEqual(commands.version().args, ['--version']);
     assert.deepEqual(commands.interface().args, ['interface', '--format', 'json']);
     assert.deepEqual(commands.check({ mode: 'report', output: 'report.json', rule: 'R-11', areas: ['paper'] }).args,
       ['check', '--format', 'json', '--output', 'report.json', '--rule', 'R-11', 'paper']);
     assert.deepEqual(commands.check({ mode: 'summary' }).args, ['check', '--summary']);
-    assert.deepEqual(commands.timeline().args, ['timeline', '--json']);
-    assert.deepEqual(commands.auditProgress().args, ['audit', 'progress', '--json']);
-    assert.deepEqual(commands.exchangeStatus().args, ['exchange', 'status', '--json']);
+    assert.deepEqual(commands.timeline().args, ['timeline', '--format', 'json']);
+    assert.deepEqual(commands.auditProgress().args, ['audit', 'progress', '--format', 'json']);
+    assert.deepEqual(commands.exchangeStatus().args, ['exchange', 'status', '--format', 'json']);
     assert.deepEqual(commands.notifications().args, ['notifications', '--format', 'json']);
     assert.equal(commands.notifications().confirmation, false);
     assert.deepEqual(commands.upgradeCheck().args, ['upgrade', '--check', '--format', 'json']);
@@ -102,6 +166,18 @@ describe('CLI layer', () => {
     assert.equal(commands.init().confirmation, true);
   });
 
+  it('contains no legacy JSON flag in runtime, fixture generation or host CLI invocations', () => {
+    const extension = join(__dirname, '..', '..', '..');
+    const legacyFlag = '--' + 'json';
+    for (const directory of ['src', 'scripts', 'test/host']) {
+      for (const path of readdirSync(join(extension, directory), { recursive: true, encoding: 'utf8' })) {
+        if (!/\.(?:ts|mjs)$/.test(path)) continue;
+        const source = readFileSync(join(extension, directory, path), 'utf8');
+        assert.ok(!source.includes(legacyFlag), `${directory}/${path}`);
+      }
+    }
+  });
+
   it('cannot build or run any denied command from design §6.4', async () => {
     const denied = [
       'authorize sign', 'authorize sign-pending', 'authorize anchor', 'authorize pin', 'unseal', 'seal', 'spend record',
@@ -113,10 +189,10 @@ describe('CLI layer', () => {
     const runner = new CliRunner({ cli, root, isTrusted: () => true });
     const builders = Object.keys(commands);
     assert.deepEqual(builders.sort(), [
-      'auditProgress', 'authorizePending', 'authorizePendingJson', 'charts', 'check', 'decisions', 'exchangeStatus', 'explain',
+      'agentsStatus', 'auditProgress', 'authorizePendingJson', 'charts', 'check', 'decisions', 'exchangeStatus', 'explain',
       'init', 'interface', 'next', 'nextBrief', 'notifications', 'paperStatus', 'path', 'plans', 'recordPaths', 'releaseReadiness', 'report', 'researchList', 'researchMap', 'reviewImpact',
-      'reviewLetter', 'reviewStatus', 'sessionHistory', 'skillsList', 'sprintList', 'sprintStatus', 'studyList', 'talkStatus', 'taskBoard',
-      'taskBrief', 'taskDone', 'taskStart', 'timeline', 'timelineEvents', 'timelineFull', 'tokensReport', 'tokensTrend', 'upgradeCheck',
+      'reviewLetter', 'reviewStatus', 'sessionHistory', 'sessionHistoryShow', 'skillsList', 'sprintList', 'sprintStatus', 'studyList', 'talkStatus', 'taskBoard',
+      'taskBrief', 'taskDone', 'taskStart', 'timeline', 'timelineEvents', 'tokensReport', 'tokensTrend', 'upgradeCheck',
       'validationList', 'validationNew', 'version',
     ]);
     for (const name of denied) {
@@ -126,19 +202,6 @@ describe('CLI layer', () => {
       assert.deepEqual(await runner.run(forged), { kind: 'process-error', message: 'Disallowed invocation' }, name);
     }
     assert.throws(() => (commands.check({ mode: 'summary' }).args as string[]).push('--output', 'file'));
-  });
-
-  it('P5 (U04) builds authorize pending --all-projects, read-only, and runs it with --repo', async () => {
-    const pending = commands.authorizePending();
-    assert.deepEqual(pending.args, ['authorize', 'pending', '--all-projects']);
-    assert.equal(pending.confirmation, false);
-    const cli = await stub('console.log(JSON.stringify(process.argv.slice(2)));');
-    const runner = new CliRunner({ cli, root, isTrusted: () => true });
-    const result = await runner.run(pending);
-    assert.equal(result.kind, 'completed');
-    if (result.kind === 'completed') {
-      assert.deepEqual(JSON.parse(result.stdout), ['authorize', 'pending', '--repo', await realpath(root), '--all-projects']);
-    }
   });
 
   it('runs a chart through the configured steward with the project repository', async () => {
@@ -154,10 +217,10 @@ describe('CLI layer', () => {
   });
 
   it('P4 (U03) builds tokens report, task start and task done; the window commands need confirmation', async () => {
-    assert.deepEqual(commands.tokensReport().args, ['tokens', 'report', '--json']);
+    assert.deepEqual(commands.tokensReport().args, ['tokens', 'report', '--format', 'json']);
     assert.equal(commands.tokensReport().confirmation, false);
     const logs = commands.tokensReport({ claude: ['/a.jsonl', '/b.jsonl'], gemini: ['/c.json'] });
-    assert.deepEqual(logs.args, ['tokens', 'report', '--json', '--claude', '/a.jsonl', '--claude', '/b.jsonl', '--gemini', '/c.json']);
+    assert.deepEqual(logs.args, ['tokens', 'report', '--format', 'json', '--claude', '/a.jsonl', '--claude', '/b.jsonl', '--gemini', '/c.json']);
     assert.deepEqual(logs.paths.map((p) => p.use), ['log', 'log', 'log']);
     assert.deepEqual(commands.taskStart('GEO-001').args, ['task', 'start', 'GEO-001']);
     assert.deepEqual(commands.taskDone('GEO-001').args, ['task', 'done', 'GEO-001']);
@@ -186,7 +249,7 @@ describe('CLI layer', () => {
     await symlink(log, join(home, 'linked.jsonl'));
     const read = await runner.run(commands.tokensReport({ claude: [join(home, 'linked.jsonl')] }));
     assert.equal(read.kind, 'completed');
-    assert.deepEqual(read.kind === 'completed' && JSON.parse(read.stdout), ['tokens', 'report', '--repo', root, '--json', '--claude', log]);
+    assert.deepEqual(read.kind === 'completed' && JSON.parse(read.stdout), ['tokens', 'report', '--repo', root, '--format', 'json', '--claude', log]);
     for (const bad of ['relative.jsonl', join(home, 'missing.jsonl'), join(home, 'logs')]) {
       assert.deepEqual(await runner.run(commands.tokensReport({ codex: [bad] })),
         { kind: 'process-error', message: 'An agent log is not an absolute path to a readable file' }, bad);
@@ -335,32 +398,7 @@ describe('CLI layer', () => {
     };
     assert.equal((await detector.detect(runner)).mode, 'too-old');
     assert.equal(interfaceCalls, 0);
-    version = '0.20.6';
-    assert.equal((await detector.detect(runner)).mode, 'limited');
-    assert.equal((await detector.detect(runner)).mode, 'limited');
-    assert.equal(interfaceCalls, 1);
-    version = '0.21.0';
-    answer = completed(JSON.stringify({ schema: 'steward.interface/1', interface: 1, tool_version: version,
-      schemas: [], json_commands: [['check'], ['explain'], ['skills', 'other']], exit_codes: {} }));
-    const full = await detector.detect(runner);
-    assert.equal(full.mode, 'full');
-    assert.equal(full.newerThanTested, true);
-    assert.deepEqual(full.capabilities, { checkReport: true, explainJson: true, digest: false,
-      initPreviewJson: false, skillsInventory: false, next: false, taskBoard: false, plans: false, pendingJson: false, decisionsJson: false,
-      timelineJson: false, sprintStatusJson: false, tokensJson: false,
-      publicationPath: false, reviewImpact: false, reviewStatus: false, researchRecords: false, studies: false, recordPaths: false,
-      notifications: false, upgradeCheck: false, nextBrief: false, timelineEvents: false, paperStatus: false,
-      talkStatus: false, validationList: false, researchMap: false, charts: false, releaseReadiness: false,
-      sessionHistory: false, sprintList: false, tokensTrend: false });
-    assert.equal(interfaceCalls, 2);
-    answer = completed('{"schema":"steward.interface/1","json_commands":"explain"}');
-    assert.equal((await detector.detect({ ...runner, cliPath: '/another/steward' })).mode, 'unreadable');
-    assert.equal(interfaceCalls, 3);
-    version = '0.22.0';
-    answer = completed(JSON.stringify({ schema: 'steward.interface/2', interface: 2, tool_version: version }));
-    assert.equal((await detector.detect(runner)).mode, 'newer-interface');
-    // The document CLI 0.21 and later publish: interface_version and a commands map (words -> JSON argv).
-    version = '0.22.1';
+    version = versions.testedWithCli;
     answer = completed(JSON.stringify({ schema: 'steward.interface/1', interface_version: 1, tool_version: version,
       commands: { check: { argv: ['--format', 'json'] }, 'check --digest-only': { argv: ['--against', 'FILE'] },
         explain: { argv: ['--all', '--format', 'json'] }, init: { argv: ['--dry-run', '--format', 'json'] },
@@ -369,8 +407,13 @@ describe('CLI layer', () => {
         'upgrade --check': { argv: ['--check', '--format', 'json'] },
         'research map': { argv: ['--format', 'json'] }, charts: { argv: ['--format', 'json'] },
         'tokens trend': { argv: ['--format', 'json'] } }, exit_codes: {} }));
+    const validAnswer = answer;
     const published = await detector.detect(runner);
     assert.equal(published.mode, 'full');
+    assert.equal((await detector.detect(runner)).mode, 'full');
+    assert.equal(interfaceCalls, 1);
+    answer = completed('{"schema":"steward.interface/1","commands":null}');
+    assert.equal((await detector.detect({ ...runner, cliPath: '/another/steward' })).mode, 'unreadable');
     assert.deepEqual(published.capabilities, { checkReport: true, explainJson: true, digest: true,
       initPreviewJson: true, skillsInventory: true, next: true, taskBoard: false, plans: false, pendingJson: false, decisionsJson: false,
       timelineJson: false, sprintStatusJson: false, tokensJson: false,
@@ -381,6 +424,7 @@ describe('CLI layer', () => {
     // Clearing the cache forces a fresh interface probe (used after Upgrade CLI).
     const beforeClear = interfaceCalls;
     detector.clear();
+    answer = validAnswer;
     assert.equal((await detector.detect(runner)).mode, 'full');
     assert.equal(interfaceCalls, beforeClear + 1);
   });

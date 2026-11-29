@@ -98,7 +98,7 @@ RULE_DOCS: dict[str, dict[str, str]] = {
     "R-41": D(checks="Prior-work links resolve.", why="Dead links make prior work uncheckable.",
               **{"not": "The linked work is relevant."}, scope="project"),
     "R-42": D(checks="A release has its required files, a manifest that matches the distributions and bundles, and "
-              "an audit with no development files, secrets or private terms.",
+              "an audit with no development files, secrets, private terms or controlled-access accessions.",
               why="What ships must be what was declared, and nothing more.", **{"not": "The software does what it should."}, scope="project"),
     "R-43": D(checks="An independent review is recorded before a release, with its findings closed.",
               why="No agent approves its own work.", **{"not": "The review found everything."}, scope="project"),
@@ -122,7 +122,7 @@ RULE_DOCS: dict[str, dict[str, str]] = {
               why="Published outputs must still be re-derived after every change.",
               **{"not": "The reproduction ran on independent hardware."}, scope="project"),
     "R-53": D(checks="Exchange items pass their schema, are uniquely numbered, in their places, with legal state transitions, and "
-              "what this project sends holds no public term. An outbox item without a receipt after the configured number "
+              "what this project sends holds no public term or controlled-access accession. An outbox item without a receipt after the configured number "
               "of days is advisory. Check the peer's ref and ask it to pull and commit the receipt. An outbox item that "
               "differs from the bytes the peer's committed receipt records is INCOMPLETE at once. Untracked files that "
               "git ignores, and untracked OS metadata files (.DS_Store, Thumbs.db, desktop.ini, ._*), are left out.",
@@ -278,7 +278,8 @@ RULE_DOCS: dict[str, dict[str, str]] = {
     "R-90": D(checks="Advisory: each validation record (development/validation/<ID>.toml) is well formed; its claim "
                      "(a claim-map entry, a values-registry key or a paper section), its study and its evidence "
                      "exist, and an evidence file keeps the SHA-256 recorded with it. A committed record is never "
-                     "edited or deleted: a new record supersedes it, as the decisions log is append-only (R-38). A "
+                     "edited or deleted: a new record for the same claim supersedes it. A link to a different claim "
+                     "fails R-90 at the successor and leaves the earlier record current. A "
                      "current contradicting outcome is listed, and named in the claim map's result (R-40) and in "
                      "steward path; a paper that still states the claim is flagged until a later record supersedes "
                      "the contradiction or the paper names the record. With [validation] require_validated, each "
@@ -301,7 +302,7 @@ DYNAMIC_CODES: dict[str, list[str]] = {
     "R-32": ["R-32.interrupted", "R-32.failed", "R-32.killed"],
     "R-35": ["protocol.drift", "cohort.changed", "params.changed"],
     "R-42": ["R-42.terms_unavailable", "R-42.excluded", "R-42.private_term_in_name", "R-42.policy_term_in_name",
-             "R-42.local_path", "R-42.private_term", "R-42.policy_term", "R-42.forbidden_member",
+             "R-42.controlled_access", "R-42.local_path", "R-42.private_term", "R-42.policy_term", "R-42.forbidden_member",
              "R-42.missing_member", "R-42.missing_artifact", "R-42.version_mismatch"],
     "R-88": ["R-88.stale_task", "R-88.contradiction", "R-88.stale_page", "R-88.exchange", "R-88.leftover"],
 }

@@ -1,3 +1,4 @@
+import { waitForDetection } from './detection';
 // Host suite for E03 notifications bell, Notifications at the top of Today, read-once-seen, Mark read / Mark unread /
 // Mark all read, content-hash change detection, details page, and urgent toasts setting on `cockpit` and `multi-cockpit`.
 import { strict as assert } from 'node:assert';
@@ -40,9 +41,8 @@ describe('Notifications bell and Read once seen (E03)', () => {
     this.timeout(90000);
     api = await vscode.extensions.getExtension<TestApi | undefined>(EXTENSION_ID)?.activate();
     assert.ok(api);
-    await until(() => api?.projects.every((p) =>
-      p.state.cli.kind === 'ready' && p.state.notifications?.kind === 'ready' && p.state.audit?.kind === 'ready') ?? false,
-    'CLI detection, notifications and audit progress in every project', 60000);
+    await waitForDetection(api);
+    await vscode.commands.executeCommand('bioSteward.today.refresh');
   });
 
   describe('one project (geo-cockpit)', () => {

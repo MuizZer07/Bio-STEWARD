@@ -129,6 +129,8 @@ session. [Claude Code hooks reference](https://code.claude.com/docs/en/hooks) ·
 
 ## Report usage and cost
 
+The usage report withholds source paths and model names that contain controlled-access accessions.
+
 `steward tokens report` shows task, agent and model totals with a terminal chart. Use `--since YYYY-MM-DD` to
 count only events on or after midnight UTC on that date. Use `--json` for the report data or redirect `--svg` output
 to a chart file.

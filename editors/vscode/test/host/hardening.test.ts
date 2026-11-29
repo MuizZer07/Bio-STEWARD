@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import * as vscode from 'vscode';
 import type { TestApi } from '../../src/extension';
+import { pageLinks } from '../../src/model/approvals';
 import type { Report } from '../../src/model/report';
 
 const example = process.env.BIO_STEWARD_TEST_EXAMPLE;
@@ -18,7 +19,7 @@ const extension = () => {
 
 if (example === 'restricted') {
   describe('Restricted Mode (T09)', () => {
-    it('shows the trust prompt and never invokes steward, even through direct commands', async () => {
+    it('test_AH25_shows_workspace_trust_action_and_never_invokes_steward', async () => {
       assert.equal(vscode.workspace.isTrusted, false);
       const calls = process.env.BIO_STEWARD_TEST_CLI_CALLS;
       const spy = vscode.workspace.getConfiguration('bioSteward').inspect<string>('cliPath')?.globalValue;
@@ -54,7 +55,7 @@ if (example === 'restricted') {
       assert.equal(api.notifications.bell.view.visible, false, 'bell is hidden in Restricted Mode');
       assert.deepEqual(api.notifications.bell.shownToasts, [], 'no notification toast in Restricted Mode');
       assert.equal(api.upgrade.lastContractCheck, undefined, 'no upgrade contract check ran');
-      // U04b: ✍ Sign and View open nothing in Restricted Mode, and the Approvals page has no card and no link.
+      // U04b: ✍ Sign and View open nothing in Restricted Mode, and Approvals offers the workspace trust action.
       for (const command of ['bioSteward.approvals.sign', 'bioSteward.approvals.viewPayload']) {
         await vscode.commands.executeCommand(command, 'd3e83e998137', 0);
       }
@@ -62,7 +63,8 @@ if (example === 'restricted') {
       // The panels are drawn after a short debounce (the refresh commands above return at once in Restricted Mode).
       for (let i = 0; i < 100 && !/Restricted Mode/.test(api.approvals.view.html); i++) await new Promise((done) => setTimeout(done, 50));
       assert.match(api.approvals.view.html, /Restricted Mode/);
-      assert.doesNotMatch(api.approvals.view.html, /href=/);
+      assert.deepEqual(pageLinks(api.approvals.view.html), ['command:workbench.trust.manage']);
+      assert.equal(api.approvals.view.webviewOptions.enableScripts, false);
       // U05: Decisions and Drift show nothing, read nothing and open no file in Restricted Mode.
       assert.deepEqual(api.decisions.view.tree.nodes, []);
       assert.deepEqual(api.drift.tree.nodes, []);

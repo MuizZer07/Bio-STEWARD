@@ -8,19 +8,19 @@ export const OVERVIEW_VIEW = 'bioSteward.overview';
 
 export class OverviewView implements vscode.Disposable {
   readonly tree = new NodeTree();
-  readonly #view: vscode.TreeView<ViewNode>;
+  readonly view: vscode.TreeView<ViewNode>;
 
   constructor() {
-    this.#view = vscode.window.createTreeView(OVERVIEW_VIEW, { treeDataProvider: this.tree, showCollapseAll: true });
+    this.view = vscode.window.createTreeView(OVERVIEW_VIEW, { treeDataProvider: this.tree, showCollapseAll: true });
   }
 
   update(state: ProjectState, description?: string, root?: string): void {
-    this.#view.description = description;
+    this.view.description = description;
     this.tree.set(overviewNodes(state), root);
   }
 
   dispose(): void {
-    this.#view.dispose();
+    this.view.dispose();
     this.tree.dispose();
   }
 }

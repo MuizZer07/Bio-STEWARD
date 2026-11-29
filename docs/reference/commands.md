@@ -8,19 +8,19 @@ Every `steward` command with its one-line purpose. `steward COMMAND --help` list
 |---|---|
 | `steward agents` | multi-agent attribution and scores (append-only) |
 | `steward amend` | propose or apply an amendment to a frozen set |
-| `steward audit` | read-only evidence for audits (0.14.0) |
+| `steward audit` | read-only evidence for audits |
 | `steward authorize` | signed human authorizations (git tags signed with SSH keys) |
-| `steward benchmark` | benchmark contract checks (v0.7) |
-| `steward channel` | switch a tool between its stable and dev source (0.19.0) |
+| `steward benchmark` | benchmark contract checks |
+| `steward channel` | switch a tool between its stable and dev source |
 | `steward charts` | the SVG charts this project can draw, each with the command that prints it |
 | `steward check` | evaluate the rules; read-only |
 | `steward compare` | compare two recorded pipeline runs |
 | `steward constitution` | print the Bio-STEWARD constitution (C-1) |
-| `steward data` | public data: fetch with provenance into a study (0.20.0) |
+| `steward data` | public data: fetch with provenance into a study |
 | `steward decisions` | recorded decisions and open questions with their options |
 | `steward diff` | compare runs; change impact |
 | `steward docs` | generate project documentation and README content (R-69) |
-| `steward example` | copy a worked example into a new folder (0.20.0) |
+| `steward example` | copy a worked example into a new folder |
 | `steward exchange` | requests and feedback between projects (constitution Article V) |
 | `steward explain` | what a rule checks, why, its result codes and fixes |
 | `steward freeze` | freeze protocol files, cohorts and parameters (signed if confirmatory) |
@@ -32,18 +32,18 @@ Every `steward` command with its one-line purpose. `steward COMMAND --help` list
 | `steward issue` | file a toolkit defect in the exchange outbox |
 | `steward issues` | read toolkit defect reports received through exchange |
 | `steward ledger` | ledger maintenance |
-| `steward licence` | licence governance: inventory and third-party notices (0.19.0) |
-| `steward mcp` | optional MCP server over stdio (read-only tools; v0.8) |
+| `steward licence` | licence governance: inventory and third-party notices |
+| `steward mcp` | optional MCP server over stdio (read-only tools) |
 | `steward next` | where you left off, what changed since, the next milestone, what waits on you and on agents, what to tidy |
 | `steward notifications` | one feed: CLI releases, exchange items, sprint tasks, approvals, gates, milestones |
 | `steward paper` | PaperKit helpers |
 | `steward path` | publication stages, records and next steps |
-| `steward pins` | pinned dependencies: deprecate, retire (keep the artifact), restore (0.17.0) |
+| `steward pins` | pinned dependencies: deprecate, retire (keep the artifact), restore |
 | `steward plans` | project plans, progress and drift |
 | `steward release` | release manifest, distribution audit and readiness |
 | `steward report` | render an existing JSON report |
 | `steward repro` | reproduction gate: re-derived outputs against a reference manifest |
-| `steward research` | literature reviews, novelty maps, gaps, dead ends (0.18.0) |
+| `steward research` | literature reviews, novelty maps, gaps, dead ends |
 | `steward review` | review rounds: comments answered one file each, changes since submission, the letter |
 | `steward run` | run a command under resource limits and record it |
 | `steward seal` | seal a dataset declared in datasets.toml |
@@ -51,11 +51,11 @@ Every `steward` command with its one-line purpose. `steward COMMAND --help` list
 | `steward shards` | balanced parallel shards from a cost file |
 | `steward skills` | the bundled skills, their bundles and this project's copies |
 | `steward spend` | spend guard for paid calls |
-| `steward sprint` | a supervised sequence of agent tasks for a window of time (0.13.0) |
+| `steward sprint` | a supervised sequence of agent tasks for a window of time |
 | `steward stage` | staged runs: a recorded GO before outcomes, accrual minimum |
-| `steward storage` | large artifacts by hash; resource audit (v0.8) |
-| `steward stranger-test` | a newcomer's first hour with a release, by an agent that has never seen it (0.20.2) |
-| `steward study` | study records: inputs, references, tools, results, papers (0.18.0) |
+| `steward storage` | large artifacts by hash; resource audit |
+| `steward stranger-test` | a newcomer's first hour with a release, by an agent that has never seen it |
+| `steward study` | study records: inputs, references, tools, results, papers |
 | `steward talk` | PresentationKit helpers |
 | `steward task` | prepare briefs and mark task windows |
 | `steward tidy` | stale tasks, pages, exchange items, leftovers and memory (read-only; --archive moves tasks) |

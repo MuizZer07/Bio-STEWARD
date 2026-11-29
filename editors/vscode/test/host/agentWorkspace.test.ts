@@ -2,6 +2,8 @@
 // on the geo-agents workspace (scripts/fixtures.mjs: three committed handoffs, the recorded sprint, a stand-in Claude
 // Code log named in [tokens]). Each row click opens what the panel says; every read is the CLI's, read-only.
 import { strict as assert } from 'node:assert';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { TestApi } from '../../src/extension';
@@ -9,11 +11,11 @@ import type { ViewNode } from '../../src/model/views';
 import { DETAILS_SCHEME } from '../../src/ui/preview';
 import { OPEN_ROW_COMMAND, type NodeTree } from '../../src/ui/tree';
 
-async function until(condition: () => boolean, what: string, ms = 30000): Promise<void> {
+async function until(condition: () => boolean, what: string, ms = 30000, poll = 50): Promise<void> {
   const end = Date.now() + ms;
   while (!condition()) {
     if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
-    await new Promise((done) => setTimeout(done, 50));
+    await new Promise((done) => setTimeout(done, poll));
   }
 }
 
@@ -43,10 +45,9 @@ describe('B01 the Agents group in VS Code', function () {
     assert.ok(activated);
     api = activated;
     await until(() => api.project.state.cli.kind === 'ready', 'CLI detection', 60000);
-    assert.ok(api.project.capabilities.sessionHistory && api.project.capabilities.sprintList && api.project.capabilities.tokensTrend);
   });
 
-  it('Handoffs: newest first; the newest opens the handoff file, an older one its details with the git show line', async () => {
+  it('Handoffs: newest first; the newest opens the handoff file, an older one as committed through its show_argv', async () => {
     await vscode.commands.executeCommand('bioSteward.handoffs.refresh');
     const tree = api.agentWorkspace.handoffsTree;
     // The panel draws its rows again whenever a project's state changes, so each click takes the rows as drawn now.
@@ -55,11 +56,22 @@ describe('B01 the Agents group in VS Code', function () {
     assert.deepEqual(rows().map((node) => node.label), ['2026-11-28', '2026-11-26', '2026-11-25']);
     const current = await click(tree, rows()[0]) as vscode.Uri;
     assert.equal(current.fsPath, join(api.project.root, 'development', 'HANDOFF.md'));
+    // E02: an older handoff opens as committed, read-only (a document of the extension's own scheme, not the file),
+    // through `steward session history --show COMMIT`, and its text is the file as the CLI printed it.
+    const commit = rows()[1].code;
+    assert.match(commit ?? '', /^[0-9a-f]{40}$/);
+    const start = api.project.recentRuns.length;
     const older = await click(tree, rows()[1]) as vscode.Uri;
     assert.equal(older.scheme, DETAILS_SCHEME);
+    assert.deepEqual(api.project.recentRuns.slice(start).map((run) => run.args), [`session history --show ${commit}`]);
     const text = (await vscode.workspace.openTextDocument(older)).getText();
-    assert.match(text, /git show [0-9a-f]{40}:development\/HANDOFF\.md/);
-    assert.match(text, /Second session/);
+    const printed = spawnSync(api.project.cliPath ?? '', ['session', 'history', '--repo', api.project.root, '--show', commit ?? ''],
+      { encoding: 'utf8' });
+    assert.equal(printed.status, 0, printed.stderr);
+    assert.equal(text, printed.stdout);
+    assert.match(text, /^# Session handoff\n/);
+    assert.match(text, /- Second session/);
+    assert.doesNotMatch(text, /Third session/);
     // A record added since the handoff before opens as a file of the project.
     const since = rows()[0].children?.find((node) => node.label === 'Since then')?.children?.[0];
     assert.ok(since?.path);
@@ -80,6 +92,70 @@ describe('B01 the Agents group in VS Code', function () {
     const uri = await click(tree, sprint) as vscode.Uri;
     assert.equal(uri.fsPath, join(api.project.root, 'development', 'sprints', '2026-11-27-vscode-0.1.toml'));
     assert.equal(vscode.window.activeTextEditor?.document.uri.fsPath, uri.fsPath);
+  });
+
+  it('Sprint History: a sprint closed by steward sprint close shows as closed (E02)', async () => {
+    const root = api.project.root;
+    const id = '2026-11-27-vscode-0.1';
+    const ledger = join(root, 'development', 'sprints', `${id}.jsonl`);
+    const report = join(root, 'development', 'sprints', `${id}-report.md`);
+    const before = readFileSync(ledger);
+    const tree = api.agentWorkspace.sprintHistoryTree;
+    try {
+      // The test closes the sprint with the pinned CLI (the extension offers no sprint action), then reads it back.
+      const closed = spawnSync(api.project.cliPath ?? '', ['sprint', 'close', '--repo', root, id], { encoding: 'utf8' });
+      assert.equal(closed.status, 0, closed.stderr || closed.stdout);
+      await vscode.commands.executeCommand('bioSteward.sprintHistory.refresh');
+      await until(() => tree.nodes[0]?.description?.startsWith('closed · ') === true, 'the closed sprint row');
+      const [sprint] = tree.nodes;
+      const read = api.project.state.sprintHistory;
+      assert.ok(read?.kind === 'ready');
+      const cli = read.doc.sprints[0].closed;
+      assert.equal(cli?.via, 'close');
+      assert.equal(sprint.icon?.codicon, 'lock');
+      assert.equal(sprint.children?.find((node) => node.label === 'Closed')?.description, `${cli?.time} · by steward sprint close`);
+      // sprint close writes the report, so the row now opens it.
+      assert.equal(sprint.path, `development/sprints/${id}-report.md`);
+    } finally {
+      writeFileSync(ledger, before);
+      rmSync(report, { force: true });
+      await vscode.commands.executeCommand('bioSteward.sprintHistory.refresh');
+    }
+    await until(() => tree.nodes[0]?.kind === 'sprint-history' && !tree.nodes[0].description?.startsWith('closed'), 'the sprint row again');
+  });
+
+  it('Token Trends: passes the machine\'s log settings as the log options, as Tokens does (E02)', async () => {
+    const project = api.project;
+    const log = realpathSync(join(project.root, 'logs', 'claude-sprint.jsonl'));
+    const key = 'bioSteward.tokens.claudeLogs';
+    const config = () => vscode.workspace.getConfiguration();
+    const tree = api.agentWorkspace.trendsTree;
+    const logsRow = () => tree.nodes.find((node) => node.id.endsWith('/token-trends/logs'));
+    assert.match(logsRow()?.label ?? '', /steward\.toml \[tokens\]/);
+    const start = project.recentRuns.length;
+    try {
+      await config().update(key, [log], vscode.ConfigurationTarget.Global);
+      await vscode.commands.executeCommand('bioSteward.tokenTrends.refresh');
+      const runs = () => project.recentRuns.slice(start).map((run) => run.args);
+      await until(() => runs().includes(`tokens trend --by sprint --format json --claude ${log}`), 'the trend read with the log');
+      assert.ok(runs().includes(`tokens trend --by sprint --format svg --claude ${log}`), runs().join(' | '));
+      await until(() => logsRow()?.label === 'Agent logs: 1 file from the machine settings (bioSteward.tokens.*Logs)', 'the logs row');
+      const read = project.state.tokensTrend;
+      assert.ok(read?.kind === 'ready');
+      // The same log as [tokens] names, so the same totals as before.
+      assert.equal(read.doc.totals.tokens, 53510);
+    } finally {
+      await config().update(key, undefined, vscode.ConfigurationTarget.Global);
+    }
+    await vscode.commands.executeCommand('bioSteward.tokenTrends.refresh');
+    await until(() => /steward\.toml \[tokens\]/.test(logsRow()?.label ?? ''), 'the logs row without a setting');
+    // The settings change also reads Tokens and the trend again; let those reads end before the next test counts runs.
+    let seen = -1;
+    await until(() => {
+      const quiet = project.recentRuns.length === seen;
+      seen = project.recentRuns.length;
+      return quiet;
+    }, 'the reads after the settings change', 30000, 1000);
   });
 
   it('Token Trends: Group By re-reads the list and the chart, and the chart opens as an image', async () => {

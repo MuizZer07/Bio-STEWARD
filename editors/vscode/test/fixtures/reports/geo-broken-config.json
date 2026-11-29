@@ -10,7 +10,7 @@
       "python": "fixture"
     },
     "tool": "steward",
-    "tool_version": "0.27.0"
+    "tool_version": "1.0.0"
   },
   "schema": "steward.report/0.1",
   "verdict": {
@@ -47,6 +47,7 @@
           "release",
           "repro",
           "research",
+          "review",
           "run",
           "session",
           "skills",
@@ -487,16 +488,21 @@
             "rule": "R-90",
             "status": "UNKNOWN",
             "subject": "."
+          },
+          {
+            "rule": "R-91",
+            "status": "UNKNOWN",
+            "subject": "."
           }
         ],
         "eligible": false,
         "evaluated": true,
-        "evaluated_count": 84,
+        "evaluated_count": 85,
         "name": "default",
         "not_applicable_count": 0,
         "pass_count": 0,
         "reason": "blocking results",
-        "required_count": 84,
+        "required_count": 85,
         "waived": []
       }
     ],
@@ -1444,6 +1450,17 @@
         "rule_version": 1,
         "status": "UNKNOWN",
         "subject": "."
+      },
+      {
+        "area": "review",
+        "details": [],
+        "evidence": [],
+        "name": "review.rounds",
+        "reason": "not evaluated: config is not valid (R-01)",
+        "rule": "R-91",
+        "rule_version": 1,
+        "status": "UNKNOWN",
+        "subject": "."
       }
     ],
     "scope": {
@@ -1457,7 +1474,7 @@
         "INCOMPLETE": 0,
         "NOT_APPLICABLE": 0,
         "PASS": 0,
-        "UNKNOWN": 83
+        "UNKNOWN": 84
       },
       "worst": "FAIL"
     },

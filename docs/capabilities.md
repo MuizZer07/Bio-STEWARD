@@ -81,7 +81,7 @@ Install only the kits you use: `steward init --skills DIR --kits core,paper`. Ea
 | Data and records | `data` · `freeze` · `amend` · `seal` · `unseal` · `integrity` · `frozen` · `storage` · `pins` · `licence` · `decisions` |
 | Papers and talks | `path` · `paper` · `review` · `validation` · `talk` · `docs` |
 | Approvals | `authorize` · `spend` |
-| Agents and tasks | `task (template` · `brief` · `dispatch)` · `agents` · `session` · `audit` · `tidy` · `notifications` |
+| Agents and tasks | `task` (`template` · `brief` · `dispatch`) · `agents` · `session` · `audit` · `tidy` · `notifications` |
 | Projects | `exchange` · `issue` · `issues` · `constitution` · `channel` |
 | Releases | `release` · `upgrade` · `stranger-test` · `repro` · `hooks` · `ledger` · `mcp` |
 

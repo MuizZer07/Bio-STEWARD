@@ -1,5 +1,4 @@
-// The countdown to the next milestone (S3; design v0.3 §4.3), from `steward timeline --json` (CLI 0.20.6:
-// `{"milestones": [...]}`, soonest first, not schema-tagged). Every word and number is the CLI's: the state
+// The countdown to the next milestone (S3; design v0.3 §4.3), from `steward timeline --format json`. Every word and number is the CLI's: the state
 // ("on track", "at risk", "late", …), the days left as the CLI rounds them, and the progress it read from the
 // project's records. Nothing is estimated here. Pure: no `vscode` import.
 import Ajv from 'ajv';
@@ -27,8 +26,9 @@ export interface TimelineDocument {
 const ajv = new Ajv({ ownProperties: true });
 const validateTimeline = ajv.compile<TimelineDocument>({
   type: 'object',
-  required: ['milestones'],
+  required: ['schema', 'milestones'],
   properties: {
+    schema: { const: 'steward.timeline/0.1' },
     milestones: {
       type: 'array',
       maxItems: 1000,

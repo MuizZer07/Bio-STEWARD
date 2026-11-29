@@ -9,6 +9,12 @@ process.
   files a request in its outbox; the other `steward exchange pull`s it from the committed revision, `respond`s, and
   the requester sees the decision as an observation. Projects without Bio-STEWARD get a one-way item to export
   (R-53, R-54).
+  - **Outgoing screening.** Before filing a request, response, one-way item or release notice, Steward screens
+    the rendered bytes and destination path against all configured term lists, local user paths and controlled-access
+    accessions. Restoring a historical outbox item also passes this outbound check. A refusal writes neither the
+    item nor its filed event. `steward exchange export ID` screens the complete rendered export again, so edits
+    are checked before export. Missing, unreadable or malformed term lists refuse the operation. An inline
+    R-07 marker has no effect on these screens. Term hits are identified by list name and line number.
   - **Your own term lists first:** `receive` and `pull` check an incoming item against this project's R-07 term
     lists and local-path check, for the path it would have in `inbox/` (and, for your own item imported from the
     peer's inbox, at its `outbox/` path). On a hit, nothing is written for that item and the lines are named, never a

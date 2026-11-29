@@ -204,8 +204,8 @@ def privacy_hits(root: Path, cfg: Any, text: str, rel: str | None = None, previe
     terms = [t for s in pv.load(root, cfg) if s.state == "ok" and scoped(s) for t in s.terms]
     # U14 (0.13.0): the handoff's accepted occurrences apply as R-07 applies them to its path
     sha = "*" if preview else hashlib.sha256(text.encode("utf-8")).hexdigest() if rel else None  # U14 (0.15.0)
-    found, _ = pv.scan_text(text, terms, True, rel=rel, sha=sha)
-    return sorted({h["term"].label if h["kind"] == "term" else "local path" for h in found})
+    found, _ = pv.scan_text(text, terms, True, rel=rel, sha=sha, controlled_access=True)
+    return sorted({pv.hit_label(h) for h in found})
 
 
 # ---------------------------------------------------------------- G4: ending the session for good

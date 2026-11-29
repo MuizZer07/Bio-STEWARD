@@ -17,7 +17,7 @@ export function severityFor(status: Status, unknown: UnknownSeverity): Severity 
 }
 
 export function resultCode(rule: string, value: unknown): string | undefined {
-  return typeof value === 'string' && /^R-\d{2}\.[A-Za-z0-9_]+$/.test(value) && value.startsWith(rule + '.')
+  return typeof value === 'string' && /^R-\d{2,}\.[A-Za-z0-9_]+$/.test(value) && value.startsWith(rule + '.')
     ? value : undefined;
 }
 

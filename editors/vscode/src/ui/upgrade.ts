@@ -9,9 +9,10 @@ import * as vscode from 'vscode';
 import type { FeatureDetector } from '../cli/features';
 import { isUpgradeVersion, upgradeCommand, upgradeEnvironment } from '../cli/upgrade';
 import {
-  summarizeContractCheck, UPGRADE_BUTTON, upgradeDialog, type ContractCheckItem, type ContractCheckResult,
+  summarizeContractCheck, localReleaseMessage, UPGRADE_BUTTON, upgradeDialog, type ContractCheckItem, type ContractCheckResult,
   type UpgradeDialogDetails,
 } from '../model/upgrade';
+import { cliRequirement } from '../model/views';
 import type { Project } from '../project';
 
 export const UPGRADE_CLI_COMMAND = 'bioSteward.upgradeCli';
@@ -51,26 +52,26 @@ export async function upgradeCli(
     ? projects.find((candidate) => candidate.root === rootArg)
     : active ?? projects[0];
   if (!project || !project.state.trusted) return undefined;
+  if (project.state.cli.kind === 'too-old') {
+    void vscode.window.showInformationMessage(cliRequirement(project.state.cli.minimum), {
+      modal: true,
+      detail: 'Upgrade the bio-steward package with the tool you used to install it. Then run Bio-STEWARD: Re-detect CLI.',
+    });
+    return undefined;
+  }
   if (project.state.cli.kind !== 'ready' || !project.cliPath) {
     void vscode.window.showWarningMessage('Bio-STEWARD: A supported steward CLI is required before upgrading.');
     return undefined;
   }
   const cliPath = project.cliPath;
   const state = await project.refreshUpgrade();
-  if (!state || state.kind === 'unsupported') {
-    void vscode.window.showInformationMessage(
-      'Bio-STEWARD: CLI upgrade checks need steward 0.21.0 or newer. Upgrade bio-steward with your package tool (uv tool, pipx, or pip).');
-    return undefined;
-  }
-  if (state.kind !== 'ready') {
-    void vscode.window.showWarningMessage(`Bio-STEWARD: steward upgrade --check did not give a readable answer (${state.kind}). See Show Log.`);
+  if (state?.kind !== 'ready') {
+    void vscode.window.showWarningMessage(`Bio-STEWARD: steward upgrade --check did not give a readable answer (${state?.kind ?? 'none'}). See Show Log.`);
     return undefined;
   }
   const { check } = state;
-  if (!check.upgrade_available || !check.latest_version) {
-    void vscode.window.showInformationMessage(
-      `Bio-STEWARD: steward ${check.installed_version} is up to date with the newest locally known version` +
-        `${check.latest_version ? ` (${check.latest_version})` : ''}.`);
+  if (!check.upgrade_available || check.latest_version === null) {
+    void vscode.window.showInformationMessage(localReleaseMessage(check));
     return undefined;
   }
   if (!isUpgradeVersion(check.latest_version)) {
@@ -145,23 +146,13 @@ export async function runPostUpgradeContractCheck(options: {
   }
 
   checks.push({ name: 'cli-detect', ok: true, detail: `steward ${cli.version}` });
-  const interfaceOk = cli.mode === 'full' || cli.mode === 'limited';
-  checks.push({
-    name: 'interface',
-    ok: interfaceOk,
-    detail: interfaceOk ? `${cli.mode} mode` : `unsupported interface mode (${cli.mode})`,
-  });
-
-  if (cli.capabilities?.notifications) {
-    const state = await upgradedProject.refreshNotifications();
-    const ok = state?.kind === 'ready' || state?.kind === 'not-configured';
-    checks.push({ name: 'notifications', ok, detail: state?.kind ?? 'none' });
-  }
-  if (cli.capabilities?.upgradeCheck) {
-    const state = await upgradedProject.refreshUpgrade();
-    const ok = state?.kind === 'ready' || state?.kind === 'not-configured';
-    checks.push({ name: 'upgrade-check', ok, detail: state?.kind ?? 'none' });
-  }
+  checks.push({ name: 'interface', ok: true, detail: 'steward.interface/1' });
+  const notifications = await upgradedProject.refreshNotifications();
+  checks.push({ name: 'notifications', ok: notifications?.kind === 'ready' || notifications?.kind === 'not-configured',
+    detail: notifications?.kind ?? 'none' });
+  const upgrade = await upgradedProject.refreshUpgrade();
+  checks.push({ name: 'upgrade-check', ok: upgrade?.kind === 'ready' || upgrade?.kind === 'not-configured',
+    detail: upgrade?.kind ?? 'none' });
 
   const checkOutcome = await upgradedProject.runCheck();
   const reportOk = checkOutcome === 'completed';

@@ -1,7 +1,3 @@
-// P3 Tasks (RELEASE_vscode_0.2.0_SPEC §3, AC-P3): a tree of every open project's task files, each
-// with its Status line as written, "read from the file". Read-only: the files are read by src/taskFiles.ts; with CLI
-// 0.21 and later, the rows come from `steward task board --format json` (E04). A row opens its file, after checking
-// it again (U09).
 import * as vscode from 'vscode';
 import { unlinkedFile } from '../cli/paths';
 import { tasksNodes } from '../model/tasks';
@@ -20,7 +16,7 @@ export class TasksView implements vscode.Disposable {
   readonly #view: vscode.TreeView<ViewNode>;
 
   constructor() {
-    this.#view = vscode.window.createTreeView(TASKS_VIEW, { treeDataProvider: this.tree, showCollapseAll: true });
+    this.#view = this.tree.createView(TASKS_VIEW, { showCollapseAll: true });
   }
 
   // Every project, in the Today order (one block each, never mixed).
@@ -33,7 +29,7 @@ export class TasksView implements vscode.Disposable {
     }
     const ordered = orderProjects(projects.filter((project) => project.state.trusted), (project) => project.state.audit, (project) => project.state.next);
     this.tree.set(tasksNodes(ordered.map((project) => ({
-      root: project.root, name: project.name, tasks: project.state.tasks, board: project.state.board,
+      root: project.root, name: project.name, taskChanges: project.state.taskChanges, board: project.state.board,
     }))));
   }
 
@@ -49,12 +45,9 @@ export async function openTaskFile(projects: readonly Project[], input: unknown,
   if (!vscode.workspace.isTrusted || typeof input !== 'object' || input === null) return undefined;
   const { root, path } = input as Partial<ViewNode>;
   const project = projects.find((p) => p.root === root);
-  const tasks = project?.state.tasks;
   const board = project?.state.board;
   if (!project || !project.state.trusted || typeof path !== 'string') return undefined;
-  // A file the panel listed: one of the task files, or (full form, E04) a task of the CLI's board.
-  const listed = (tasks?.kind === 'ready' ? tasks.files : []).find((file) => `${project.root}/${file.path}` === path) ??
-    (board?.kind === 'ready' ? board.doc.tasks : []).find((task) => `${project.root}/${task.path}` === path);
+  const listed = (board?.kind === 'ready' ? board.doc.tasks : []).find((task) => `${project.root}/${task.path}` === path);
   if (!listed) return undefined;
   if (!await unlinkedFile(project.root, listed.path)) {
     void vscode.window.showWarningMessage(`Bio-STEWARD: ${listed.path} is no longer a regular file reached without a link. Nothing was opened.`);

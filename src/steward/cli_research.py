@@ -405,12 +405,13 @@ def cmd_research(args: argparse.Namespace) -> int:
     if args.research_command == "new":
         if not _check_id(args.id):
             return EXIT_USAGE
+        kind = "review" if args.kind == "literature-review" else args.kind
         rel = f"{cfg.research.dir.rstrip('/')}/{args.id}.toml"
-        text = rc.RESEARCH_TEMPLATES[args.kind].format(id=args.id, title=args.title.replace('"', "'"),
-                                                       today=date.today().isoformat())
+        text = rc.RESEARCH_TEMPLATES[kind].format(id=args.id, title=args.title.replace('"', "'"),
+                                                  today=date.today().isoformat())
         if not _new_file(root, rel, text):
             return EXIT_DATAERR
-        print(f"{rel}: created ({args.kind}); the research-review skill says how to fill it "
+        print(f"{rel}: created ({kind}); the research-review skill says how to fill it "
               "(install it with: steward init --skills DIR --kits research)")
         return EXIT_OK
     recs, bad = rc.load_research(root, cfg)
@@ -445,6 +446,9 @@ def _dispatch(args: argparse.Namespace) -> int:
         return EXIT_USAGE
     root = (args.repo.resolve() if args.repo else find_root(Path.cwd())) or Path.cwd()
     task_text = src.read_text(encoding="utf-8")
+    if not br.has_task_sections(br.parse_task(task_text)):
+        print(f"steward: {src} has no task sections (expected ## Goal, ## Scope, ...)", file=sys.stderr)
+        return EXIT_USAGE
     left = br.unfilled(task_text)
     if left:
         print(f"steward: {src} still holds template placeholders in: {', '.join(left)}; fill them first", file=sys.stderr)
@@ -459,8 +463,7 @@ def _dispatch(args: argparse.Namespace) -> int:
     if args.agent == "auto":
         return _dispatch_auto(args, root)
     agent_key = "codex" if args.agent == "codex" else "gemini"
-    prompt = br.brief(task_text, agent_key, root, git)
-    prompt = prompt.rsplit("\n---\nHow to run:", 1)[0] + "\n"  # the footer is for a human; the dispatch runs it
+    prompt = br.brief(task_text, agent_key, root, git, include_run=False)
     if not args.implement:
         prompt += ("\nThis checkout is the commit under review, detached and clean: a local clone with its own .git, "
                    "so git log, git diff and git show work here, with every branch and tag. Do not modify any file; "
@@ -648,17 +651,20 @@ def cmd_task(args: argparse.Namespace) -> int:
     if h.returncode == 0:
         git["commit"] = h.stdout.strip()
     task_text = src.read_text(encoding="utf-8")
+    if not br.has_task_sections(br.parse_task(task_text)):
+        print(f"steward: {src} has no task sections (expected ## Goal, ## Scope, ...)", file=sys.stderr)
+        return EXIT_USAGE
     left = br.unfilled(task_text)
-    if left:  # 0.20.2 (STW-040): said, not hidden; the brief is still written
+    if left:
+        if getattr(args, "strict", False):
+            print(f"steward: {src} still holds template placeholders in: {', '.join(left)}; fill them first",
+                  file=sys.stderr)
+            return EXIT_USAGE
         print(f"warning: {src} still holds template placeholders in: {', '.join(left)}; fill them before sending",
               file=sys.stderr)
-    text = br.brief(task_text, args.agent, root, git)
-    if args.output:  # the footer names the file the brief is in, as given (AQ9: the footer line only)
-        import shlex
-
-        head, sep, foot = text.rpartition("\nHow to run: ")
-        if sep:
-            text = head + sep + foot.replace("$(cat BRIEF.md)", f"$(cat {shlex.quote(str(args.output))})")
+    run_line = br.launch_line(task_text, args.agent, args.output)
+    text = br.brief(task_text, args.agent, root, git, include_run=args.output is None)
+    screen_text = text if args.output is None else text + "\n" + run_line
     from . import privacy as pv
     from .cli import _config
 
@@ -675,7 +681,7 @@ def cmd_task(args: argparse.Namespace) -> int:
                   file=sys.stderr)
             return EXIT_DATAERR
         terms = [t for x in lists for t in x.terms]
-    hits, _ = pv.scan_text(text, terms, True, honour_marker=False)  # no line waiver: the brief is published
+    hits, _ = pv.scan_text(screen_text, terms, True, honour_marker=False)  # no line waiver: the brief is published
     if hits:
         print(f"steward: the brief holds {len(hits)} term-list or local-path hit(s) (lines "
               f"{', '.join(str(h['line']) for h in hits[:10])}); reword the task first", file=sys.stderr)
@@ -686,6 +692,7 @@ def cmd_task(args: argparse.Namespace) -> int:
             print(f"steward: {why}; nothing written", file=sys.stderr)
             return EXIT_DATAERR
         print(f"{args.output}: brief for {br.AGENTS[args.agent]['name']}")
+        print(run_line, file=sys.stderr)
     else:
         sys.stdout.write(text)
     return EXIT_OK
@@ -897,6 +904,50 @@ def cmd_licence(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _confirm_release(root: Path, cfg: Any, args: argparse.Namespace, digest: str, pub: Any, tag: str,
+                     **operation: Any) -> None:
+    import json
+    import shlex
+    from datetime import datetime, timedelta, timezone
+
+    from . import authorize as az
+    from .ledger import LedgerError
+    from .publish import PublishError
+    from .upgrade import _interactive_terminal
+
+    action = f"release.{args.release_command}"
+    plan = {"tag": tag, "tree_digest": digest, "remote": pub.remote, "branch": pub.branch, **operation}
+    scope = json.dumps(plan, sort_keys=True, ensure_ascii=True)
+    print(f"Release {json.dumps(tag)} · scanned tree {digest} · remote {json.dumps(pub.remote)}"
+          f" · branch {json.dumps(pub.branch)}", flush=True)
+    if _interactive_terminal():
+        try:
+            answer = input("Apply this release plan? [y/N] ")
+        except EOFError:
+            answer = ""
+        if answer.strip().lower() not in ("y", "yes"):
+            raise PublishError("release cancelled")
+        return
+
+    obj = "sha256:" + az.payload_sha256(scope.encode("ascii"))
+    expires = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    prepare = shlex.join(["steward", "authorize", "prepare", action, "--object", obj, "--scope", scope,
+                          "--expires", expires, "--repo", str(root)])
+    try:
+        if cfg.policy is None:
+            raise az.AuthError("policy", "configure [policy] and pin the human signer before preparing authorization")
+        auth = args.authorization or ""
+        if not re.fullmatch(r"steward/auth/[0-9a-f]{32}", auth):
+            raise az.AuthError("tag", "pass --authorization steward/auth/<nonce>")
+        az.check_pinned(root, cfg.steward.repo_id)
+        verified = az.verify(root, cfg, auth, action=action, expected_object=obj, require_pinned=True)
+        if verified.payload["scope"] != scope or az.tag_name(verified.payload) != auth:
+            raise az.AuthError("scope", "the signed plan or nonce does not match")
+        az.consume(root, cfg, verified, action, pinned_ledger=True)
+    except (az.AuthError, LedgerError, OSError, ValueError) as e:
+        raise PublishError(f"release authorization refused ({e}). Prepare it with:\n  {prepare}") from None
+
+
 # ---------------------------------------------------------------- steward release go-public (0.20.3, STW-044)
 def _go_public(root: Path, cfg: Any, args: argparse.Namespace) -> int:
     """Readiness, the plan, and with --apply the steps, in order."""
@@ -924,7 +975,8 @@ def _go_public(root: Path, cfg: Any, args: argparse.Namespace) -> int:
             "remote": (have.remote if have else None) or public_url,
             "author": (have.author if have else None) or "release <noreply@example.org>"})})
     try:
-        ready = gl.readiness(root, check_cfg, tag)
+        files, _, findings = pb.build(root, check_cfg, tag)
+        ready = gl.readiness(tag, len(files), findings)
     except pb.PublishError as e:
         print(f"steward: {e}", file=sys.stderr)
         return EXIT_DATAERR
@@ -953,12 +1005,30 @@ def _go_public(root: Path, cfg: Any, args: argparse.Namespace) -> int:
     if not ok:
         print("steward: not applied: fix the readiness findings (and [publish] author) first", file=sys.stderr)
         return EXIT_DATAERR
+    pub = pb.settings(check_cfg)
+    try:
+        if pub.mode != "mirror":
+            raise pb.PublishError("[publish] mode must be mirror for go-public")
+        pb.stage_dir(root, pub)
+        _confirm_release(root, cfg, args, pb.export_digest(files), pub, tag, owner=args.owner, name=args.name,
+                         dev_name=dev, public=args.public)
+    except pb.PublishError as e:
+        print(f"steward: not applied: {e}", file=sys.stderr)
+        return EXIT_DATAERR
     why = gl.preflight(root, cfg, args.owner, args.name, tag, steps)  # AR3: before anything changes
     if why:
         print(f"steward: not applied: {why}", file=sys.stderr)
         return EXIT_DATAERR
     for i, (what, cmd) in enumerate(steps, 1):
-        r = gl.run_step(root, cmd)
+        if cmd[0] == "steward":
+            try:
+                pb._publish_scanned(root, pub, tag, files, push=True)
+            except pb.PublishError as e:
+                r = subprocess.CompletedProcess(cmd, 1, "", str(e))
+            else:
+                r = subprocess.CompletedProcess(cmd, 0, "", "")
+        else:
+            r = gl.run_step(root, cmd)
         if r.returncode != 0:
             print(f"steward: step {i} failed ({what}): {(r.stderr or r.stdout).strip()[:300]}", file=sys.stderr)
             print(f"done before it: {', '.join(w for w, _ in steps[:i - 1]) or 'nothing'}", file=sys.stderr)
@@ -1036,7 +1106,10 @@ def cmd_publish(args: argparse.Namespace) -> int:
                   (" (pushed)" if st["last_public_pushed"] else " (not pushed yet)")))
             print(f"not yet published: {', '.join(st['unpublished']) or 'nothing'}")
             return EXIT_OK
-        res = pb.publish(root, cfg, args.tag, push=args.push, dry_run=args.dry_run)
+        def confirm(digest, pub):
+            _confirm_release(root, cfg, args, digest, pub, args.tag)
+
+        res = pb.publish(root, cfg, args.tag, push=args.push, dry_run=args.dry_run, confirm=confirm)
     except pb.PublishError as e:
         print(f"steward: {e}", file=sys.stderr)
         return EXIT_DATAERR

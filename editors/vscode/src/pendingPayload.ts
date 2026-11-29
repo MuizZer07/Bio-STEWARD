@@ -18,7 +18,7 @@ import { createHash } from 'node:crypto';
 import { constants, type Stats } from 'node:fs';
 import { lstat, open, readdir, readFile, realpath } from 'node:fs/promises';
 import { join } from 'node:path';
-import { bindApprovalsCard, isNonce, isPrefix, queueCode, type ApprovalsState, type PayloadRead } from './model/approvals';
+import { bindJsonCard, isNonce, isPrefix, queueCode, type PayloadRead } from './model/approvals';
 import type { PendingDocument } from './model/full';
 import { parseToml } from './model/toml';
 
@@ -29,7 +29,7 @@ const PAYLOAD_NAME = /^[0-9a-f]{32}\.txt$/;
 const CHANGED = 'changed, or was reached through a link, while it was read';
 
 export type PayloadText =
-  | { readonly kind: 'read'; readonly nonce: string; readonly sha256: string; readonly text: string }
+  | { readonly kind: 'read'; readonly nonce: string; readonly sha256: string; readonly text: string; readonly changed: string }
   | { readonly kind: 'unreadable'; readonly reason: string };
 
 interface Folder {
@@ -151,7 +151,7 @@ export async function readPendingPayload(root: string, name: string, steps: Read
   } catch {
     return { kind: 'unreadable', reason: 'is not UTF-8 text' };
   }
-  return { kind: 'read', nonce, sha256: createHash('sha256').update(bytes).digest('hex'), text };
+  return { kind: 'read', nonce, sha256: createHash('sha256').update(bytes).digest('hex'), text, changed: opened.mtime.toISOString() };
 }
 
 // The code the CLI prints for this project's own payloads ([exchange] code, or "."), read from steward.toml now.
@@ -165,12 +165,11 @@ export async function readQueueCode(root: string): Promise<string | undefined> {
 
 // What a card shows of its payload: the full nonce, the SHA-256 and whether the queue binds to it, never the
 // text. `state` and `pending` are the queue reads the card is drawn from.
-export async function payloadRead(root: string, prefix: string, state?: ApprovalsState, code?: string,
-  pending?: PendingDocument): Promise<PayloadRead | undefined> {
-  const read = await readPendingPayload(root, prefix);
+export async function payloadRead(root: string, nonce: string, pending: PendingDocument, code?: string): Promise<PayloadRead | undefined> {
+  const read = await readPendingPayload(root, nonce);
   if (read.kind === 'read') {
-    return { kind: 'read', nonce: read.nonce, sha256: read.sha256,
-      binding: bindApprovalsCard(state, pending, code, read.nonce, read.sha256, read.text) };
+    return { kind: 'read', nonce: read.nonce, sha256: read.sha256, changed: read.changed,
+      binding: bindJsonCard(pending, code, read.nonce, read.sha256, read.text) };
   }
   return read.reason === 'is not in this project\'s queue' || read.reason === 'is missing' ? undefined : read;
 }

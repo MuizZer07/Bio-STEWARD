@@ -1,3 +1,12 @@
 {
-  "milestones": []
+  "drift": {
+    "changes": [],
+    "date": [],
+    "history": "available",
+    "notes": [],
+    "order": [],
+    "scope": []
+  },
+  "milestones": [],
+  "schema": "steward.timeline/0.1"
 }

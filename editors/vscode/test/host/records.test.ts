@@ -1,3 +1,4 @@
+import { waitForDetection } from './detection';
 import { strict as assert } from 'node:assert';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
@@ -15,13 +16,9 @@ describe('Records explorer in VS Code (N02)', () => {
     const extension = await vscode.extensions.getExtension<TestApi>('MuizZer07.bio-steward')?.activate();
     assert.ok(extension);
     api = extension;
-    const deadline = Date.now() + 30000;
-    while (!api.projects.length || api.projects.some((p) => p.state.recordPaths?.kind !== 'ready'
-        || panels.some((panel) => p.state[panel]?.kind !== 'ready'))) {
-      if (Date.now() >= deadline) throw new Error('Record lists and paths did not load during activation');
-      await new Promise((done) => setTimeout(done, 50));
-    }
-    for (const panel of panels) await vscode.commands.executeCommand(`bioSteward.${panel}.refresh`);
+    await waitForDetection(api);
+    await vscode.commands.executeCommand('bioSteward.researchRecords.refresh');
+    await vscode.commands.executeCommand('bioSteward.studies.refresh');
   });
 
   it('keeps the projects separate in both panels', function () {

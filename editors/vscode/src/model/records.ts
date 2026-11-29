@@ -88,21 +88,19 @@ export function parseRecordPaths(stdout: string): RecordPaths | undefined {
 interface RecordsInput {
   readonly root: string;
   readonly name: string;
-  readonly supported: boolean;
   readonly researchRecords?: FullRead<ResearchRecordsDocument>;
   readonly studies?: FullRead<StudiesDocument>;
   readonly recordPaths?: FullRead<RecordPaths>;
 }
 
 function listRows(panel: RecordsPanel, input: RecordsInput): ViewNode[] {
-  const { root, supported, recordPaths } = input;
-  const { helps, name } = PANELS[panel];
+  const { root, recordPaths } = input;
+  const { helps } = PANELS[panel];
   const source = RECORD_SOURCES[panel];
   const note = (message: string): ViewNode => ({
     id: JSON.stringify([root, panel, 'note']), kind: 'records-note', root, label: `${helps} ${message}`,
   });
   const current = input[panel];
-  if (!supported) return [note(`${name} needs a CLI that offers ${source}.`)];
   if (current?.kind !== 'ready') {
     const setting = panel === 'researchRecords' ? 'research' : 'studies';
     return [note(current?.kind === 'not-configured' ? `Check the [${setting}] table in steward.toml.`

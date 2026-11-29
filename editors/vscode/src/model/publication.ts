@@ -12,8 +12,6 @@ import { COUNT_ORDER, STATUS_LOOK, type ViewNode } from './views';
 export const PAPERS_SOURCE = 'steward paper status --format json';
 export const TALKS_SOURCE = 'steward talk status --format json';
 
-export const PAPERS_UNSUPPORTED = 'Papers needs steward 0.25 or newer, which offers paper status as JSON: Upgrade CLI.';
-export const TALKS_UNSUPPORTED = 'Talks needs steward 0.25 or newer, which offers talk status as JSON: Upgrade CLI.';
 
 export const paperRowId = (root: string, name: string) => JSON.stringify([root, 'paper', name]);
 export const talkRowId = (root: string, name: string) => JSON.stringify([root, 'talk', name]);
@@ -139,18 +137,16 @@ function paperNode(root: string, paper: PaperEntry, pinned: boolean): ViewNode {
 interface PapersInput {
   readonly root: string;
   readonly name: string;
-  readonly supported: boolean;
   readonly papers?: FullRead<PaperStatusDocument>;
   readonly pinned: (key: string) => boolean;
 }
 
 export function papersNodes(inputs: readonly PapersInput[]): ViewNode[] {
   return inputs.flatMap((input) => {
-    const { root, name, supported, papers, pinned } = input;
+    const { root, name, papers, pinned } = input;
     const note = (label: string, index = 0): ViewNode => ({ id: `${root}/papers/note/${index}`, kind: 'papers-note', label, root });
     let children: ViewNode[];
-    if (!supported) children = [note(PAPERS_UNSUPPORTED)];
-    else if (papers?.kind !== 'ready') children = [note(fullProblem(papers?.kind ?? 'none', PAPERS_SOURCE))];
+    if (papers?.kind !== 'ready') children = [note(fullProblem(papers?.kind ?? 'none', PAPERS_SOURCE))];
     else {
       const isPinned = (paper: PaperEntry) => pinned(pinKey(root, paper.name));
       children = pinnedFirst(papers.doc.papers, isPinned).map((paper) => paperNode(root, paper, isPinned(paper)));
@@ -233,17 +229,15 @@ function talkNode(root: string, talk: TalkEntry): ViewNode {
 interface TalksInput {
   readonly root: string;
   readonly name: string;
-  readonly supported: boolean;
   readonly talks?: FullRead<TalkStatusDocument>;
 }
 
 export function talksNodes(inputs: readonly TalksInput[]): ViewNode[] {
   return inputs.flatMap((input) => {
-    const { root, name, supported, talks } = input;
+    const { root, name, talks } = input;
     const note = (label: string, index = 0): ViewNode => ({ id: `${root}/talks/note/${index}`, kind: 'talks-note', label, root });
     let children: ViewNode[];
-    if (!supported) children = [note(TALKS_UNSUPPORTED)];
-    else if (talks?.kind !== 'ready') children = [note(fullProblem(talks?.kind ?? 'none', TALKS_SOURCE))];
+    if (talks?.kind !== 'ready') children = [note(fullProblem(talks?.kind ?? 'none', TALKS_SOURCE))];
     else {
       children = talks.doc.talks.map((talk) => talkNode(root, talk));
       if (!children.length) children.push(note('No talks: steward.toml declares no [talk.NAME] table.'));

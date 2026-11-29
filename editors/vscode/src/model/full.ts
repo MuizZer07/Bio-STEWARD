@@ -273,7 +273,7 @@ const validateDrift = ajv.compile<{ schema: 'steward.timeline/0.1'; drift: Timel
   }),
 }));
 
-// The drift of a tagged timeline document, or undefined for the legacy document (CLI 0.20.6 `--json`) or another.
+// The drift of the versioned timeline document.
 export function parseDrift(stdout: string): TimelineDrift | undefined {
   return valid(stdout, validateDrift)?.drift;
 }

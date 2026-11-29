@@ -185,10 +185,14 @@ def test_N6_missing_layout_entries_are_incomplete(cli, ex):
 
 
 def test_N6_export_refuses_a_public_term(cli, ex):
+    code, out, err = cli("exchange", "new", "request", "--to", "SAMPLE", "--title", "Generic wording",
+                         "--oneway", "--channel", "issue")
+    assert code == 0, err
+    item, path = out.strip().split(": ", 1)
     append(ex, "steward.toml", '\n[[terms]]\nname = "policy"\nfile = "development/policy.txt"\npublic = true\n')
     (ex / "development/policy.txt").write_text("AcmeHost\n")
-    cli("exchange", "new", "request", "--to", "EXT", "--title", "Ask AcmeHost upstream", "--oneway", "--channel", "issue")
-    code, out, err = cli("exchange", "export", "ABC-REQ-001")
+    append(ex, path, "Ask AcmeHost upstream\n")
+    code, out, err = cli("exchange", "export", item)
     assert code == 65 and "AcmeHost" not in out and "policy:1" in err
 
 

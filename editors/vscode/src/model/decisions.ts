@@ -9,7 +9,7 @@
 // Globs match with the CLI's own glob rules (the ones the Tasks panel uses). Pure: no `vscode` import.
 import { fullProblem, type DecisionsDocument, type FullRead, type RecordedDecision } from './full';
 import { newestFirst } from './order';
-import { escapesRoot, globMatch } from './tasks';
+import { escapesRoot, globMatch } from './globs';
 import { parseToml, TomlDateTime, TomlError, type TomlTable, type TomlValue } from './toml';
 import type { ViewNode } from './views';
 
@@ -18,9 +18,7 @@ export const DEFAULT_RECORDS = 'development';
 // At most this many logs per project are listed (a glob can match many files).
 export const MAX_DECISION_LOGS = 50;
 
-export const DECISIONS_SOURCE_NOTE = 'The decisions log steward.toml names (or the CLI\'s default), opened in the ' +
-  'editor as it is. Listing its entries and the open questions needs steward 0.21 or newer (`steward decisions ' +
-  '--format json`): Upgrade CLI. The extension never writes a decision: you write it in the log.';
+export const DECISIONS_SOURCE_NOTE = 'The decisions log named in steward.toml. Dated entries and open questions come from steward decisions --format json. The extension never writes a decision.';
 
 // Where the name of the log comes from, in the words the panel shows.
 export type DecisionsSource = 'integrity.decisions' | 'integrity-default' | 'paths.records' | 'default';

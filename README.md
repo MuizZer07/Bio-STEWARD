@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-1.0.0%20stable-1d7a4e">
+  <img alt="version" src="https://img.shields.io/badge/version-1.0.1%20stable-1d7a4e">
   <img alt="python" src="https://img.shields.io/badge/python-3.11%2B-0b6f72">
   <a href="https://doi.org/10.5281/zenodo.24548977"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.24548977.svg"></a>
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-1d7a4e">
@@ -63,14 +63,14 @@ wherever required.
 
 ## 🚀 Quick start
 ```bash
-uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.0"      # or: pipx install "git+…@v1.0.0"
+uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.1"      # or: pipx install "git+…@v1.0.1"
 cd your-research-repo
 steward init --skills .agents/skills         # scaffold; never overwrites. Claude Code: --skills .claude/skills
 steward check --summary
 ```
 Then just ask your coding agent: **"Run the using-steward skill."** It runs the checks, reads the result and tells you
 what is ready. It is a development tool, never a runtime dependency. Pinning in a requirements file:
-`bio-steward @ git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.0` (not in package metadata: PyPI refuses
+`bio-steward @ git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.1` (not in package metadata: PyPI refuses
 direct references there).
 
 **Try it on real data** (0.20.0): a public GEO series, GSE7621 (Parkinson's disease substantia nigra, 25 samples),
@@ -152,7 +152,8 @@ Every check returns one of five statuses; a separate **gate** decides whether yo
 | ⚪ **UNKNOWN** | It could not be evaluated. It is never counted as a pass. |
 | ➖ **NOT_APPLICABLE** | The configuration says the rule does not apply |
 
-The same files always give the same verdict (byte-identical JSON). `--summary` lists every non-PASS result and
+The same files always give the same verdict: the report's `verdict` object is byte-identical between runs (the
+envelope also carries the time it was made, `created`, so compare `verdict`). `--summary` lists every non-PASS result and
 nothing else, so agents read less without losing anything; `steward report FILE --rule R-xx` shows one rule's
 evidence.
 
@@ -178,6 +179,7 @@ nothing else. `steward tokens report` shows what your own sessions cost per task
 | **talk** | presentation-planning, presentation-building, presentation-review | talks |
 | **research** | research-review | literature reviews, novelty, gaps, dead ends |
 | **manage** | progress-audit | "Progress Audit" |
+| **licence** | licence-compliance | dependency licences and third-party notices |
 
 Install only the kits you use (`steward init --skills DIR --kits core,research`): agents preload every installed
 skill's description, so each kit has a word budget checked in CI. Skills follow the open Agent Skills format and work
@@ -196,7 +198,7 @@ Bio-STEWARD is **stable** from 1.0. Until 2.0, what scripts, CI jobs and agents 
 |---|---|
 | ⌨️ | every command and option `steward interface --format json` lists |
 | 🧾 | every `steward.<name>/0.1` JSON document: its fields and their types (new fields are optional) |
-| 🚦 | the exit codes 0, 1, 2, 3 and 64 |
+| 🚦 | every exit code `steward interface` publishes (0, 1, 2, 3, 64, 65, 70, 73, 75, 77, 78, 124, 130), [each with its meaning](docs/stability.md) |
 | ⚙️ | every `steward.toml` key (a renamed key keeps its old name as an alias) |
 | 📏 | rule IDs, never reused, and each rule's default severity, never raised |
 
@@ -333,7 +335,7 @@ python tools/measure_footprint.py --check
 tools/ci_local.sh                        # the same checks in Linux containers, on a clean export of HEAD
 ```
 
-> **Status: stable, latest release `v1.0.0`.** Tested (2000+ tests on macOS, and on Linux with Python 3.11 and
+> **Status: stable, latest release `v1.0.1`.** Tested (2000+ tests on macOS, and on Linux with Python 3.11 and
 > 3.13), installed from GitHub, not yet on PyPI. Commands, JSON documents, exit codes, configuration keys and rule IDs
 > keep their meaning until 2.0 ([docs/stability.md](docs/stability.md)). See the [changelog](CHANGELOG.md).
 

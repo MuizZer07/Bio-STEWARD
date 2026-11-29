@@ -19,6 +19,7 @@ const minorAfter = (version: string, step: number) => {
   const [major, minor] = version.split('.').map(Number);
   return `${major}.${minor + step}.0`;
 };
+const OLD = '0.27.0';
 const BEFORE = pinned;
 const AFTER = minorAfter(pinned, 1);
 const BROKEN = minorAfter(pinned, 2);
@@ -118,7 +119,8 @@ if (args[0] === 'check') {
   process.exit(0);
 }
 if (args[0] === 'timeline') {
-  console.log(JSON.stringify({ schema: 'steward.timeline/0.1', milestones: [] }));
+  console.log(JSON.stringify({ schema: 'steward.timeline/0.1', milestones: [],
+    drift: { history: 'available', notes: [], date: [], scope: [], order: [], changes: [] } }));
   process.exit(0);
 }
 if (args[0] === 'audit' && args[1] === 'progress') {
@@ -129,7 +131,7 @@ if (args[0] === 'audit' && args[1] === 'progress') {
   process.exit(0);
 }
 if (args[0] === 'authorize' && args[1] === 'pending') {
-  console.log('0 waiting');
+  console.log(JSON.stringify({ schema: 'steward.authorize_pending/0.1', items: [], skipped: [], waiting: 0 }));
   process.exit(0);
 }
 process.exit(0);
@@ -160,13 +162,28 @@ describe('Upgrade CLI from the extension (E03)', () => {
     const stateFile = join(scratch, 'state.json');
     const reportCopy = join(scratch, 'geo.json');
     writeFileSync(reportCopy, readFileSync(fixtureReport, 'utf8'));
-    writeFileSync(stateFile, JSON.stringify({ version: BEFORE, upgradeAvailable: true, latest: AFTER }));
+    writeFileSync(stateFile, JSON.stringify({ version: OLD }));
     writeStubCli(stubCli, stateFile, reportCopy);
 
     try {
       await api.notifications.readStore.clear();
       api.notifications.bell.resetToasts();
+      const runsBefore = new Set(api.project.recentRuns); // the pinned CLI's earlier runs stay in the list
       await config.update('cliPath', stubCli, vscode.ConfigurationTarget.Global);
+      const minimum = vscode.extensions.getExtension(EXTENSION_ID)?.packageJSON.bioSteward.minimumCli as string;
+      const message = `Bio-STEWARD for VS Code 1.0 needs steward ${minimum} or newer`;
+      await until(() => api!.project.state.cli.kind === 'too-old' && api!.approvals.view.html.includes(message),
+        'shared upgrade state', 30000);
+      for (const tree of [api.overview.tree, api.results.tree, api.today.tree, api.tasks.tree, api.tokens.view.tree]) {
+        assert.deepEqual(tree.nodes.map(({ label, description, command }) => [label, description, command]),
+          [[message, 'Upgrade CLI', 'upgradeCli']]);
+      }
+      assert.equal(api.project.recentRuns.some((run) => !runsBefore.has(run) && run.args.startsWith('interface')), false,
+        'a CLI below the minimum is never asked for its interface');
+      assert.match(api.approvals.view.html, /command:bioSteward.upgradeCli/);
+
+      writeFileSync(stateFile, JSON.stringify({ version: BEFORE, upgradeAvailable: true, latest: AFTER }));
+      await vscode.commands.executeCommand('bioSteward.redetect');
       await until(() => api!.project.state.cli.kind === 'ready'
         && api!.project.cliPath === stubCli
         && api!.project.state.upgrade?.kind === 'ready'

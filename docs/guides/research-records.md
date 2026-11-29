@@ -53,7 +53,7 @@ What R-75 catches:
 ## Research-direction records (`[research]`, R-76, advisory)
 | Kind | For | Command |
 |---|---|---|
-| 📚 `review` | a literature review: question, date, method, every source and why | `steward research new review ID --title …` |
+| 📚 `review` (`literature-review`) | a literature review: question, date, method, every source and why | `steward research new review ID --title …` |
 | ✨ `novelty` | each contribution, its nearest prior work (also your own papers), how it differs | `steward research new novelty ID …` |
 | 🧩 `gaps` | gaps, flaws, limitations, threats, each with its decision | `steward research new gaps ID …` |
 | 🧭 `dead-end` | negative results, the options with evidence, the decision | `steward research new dead-end ID …` |
@@ -71,7 +71,8 @@ steward task template analysis-review > development/tasks/AR-001.md     # or rev
 steward task brief development/tasks/LR-001.md --for codex > brief.md   # codex | gemini | claude | generic
 ```
 The brief is generated from the task file: the goal, scope, rules, acceptance criteria and the repository state, with
-the agent's own conventions. It passes your term lists before it is printed.
+the agent's own conventions. Use `--output BRIEF.md` to write only the prompt to a file (with the `How to run:` line on
+stderr), and `--strict` to exit `64` if template placeholders remain. It passes your term lists before it is printed.
 
 ## Compare runs, and see them
 ```bash

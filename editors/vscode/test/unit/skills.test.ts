@@ -1,3 +1,4 @@
+import { cliVersions } from './cliVersions';
 // T08, S7: the Agent Skills model (R-60 → folders and nodes), the folder listing on real folders, and the plan check
 // of `steward init --skills … --dry-run`.
 import { strict as assert } from 'node:assert';
@@ -29,7 +30,7 @@ function withR60(result: ResultItem, partial = false): Report {
   return report;
 }
 
-const ready: ProjectState = { ...initialState(true), cli: { kind: 'ready', version: '0.20.6', mode: 'limited', newerThanTested: false } };
+const ready: ProjectState = { ...initialState(true), cli: { kind: 'ready', version: cliVersions.testedWithCli, mode: 'full', newerThanTested: false } };
 
 // The CLI 0.20.6 text of `steward init --skills .agents/skills --skills .claude/skills --kits core --dry-run` in a
 // project whose steward.toml has no [skills] table (shown as the CLI prints it).

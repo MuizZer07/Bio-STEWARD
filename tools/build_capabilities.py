@@ -29,6 +29,18 @@ AGENTS = [
 ]
 
 
+
+def _commands_cell(cmds: str) -> str:
+    """`a · b · task (x · y)` -> each command in code; a parenthesised group lists one command's subcommands (AH31)."""
+    out = []
+    for m in re.finditer(r"([^·(]+?)\s*\(([^)]*)\)|([^·]+)", cmds):
+        if m.group(1):
+            subs = " · ".join(f"`{c.strip()}`" for c in m.group(2).split("·"))
+            out.append(f"`{m.group(1).strip()}` ({subs})")
+        elif m.group(3).strip():
+            out.append(f"`{m.group(3).strip()}`")
+    return " · ".join(out)
+
 def skills() -> dict[str, str]:
     out = {}
     for f in sorted((ROOT / "skills").glob("*/SKILL.md")):
@@ -61,7 +73,7 @@ def page() -> str:
     lines += ["## Commands by what you do", "", "| Group | Commands |", "|---|---|"]
     for g in groups:
         name, cmds = g[:19].strip(), g[19:].strip()
-        lines.append(f"| {name} | {' · '.join(f'`{c.strip()}`' for c in cmds.split('·'))} |")
+        lines.append(f"| {name} | {_commands_cell(cmds)} |")
     lines += ["", "Every command: `steward COMMAND --help`; the full list: [the command reference](reference/commands.md).",
               "", f"## Rules ({len(RULES)}, by area)", "", "| Area | Rules |", "|---|---|"]
     for area, ids in AREAS.items():

@@ -15,7 +15,6 @@ interface Cockpit {
   now: string;
   outputs: Record<string, Output>;
   inputs: Record<string, { file: string; sha256: string }>;
-  task_files: { workspace: string; files: { path: string; id: string; status: string | null }[] };
   queue: Record<string, Record<string, string>>;
   not_generated: Record<string, string>;
 }
@@ -76,7 +75,7 @@ describe('cockpit fixture corpus (U01)', () => {
       const days = Math.round(((Date.parse(m.due ?? '') - Date.parse(cockpit.now)) / 86400000) * 10) / 10;
       assert.equal(m.days_left, days, m.id);
     }
-    assert.deepEqual(cockpit.outputs['timeline/geo-cockpit'].normalised, ['days_left']);
+    assert.deepEqual(cockpit.outputs['timeline/geo-cockpit'].normalised, ['days_left', 'commit']);
     assert.ok('at risk' in cockpit.not_generated);
   });
 
@@ -93,27 +92,4 @@ describe('cockpit fixture corpus (U01)', () => {
     assert.deepEqual(session.tasks[0].models.map((m) => m.model), ['claude-fixture']);
   });
 
-  it('has the authorize pending text for an empty queue, one project and all projects (P5)', () => {
-    assert.equal(text('authorize-pending/geo'), '0 waiting\n');
-    const { waiting, expired } = cockpit.queue['geo-cockpit'];
-    const one = text('authorize-pending/geo-cockpit');
-    assert.match(one, new RegExp(`^GEO {2}${waiting.slice(0, 12)} {2}waiting `, 'm'));
-    assert.match(one, new RegExp(`^GEO {2}${expired.slice(0, 12)} {2}expired `, 'm'));
-    assert.match(one, /^1 waiting; sign them with: steward authorize sign-pending\n$/m);
-    const all = text('authorize-pending/geo-cockpit-all-projects');
-    assert.ok(all.startsWith(one.split('\n').slice(0, 2).join('\n')));
-    assert.match(all, /^GONE: no-such-project: not a steward project here; skipped$/m);
-    assert.match(all, new RegExp(`^PEER {2}${cockpit.queue['geo-cockpit-peer'].waiting.slice(0, 12)} {2}waiting `, 'm'));
-    assert.match(all, /^2 waiting; sign them with: steward authorize sign-pending --all-projects\n$/m);
-  });
-
-  it('has task files whose Status lines vary, and one without (AC-P3)', () => {
-    const { workspace, files } = cockpit.task_files;
-    const recorded = manifest.workspaces[workspace].files;
-    for (const file of files) assert.ok(file.path in recorded, file.path);
-    const statuses = files.map((f) => f.status);
-    assert.ok(statuses.includes(null), 'a file without a Status line');
-    assert.ok(statuses.some((s) => s !== null && /[—(]/.test(s)), 'a status with a qualifier');
-    assert.ok(new Set(statuses).size === statuses.length, 'every status differs');
-  });
 });

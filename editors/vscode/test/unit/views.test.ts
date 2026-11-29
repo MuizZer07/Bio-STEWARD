@@ -1,3 +1,4 @@
+import { cliVersions } from './cliVersions';
 // View models (src/model/views.ts) over the fixture corpus of the pinned CLI.
 //
 // AC-3.1: for every fixture report, every number and list the Overview, the Results tree and the status bar show
@@ -7,7 +8,7 @@
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Gate, GateRef, Report, Status } from '../../src/model/report';
+import type { Gate, GateRef, Report, ResultItem, Status } from '../../src/model/report';
 import {
   COUNT_ORDER, GROUP_BY, GROUP_ORDER, STATUS_LOOK, emptyState, initialState, isPartialReport, literal,
   overviewNodes, resultsNodes, statusBarView, treeAccessibilityLabel, withReport, withRunFailure, withRunning,
@@ -26,7 +27,7 @@ const partialReports = corpus.filter(({ report }) => isPartialReport(report));
 
 const ready: ProjectState = {
   ...initialState(true),
-  cli: { kind: 'ready', version: '0.20.6', mode: 'limited', newerThanTested: false },
+  cli: { kind: 'ready', version: cliVersions.testedWithCli, mode: 'full', newerThanTested: false },
 };
 
 const numbers = (text: string | undefined) => (text?.match(/\d+/g) ?? []).map(Number);
@@ -66,7 +67,7 @@ function checkVerdict(nodes: readonly ViewNode[], report: Report, partialRun: bo
         assert.ok(sameRef(expected[i])(result));
         assert.equal(child.label, `${result.rule} ${result.name}`);
       }
-      assert.equal(child.description, `${STATUS_LOOK[expected[i].status].text} · ${expected[i].subject}`);
+      assert.equal(child.description, `${STATUS_LOOK[expected[i].status].text} · ${child.rerunGate ? 'Rerun gate' : expected[i].subject}`);
       mark(child);
     });
     mark(list);
@@ -107,7 +108,7 @@ function checkVerdict(nodes: readonly ViewNode[], report: Report, partialRun: bo
       case 'counts': {
         const { counts } = verdict.summary;
         assert.deepEqual(numbers(node.description), COUNT_ORDER.map((s) => counts[s]), where);
-        for (const s of COUNT_ORDER) assert.ok(node.description?.includes(`${counts[s]} ${STATUS_LOOK[s].text}`));
+        for (const s of COUNT_ORDER) assert.ok(node.accessibilityLabel?.includes(`${counts[s]} ${STATUS_LOOK[s].text}`));
         mark(node);
         break;
       }
@@ -160,7 +161,7 @@ function checkOverview(state: ProjectState, where: string): void {
   const checked = new Set<ViewNode>();
   const top = (kind: string) => nodes.filter((n) => n.kind === kind);
   for (const node of top('cli')) {
-    assert.equal(node.label, 'steward 0.20.6');
+    assert.equal(node.label, `steward ${cliVersions.testedWithCli}`);
     checked.add(node);
   }
   for (const node of top('run')) checked.add(node);
@@ -380,8 +381,8 @@ describe('view models', () => {
         [initialState(true), '$(sync~spin) Bio-STEWARD: starting'],
         [{ ...initialState(true), cli: { kind: 'missing' } }, '$(shield) Bio-STEWARD: CLI not found'],
         [{ ...initialState(true), cli: { kind: 'invalid-setting' } }, '$(shield) Bio-STEWARD: CLI path invalid'],
-        [{ ...initialState(true), cli: { kind: 'too-old', version: '0.19.0', minimum: '0.20.6' } },
-          '$(shield) Bio-STEWARD: CLI 0.19.0 too old'],
+        [{ ...initialState(true), cli: { kind: 'too-old', version: '0.19.0', minimum: cliVersions.minimumCli } },
+          '$(shield) Bio-STEWARD: Upgrade CLI'],
         [{ ...initialState(true), cli: { kind: 'failed' } }, '$(shield) Bio-STEWARD: CLI not working'],
         [ready, '$(shield) default ? · no report'],
         [withRunning(ready), '$(sync~spin) default ? · no report'],
@@ -479,4 +480,55 @@ describe('view models', () => {
       if (n.kind === 'result') assert.ok(n.tooltip?.includes('From a stale report'));
     });
   });
+});
+
+
+it('test_AH9_named_gate_shows_its_own_evidence_or_offers_a_rerun', () => {
+  const report = structuredClone(fullReports[0].report);
+  const relaxed: ResultItem = {
+    rule: 'R-90', subject: '.', name: 'Validation', rule_version: 1, status: 'PASS',
+    reason: 'Default gate reason', details: [], evidence: [],
+  };
+  const evidence: ResultItem = {
+    ...relaxed, status: 'INCOMPLETE', reason: 'Named gate reason',
+    details: [{ code: 'R-90.validation_required', message: 'Independent result pending', path: 'steward.toml' }], evidence: [],
+  };
+  const gate: Gate = {
+    ...report.verdict.gates[0], name: 'validation-review', evaluated: true, eligible: false,
+    blocking: [{ rule: evidence.rule, subject: evidence.subject, status: evidence.status }], waived: [],
+  };
+  report.verdict.results = [relaxed];
+  report.verdict.gates.push(gate);
+
+  const blocker = (results: boolean) => {
+    const state = withReport(ready, report, { freshness: 'fresh' });
+    const tree = results ? resultsNodes(state, 'gate') : overviewNodes(state);
+    let row: ViewNode | undefined;
+    walk(tree, (node) => { if (node.id.endsWith('gate:validation-review/blocking/0')) row = node; });
+    assert.ok(row);
+    return row;
+  };
+  for (const results of [false, true]) {
+    delete gate.results;
+    assert.equal(blocker(results).rerunGate, true);
+    assert.match(blocker(results).tooltip ?? '', /rerun gate validation-review/);
+    assert.match(blocker(results).accessibilityLabel ?? '', /rerun gate validation-review/);
+    gate.results = [evidence];
+    const row = blocker(results);
+    assert.equal(row.rerunGate, false);
+    assert.match(row.details ?? '', /INCOMPLETE: Named gate reason.*Independent result pending/s);
+    assert.doesNotMatch(row.details ?? '', /Default gate reason/);
+  }
+  gate.name = '--invalid';
+  delete gate.results;
+  const invalid = overviewNodes(withReport(ready, report, { freshness: 'fresh' })).find(({ id }) => id === 'full/gate:--invalid');
+  assert.equal(invalid?.children?.find(({ kind }) => kind === 'blocking')?.children?.[0]?.rerunGate, false);
+});
+
+it('test_AH25_counts_row_keeps_full_status_names_for_assistive_technology', () => {
+  const report = structuredClone(fullReports[0].report);
+  report.verdict.summary.counts = { PASS: 13, FAIL: 0, INCOMPLETE: 0, UNKNOWN: 0, NOT_APPLICABLE: 74 };
+  const row = overviewNodes(withReport(ready, report, { freshness: 'fresh' })).find((node) => node.kind === 'counts');
+  assert.equal(row?.description, '13 pass · 0 fail · 0 inc · 0 unk · 74 n/a');
+  assert.equal(row?.accessibilityLabel, 'Counts, 13 PASS, 0 FAIL, 0 INCOMPLETE, 0 UNKNOWN, 74 NOT APPLICABLE');
 });

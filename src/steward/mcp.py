@@ -74,7 +74,7 @@ class Server:
             bad = [x for x in areas if x not in AREAS]
             if bad:
                 raise ToolError(f"unknown area(s) {bad}")
-            argv = ["check", "--repo", r, "--format", "json", *areas]
+            argv = ["check", "--repo", r, *areas]
             if a.get("final"):
                 argv.append("--final")
             if a.get("gate") is not None:
@@ -87,7 +87,7 @@ class Server:
             ids = [a.get("a"), a.get("b")]
             if not all(isinstance(x, str) and RUN_ID.fullmatch(x) for x in ids):
                 raise ToolError("a and b must be run IDs")
-            argv = ["diff", "run", "--repo", r, ids[0], ids[1], "--json"]
+            argv = ["diff", "run", "--repo", r, ids[0], ids[1]]
             for t in _str_list(a.get("tol"), "tol"):
                 if not TOL.fullmatch(t):
                     raise ToolError(f"tol {t!r} must be POINTER=abs:X or POINTER=rel:X")
@@ -99,7 +99,7 @@ class Server:
             return argv
 
         def contract(cmd: str) -> Callable[[dict[str, Any]], list[str]]:
-            return lambda a: ["benchmark", cmd, "--repo", r, _repo_path(self.root, a.get("contract"), "contract"), "--json"]
+            return lambda a: ["benchmark", cmd, "--repo", r, _repo_path(self.root, a.get("contract"), "contract")]
 
         obj = {"type": "object", "additionalProperties": False}
         string = {"type": "string"}
@@ -114,15 +114,15 @@ class Server:
                          {**obj, "properties": {"a": string, "b": string, "tol": strings, "default_tol": string},
                           "required": ["a", "b"]}, diff_run),
             "diff_impact": ("Which results, paper values and figures a change made stale; `steward diff impact --json`.",
-                            obj, lambda a: ["diff", "impact", "--repo", r, "--json"]),
+                            obj, lambda a: ["diff", "impact", "--repo", r]),
             "benchmark_splits": ("Split counts, ID and group overlaps and time ranges for a contract.",
                                  {**obj, "properties": {"contract": string}, "required": ["contract"]}, contract("splits")),
             "benchmark_results": ("A contract's results matrix, missing cells and thresholds (reported, never gating).",
                                   {**obj, "properties": {"contract": string}, "required": ["contract"]}, contract("results")),
             "storage_verify": ("Registered large artifacts compared with what is present.",
-                               obj, lambda a: ["storage", "verify", "--repo", r, "--json"]),
+                               obj, lambda a: ["storage", "verify", "--repo", r]),
             "storage_audit": ("Directory sizes against the configured caps and the largest untracked files (read-only).",
-                              obj, lambda a: ["storage", "audit", "--repo", r, "--json"]),
+                              obj, lambda a: ["storage", "audit", "--repo", r]),
             "integrity_status": ("Frozen sets, pending amendments and dataset roles.",
                                  obj, lambda a: ["integrity", "status", "--repo", r]),
             "spend_status": ("Spend totals against the cap.", obj, lambda a: ["spend", "status", "--repo", r]),
@@ -150,15 +150,17 @@ class Server:
         if name == "runs":
             return self._runs(args.get("limit", 20))
         argv = self.tools[name][2](args)
-        code, out, err = _cli(argv)
+        code, out, err = _cli([*argv, "--format", "json"])
         if name == "report_rule":
             rule = args.get("rule")
-            if not isinstance(rule, str) or not re.fullmatch(r"R-\d{2}", rule):
+            if not isinstance(rule, str) or not re.fullmatch(r"R-\d{2,}", rule):
                 raise ToolError("rule must look like R-40")
             try:
                 rep = json.loads(out)
             except ValueError:
                 raise ToolError(err.strip() or "no report") from None
+            if "verdict" not in rep:
+                raise ToolError(err.strip() or "no report")
             from .rules import RULES
 
             if rule not in RULES:

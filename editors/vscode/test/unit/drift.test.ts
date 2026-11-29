@@ -1,12 +1,12 @@
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DRIFT_SOURCE_NOTE, driftNodes, MILESTONES_FILE, NO_MILESTONES, stateCounts, stateLook } from '../../src/model/drift';
+import { DRIFT_FULL_NOTE, driftNodes, MILESTONES_FILE, NO_MILESTONES, stateCounts, stateLook } from '../../src/model/drift';
 import { daysText, parseTimeline, type MilestoneRow, type TimelineState } from '../../src/model/timeline';
 import type { ViewNode } from '../../src/model/views';
 
 // P7 Drift (task U05; RELEASE_vscode_0.2.0_SPEC §3): the timeline states only, in the CLI's own
-// words, from `steward timeline --json` (the U01 fixtures of CLI 0.20.6).
+// words, from `steward timeline --format json` (the U01 fixtures of CLI 0.20.6).
 
 const fixtures = join(__dirname, '..', '..', '..', 'test', 'fixtures');
 const timeline = (name: string): TimelineState => {
@@ -22,14 +22,14 @@ const row = (fields: Partial<MilestoneRow>): MilestoneRow => ({
 });
 
 describe('Drift (U05)', () => {
-  it('shows each milestone of steward timeline --json with its state as the CLI wrote it, the latest due first (parity, E01)', () => {
+  it('shows each milestone of steward timeline --format json with its state as the CLI wrote it, the latest due first (parity, E01)', () => {
     const state = timeline('geo-cockpit');
     assert.equal(state.kind, 'ready');
     if (state.kind !== 'ready') return;
     const nodes = driftNodes([{ root: '/p', name: 'geo-cockpit', timeline: state }]);
-    assert.equal(nodes[0].label, 'Milestones');
+    assert.equal(nodes[0].label, 'Milestones and drift');
     assert.equal(nodes[0].description, 'steward timeline · latest due first');
-    assert.equal(nodes[0].tooltip, DRIFT_SOURCE_NOTE);
+    assert.equal(nodes[0].tooltip, DRIFT_FULL_NOTE);
     const rows = nodes.slice(1);
     assert.equal(rows.length, state.rows.length);
     // E01: newest first, by the due date (the CLI's JSON keeps soonest first).
@@ -61,7 +61,7 @@ describe('Drift (U05)', () => {
     assert.deepEqual(stateLook('some new state'), { codicon: 'milestone' });
     assert.equal(stateLook('late').tone, 'failed');
     assert.equal(stateLook('due (record its outcome)').tone, 'warning');
-    assert.match(DRIFT_SOURCE_NOTE, /Nothing is computed here/);
+    assert.match(DRIFT_FULL_NOTE, /Nothing is computed here/);
   });
 
   it('says so, in the CLI\'s own line, when there are no milestones, and when the timeline is not read', () => {

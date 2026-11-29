@@ -122,12 +122,14 @@ class IssueError(ValueError):
     """A report the project cannot file, with a message safe to print."""
 
 
-def _screen(root: Path, cfg: StewardConfig, text: str) -> None:
+def _screen(root: Path, cfg: StewardConfig, text: str, rel: str = "") -> None:
     lists = privacy.load(root, cfg)
     if any(source.errors or source.state not in ("ok", "empty") for source in lists):
         raise IssueError("the report could not be screened against the project's term lists")
     terms = [term for source in lists for term in source.terms]
-    hits, _ = privacy.scan_text(text, terms, local_paths=True, honour_marker=False)
+    hits, _ = privacy.scan_text(f"{rel}\n{text}", terms, local_paths=True, honour_marker=False, controlled_access=True)
+    if any(h["kind"] == "controlled_access" for h in hits):
+        raise IssueError(f"report refused: {privacy.CONTROLLED_ACCESS_MESSAGE}")
     if hits:
         raise IssueError("report refused by the project's term or local-path screen; use generic wording")
 
@@ -172,7 +174,7 @@ def _seen_again(root: Path, cfg: StewardConfig, item: exchange.Item, key: str, v
             raise _IssueClosed
         if current is None:
             # A process may have stopped after writing the file but before appending the filed state.
-            _screen(root, cfg, previous.decode("utf-8"))
+            _screen(root, cfg, previous.decode("utf-8"), f"exchange/outbox/{item.id}.md")
             return "state", {"item": item.id, "state": "filed", "from_state": None, "note": "", "by": item.from_}
         return "issue_seen_again", {"item": item.id, "fingerprint": key, "version": version, "note": "seen again"}
 
@@ -214,7 +216,7 @@ def file_issue(root: Path, cfg: StewardConfig, text: str | None, last: LastError
                   "title": title, "filed": date.today(), "against": version}
         body = f"Toolkit issue fingerprint: {key}\n\n## Report\n\n{description}\n"
         text = exchange.render(fields, body)
-        _screen(root, cfg, text)
+        _screen(root, cfg, text, f"exchange/outbox/{item_id}.md")
         data = text.encode("utf-8")
         if len(data) > 1 << 20:  # the exchange pull's item size limit
             raise IssueError("the report is too large for exchange")

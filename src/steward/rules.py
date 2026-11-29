@@ -270,7 +270,8 @@ def r01(ctx: Ctx) -> list[Result]:
     try:
         cfg = m.StewardConfig.model_validate(data)
     except ValidationError as e:
-        return [result("R-01", rel, Status.FAIL, "config violates schema steward.toml/0.1", m.format_errors(e), ctx.evidence(rel))]
+        schema_label = schema if isinstance(schema, str) else m.CONFIG_SCHEMAS[-1]
+        return [result("R-01", rel, Status.FAIL, f"config violates schema {schema_label}", m.format_errors(e), ctx.evidence(rel))]
     if (m.validation_alias_seen.get() is False and cfg.validation is not None
             and "require_validated" in cfg.validation.model_fields_set):
         m.validation_alias_seen.set(True)
@@ -3373,17 +3374,18 @@ def r53(ctx: Ctx) -> list[Result]:
     from . import privacy as pv  # 0.9.0 C3: what this project sends passes its public term lists (R-07's lists)
 
     publics = [t for s in pv.load(ctx.root, ctx.config, read=ctx.read) if s.public and s.state == "ok" for t in s.terms]
-    if publics:
-        for place, entries in xc.items(ctx.root).items():
-            if place == "inbox":
+    for place, entries in xc.items(ctx.root).items():
+        if place == "inbox":
+            continue
+        for rel, text in entries:
+            if rel in skipped:
                 continue
-            for rel, text in entries:
-                if rel in skipped:
-                    continue
-                hits, _ = pv.scan_text(text, publics, False)
-                labels = sorted({h["term"].label for h in hits if h["kind"] == "term"})
-                if labels:
-                    bad("public_term", path=rel, value=", ".join(labels), message="reword before it is sent")
+            hits, _ = pv.scan_text(text, publics, False, honour_marker=False, controlled_access=True)
+            labels = sorted({h["term"].label for h in hits if h["kind"] == "term"})
+            if labels:
+                bad("public_term", path=rel, value=", ".join(labels), message="reword before it is sent")
+            if any(h["kind"] == "controlled_access" for h in hits):
+                bad("controlled_access", path=rel, message=pv.CONTROLLED_ACCESS_MESSAGE)
     today = _date.today()
     for iid, (place, it) in parsed.items():
         st = xc.current(history.get(iid, []))

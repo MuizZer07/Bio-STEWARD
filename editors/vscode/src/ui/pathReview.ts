@@ -11,9 +11,7 @@ export class PublicationView implements vscode.Disposable {
   readonly #view: vscode.TreeView<ViewNode>;
 
   constructor(private readonly panel: 'path' | 'reviews') {
-    this.#view = vscode.window.createTreeView(PANELS[panel].view, {
-      treeDataProvider: this.tree, showCollapseAll: true,
-    });
+    this.#view = this.tree.createView(PANELS[panel].view, { showCollapseAll: true });
   }
 
   update(projects: readonly Project[], trusted: boolean): void {
@@ -21,10 +19,10 @@ export class PublicationView implements vscode.Disposable {
     void vscode.commands.executeCommand('setContext', `bioSteward.${this.panel}Empty`, emptyKey);
     const ordered = trusted ? orderProjects(projects.filter((p) => p.state.trusted), (p) => p.state.audit, (p) => p.state.next) : [];
     this.tree.set(this.panel === 'path' ? pathNodes(ordered.map((p) => ({
-      root: p.root, name: p.name, supported: p.capabilities.publicationPath, path: p.state.publicationPath,
+      root: p.root, name: p.name, path: p.state.publicationPath,
     }))) : reviewsNodes(ordered.map((p) => ({
-      root: p.root, name: p.name, supported: p.capabilities.reviewStatus, reviews: p.state.reviews,
-      impactSupported: p.capabilities.reviewImpact, impacts: p.state.reviewImpacts,
+      root: p.root, name: p.name, reviews: p.state.reviews,
+ impacts: p.state.reviewImpacts,
     }))));
   }
 

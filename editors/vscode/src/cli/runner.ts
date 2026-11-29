@@ -1,7 +1,8 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { spawn } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
-import { chartInvocation, Invocation, isAllowed } from './commands';
+import { chartInvocation, handoffShowInvocation, Invocation, isAllowed } from './commands';
 import { gitEnvironment, isGitAllowed } from './git';
 import { boundedLog, confinedPath, existingFile } from './paths';
 
@@ -52,6 +53,46 @@ interface Flight {
 
 const flights = new Map<string, Flight>();
 
+// Every project shares the same pool. Confirmation and file validation happen before taking a slot.
+const MAX_CLI_PROCESSES = 3;
+let activeCliProcesses = 0;
+const waitingForCli = new Set<() => void>();
+
+// A refresh the user asked for (a panel's refresh button) runs at once, past the cap: the cap throttles the
+// background reads (activation, reveals, file changes), never the one read the user is waiting on.
+const userInitiated = new AsyncLocalStorage<true>();
+export function asUserRequest<T>(work: () => T): T {
+  return userInitiated.run(true, work);
+}
+
+async function acquireCliSlot(signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return false;
+  if (userInitiated.getStore() || activeCliProcesses < MAX_CLI_PROCESSES) {
+    activeCliProcesses++;
+    return true;
+  }
+  return new Promise((resolve) => {
+    const start = () => {
+      waitingForCli.delete(start);
+      signal?.removeEventListener('abort', cancel);
+      resolve(true);
+    };
+    const cancel = () => {
+      waitingForCli.delete(start);
+      resolve(false);
+    };
+    waitingForCli.add(start);
+    signal?.addEventListener('abort', cancel, { once: true });
+  });
+}
+
+function releaseCliSlot(): void {
+  // Over the cap (a user's request ran past it): free the slot, hand none on.
+  const next = activeCliProcesses <= MAX_CLI_PROCESSES ? waitingForCli.values().next().value : undefined;
+  if (next) next();
+  else activeCliProcesses--;
+}
+
 export class CliRunner {
   readonly #root: string;
   readonly #flight: string;
@@ -78,6 +119,14 @@ export class CliRunner {
   runChart(argv: readonly string[], options: RunOptions = {}): Promise<RunResult> {
     const invocation = argv[0] === 'steward' ? chartInvocation(argv.slice(1)) : undefined;
     if (!invocation) return Promise.resolve({ kind: 'process-error', message: 'Disallowed chart invocation' });
+    return this.run(invocation, options);
+  }
+
+  // E02: a handoff's `show_argv` from `steward session history --format json`, in its one allowed form only
+  // (src/cli/commands.ts `handoffShowInvocation`), for the commit of the handoff it came with.
+  runHandoffShow(argv: readonly string[] | undefined, commit: string | null, options: RunOptions = {}): Promise<RunResult> {
+    const invocation = handoffShowInvocation(argv, commit);
+    if (!invocation) return Promise.resolve({ kind: 'process-error', message: 'Disallowed handoff invocation' });
     return this.run(invocation, options);
   }
 
@@ -162,7 +211,15 @@ export class CliRunner {
     if (invocation.confirmation && !await confirm?.(this.options.cli, args)) return { kind: 'unconfirmed' };
     if (!this.options.isTrusted()) return { kind: 'untrusted' };
     if (signal?.aborted) return { kind: 'cancelled' };
-    return this.#execute(args, signal);
+    if (this.options.program === 'git') return this.#execute(args, signal);
+    if (!await acquireCliSlot(signal)) return { kind: 'cancelled' };
+    try {
+      if (!this.options.isTrusted()) return { kind: 'untrusted' };
+      if (signal?.aborted) return { kind: 'cancelled' };
+      return await this.#execute(args, signal);
+    } finally {
+      releaseCliSlot();
+    }
   }
 
   #execute(args: readonly string[], signal?: AbortSignal): Promise<RunResult> {

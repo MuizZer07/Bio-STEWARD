@@ -1,25 +1,13 @@
-// P1 Today and P2 "Where am I?" (RELEASE_vscode_0.2.0_SPEC §3; design v0.2 §2.1, v0.3 §3; RELEASE_vscode_0.3.0_SPEC E01).
-//
-// Reading `steward next --format json` (CLI 0.21 and later) is task E04. Until then both are composed from:
-// - `steward audit progress --json` (tagged `steward.progress_audit/0.1`): signatures waiting, sprints with open
-//   tasks, milestones, exchange items open here, this project's own open requests, and where the project stands;
-// - `steward timeline --json`: the next milestone (the countdown of 0.1.0);
-// - the session handoff file, as written;
-// - the last `steward check` report, for the gate line of "Where am I?".
-// Every part is labelled with its source, and every list item is shown as the CLI wrote it. Nothing is ranked by
-// meaning: with several projects the order is the counts audit progress reports (see `orderProjects`). Newest first
-// (E01): items with IDs come highest ID first, milestones latest due first; the signatures keep the CLI's order
-// (audit progress gives them no date, and their nonce is no order).
-// Pure: no `vscode` import.
+// Today reads the CLI next-step document. Where am I? also shows the audit, timeline, report and handoff.
 import Ajv from 'ajv';
 import { parseJson } from '../cli/output';
 import { fullProblem, type FullRead, type NextDocument, type NextEntry, type SinceEntry } from './full';
-import { compareIds, highestFirst, newestFirst } from './order';
+import { highestFirst, newestFirst } from './order';
 import { notificationsSectionNode, type NotificationsState, type ReadState } from './notifications';
 import { daysText, nextMilestone, progressLines, type TimelineState } from './timeline';
 import { gateBadge, type LoadedReport, type ViewNode } from './views';
 
-// ── steward audit progress --json ──────────────────────────────────────────────────────────────────────────────
+// ── steward audit progress --format json ──────────────────────────────────────────────────────────────────────────────
 
 export const AUDIT_SCHEMA = 'steward.progress_audit/0.1';
 
@@ -127,50 +115,9 @@ export const SOURCES = Object.freeze({
   extension: 'kept by the extension, not the repository',
 });
 
-export const SOURCES_NOTE = 'Composed from steward audit progress, steward timeline, the session handoff and the ' +
-  'last check report. Each part names its source. What waits on agents and what needs tidying need steward 0.21 or ' +
-  'newer (steward next): Upgrade CLI.';
-
-// The lists of `pending`, in the CLI's own words (its text form of `audit progress`, section "Pending").
-export interface PendingList {
-  readonly key: 'signatures' | 'exchange' | 'own' | 'sprints' | 'milestones';
-  readonly label: string;
-  readonly items: readonly { readonly label: string; readonly description?: string }[];
-}
-
-// Newest first (E01): IDs highest first (exchange items, own requests, sprints and their open tasks), milestones
-// latest due first (the most days left first); the signatures as the CLI lists them.
-export function pendingLists(audit: AuditProgress): PendingList[] {
-  const { pending } = audit;
-  const ids = (values: readonly string[]) => highestFirst(values, (value) => value);
-  return [
-    { key: 'signatures', label: 'Signatures waiting', items: pending.signatures_waiting.map((label) => ({ label })) },
-    { key: 'exchange', label: 'Exchange items open here', items: ids(pending.exchange_open ?? []).map((label) => ({ label })) },
-    { key: 'own', label: 'This project\'s own requests still open', items: ids(pending.own_open ?? []).map((label) => ({ label })) },
-    {
-      key: 'sprints', label: 'Sprints with open tasks',
-      items: highestFirst(pending.sprints, (s) => s.sprint).map((s) => ({ label: s.sprint, description: ids(s.open ?? []).join(', ') })),
-    },
-    {
-      key: 'milestones', label: 'Milestones',
-      items: [...pending.milestones].sort((a, b) => b.days_left - a.days_left || compareIds(b.id, a.id))
-        .map((m) => ({ label: m.id, description: `${m.state} · ${daysText(m.days_left)}` })),
-    },
-  ];
-}
-
-// ── Several projects: the order ────────────────────────────────────────────────────────────────────────────────
-
-// Without `steward next` (its urgency ranking is read in task E04), projects are ordered by the counts
-// audit progress reports, compared in this order: signatures waiting, exchange items open here, this project's
-// own open requests, sprints with open tasks; more comes first. Ties, and projects whose audit is not readable,
-// keep the workspace order (unreadable ones last). No item is weighed by what it says.
 export const NEXT_ORDER_NOTE = 'Several projects are ordered by what steward next reports: the most waiting on you ' +
   'first, then the most waiting on agents (ties keep the workspace order).';
 
-export const ORDER_NOTE = 'Several projects are ordered by the counts steward audit progress reports: signatures ' +
-  'waiting, then exchange items open here, then own requests still open, then sprints with open tasks (more ' +
-  'first; ties keep the workspace order). It is not an urgency ranking: that needs steward next.';
 
 export function orderKey(audit: AuditState | undefined, next?: FullRead<NextDocument>): readonly number[] | undefined {
   // Full form (E04): what steward next reports waiting on you, then on agents.
@@ -403,16 +350,7 @@ function milestoneLine(timeline: TimelineState | undefined): { description: stri
   };
 }
 
-function handoffLine(handoff: HandoffInfo | undefined): { description: string; tooltip: string } {
-  if (!handoff) return { description: `not read yet · ${SOURCES.handoff}`, tooltip: SOURCES.handoff };
-  switch (handoff.kind) {
-    case 'found': return { description: `${handoff.path} · ${SOURCES.handoff}`, tooltip: 'Open the last session handoff, as written.' };
-    case 'missing': return { description: `no handoff yet (${handoff.path}) · ${SOURCES.handoff}`, tooltip: '`steward session close` writes it.' };
-    case 'unreadable': return { description: `unreadable · ${SOURCES.handoff}`, tooltip: handoff.reason };
-  }
-}
-
-// E03: Notifications sit at the top of each project's part of Today, in the full form and the older one alike.
+// E03: Notifications sit at the top of each project's part of Today, above the CLI next steps.
 function notificationsTop(input: TodayInput, prefix: string): ViewNode[] {
   return input.notifications !== undefined
     ? [notificationsSectionNode({
@@ -423,67 +361,12 @@ function notificationsTop(input: TodayInput, prefix: string): ViewNode[] {
 
 function projectNodes(input: TodayInput, prefix: string): ViewNode[] {
   if (input.next?.kind === 'ready') return [...notificationsTop(input, prefix), ...nextNodes(input, input.next.doc, prefix)];
-  // The CLI offers steward next, but this read gave nothing: say so, and show the parts audit progress gives.
-  const nextProblem: ViewNode[] = input.next && input.next.kind !== 'none' && input.next.kind !== 'loading'
-    ? [{ id: `${prefix}/next`, kind: 'today-note', label: fullProblem(input.next.kind, NEXT_SOURCE),
-      description: 'showing steward audit progress', icon: { codicon: 'warning', tone: 'warning' }, command: 'showLog' }]
-    : [];
-  const resume = handoffLine(input.handoff);
-  const milestone = milestoneLine(input.timeline);
-  const nodes: ViewNode[] = [
-    ...notificationsTop(input, prefix),
-    ...nextProblem,
-    {
-      id: `${prefix}/resume`, kind: 'today-resume', label: 'Resume', description: resume.description, tooltip: resume.tooltip,
-      icon: { codicon: 'history' }, command: 'resume', root: input.root,
-      path: input.handoff?.kind === 'found' ? `${input.root}/${input.handoff.path}` : undefined,
-    },
-    {
-      id: `${prefix}/milestone`, kind: 'today-milestone', label: 'Next milestone', description: milestone.description,
-      tooltip: milestone.tooltip, icon: { codicon: 'watch' }, source: SOURCES.timeline, root: input.root,
-    },
-  ];
-  const audit = input.audit;
-  if (!audit || audit.kind === 'none' || audit.kind === 'loading') {
-    nodes.push({ id: `${prefix}/audit`, kind: 'today-note', label: 'Pending', description: `not read yet · ${SOURCES.audit}`,
-      icon: { codicon: 'loading~spin' } });
-    return nodes;
-  }
-  if (audit.kind !== 'ready') {
-    nodes.push({ id: `${prefix}/audit`, kind: 'today-note', label: 'Pending', description: auditProblem(audit.kind),
-      icon: { codicon: 'warning', tone: 'warning' }, command: 'showLog' });
-    return nodes;
-  }
-  for (const list of pendingLists(audit.audit)) {
-    nodes.push({
-      id: `${prefix}/${list.key}`, kind: 'today-section', label: `${list.label} (${list.items.length})`,
-      description: list.items.length ? SOURCES.audit : `none · ${SOURCES.audit}`,
-      tooltip: `From ${SOURCES.audit}, as written.`,
-      icon: { codicon: SECTION_ICONS[list.key], tone: list.key === 'signatures' && list.items.length ? 'warning' : undefined },
-      expanded: list.key !== 'milestones' && list.items.length > 0,
-      children: list.items.map((item, i) => ({
-        id: `${prefix}/${list.key}/${i}`, kind: 'today-item', label: item.label,
-        description: list.key === 'exchange' && input.exchangeRead?.(item.label) ? 'Read' : item.description,
-        root: input.root, code: list.key,
-        next: {
-          signatures: 'Open Approvals to review the payload and sign it.',
-          exchange: 'Open the exchange item. Pull it from its peer if it is still waiting there.',
-          own: 'Open the exchange item and review its state.',
-          sprints: 'Open Sprint and order the task that is ready to start.',
-          milestones: 'Open the milestone and review its remaining work.',
-        }[list.key],
-        tooltip: list.key === 'signatures'
-          ? 'Waiting for your signature. `steward authorize pending` lists the queue; you sign in a terminal.'
-          : undefined,
-      })),
-    });
-  }
-  return nodes;
+  const kind = input.next?.kind ?? 'none';
+  return [...notificationsTop(input, prefix), {
+    id: `${prefix}/next`, kind: 'today-note', label: fullProblem(kind, NEXT_SOURCE),
+    command: 'showLog', root: input.root,
+  }];
 }
-
-const SECTION_ICONS: Readonly<Record<PendingList['key'], string>> = Object.freeze({
-  signatures: 'edit', exchange: 'mail', own: 'comment-discussion', sprints: 'rocket', milestones: 'milestone',
-});
 
 // One project: its parts at the top level. Several: one block per project, in `orderProjects` order, never mixed.
 // The first row names the sources, and why projects are in this order.
@@ -491,13 +374,9 @@ export function todayNodes(inputs: readonly TodayInput[]): ViewNode[] {
   const trusted = inputs.filter((input) => input.trusted);
   if (!trusted.length) return [];
   const several = trusted.length > 1;
-  const full = trusted.every((input) => input.next?.kind === 'ready');
-  const note: ViewNode = full ? {
+  const note: ViewNode = {
     id: 'today/source', kind: 'today-note', label: 'Sources', description: NEXT_SOURCE,
     tooltip: several ? `${NEXT_NOTE}\n\n${NEXT_ORDER_NOTE}` : NEXT_NOTE, icon: { codicon: 'info', tone: 'info' },
-  } : {
-    id: 'today/source', kind: 'today-note', label: 'Sources', description: 'audit progress · timeline · handoff',
-    tooltip: several ? `${SOURCES_NOTE}\n\n${ORDER_NOTE}` : SOURCES_NOTE, icon: { codicon: 'info', tone: 'info' },
   };
   if (!several) return [note, ...projectNodes(trusted[0], `today/${trusted[0].root}`)];
   return [note, ...orderProjects(trusted, (input) => input.audit, (input) => input.next).map((input): ViewNode => ({
@@ -536,7 +415,7 @@ export function whereAmIText(input: WhereAmIInput, options: PageOptions = {}): s
     out.push('', `## ${title} · from ${source}`, '', ...lines);
   };
   const next = input.next?.kind === 'ready' ? input.next.doc : undefined;
-  out.push(options.brief ? `# Bio-STEWARD agent brief · ${input.name}` : `# Where am I? · ${input.name}`, '', next ? NEXT_NOTE : SOURCES_NOTE);
+  out.push(options.brief ? `# Bio-STEWARD agent brief · ${input.name}` : `# Where am I? · ${input.name}`, '', NEXT_NOTE);
   if (input.lastSeen) {
     const days = (input.now.getTime() - Date.parse(input.lastSeen)) / 86_400_000;
     if (Number.isFinite(days)) {
@@ -600,26 +479,9 @@ export function whereAmIText(input: WhereAmIInput, options: PageOptions = {}): s
       ? [...counts.map(([key, n]) => `- ${n} ${TIDY_WORDS[key] ?? key}`), `- next step: \`${next.tidy.command}\``]
       : ['- nothing']);
     if (next.notes.length) section('Notes', NEXT_SOURCE, next.notes.map((note) => `- ${note}`));
-  } else if (ready) {
-    const lists = new Map(pendingLists(ready).map((list) => [list.key, list]));
-    const listLines = (key: PendingList['key']) => {
-      const list = lists.get(key);
-      if (!list) return [];
-      if (!list.items.length) return [`- ${list.label.toLowerCase()}: none`];
-      return [`- ${list.label.toLowerCase()} (${list.items.length}):`,
-        ...list.items.map((item) => `  - ${item.label}${item.description ? `: ${item.description}` : ''}`)];
-    };
-    section('Waiting on you', SOURCES.audit, [...listLines('signatures'), ...listLines('exchange')]);
-    section('Waiting on others', SOURCES.audit, listLines('own'));
-    section('Sprints', SOURCES.audit, listLines('sprints'));
-    section('Milestones', SOURCES.audit, listLines('milestones'));
   } else {
-    section('Waiting on you', SOURCES.audit, auditMissing);
+    section('Next steps', NEXT_SOURCE, [fullProblem(input.next && input.next.kind !== 'ready' ? input.next.kind : 'none', NEXT_SOURCE)]);
   }
-
-  if (!next) out.push('', '## Not on this page yet', '',
-    '- what waits on you and on agents, and what needs tidying: they come from `steward next` (CLI 0.21 or newer: ' +
-    'Upgrade CLI).');
   if (options.brief) {
     out.push('', 'Read-only orientation from Bio-STEWARD for VS Code. Run `steward check --summary` for the current verdict.');
   } else {

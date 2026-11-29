@@ -14,9 +14,11 @@ steward task dispatch development/tasks/T-007.md --to antigravity --inline   # w
 
 Available brief templates (`steward task template`): `analysis-review`, `review`, `reverification`,
 `literature-review`, `novelty-check`, and `figure-check`. In each template, **GO reference** points to the
-`development/DECISIONS.md` entry giving the human go-ahead for the task. `steward task brief` warns on stderr if
-template placeholders (such as `…`, `ANALYSIS`, `VERSION`, or `DATE`) are still unfilled, and `steward task dispatch`
-refuses to run until they are filled in.
+`development/DECISIONS.md` entry giving the human go-ahead for the task. `steward task brief` exits `64` if the file
+has no task sections, warns on stderr if template placeholders (such as `…`, `ANALYSIS`, `VERSION`, or `DATE`) are
+still unfilled (or exits `64` without writing when `--strict` is passed), and with `--output FILE` writes only the
+prompt to `FILE` while printing the `How to run:` launch line to stderr. `steward task dispatch` refuses to run until
+placeholders are filled in.
 
 The report goes to `.steward/dispatch/DATE-ID-AGENT.md` (or `--output`). Read it, then record it in
 `development/assessment/`. `--dry-run` prints what would run.
@@ -105,7 +107,8 @@ message when the agent prints one (`resets 7:40pm (UTC)`, `try again at 3:04 PM`
 `.steward/agents/availability.jsonl` (hash-chained, local), and `steward agents status` reads it.
 
 With `[delegation]` declared, `steward check agents` reports a configured agent that is not installed (R-89, advisory:
-not in the default gate). `steward init` offers `steward agents setup` when it finds an agent CLI.
+not in the default gate). `steward init` offers `steward agents setup` when it finds an agent CLI and asks interactively
+only when both stdin and stdout are terminals (`--no-prompt` skips the prompt).
 
 ## Hand a task to whoever can run it (0.23.0)
 

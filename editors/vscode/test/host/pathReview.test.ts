@@ -1,3 +1,4 @@
+import { waitForDetection } from './detection';
 import { strict as assert } from 'node:assert';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -32,11 +33,9 @@ describe('publication panels (W02)', () => {
     const activated = await vscode.extensions.getExtension<TestApi>('MuizZer07.bio-steward')?.activate();
     assert.ok(activated);
     api = activated;
-    const deadline = Date.now() + 30000;
-    while (!api.projects.length || api.projects.some(({ state }) => state.publicationPath?.kind !== 'ready' || state.reviews?.kind !== 'ready')) {
-      if (Date.now() >= deadline) throw new Error('Publication panels did not load from the CLI.');
-      await new Promise((done) => setTimeout(done, 50));
-    }
+    await waitForDetection(api);
+    await vscode.commands.executeCommand('bioSteward.path.refresh');
+    await vscode.commands.executeCommand('bioSteward.reviews.refresh');
   });
 
   afterEach(async () => {

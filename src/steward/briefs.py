@@ -8,6 +8,7 @@ record stays the source of truth and the brief can be regenerated at any time.""
 from __future__ import annotations
 
 import re
+import shlex
 from pathlib import Path
 from typing import Any
 
@@ -42,7 +43,23 @@ def parse_task(text: str) -> dict[str, Any]:
 SKIP = {"Work log", "Outcome", "Follow-ups", "Signature"}
 
 
-def brief(text: str, agent: str, repo: Path, git: dict[str, str]) -> str:
+def launch_line(text: str, agent: str, output: Path | None = None) -> str:
+    """The human-facing `How to run:` line for a task brief."""
+    t = parse_task(text)
+    a = AGENTS[agent]
+    f = t["fields"]
+    line = f"How to run: {f['Run']}" if f.get("Run") else f"How to run: `{a['run']}`"
+    if output is not None:
+        line = line.replace("$(cat BRIEF.md)", f"$(cat {shlex.quote(str(output))})")
+    return line
+
+
+def has_task_sections(parsed: dict[str, Any]) -> bool:
+    """Whether a parsed task file holds at least one non-empty, non-skipped section."""
+    return any(body for name, body in parsed["sections"].items() if name not in SKIP)
+
+
+def brief(text: str, agent: str, repo: Path, git: dict[str, str], *, include_run: bool = True) -> str:
     t = parse_task(text)
     a = AGENTS[agent]
     f = t["fields"]
@@ -60,9 +77,10 @@ def brief(text: str, agent: str, repo: Path, git: dict[str, str]) -> str:
             continue
         out += [f"## {name}", body, ""]
     out += ["## When you finish",
-            "End with a short verdict, then the details. Sign your result: date, task, mode, harness and version, provider, "
-            "exact model ID (or unknown), and limitations.", "",
-            "---", f"How to run: {f['Run']}" if f.get("Run") else f"How to run: `{a['run']}`"]  # a task's own (0.19.0)
+            "Open with a short verdict, then the details. Sign your result: date, task, mode, harness and version, provider, "
+            "exact model ID (or unknown), and limitations."]
+    if include_run:
+        out += ["", "---", launch_line(text, agent)]
     return "\n".join(out).rstrip() + "\n"
 
 

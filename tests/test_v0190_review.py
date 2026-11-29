@@ -10,6 +10,8 @@ from test_v0120_features import gsh, xproj  # noqa: F401
 from test_v0190_licence import MIT, _lock, _pkg, _setup
 from test_v0190_publish import AUTHOR, _dev
 
+pytestmark = pytest.mark.usefixtures("confirm_release")
+
 
 def _snapshot(x):
     files = sorted(str(p.relative_to(x)) for p in x.rglob("*") if ".git" not in p.parts)

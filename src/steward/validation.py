@@ -62,6 +62,13 @@ class ClaimRef(Strict):
             raise ValueError("a paper section needs both paper and section")
         return self
 
+    def identity(self) -> tuple[str, ...]:
+        if self.claim_map:
+            return ("claim_map", self.claim_map)
+        if self.value:
+            return ("value", self.value)
+        return ("paper", self.paper or "", _norm(self.section or ""))
+
 
 class EvidenceRef(Strict):
     """Where the evidence is: exactly one of a repository file (with its SHA-256 when recorded), an accession, a DOI,
@@ -176,6 +183,13 @@ class Book:
         return [r for r in self.current() if r.rec.outcome == "contradicts"]
 
 
+def _same_claim_target(rec: ValidationFile, ids: dict[str, Record]) -> Record | None:
+    target = ids.get(rec.supersedes)
+    if target is not None and target.rec.claim.identity() == rec.claim.identity():
+        return target
+    return None
+
+
 def validation_dir(cfg: Any) -> str:
     if cfg is not None and getattr(cfg, "validation", None) is not None:
         return cfg.validation.dir.rstrip("/")
@@ -223,8 +237,9 @@ def load(root: Path, cfg: Any, read: Any = None) -> Book:
         records.append(Record(rel, rec))
     ids = {r.rec.id: r for r in records}
     for r in records:
-        if r.rec.supersedes in ids:
-            ids[r.rec.supersedes].superseded_by.append(r.rec.id)
+        target = _same_claim_target(r.rec, ids)
+        if target is not None:
+            target.superseded_by.append(r.rec.id)
     for r in records:
         r.superseded_by.sort(key=id_key, reverse=True)
     return Book(base, paths, records, sorted(invalid, key=lambda x: x["path"]))
@@ -274,10 +289,10 @@ def document(root: Path, cfg: Any, rid: str | None = None) -> dict[str, Any]:
             raise RecordError(f"{bad['path']}: {bad['error']}" if bad else
                                    f"no validation record {rid!r} in {book.dir}/")
         records = hit
-    claims: dict[str, dict[str, Any]] = {}
+    claims: dict[tuple[str, ...], dict[str, Any]] = {}
     for r in records:  # newest first, so each claim's first record is its newest
-        c = claims.setdefault(r.rec.where(), {"where": r.rec.where(), "text": r.rec.claim.text, "records": [],
-                                               "current": [], "contradicted": False})
+        c = claims.setdefault(r.rec.claim.identity(), {"where": r.rec.where(), "text": r.rec.claim.text,
+                                                        "records": [], "current": [], "contradicted": False})
         c["records"].append(r.rec.id)
         if r.current:
             c["current"].append({"id": r.rec.id, "outcome": r.rec.outcome})
@@ -335,7 +350,8 @@ def new(root: Path, cfg: Any, *, claim: str, where: dict[str, str], study: str, 
     rel = f"{book.dir}/{rid}.toml"
     if (root / rel).exists() or (root / rel).is_symlink():
         raise RecordError(f"{rel} exists; a record is never overwritten (supersede it with a new one)")
-    if supersedes and supersedes not in book.by_id():
+    ids = book.by_id()
+    if supersedes and supersedes not in ids:
         raise RecordError(f"--supersedes {supersedes}: no such record in {book.dir}/")
     ev = dict(evidence)
     if ev.get("file"):
@@ -354,9 +370,11 @@ def new(root: Path, cfg: Any, *, claim: str, where: dict[str, str], study: str, 
     lines += [f"{k} = {'true' if v is True else _s(v)}" for k, v in ev.items()]
     body = "\n".join(lines) + "\n"
     try:
-        ValidationFile.model_validate(tomllib.loads(body))
+        rec = ValidationFile.model_validate(tomllib.loads(body))
     except ValidationError as e:
         raise RecordError(_first_error(e)) from e
+    if supersedes and _same_claim_target(rec, ids) is None:
+        raise RecordError(f"--supersedes {supersedes}: that record refers to a different claim")
     safe_write(root, rel, body.encode("utf-8"), exclusive=True)
     return rel
 
@@ -569,6 +587,9 @@ def r90(ctx: Any) -> list:
                 message=f"{rec.evidence.file} no longer has the SHA-256 recorded with the validation")
         if rec.supersedes and rec.supersedes not in ids:
             bad("supersedes_unknown", path=rel, value=rec.id, message=f"no record {rec.supersedes!r} to supersede")
+        elif rec.supersedes and _same_claim_target(rec, ids) is None:
+            bad("supersedes_claim_mismatch", path=rel, value=rec.id,
+                message=f"record {rec.supersedes!r} refers to a different claim")
         if len(r.superseded_by) > 1:
             bad("superseded_twice", Status.INCOMPLETE, path=rel, value=rec.id,
                 message=f"superseded by {', '.join(r.superseded_by)}: say which one stands with a new record")
@@ -577,7 +598,7 @@ def r90(ctx: Any) -> list:
         chain, cur = [], r
         while cur is not None and cur.rec.id not in chain:
             chain.append(cur.rec.id)
-            cur = ids.get(cur.rec.supersedes) if cur.rec.supersedes else None
+            cur = _same_claim_target(cur.rec, ids)
         if cur is not None and cur.rec.id not in seen:
             seen.update(chain)
             bad("supersedes_loop", path=r.rel, value=r.rec.id, message="the supersedes chain returns to itself")

@@ -1,14 +1,16 @@
+import { waitForDetection } from './detection';
 // Host suite for N03 (STW-062) and B03: the built-in PDF viewer on the toy worked example as published: its built paper
 // (paper/main.pdf) through Open PDF and its exported talk (talks/progress-update/slides.pdf) through Open Export.
 // The page count pdf.js reports is checked against a count made here without pdf.js.
 import { strict as assert } from 'node:assert';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import * as vscode from 'vscode';
 import type { TestApi } from '../../src/extension';
-import { PDF_VIEWER_TYPE, viewerCsp } from '../../src/model/pdfViewer';
+import { PDF_LIMIT_BYTES, PDF_VIEWER_TYPE, viewerCsp } from '../../src/model/pdfViewer';
 import { paperRowId, talkRowId } from '../../src/model/publication';
 
 const profile = process.env.BIO_STEWARD_TEST_EXAMPLE;
@@ -67,8 +69,7 @@ describe('Built-in PDF viewer (N03)', () => {
     const activated = await vscode.extensions.getExtension<TestApi>('MuizZer07.bio-steward')?.activate();
     assert.ok(activated);
     api = activated;
-    await until(() => api.projects.length > 0 && api.projects.every((p) => p.state.papers?.kind === 'ready' && p.state.talks?.kind === 'ready'),
-      'Papers and Talks start-up', 45000);
+    await waitForDetection(api);
     await vscode.commands.executeCommand('bioSteward.papers.refresh');
     await vscode.commands.executeCommand('bioSteward.talks.refresh');
     paper = join(api.project.root, 'paper', 'main.pdf');
@@ -83,7 +84,7 @@ describe('Built-in PDF viewer (N03)', () => {
   const paperRow = () => api.papers.view.tree.nodes.find((node) => node.id === paperRowId(api.project.root, 'main'))!;
   const talkRow = () => api.talks.tree.nodes.find((node) => node.id === talkRowId(api.project.root, 'progress-update'))!;
 
-  it('shows the built paper with Open PDF: every page, the bytes unchanged, under the strict CSP', async function () {
+  it('test_AH25_built_pdf_exposes_navigation_in_the_offline_webview', async function () {
     this.timeout(40000);
     const before = sha256(paper);
     const expected = countPages(paper);
@@ -98,6 +99,8 @@ describe('Built-in PDF viewer (N03)', () => {
     assert.equal(state.error, undefined);
     assert.ok(state.panel.viewType.endsWith(PDF_VIEWER_TYPE));
     assert.ok(state.html.includes(`content="${viewerCsp(state.nonce, state.panel.webview.cspSource)}"`), 'the strict CSP is the page\'s');
+    for (const id of ['previous-page', 'next-page', 'jump-page', 'go-page']) assert.ok(state.html.includes(`id="${id}"`));
+    assert.match(state.html, /:focus-visible[^}]+--vscode-focusBorder/);
     assert.equal(state.panel.webview.options.enableForms, false);
     assert.deepEqual(state.panel.webview.options.localResourceRoots?.map((root) => root.path.split('/').slice(-2).join('/')), ['media/pdf']);
     // The first page is drawn, and not more pages than the file has.
@@ -127,7 +130,7 @@ describe('Built-in PDF viewer (N03)', () => {
     assert.equal(viewerTabs().length, 1);
   });
 
-  it('sends the worker text with the first open after a page\'s ready only, not with every open (B03)', async function () {
+  it('test_AH21_caches_the_worker_across_panel_restarts: sends the worker text with the first open after a page\'s ready only, not with every open (B03)', async function () {
     this.timeout(60000);
     const uri = vscode.Uri.file(paper);
     await vscode.commands.executeCommand('bioSteward.row.openPdf', paperRow());
@@ -153,6 +156,22 @@ describe('Built-in PDF viewer (N03)', () => {
     assert.equal(restarted.error, undefined);
     assert.equal(restarted.loaded!.worker, true);
     assert.equal(restarted.loaded!.pages, countPages(paper));
+    assert.equal(api.pdfViewer.workerReads, 1, 'both panels and the restarted page share the same worker source');
+  });
+
+  it('test_AH21_rejects_pdfs_over_50_mib_before_allocating_a_panel', async () => {
+    const scratch = mkdtempSync(join(tmpdir(), 'steward-large-pdf-'));
+    try {
+      const file = join(scratch, 'large.pdf');
+      writeFileSync(file, '%PDF-1.7');
+      truncateSync(file, PDF_LIMIT_BYTES + 1);
+      const before = api.pdfViewer.openCount;
+      assert.equal(await api.pdfViewer.open(vscode.Uri.file(file)), undefined);
+      assert.equal(api.pdfViewer.openCount, before);
+      await vscode.commands.executeCommand('notifications.clearAll');
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
   });
 
   it('shows an exported talk with Open Export in its own panel', async function () {

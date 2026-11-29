@@ -3,7 +3,7 @@ import { isRuleId, type ValidationDraft } from './cli/commands';
 import { FeatureDetector } from './cli/features';
 import { isWithin } from './cli/paths';
 import { printedSkillsTable } from './model/skills';
-import { emptyState } from './model/views';
+import { upgradeRequiredNode, emptyState } from './model/views';
 import { SaveTrigger, triggersCheck } from './onSave';
 import { Project, storageFor } from './project';
 import { ActiveProject, canInitialize, localFolders, projectFolders, type Folder } from './projects';
@@ -43,9 +43,10 @@ import { RecordsView } from './ui/records';
 import { confirmValidation, NEW_VALIDATION_COMMAND, pickValidationDraft, pickValidationProject, ValidationView } from './ui/validation';
 import { PaperPins, PapersView, TalksView } from './ui/publication';
 import {
-  DONE_WINDOW_COMMAND, START_WINDOW_COMMAND, taskWindow, TOKENS_REFRESH_COMMAND, TokensView, type Confirm, USE_FOLDER_COMMAND,
-  useFolder,
+  DONE_WINDOW_COMMAND, logSettings, START_WINDOW_COMMAND, taskWindow, TOKENS_REFRESH_COMMAND, TokensView, type Confirm,
+  USE_FOLDER_COMMAND, useFolder,
 } from './ui/tokens';
+import { selectLogs } from './tokenLogs';
 import {
   APPROVAL_DETAILS_COMMAND, APPROVALS_REFRESH_COMMAND, ApprovalsView, PayloadDocuments, SIGN_COMMAND, signCard, VIEW_PAYLOAD_COMMAND, viewPayload,
   type SigningHooks, type SigningOutcome,
@@ -59,10 +60,11 @@ import {
   runPostUpgradeContractCheck, UPGRADE_CLI_COMMAND, upgradeCli, type UpgradeHooks, type UpgradeOutcome,
 } from './ui/upgrade';
 import type { RunResult } from './cli/runner';
-import { PANELS, Refreshes, type RefreshRecord } from './ui/refresh';
+import { PANELS, panelTitle, Refreshes, type RefreshRecord } from './ui/refresh';
+import { PANEL_KIT_AREAS, type PanelId } from './model/panels';
 import { orderProjects } from './model/today';
 import { DetailsView } from './ui/preview';
-import { exchangeReadKey, RowActions } from './ui/rowActions';
+import { exchangeReadKey, RowActions, type ConfirmDispatch, type TaskAgentPicker } from './ui/rowActions';
 import { PdfViewer } from './ui/pdfViewer';
 import { COMMANDS, OPEN_ROW_COMMAND } from './ui/tree';
 import type { Notice } from './model/sprint';
@@ -164,7 +166,11 @@ export interface TestApi {
     contractCheck(project?: Project, beforeVersion?: string): Promise<ContractCheckResult>;
     readonly lastContractCheck: ContractCheckResult | undefined;
   };
-  // The last text this extension copied (src/ui/clipboard.ts), so tests never read the shared system clipboard.
+  readonly taskActions: {
+    brief(input: unknown, pick: TaskAgentPicker): Promise<string | undefined>;
+    dispatch(input: unknown, pick: TaskAgentPicker, confirm: ConfirmDispatch): Promise<void>;
+  };
+  // The last text this extension copied, available without reading the shared system clipboard.
   readonly clipboard: typeof lastCopy;
   // bioSteward.check.onSave (D3): every save the extension saw, and whether it asked for a check.
   readonly saves: readonly { readonly path: string; readonly triggered: boolean }[];
@@ -297,6 +303,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     log, isTrusted: () => isTrusted() && workspaceRoots().includes(root), workspaceRoots, watch,
     // V01: with several projects open, the research timeline reads them all.
     allProjects: () => (session?.projects.length ?? 0) > 1,
+    // E02: Token Trends passes the machine's log settings, as Tokens does (the CLI reads the files).
+    tokenLogs: () => selectLogs(logSettings()),
+    panelVisible: (panel) => trees[panel].view?.visible === true,
+    onDetected: (project) => {
+      detectedProjects.add(project);
+      if (!session?.projects.includes(project)) return;
+      if (overview.view.visible || trees.today.view?.visible || approvals.visible) void project.refreshKitAreas();
+      for (const panel of panelReads) {
+        if (panel.view.visible && panel.view !== trees.releaseReadiness.view) {
+          void panel.read(project, true);
+        }
+      }
+    },
   });
 
   const renderSprint = () => {
@@ -304,13 +323,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     const live = project && session?.sprints.get(project);
     const several = (session?.projects.length ?? 0) > 1 ? project?.name : undefined;
     sprintView.update(live, isTrusted(), several);
-    sprintStatusBar.update(live && isTrusted() ? live.snapshots : []);
+    // The sprint view reads the ledger, not the CLI: only a CLI below the minimum hides it.
+    sprintStatusBar.update(live && isTrusted() && project.state.cli.kind !== 'too-old' ? live.snapshots : []);
   };
 
   const renderRecords = () => {
     researchRecords.update(session?.projects ?? [], isTrusted());
     studies.update(session?.projects ?? [], isTrusted());
   };
+
+  const kitAreas = () => [...new Set((session?.projects ?? []).flatMap(({ state }) =>
+    state.trusted && state.cli.kind === 'ready' ? state.kitAreas ?? state.full?.report.verdict.coverage.areas?.configured ?? [] : []))];
 
   // Today shows every project, so any project's change redraws it (debounced: a check changes the state often).
   let todayTimer: ReturnType<typeof setTimeout> | undefined;
@@ -333,6 +356,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       agentWorkspace.update(session?.projects ?? [], isTrusted());
       validation.update(session?.projects ?? [], isTrusted());
       renderRecords();
+      const configured = kitAreas();
+      void vscode.commands.executeCommand('setContext', 'bioSteward.kitAreas.paper', configured.includes('paper'));
+      void vscode.commands.executeCommand('setContext', 'bioSteward.kitAreas.talk', configured.includes('talk'));
       path.update(session?.projects ?? [], isTrusted());
       reviews.update(session?.projects ?? [], isTrusted());
       papers.update(session?.projects ?? [], isTrusted());
@@ -370,14 +396,59 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     ? viewPayload(session.projects, approvals, payloadDocuments, nonce, index, generation, logInfo) : Promise.resolve(undefined);
   const projectAt = (root: unknown) => session?.projects.find((project) => project.root === root);
 
-  const rows = new RowActions({
+  const trees = {
     overview: overview.tree, results: results.tree, today: today.tree, tasks: tasks.tree, tokens: tokens.tree,
     decisions: decisions.tree, drift: drift.tree, timeline: timeline.tree, plans: plans.tree, validation: validation.tree, path: path.tree, reviews: reviews.tree, skills: skills.tree, sprint: sprintView.tree,
     papers: papers.tree, talks: talks.tree,
     releaseReadiness: releaseReadiness.tree, researchMap: researchMap.mapTree, charts: researchMap.chartsTree,
     handoffs: agentWorkspace.handoffsTree, sprintHistory: agentWorkspace.sprintHistoryTree, tokenTrends: agentWorkspace.trendsTree,
     researchRecords: researchRecords.tree, studies: studies.tree,
-  }, () => session?.projects ?? [], (project) => session?.sprints.get(project), (project) => session?.selection.select(project),
+  };
+  // Overview and Results display the saved or last explicit verdict. Publication visibility uses a config-only probe.
+  const detectedProjects = new WeakSet<Project>();
+  const panelReads = [
+    { view: trees.today.view, read: (p: Project, detecting?: boolean) => Promise.all([
+      p.refreshAudit(), p.refreshNext(), ...(detecting ? [] : [p.refreshTimeline(), p.refreshNotifications()]),
+    ]) },
+    { view: approvals, read: (p: Project) => p.refreshApprovals() },
+    { view: trees.tasks.view, read: (p: Project) => p.refreshTasks() },
+    { view: trees.sprint.view, read: (p: Project) => p === session?.selection.active ? session.sprints.get(p)?.refreshNow() : undefined },
+    { view: trees.drift.view, read: (p: Project, detecting?: boolean) => detecting ? undefined : p.refreshTimeline() },
+    { view: trees.decisions.view, read: (p: Project) => p.refreshDecisions() },
+    { view: trees.timeline.view, read: (p: Project) => p.refreshEvents() },
+    { view: trees.plans.view, read: (p: Project) => p.refreshPlans() },
+    { view: trees.releaseReadiness.view, read: (p: Project) => p.refreshReleaseReadiness() },
+    { view: trees.researchMap.view, read: (p: Project) => p.refreshResearchMap(true) },
+    { view: trees.charts.view, read: (p: Project) => p.refreshCharts() },
+    { view: trees.researchRecords.view, read: (p: Project) => p.refreshRecords('researchRecords', true) },
+    { view: trees.studies.view, read: (p: Project) => p.refreshRecords('studies', true) },
+    { view: trees.handoffs.view, read: (p: Project) => p.refreshHandoffs() },
+    { view: trees.sprintHistory.view, read: (p: Project) => p.refreshSprintHistory() },
+    { view: trees.tokenTrends.view, read: (p: Project) => p.refreshTokensTrend() },
+    { view: trees.validation.view, read: (p: Project) => p.refreshValidation() },
+    { view: trees.path.view, read: (p: Project) => p.refreshPublicationPath() },
+    { view: trees.reviews.view, read: (p: Project) => p.refreshReviews() },
+    { view: trees.papers.view, read: (p: Project) => p.refreshPapers() },
+    { view: trees.talks.view, read: (p: Project) => p.refreshTalks() },
+  ].flatMap(({ view, read }) => view ? [{ view, read }] : []);
+  for (const { view, read } of panelReads) {
+    context.subscriptions.push(view.onDidChangeVisibility(() => {
+      if (!view.visible || !isTrusted()) return;
+      for (const project of session?.projects ?? []) {
+        if (detectedProjects.has(project) && project.state.cli.kind === 'ready') void read(project);
+      }
+    }));
+  }
+  const readVisibleKitAreas = () => {
+    if (!isTrusted() || !(overview.view.visible || trees.today.view?.visible || approvals.visible)) return;
+    for (const project of session?.projects ?? []) {
+      if (detectedProjects.has(project) && project.state.kitAreas === undefined) void project.refreshKitAreas();
+    }
+  };
+  context.subscriptions.push(overview.view.onDidChangeVisibility(readVisibleKitAreas),
+    approvals.onDidChangeVisibility(readVisibleKitAreas));
+  if (trees.today.view) context.subscriptions.push(trees.today.view.onDidChangeVisibility(readVisibleKitAreas));
+  const rows = new RowActions(trees, () => session?.projects ?? [], (project) => session?.sprints.get(project), (project) => session?.selection.select(project),
   details, resume, context.workspaceState, () => today.update(session?.projects ?? [], isTrusted()), isTrusted,
   (uri) => pdfViewer.show(uri));
   const createValidation = async (project: Project | undefined, draft: ValidationDraft, confirm: Confirm) => {
@@ -463,9 +534,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   };
 
   const render = () => {
+    const project = session?.selection.active;
+    const cli = project?.state.cli;
+    const blocked = project?.state.trusted && cli?.kind === 'too-old' ? upgradeRequiredNode(project.root, cli.minimum) : undefined;
+    // All project runners use the same machine-level CLI locator.
+    for (const tree of Object.values(trees)) tree.setOverride(blocked);
     renderSprint();
     renderToday();
-    const project = session?.selection.active;
     if (!project) {
       overview.tree.set([]);
       void skills.update(undefined);
@@ -479,10 +554,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     overview.update(state, several, project.root);
     void results.update(state, project.root, several);
     statusBar.update(state, settings.get('gate', 'default'), several);
-    countdown.update(state.trusted ? state.timeline : undefined);
-    void skills.update(project, several);
-    const upgradeAvailable = Boolean(state.trusted && state.cli.kind === 'ready'
-      && state.upgrade?.kind === 'ready' && state.upgrade.check.upgrade_available && state.upgrade.check.latest_version);
+    countdown.update(state.trusted && state.cli.kind === 'ready' ? state.timeline : undefined);
+    void skills.update(blocked ? undefined : project, several);
+    const upgradeAvailable = Boolean(state.trusted && (state.cli.kind === 'too-old' || (state.cli.kind === 'ready'
+      && state.upgrade?.kind === 'ready' && state.upgrade.check.upgrade_available && state.upgrade.check.latest_version)));
     void vscode.commands.executeCommand('setContext', 'bioSteward.upgradeAvailable', upgradeAvailable);
     const empty = emptyState(state);
     void vscode.commands.executeCommand('setContext', 'bioSteward.empty',
@@ -509,6 +584,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       const live = new LiveSprint({
         root: folder.uri.fsPath, log,
         // E04: the full form, when the project's CLI offers `sprint status --format json`.
+        statusVisible: () => Boolean(trees.sprint.view?.visible && session?.selection.active === project && detectedProjects.has(project)),
         status: (id) => project.sprintStatus(id),
         isTrusted: () => isTrusted() && workspaceRoots().includes(folder.uri.fsPath),
         notify: (notice) => {
@@ -526,7 +602,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       const updateProblems = () => {
         const settings = vscode.workspace.getConfiguration('bioSteward', folder.uri);
         const unknown = settings.get<string>('diagnostics.unknownSeverity') === 'warning' ? 'warning' : 'information';
-        void problems.update(project.state.trusted ? project.state.full : undefined, unknown);
+        void problems.update(project.state.trusted && project.state.cli.kind !== 'too-old' ? project.state.full : undefined, unknown);
       };
       disposables.push(project, problems, project.onDidChange(() => {
         updateProblems();
@@ -543,7 +619,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     selection.follow(vscode.window.activeTextEditor?.document.uri);
     const initialized = projects.find((project) => project.root === initializedRoot);
     if (initialized) selection.select(initialized);
-    disposables.push(selection, selection.onDidChange(render));
+    disposables.push(selection, selection.onDidChange((project) => {
+      render();
+      if (trees.sprint.view?.visible && detectedProjects.has(project)) void sprints.get(project)?.refreshNow();
+    }));
     session = {
       projects, selection, sprints,
       add(folder) {
@@ -565,6 +644,21 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     return initialized;
   };
 
+  const runCheck = (project: Project | undefined) => {
+    if (!isTrusted() || !project) return undefined;
+    return vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: `Bio-STEWARD: steward check · ${project.name}`, cancellable: true },
+      async (_progress, token) => {
+        const cancel = new AbortController();
+        const subscription = token.onCancellationRequested(() => cancel.abort());
+        try {
+          await project.runCheck(cancel.signal);
+        } finally {
+          subscription.dispose();
+        }
+      });
+  };
+
   context.subscriptions.push(
     { dispose: () => { session?.dispose(); initProject?.dispose(); } },
     ...Object.entries(rowCommands).map(([id, action]) => vscode.commands.registerCommand(id, (input: unknown) => {
@@ -572,25 +666,29 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       return row && action(row);
     })),
     vscode.commands.registerCommand('bioSteward.showLog', () => log.show(true)),
-    vscode.commands.registerCommand('bioSteward.runCheck', () => {
-      const project = session?.selection.active;
-      if (!isTrusted() || !project) return undefined;
-      return vscode.window.withProgress(
-        { location: vscode.ProgressLocation.Notification, title: `Bio-STEWARD: steward check · ${project.name}`, cancellable: true },
-        async (_progress, token) => {
-          const cancel = new AbortController();
-          const subscription = token.onCancellationRequested(() => cancel.abort());
-          try {
-            await project.runCheck(cancel.signal);
-          } finally {
-            subscription.dispose();
-          }
-        });
-    }),
-    ...(['overview', 'results', 'skills', 'sprint', 'today', 'whereAmI', 'tasks', 'tokens', 'approvals', 'decisions',
-      'drift', 'timeline', 'plans', 'validation', 'papers', 'talks', 'path', 'reviews', 'researchMap', 'charts',
-      'researchRecords', 'studies', 'releaseReadiness', 'handoffs', 'sprintHistory', 'tokenTrends'] as const).map((panel) =>
+    vscode.commands.registerCommand('bioSteward.runCheck', () => runCheck(session?.selection.active)),
+    ...(Object.keys(HELP_SECTIONS) as (keyof typeof HELP_SECTIONS)[]).map((panel) =>
       vscode.commands.registerCommand(`bioSteward.help.${panel}`, () => showPanelHelp(context, panel))),
+    vscode.commands.registerCommand('bioSteward.openPanelHelp', async () => {
+      const options = Object.entries(PANELS).map(([panel, info]) => ({ label: panelTitle(info), panel: panel as PanelId }));
+      const pick = await vscode.window.showQuickPick(options, { title: 'Bio-STEWARD: Open Panel Help' });
+      if (pick) await showPanelHelp(context, pick.panel);
+    }),
+    vscode.commands.registerCommand('bioSteward.refreshAll', async () => {
+      const current = session;
+      if (!isTrusted() || !current) return;
+      await Promise.all(current.projects.map((project) => project.refreshKitAreas()));
+      if (!isTrusted() || session !== current) return;
+      const configured = kitAreas();
+      await Promise.all([
+        runCheck(current.selection.active),
+        ...current.projects.map((project) => project.refreshUpgrade()),
+        ...(Object.keys(PANELS) as PanelId[]).filter((panel) => {
+          const area = PANEL_KIT_AREAS[panel];
+          return panel !== 'overview' && panel !== 'results' && (!area || configured.includes(area));
+        }).map((panel) => vscode.commands.executeCommand(PANELS[panel].refresh)),
+      ]);
+    }),
     vscode.commands.registerCommand('bioSteward.redetect', () =>
       Promise.all((session?.projects ?? []).map((project) => project.detect()))),
     vscode.commands.registerCommand('bioSteward.showOverview', () =>
@@ -659,7 +757,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     })),
     vscode.commands.registerCommand(PANELS.overview.refresh, () => refreshes.run('overview', isTrusted(), async () => {
       const project = session?.selection.active;
-      await Promise.all([project?.runCheck(), project?.refreshTimeline(), project?.refreshUpgrade()]);
+      await Promise.all([runCheck(project), project?.refreshTimeline(), project?.refreshUpgrade()]);
     })),
     vscode.commands.registerCommand(PANELS.results.refresh, () => refreshes.run('results', isTrusted(), async () => {
       await session?.selection.active?.runCheck();
@@ -682,11 +780,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       if (!isTrusted() || !session) return undefined;
       const project = rows.resolve(input)?.project
         ?? await chooseProject(session.projects, input, whereAmI, 'Bio-STEWARD: Where am I? (most pending first)');
+      if (project?.state.cli.kind === 'too-old') {
+        await runUpgrade(project.root);
+        return undefined;
+      }
       return project && whereAmI.show(project);
     }),
     vscode.commands.registerCommand(COPY_BRIEF_COMMAND, async (input?: unknown) => {
       if (!isTrusted() || !session) return undefined;
       const project = await chooseProject(session.projects, input, whereAmI, 'Bio-STEWARD: Copy as Agent Brief');
+      if (project?.state.cli.kind === 'too-old') {
+        await runUpgrade(project.root);
+        return undefined;
+      }
       return copyBrief(project, whereAmI);
     }),
     vscode.commands.registerCommand(TASKS_REFRESH_COMMAND, () => refreshes.run('tasks', isTrusted(), async () => {
@@ -914,7 +1020,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       } else if (event.affectsConfiguration('bioSteward.gate')) {
         render();
       }
-      if (event.affectsConfiguration('bioSteward.tokens') && isTrusted()) void tokens.refresh();
+      if (event.affectsConfiguration('bioSteward.tokens') && isTrusted()) {
+        if (trees.tokens.view?.visible) void tokens.refresh();
+        // E02: Token Trends passes the same settings, so it reads again too.
+        if (trees.tokenTrends.view?.visible) {
+          void Promise.all((session?.projects ?? []).map((project) => project.refreshTokensTrend()));
+        }
+      }
       if (event.affectsConfiguration('bioSteward.notifications.toasts')) {
         notificationsBell.update(session?.projects ?? [], isTrusted());
       }
@@ -929,8 +1041,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     if (!due.length) return undefined;
     await Promise.all(due.map((project) => detected(project)));
     if (!isTrusted()) return undefined;
-    await Promise.all(due.map((project) => project.refreshAudit()));
-    const [first] = orderProjects(due, (project) => project.state.audit);
+    const ready = due.filter((project) => project.state.cli.kind === 'ready');
+    if (!ready.length) return undefined;
+    await Promise.all(ready.map((project) => project.refreshAudit()));
+    const [first] = orderProjects(ready, (project) => project.state.audit);
     log.info(`[${first.name}] reopened after more than ${vscode.workspace.getConfiguration('bioSteward.whereAmI').get('reopenAfterDays', 3)} days: showing Where am I?`);
     await whereAmI.show(first);
     return first;
@@ -1016,6 +1130,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
         return lastContractCheck;
       },
     },
+    taskActions: {
+      async brief(input, pick) {
+        const row = rows.resolve(input);
+        return row ? rows.handToAgent(row, pick) : undefined;
+      },
+      async dispatch(input, pick, confirm) {
+        const row = rows.resolve(input);
+        if (row) await rows.dispatch(row, pick, confirm);
+      },
+    },
     clipboard: lastCopy,
     saves,
     onSave,
@@ -1032,7 +1156,7 @@ const HELP_SECTIONS = {
   overview: 'overview', results: 'results', skills: 'agent-skills', sprint: 'sprint', today: 'today', whereAmI: 'where-am-i',
   tasks: 'tasks', tokens: 'tokens', approvals: 'approvals', decisions: 'decisions', drift: 'milestones-and-drift',
   timeline: 'timeline', plans: 'plans', validation: 'validation', papers: 'papers', talks: 'talks', path: 'path', reviews: 'review-rounds',
-  releaseReadiness: 'release-readiness', researchMap: 'research-map', charts: 'charts',
+  releaseReadiness: 'release-readiness', researchMap: 'map', charts: 'charts',
   researchRecords: 'research-records', studies: 'studies',
   handoffs: 'handoffs', sprintHistory: 'sprint-history', tokenTrends: 'token-trends',
 } as const;

@@ -12,7 +12,6 @@ export type ReviewImpacts = ReadonlyMap<string, FullRead<ReviewImpactDocument>>;
 interface ProjectInput {
   readonly root: string;
   readonly name: string;
-  readonly supported: boolean;
 }
 
 function projectNodes<T extends ProjectInput>(
@@ -36,9 +35,8 @@ function note(id: string, root: string, source: string, label: string): ViewNode
 }
 
 export function pathNodes(inputs: readonly (ProjectInput & { readonly path?: FullRead<PathDocument> })[]): ViewNode[] {
-  return projectNodes(inputs, 'path', ({ root, supported, path }, id) => {
-    if (!supported) return [note(id, root, PATH_SOURCE, `${PANELS.path.helps} Requires steward path (0.25 or newer).`)];
-    if (path?.kind !== 'ready') return [note(id, root, PATH_SOURCE,
+  return projectNodes(inputs, 'path', ({ root, path }, id) => {
+        if (path?.kind !== 'ready') return [note(id, root, PATH_SOURCE,
       `${PANELS.path.helps} ${fullProblem(path?.kind ?? 'none', PATH_SOURCE)}`)];
     if (!path.doc.stages.length) return [note(id, root, PATH_SOURCE, `${PANELS.path.helps} All publication stages are hidden.`)];
     // Stage order and the newest-first record, rule and contradiction lists come from steward path.
@@ -66,14 +64,12 @@ export function pathNodes(inputs: readonly (ProjectInput & { readonly path?: Ful
 
 interface ReviewsInput extends ProjectInput {
   readonly reviews?: FullRead<ReviewRoundsDocument>;
-  readonly impactSupported: boolean;
   readonly impacts?: ReviewImpacts;
 }
 
-function impactNode(root: string, key: string, round: string, supported: boolean, impact?: FullRead<ReviewImpactDocument>): ViewNode {
+function impactNode(root: string, key: string, round: string, impact?: FullRead<ReviewImpactDocument>): ViewNode {
   const source = `${IMPACT_SOURCE} ${round} --format json`;
   const node = { id: `${key}/impact`, kind: 'review-impact' as const, label: 'Impact since submission', root, source };
-  if (!supported) return { ...node, description: 'Requires a CLI that offers steward review impact.' };
   if (impact?.kind !== 'ready') return { ...node, description: fullProblem(impact?.kind ?? 'none', source) };
   const doc = impact.doc;
   return {
@@ -101,9 +97,8 @@ function impactNode(root: string, key: string, round: string, supported: boolean
 }
 
 export function reviewsNodes(inputs: readonly ReviewsInput[]): ViewNode[] {
-  return projectNodes(inputs, 'reviews', ({ root, supported, reviews, impactSupported, impacts }, id) => {
-    if (!supported) return [note(id, root, REVIEW_SOURCE, `${PANELS.reviews.helps} Requires steward review status (0.25 or newer).`)];
-    if (reviews?.kind !== 'ready') return [note(id, root, REVIEW_SOURCE,
+  return projectNodes(inputs, 'reviews', ({ root, reviews, impacts }, id) => {
+        if (reviews?.kind !== 'ready') return [note(id, root, REVIEW_SOURCE,
       `${PANELS.reviews.helps} ${fullProblem(reviews?.kind ?? 'none', REVIEW_SOURCE)}`)];
     if (!reviews.doc.rounds.length) return [note(id, root, REVIEW_SOURCE, `${PANELS.reviews.helps} No review rounds recorded.`)];
     return newestFirst(reviews.doc.rounds, (round) => round.received, (round) => round.id).map((round): ViewNode => {
@@ -130,7 +125,7 @@ export function reviewsNodes(inputs: readonly ReviewsInput[]): ViewNode[] {
           ...highestFirst(round.invalid, (record) => record.path).map(({ path, error }, index): ViewNode => ({
             ...file(`${key}/invalid/${index}`, root, REVIEW_SOURCE, path), description: 'Invalid comment', tooltip: error,
           })),
-          impactNode(root, key, round.id, impactSupported, impacts?.get(round.id)),
+          impactNode(root, key, round.id, impacts?.get(round.id)),
           file(`${key}/record`, root, REVIEW_SOURCE, round.path, 'Open round record'),
           file(`${key}/manifest`, root, REVIEW_SOURCE, round.manifest, 'Open submitted manifest'),
         ],

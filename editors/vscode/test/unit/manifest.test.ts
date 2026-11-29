@@ -3,7 +3,7 @@
 import { strict as assert } from 'node:assert';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PANELS, panelTitle } from '../../src/model/panels';
+import { PANEL_KIT_AREAS, PANELS, panelTitle, type PanelId } from '../../src/model/panels';
 
 interface Setting {
   scope?: string;
@@ -20,17 +20,21 @@ describe('manifest', () => {
     assert.equal(manifest.publisher, 'MuizZer07');
     // The pinned CLI is the one the fixtures were generated from (scripts/fixtures.mjs checks it reports that version).
     const fixtures = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'manifest.json'), 'utf8'));
-    assert.deepEqual(manifest.bioSteward, { minimumCli: '0.20.6', testedWithCli: fixtures.cli.version });
+    assert.deepEqual(manifest.bioSteward, { minimumCli: fixtures.cli.version, testedWithCli: fixtures.cli.version });
   });
 
   // F5 numbered the builds before the first public release 0.0.x; the roadmap to v1.0 made 0.3.0 the MVP. Each
   // version is sideloaded, not published, until the Marketplace step after v1.0.
-  it('is version 0.7.0, agent workspace, with a CHANGELOG entry for it on top (B03)', () => {
-    assert.equal(manifest.version, '0.7.0');
+  it('is version 1.0.1, with a CHANGELOG entry for it on top that names the CLI it requires (E03, R1 fix pass)', () => {
+    assert.equal(manifest.version, '1.0.1');
     const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
     const entries = [...changelog.matchAll(/^## (\d+\.\d+\.\d+) \(/gm)].map((m) => m[1]);
-    assert.deepEqual(entries.slice(0, 5), ['0.7.0', '0.6.0', '0.5.0', '0.4.0', '0.3.0'], 'the newest entry comes first');
-    assert.match(changelog, /^## 0\.7\.0 \(agent workspace, /m);
+    assert.deepEqual(entries.slice(0, 7), ['1.0.1', '1.0.0', '0.7.0', '0.6.0', '0.5.0', '0.4.0', '0.3.0'], 'the newest entry comes first');
+    assert.match(changelog, /^## 1\.0\.0 \(stable, /m);
+    const top = changelog.slice(changelog.indexOf('## 1.0.1 ('), changelog.indexOf('## 1.0.0 ('));
+    assert.ok(top.includes(`requires \`bio-steward\` ${manifest.bioSteward.minimumCli}`), 'the entry names the CLI it requires');
+    const stable = changelog.slice(changelog.indexOf('## 1.0.0 ('), changelog.indexOf('## 0.7.0 ('));
+    assert.ok(stable.includes('### What 1.0 promises'), 'the 1.0.0 entry says what 1.0 promises');
     const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
     assert.equal(lock.version, manifest.version);
     assert.equal(lock.packages[''].version, manifest.version);
@@ -44,12 +48,12 @@ describe('manifest', () => {
     assert.deepEqual(manifest.extensionKind, ['workspace']);
   });
 
-  it('is limited in untrusted workspaces, with a reason and the workspace settings it ignores there', () => {
+  it('test_AH20_restricts_workspace_settings: is limited in untrusted workspaces, with a reason and the workspace settings it ignores there', () => {
     const trust = manifest.capabilities.untrustedWorkspaces;
     assert.equal(trust.supported, 'limited');
     assert.ok(trust.description.length > 0);
-    const resourceSettings = Object.keys(settings).filter((k) => settings[k].scope === 'resource');
-    assert.deepEqual([...trust.restrictedConfigurations].sort(), resourceSettings.sort());
+    const workspaceSettings = Object.keys(settings).filter((k) => ['resource', 'window'].includes(settings[k].scope ?? ''));
+    assert.deepEqual([...trust.restrictedConfigurations].sort(), workspaceSettings.sort());
   });
 
   it('declares that virtual workspaces are not supported', () => {
@@ -116,11 +120,11 @@ describe('manifest', () => {
     assert.match(readFileSync(join(root, '.vscodeignore'), 'utf8'), /^!media\/help\/panels\.md$/m);
   });
 
-  it('shows Release Readiness, the Research map and Agents groups and the PDF viewer as figures in the bundled help, shipped in the .vsix (N04, B03)', () => {
+  it('shows the CLI 1.0 requirement, Release Readiness, the Research map and Agents groups and the PDF viewer as figures in the bundled help, shipped in the .vsix (N04, B03, E03)', () => {
     const help = readFileSync(join(root, 'media', 'help', 'panels.md'), 'utf8');
     const ignore = readFileSync(join(root, '.vscodeignore'), 'utf8');
     const images = [...help.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)].map((m) => m[1]);
-    assert.deepEqual(images, ['../readme/release-readiness.svg', '../readme/pdf-viewer.svg', '../readme/research-map.svg', '../readme/agents.svg']);
+    assert.deepEqual(images, ['../readme/cli-1.0.svg', '../readme/release-readiness.svg', '../readme/pdf-viewer.svg', '../readme/research-map.svg', '../readme/agents.svg']);
     for (const image of images) {
       const shipped = join('media', 'help', image).split('\\').join('/');
       assert.ok(existsSync(join(root, shipped)), shipped);
@@ -128,7 +132,7 @@ describe('manifest', () => {
       const svg = readFileSync(join(root, shipped), 'utf8');
       assert.doesNotMatch(svg, /<script|\son\w+=|href=|https?:\/\/(?!www\.w3\.org\/2000\/svg)/i, `${shipped} loads and runs nothing`);
     }
-    for (const [heading, image] of [['### Papers\n', 'pdf-viewer.svg'], ['### Research map\n', 'research-map.svg'],
+    for (const [heading, image] of [['## Version 1.0 and the CLI it needs\n', 'cli-1.0.svg'], ['### Papers\n', 'pdf-viewer.svg'], ['### Map\n', 'research-map.svg'],
       ['### Handoffs\n', 'agents.svg'], ['### Release Readiness\n', 'release-readiness.svg']]) {
       const section = help.slice(help.indexOf(heading), help.indexOf('\n### ', help.indexOf(heading) + 1));
       assert.ok(section.includes(`(../readme/${image})`), `${heading.trim()} shows ${image}`);
@@ -147,12 +151,12 @@ describe('manifest', () => {
     }
     const help = readFileSync(join(root, 'media', 'help', 'panels.md'), 'utf8');
     const today = help.slice(help.indexOf('### Today'), help.indexOf('### Where am I?'));
-    for (const source of ['the session handoff', '`steward timeline`', '`steward audit progress`', '**Since then**']) {
+    for (const source of ['`steward next --format json`', '`steward notifications --format json`', '**Since then**']) {
       assert.ok(today.includes(source), source);
     }
   });
 
-  it('has the Tasks and Tokens panels, Tasks read from the files, and window buttons only in trusted workspaces (U03)', () => {
+  it('has the Tasks and Tokens panels, Tasks read from the board, and window buttons only in trusted workspaces (U03)', () => {
     const views: { id: string }[] = manifest.contributes.views.bioSteward;
     for (const id of ['bioSteward.tasks', 'bioSteward.tokens']) assert.ok(views.some((v) => v.id === id), id);
     const commands: { command: string; enablement?: string }[] = manifest.contributes.commands;
@@ -169,7 +173,7 @@ describe('manifest', () => {
     }
     const help = readFileSync(join(root, 'media', 'help', 'panels.md'), 'utf8');
     const tasks = help.slice(help.indexOf('### Tasks'), help.indexOf('### Sprint'));
-    assert.match(tasks, /\*read from\s+the file\*/);
+    assert.ok(tasks.includes('`steward task board --format json`'));
     for (const word of ['**owner**', '**implementer**', '**stale**']) assert.ok(tasks.includes(word), word);
     const tokens = help.slice(help.indexOf('### Tokens'), help.indexOf('## Direction'));
     for (const key of ['bioSteward.tokens.claudeLogs', 'bioSteward.tokens.codexLogs', 'bioSteward.tokens.geminiLogs', '`steward task start ID`']) {
@@ -193,9 +197,8 @@ describe('manifest', () => {
     assert.equal(menus.filter((m) => m.command === 'bioSteward.approvals.sign' || m.command === 'bioSteward.approvals.viewPayload').length, 2);
     const help = readFileSync(join(root, 'media', 'help', 'panels.md'), 'utf8');
     const approvals = help.slice(help.indexOf('### Approvals'), help.indexOf('## Quality')).replace(/\s+/g, ' ');
-    for (const words of ['`steward authorize pending --all-projects`', '**View exactly what you are approving**', '**✍ Sign**',
-      '**✓ Signed**', '*read from the file*', 'type the action\'s name', '`steward authorize sign-pending --repo ROOT`',
-      '`steward authorize sign NONCE --expect-sha256 HASH --repo ROOT`', 'asks *Sign …? [y/N]* before each']) {
+    for (const words of ['`steward authorize pending --all-projects --format json`', '**View exactly what you are approving**', '**✍ Sign**',
+      'SHA-256', 'type the action\'s name', '`steward authorize sign NONCE --expect-sha256 HASH --repo ROOT`']) {
       assert.ok(approvals.includes(words), words);
     }
   });
@@ -247,8 +250,7 @@ describe('manifest', () => {
     const timeline = help.slice(help.indexOf('### Timeline'), help.indexOf('## Agents')).replace(/\s+/g, ' ');
     for (const words of ['`steward timeline --events --format json`', '**Newest first, grouped by month:**',
       '**Each event opens its source:**', '**one timeline across them**', '`--all-projects`', '**Show Schedule**',
-      '`steward timeline --events --format svg`', 'as an image, so nothing in it can run', 'text alternative',
-      'steward 0.24 or newer']) {
+      '`steward timeline --events --format svg`', 'as an image, so nothing in it can run', 'text alternative']) {
       assert.ok(timeline.includes(words), words);
     }
     assert.ok(help.includes('| **Direction** | **Timeline** |'));
@@ -263,8 +265,8 @@ describe('manifest', () => {
     assert.deepEqual(views.map((v) => v.id), panels.map((p) => p.view));
     assert.deepEqual(views.map((v) => v.name), panels.map(panelTitle));
     const groups = panels.map((p) => p.group).filter((g, i, all) => all.indexOf(g) === i);
-    assert.deepEqual(groups, ['Now', 'Quality', 'Work', 'Direction', 'Publication', 'Research map', 'Agents']);
-    assert.deepEqual(panels.filter((p) => p.group === 'Research map').map((p) => p.name), ['Research map', 'Charts', 'Research Records', 'Studies']);
+    assert.deepEqual(groups, ['Now', 'Quality', 'Work', 'Direction', 'Publication', 'Research', 'Agents']);
+    assert.deepEqual(panels.filter((p) => p.group === 'Research').map((p) => p.name), ['Map', 'Charts', 'Research Records', 'Studies']);
     assert.deepEqual(panels.filter((p) => p.group === 'Publication').map((p) => p.name), ['Path', 'Papers', 'Review Rounds', 'Talks']);
   });
 
@@ -363,4 +365,46 @@ describe('manifest', () => {
       assert.ok(help.includes(phrase), phrase);
     }
   });
+});
+
+it('test_AH31_removes_stale_token_trend_copy', () => {
+  assert.doesNotMatch(readFileSync(join(root, 'media', 'help', 'panels.md'), 'utf8'), /token trends of a later release/);
+  assert.doesNotMatch(readFileSync(join(root, 'README.md'), 'utf8'), /come in a later release of the extension/);
+});
+
+it('test_AH26_dispatch_title_allows_agent_choice', () => {
+  assert.equal(manifest.contributes.commands.find((c: { command: string }) =>
+    c.command === 'bioSteward.row.dispatch')?.title, 'Dispatch…');
+});
+
+it('test_AH25_untrusted_panels_have_a_standalone_trust_action', () => {
+  const welcome: { view: string; contents: string; when: string }[] = manifest.contributes.viewsWelcome;
+  for (const panel of Object.values(PANELS).filter((p) => p.view !== PANELS.approvals.view)) {
+    const entry = welcome.find((item) => item.view === panel.view && item.when.includes("'untrusted'"));
+    assert.ok(entry?.contents.split('\n').includes('[Manage Workspace Trust](command:workbench.trust.manage)'), panel.view);
+  }
+});
+
+it('test_AH24_secondary_views_and_palette_actions', () => {
+  const { views, menus, commands } = manifest.contributes;
+  assert.equal(views.bioSteward.find((v: { id: string }) => v.id === PANELS.researchMap.view).name, 'Research · Map');
+  for (const [id, panel] of Object.entries(PANELS)) {
+    const view = views.bioSteward.find((v: { id: string }) => v.id === panel.view);
+    if (['Work', 'Direction', 'Publication', 'Research', 'Agents'].includes(panel.group)) assert.equal(view.visibility, 'collapsed');
+    const area = PANEL_KIT_AREAS[id as PanelId];
+    assert.equal(view.when, area ? `bioSteward.kitAreas.${area}` : undefined);
+    assert.ok(menus.commandPalette.some((entry: { command: string; when: string }) =>
+      entry.command === panel.refresh && entry.when === 'false'), panel.refresh);
+  }
+  for (const { command } of commands.filter((c: { command: string }) => c.command.startsWith('bioSteward.help.'))) {
+    assert.ok(menus.commandPalette.some((entry: { command: string; when: string }) =>
+      entry.command === command && entry.when === 'false'), command);
+  }
+  for (const title of ['Refresh All', 'Open Panel Help']) {
+    assert.equal(commands.filter((entry: { title: string }) => entry.title === title).length, 1);
+  }
+  assert.deepEqual(menus['view/title'].filter((entry: { command: string; when: string }) =>
+    entry.when.includes('view == bioSteward.overview') &&
+    ['bioSteward.runCheck', PANELS.overview.refresh].includes(entry.command)).map((entry: { command: string }) => entry.command),
+  [PANELS.overview.refresh]);
 });

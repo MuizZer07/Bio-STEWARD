@@ -1,4 +1,4 @@
-// The countdown (S3). AC-S3: the countdown equals `timeline --json`: here for hand-made rows and, when the pinned
+// The countdown (S3). AC-S3: the countdown equals `timeline --format json`: here for hand-made rows and, when the pinned
 // CLI is installed, for its own output on a scratch project.
 import { strict as assert } from 'node:assert';
 import { existsSync } from 'node:fs';
@@ -17,12 +17,13 @@ const row = (fields: Partial<MilestoneRow>): MilestoneRow => ({
 });
 
 describe('countdown (S3)', () => {
-  it('reads the CLI 0.20.6 shape and rejects anything else', () => {
-    assert.deepEqual(parseTimeline('{"milestones": []}'), { milestones: [] });
-    const doc = parseTimeline(JSON.stringify({ milestones: [row({})] }));
+  it('reads the versioned timeline and rejects other documents', () => {
+    const schema = 'steward.timeline/0.1';
+    assert.deepEqual(parseTimeline(JSON.stringify({ schema, milestones: [] })), { schema, milestones: [] });
+    const doc = parseTimeline(JSON.stringify({ schema, milestones: [row({})] }));
     assert.equal(doc?.milestones[0].id, 'preprint');
     for (const bad of ['', '[]', '{}', '{"milestones": {}}', '{"milestones": [{"id": "x"}]}',
-      JSON.stringify({ milestones: [{ ...row({}), days_left: '12' }] })]) {
+      JSON.stringify({ schema, milestones: [{ ...row({}), days_left: '12' }] })]) {
       assert.equal(parseTimeline(bad), undefined, bad);
     }
   });
@@ -102,9 +103,9 @@ describe('countdown (S3)', () => {
   const pinned = join(__dirname, '..', '..', '..', '.cli', 'bin', 'steward');
   const cli = process.env.BIO_STEWARD_TEST_CLI === 'off' ? undefined : process.env.BIO_STEWARD_TEST_CLI || (existsSync(pinned) ? pinned : undefined);
   if (!cli) {
-    it('equals the pinned CLI\'s timeline --json (skipped: no .cli/)');
+    it('equals the pinned CLI\'s timeline --format json (skipped: no .cli/)');
   } else {
-    it('equals the pinned CLI\'s timeline --json on a scratch project (AC-S3)', async function () {
+    it('equals the pinned CLI\'s timeline --format json on a scratch project (AC-S3)', async function () {
       this.timeout(20000);
       const scratch = await realpath(await mkdtemp(join(tmpdir(), 'steward-timeline-test-')));
       try {

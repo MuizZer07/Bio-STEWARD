@@ -36,7 +36,7 @@ describe('Release Readiness (B02)', () => {
     const doc = parseReleaseReadiness(fixture());
     assert.ok(doc);
     assert.deepEqual(doc, JSON.parse(fixture()));
-    const project = { root: '/project', name: 'Project', supported: true, read: { kind: 'ready', doc } as const };
+    const project = { root: '/project', name: 'Project', read: { kind: 'ready', doc } as const };
     const other = { ...project, root: '/other', name: 'Other', read: {
       kind: 'ready', doc: { ...doc, state: 'unknown', items: [{ ...doc.items[0], state: 'unknown' }] },
     } as const };
@@ -52,7 +52,6 @@ describe('Release Readiness (B02)', () => {
       })));
     assert.deepEqual(items.find(({ code }) => code === 'changelog')?.contexts, ['file']);
     assert.ok(items.every(({ root }) => root === project.root));
-    assert.equal(releaseReadinessNodes([{ ...project, supported: false }])[0].kind, 'release-readiness-note');
   });
 
   it('keeps malformed data out of the panel and requires a single-line command or a project-relative file for actions', () => {

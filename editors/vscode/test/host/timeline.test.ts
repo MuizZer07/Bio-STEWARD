@@ -1,3 +1,4 @@
+import { waitForDetection } from './detection';
 // Host suite for V01 (RELEASE_v0.24.0_SPEC): the Timeline panel and the Schedule page, on the cockpit workspaces:
 // `cockpit` (geo-cockpit alone; its peer is on disk beside it) and `multi-cockpit` (geo, geo-cockpit-peer and
 // geo-cockpit in one window). The panel is compared with what the pinned CLI prints in the same folders. Nothing here
@@ -41,8 +42,7 @@ describe('Timeline and Schedule (V01)', () => {
     this.timeout(90000);
     api = await vscode.extensions.getExtension<TestApi | undefined>(EXTENSION_ID)?.activate();
     assert.ok(api);
-    await until(() => api?.projects.every((p) => p.state.cli.kind === 'ready' && p.state.events?.kind === 'ready') ?? false,
-      'CLI detection and the timeline events in every project', 60000);
+    await waitForDetection(api);
     await vscode.commands.executeCommand('bioSteward.timeline.refresh');
   });
 

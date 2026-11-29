@@ -180,6 +180,10 @@ def run_check(root: Path, areas: list[str] | None = None, gate: str = "default",
             else:
                 rows = evaluate_rules(replace(ctx, require_validated=override), ["R-90"], on_fault=on_fault)
                 gate_results[override] = sorted([*(r for r in results if r.rule != "R-90"), *rows], key=sort_key)
+    default_override = ctx.config.gate_validation_override("default") if ctx.config else None
+    selected_override = ctx.config.gate_validation_override(gate) if ctx.config else None
+    default_results = gate_results.get(default_override, results)
+    selected_results = gate_results.get(selected_override, results)
     for name in gate_names:
         req = (ctx.config.gate_require(name) if ctx.config else list(RULES))
         if enforce and req is not None and "R-33" not in req:
@@ -194,10 +198,12 @@ def run_check(root: Path, areas: list[str] | None = None, gate: str = "default",
         if added:  # Q1: the overlay's rules must also pass, and never count toward the base minimum
             g_all = evaluate_gate(name, [*(req or []), *added], scoped_results, partial=partial, min_evaluated=0)
             g = g_all if g["eligible"] else {**g, "required_count": g_all["required_count"], "waived": g_all["waived"]}
+        # Include overrides relative to the default and rows needed when another gate supplies verdict.results.
+        if scoped_results != default_results or scoped_results != selected_results:
+            g["results"] = [{**r.to_json(), "area": rule_area(r.rule)} for r in scoped_results if r.rule == "R-90"]
         gates.append(g)
 
-    if ctx.config is not None:
-        results = gate_results.get(ctx.config.gate_validation_override(gate), results)
+    results = selected_results
     verdict = {
         "repo_id": ctx.config.steward.repo_id if ctx.config else "unknown",
         "project": ctx.config.steward.project if ctx.config else "unknown",

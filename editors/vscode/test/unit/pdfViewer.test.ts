@@ -177,6 +177,15 @@ describe('PDF viewer: the page script (N03)', () => {
     assert.ok(code.includes("data.type !== 'open' || data.version !== 1 || !(data.data instanceof Uint8Array)"));
   });
 
+  it('test_AH21_sizes_page_one_then_sizes_other_pages_as_they_intersect', () => {
+    const opening = code.slice(code.indexOf('async function open('), code.indexOf('function fitScale('));
+    assert.deepEqual(opening.match(/opened\.getPage\([^)]*\)/g), ['opened.getPage(1)']);
+    assert.match(code, /sizeBox\(box, sizes\.get\(n\) \?\? sizes\.get\(1\)\)/);
+    const drawing = code.slice(code.indexOf('async function draw('), code.indexOf('function release('));
+    assert.match(drawing, /await doc\.getPage\(n\)/);
+    assert.match(drawing, /sizeBox\(box, sizes\.get\(n\)\)/);
+  });
+
   it('draws pages as they come into view and releases them when they leave', () => {
     assert.ok(code.includes('new IntersectionObserver(onIntersect'));
     assert.match(code, /if \(entry\.isIntersecting\) void draw\(n, entry\.target\);\s*else release\(n\);/);
@@ -214,4 +223,10 @@ describe('PDF viewer: pdf.js as packaged (N03)', () => {
     const raw = files.reduce((sum, file) => sum + statSync(join(root, file)).size, 0);
     assert.ok(added <= 2 * 1024 * 1024, `${added} bytes compressed (${raw} on disk)`);
   });
+});
+
+it('test_AH25_pdf_has_keyboard_focus_and_page_controls', () => {
+  const html = viewerHtml({ nonce: NONCE, source: SOURCE, title: 'A paper', script: 'viewer.js' });
+  assert.match(html, /:focus-visible[^}]+--vscode-focusBorder/);
+  for (const id of ['previous-page', 'next-page', 'jump-page']) assert.ok(html.includes(`id="${id}"`));
 });

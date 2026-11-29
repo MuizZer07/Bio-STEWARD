@@ -1,3 +1,4 @@
+import { waitForDetection } from './detection';
 // Host suite for W01 (RELEASE_v0.25.0_SPEC): the Papers and Talks panels of the Publication group, on the worked
 // examples as published: toy (a built paper and an exported talk), geo (a paper with no PDF yet, no talk) and both in
 // one window (multi). Every row is checked against what the pinned CLI prints for the same project.
@@ -27,13 +28,9 @@ describe('Papers and Talks panels (W01)', () => {
     const activated = await vscode.extensions.getExtension<TestApi>('MuizZer07.bio-steward')?.activate();
     assert.ok(activated);
     api = activated;
-    const deadline = Date.now() + 45000;
-    while (!api.projects.length || api.projects.some((p) => p.state.papers?.kind !== 'ready' || p.state.talks?.kind !== 'ready')) {
-      if (Date.now() >= deadline) {
-        throw new Error(`Papers/Talks startup did not complete: ${api.projects.map((p) => `${p.state.papers?.kind}/${p.state.talks?.kind}`).join(', ')}`);
-      }
-      await new Promise((done) => setTimeout(done, 50));
-    }
+    await waitForDetection(api);
+    await vscode.commands.executeCommand('bioSteward.papers.refresh');
+    await vscode.commands.executeCommand('bioSteward.talks.refresh');
   });
 
   afterEach(async () => {

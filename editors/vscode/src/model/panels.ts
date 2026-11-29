@@ -8,7 +8,7 @@
 // Papers and Talks answer another job's question, "is this paper or talk ready to submit or give, and where is it?",
 // and the rest of S4 (path to publication, review rounds) belongs with them, not with the check verdict.
 
-export type PanelGroup = 'Now' | 'Quality' | 'Work' | 'Direction' | 'Publication' | 'Research map' | 'Agents';
+export type PanelGroup = 'Now' | 'Quality' | 'Work' | 'Direction' | 'Publication' | 'Research' | 'Agents';
 
 export interface Panel {
   readonly view: string;
@@ -92,19 +92,19 @@ export const PANELS = Object.freeze({
     helps: 'Talks shows each talk\'s plan, its exported deck and its layout checks, so you know what is ready to present.',
   },
   researchMap: {
-    view: 'bioSteward.researchMap', group: 'Research map', name: 'Research map', refresh: 'bioSteward.researchMap.refresh',
-    helps: 'Research map shows how questions, evidence and outputs connect, so you can point your agents to the records behind a claim.',
+    view: 'bioSteward.researchMap', group: 'Research', name: 'Map', refresh: 'bioSteward.researchMap.refresh',
+    helps: 'Map shows how questions, evidence and outputs connect, so you can point your agents to the records behind a claim.',
   },
   charts: {
-    view: 'bioSteward.charts', group: 'Research map', name: 'Charts', refresh: 'bioSteward.charts.refresh',
+    view: 'bioSteward.charts', group: 'Research', name: 'Charts', refresh: 'bioSteward.charts.refresh',
     helps: 'Charts opens the figures your project can draw, so you and your agents can review the same research records.',
   },
   researchRecords: {
-    view: 'bioSteward.researchRecords', group: 'Research map', name: 'Research Records', refresh: 'bioSteward.researchRecords.refresh',
+    view: 'bioSteward.researchRecords', group: 'Research', name: 'Research Records', refresh: 'bioSteward.researchRecords.refresh',
     helps: 'Research Records shows recent research decisions and checks so you and your agents can find records that need attention.',
   },
   studies: {
-    view: 'bioSteward.studies', group: 'Research map', name: 'Studies', refresh: 'bioSteward.studies.refresh',
+    view: 'bioSteward.studies', group: 'Research', name: 'Studies', refresh: 'bioSteward.studies.refresh',
     helps: 'Studies shows the CLI fingerprint verdict for each study so you and your agents can check its recorded inputs.',
   },
   skills: {
@@ -130,3 +130,8 @@ export type PanelId = keyof typeof PANELS;
 
 // The name a panel shows in its header: its group, then its own name ("Work · Tasks").
 export const panelTitle = (panel: Panel) => `${panel.group} · ${panel.name}`;
+
+// These panels need a named paper or talk in the CLI's configured areas.
+export const PANEL_KIT_AREAS: Partial<Record<PanelId, 'paper' | 'talk'>> = {
+  path: 'paper', papers: 'paper', reviews: 'paper', talks: 'talk',
+};

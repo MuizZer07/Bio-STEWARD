@@ -1,3 +1,4 @@
+import { cliVersions } from './cliVersions';
 // Freshness (S1): fresh after a run, stale after a file change, unknown when the extension cannot tell; file
 // changes only downgrade (design v0.1 PERF-6), and "current" is never used on CLI 0.20.6.
 import { strict as assert } from 'node:assert';
@@ -14,7 +15,7 @@ const geo = JSON.parse(readFileSync(join(fixtures, 'geo.json'), 'utf8')) as Repo
 const scoped = JSON.parse(readFileSync(join(fixtures, 'geo-scoped-data.json'), 'utf8')) as Report;
 const ready: ProjectState = {
   ...initialState(true),
-  cli: { kind: 'ready', version: '0.20.6', mode: 'limited', newerThanTested: false },
+  cli: { kind: 'ready', version: cliVersions.testedWithCli, mode: 'full', newerThanTested: false },
 };
 const FRESHNESS: readonly Freshness[] = ['fresh', 'unknown', 'stale'];
 

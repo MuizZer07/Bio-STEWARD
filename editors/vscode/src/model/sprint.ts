@@ -32,7 +32,7 @@ export const MAX_LEDGER_EVENTS = 50_000;
 export type TaskStateName = 'planned' | 'ready' | 'running' | 'checking' | 'done' | 'failed' | 'blocked' | 'skipped';
 const STATE_NAMES: ReadonlySet<string> = new Set(['planned', 'ready', 'running', 'checking', 'done', 'failed', 'blocked', 'skipped']);
 const TERMINAL: ReadonlySet<string> = new Set(['done', 'failed', 'blocked', 'skipped']);
-const ADAPTERS: ReadonlySet<string> = new Set(['claude-code', 'codex', 'shell']);
+const ADAPTERS: ReadonlySet<string> = new Set(['claude-code', 'codex', 'antigravity', 'shell', 'auto']);
 const SIGNATURES: ReadonlySet<string> = new Set(['policy.change', 'spend', 'unseal', 'amend', 'waiver']);
 
 export interface PlanTask {
@@ -143,7 +143,7 @@ export function parsePlan(text: string): SprintPlan {
     if (!isTable(limits)) throw new Error(`task ${tid} limits is not a table`);
     onlyKeys(limits, ['wall_minutes', 'idle_minutes'], `task ${tid} limits`);
     const agent = t.agent === undefined ? 'shell' : str(t.agent, `task ${tid} agent`);
-    if (!ADAPTERS.has(agent)) throw new Error(`task ${tid} agent is not claude-code, codex or shell`);
+    if (!ADAPTERS.has(agent)) throw new Error(`task ${tid} agent must be one of: ${[...ADAPTERS].join(', ')}`);
     optionalStr(t.ref, `task ${tid} ref`);
     optionalStr(t.prompt, `task ${tid} prompt`);
     const command = optionalStr(t.command, `task ${tid} command`);
@@ -635,7 +635,7 @@ const defaultClock = (ms: number) => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-const MID_TASK = 'Commits and changed files during a task are not shown: the view reads no git (they come later from the CLI).';
+const STATUS_UNAVAILABLE = 'The steward sprint status details have not been read.';
 
 // The full form (E04): what `steward sprint status ID --format json` adds to a task: its current step, its commits
 // (newest first), the files they change, what is still uncommitted, and the logs. The view itself still reads no git.
@@ -730,7 +730,7 @@ export function sprintNodes(snapshots: readonly SprintSnapshot[], { now, clock =
         description: `${stateText(plan, t, now)}${live(t) ? ` · ${agent}` : ''}`,
         tooltip: [`${id}: ${task.title}`, `state: ${t.state} (${stateSource(t)})`,
           s.incomplete ? `incomplete: ${s.incomplete}` : undefined,
-          live(t) ? (full ? STATUS_NOTE : MID_TASK) : undefined,
+          live(t) ? (full ? STATUS_NOTE : STATUS_UNAVAILABLE) : undefined,
           waitsForOrder(plan, t) ? `order it with: ${orderCommand(plan.id, id)}` : undefined].filter(Boolean).join('\n'),
         icon: STATE_ICON[t.state] ?? { codicon: 'question' },
         expanded: live(t),

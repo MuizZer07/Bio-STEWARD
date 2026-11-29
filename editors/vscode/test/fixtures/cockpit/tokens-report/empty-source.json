@@ -1,6 +1,7 @@
 {
   "currency": null,
   "issues": [],
+  "schema": "steward.tokens_report/0.1",
   "sources": {
     "claude": {
       "files": [
@@ -36,7 +37,15 @@
       "status": "unavailable",
       "task": "all activity",
       "tokens": null,
-      "tool_outputs": []
+      "tool_outputs": [],
+      "windows": [
+        {
+          "end": null,
+          "ledger": null,
+          "source": "all activity",
+          "start": "1970-01-01T00:00:00+00:00"
+        }
+      ]
     }
   ]
 }

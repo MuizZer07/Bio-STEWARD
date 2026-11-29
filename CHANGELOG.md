@@ -3,6 +3,64 @@
 Stable from 1.0.0: what 1.0 keeps fixed until 2.0 is on [the stability page](docs/stability.md). Not yet published on
 PyPI. Versions follow semantic versioning.
 
+## 1.0.1 (2026-11-29): the R1 fix pass
+The fixes of the first independent review of 1.0.0 (R1: Codex and Gemini, each with a stranger test; findings
+AH1 – AH32; sprint `2026-11-29-f1`, development/tasks/STW-064-r1-fix-pass-1.0.1.md). The 1.0 contract holds:
+nothing is removed or renamed, every JSON change is a new optional field, and [the stability page](docs/stability.md)
+now lists every exit code `steward interface` publishes with its meaning, not only 0, 1, 2, 3 and 64. One option is
+new, `init --no-prompt`, and one, `task brief --strict`. `release publish --push` and `release go-public --apply`
+now ask a human (below): a script that ran them unattended needs a signed authorization from 1.0.1.
+
+### Fixed: correctness and the 1.0 contract
+- **A validation for another claim no longer clears a contradiction** (AH1). A record supersedes another only for
+ the same claim (the same claim-map entry, value key, or paper section); `validation new` refuses a link to another
+ claim, and a committed one fails R-90 at the successor (`R-90.supersedes_claim_mismatch`) while the earlier record
+ stays current.
+- **A named gate carries its own R-90 evidence** (AH9): when its R-90 result differs from the default or selected
+ gate's, the gate gains an optional `results` array, so each of its blockers resolves to a result in the report.
+- **The exit codes are frozen and documented** (AH7, AH12), and which errors are check verdicts (a malformed
+ `steward.toml`: R-01 FAIL, exit 1) and which are invocation errors (an unknown gate, no configuration). An unknown
+ gate with `--format json` prints a `steward.error/0.1` document and keeps exit 64.
+- **Contract snapshots** of the configuration keys and of the rule registry (IDs, default severity, gate
+ membership) (AH13); emitted output of both worked examples is validated against the committed schemas, and the
+ stability page says where clients tolerate added optional fields (AH11).
+- **The MCP server** passes `--format json` to every tool (no deprecation notice in tool output) and accepts rule
+ IDs of three digits (AH14).
+
+### Fixed: privacy and release authority
+- **`exchange export` screens with every configured term list** (AH2): a missing, unreadable or malformed list
+ refuses the export, the inline `steward: allow R-07` marker has no effect, and a hit names its list and line only.
+- **Controlled-access accessions** (dbGaP `phs…`, EGA) are refused on every outbound or public screen: `issue`,
+ `release publish`, `release audit`, `docs build`, `exchange export` and `audit progress` (AH3).
+- **The outbox screens what it files** (AH10): the rendered bytes and path are checked before writing; a refusal
+ leaves neither the item nor a filed event.
+- **`release publish --push` and `release go-public --apply` ask a human** (AH4): they show the tag, the scanned
+ tree digest, the remote and the branch, then ask `[y/N]` in a terminal (no `--yes`). Without a terminal (CI) they
+ proceed only with `--authorization steward/auth/<nonce>`, a signed human authorization for exactly that plan, used
+ once; otherwise they refuse and print the `steward authorize prepare` command.
+- **`trust.toml`** values are written as proper TOML strings (AH29).
+
+### Fixed: first run
+- **One configuration error, one line**: with R-01 failing, `check --summary` folds the dependent rules into
+ `UNKNOWN (N): not evaluated until R-01 passes` (AH17); the full results stay in JSON and `--all`.
+- **`init` never waits on a prompt** unless standard input and output are both a terminal; `--no-prompt` skips it
+ (AH16). **`init --talk NAME`** appends `[talk.NAME]` to an existing `steward.toml`, as `--for paper` does (AH15).
+- **`task brief --output FILE`** writes only the prompt to FILE (the launch line goes to standard error); a file with
+ no task sections exits 64; `--strict` refuses a brief that still holds template placeholders (AH18).
+- **Clearer text** (AH27, AH28): no pre-1.0 version tags in help; R-75's `next:` names the study and file; `1
+ detail`; R-01 names the schema the file declares; a scoped run says `Checked in scope:`; a new project's first
+ ELIGIBLE gate says how little it covers; `research new literature-review` is an alias of `review`.
+
+### Documentation
+- The upgrade guide's `[gates.<name>] require_validated` snippet lists the gate's rules, and a test keeps every
+ snippet valid (AH8). The README says the report's `verdict` is byte-identical between runs, not the whole JSON
+ (AH30), and lists the licence kit; the paper quick start describes R-10's literal check as it behaves (AH31).
+
+### Upgrade notes (from 1.0.0)
+`uv tool install --force 'bio-steward @ git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.1'`, or
+`steward upgrade --to 1.0.1`. Nothing to change in `steward.toml`. A CI job that ran `release publish --push`
+unattended passes `--authorization` from 1.0.1 ([Release authorization in CI](docs/guides/publish.md)).
+
 ## 1.0.0 (2026-11-28): the stable release
 Per development/design/RELEASE_v1.0.0_SPEC.md (sprint `2026-11-28-s7`, C01 – C04, then C05). From 1.0.0 to 2.0,
 every command, subcommand and option that `steward interface` lists keeps its name and meaning; every

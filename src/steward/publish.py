@@ -6,7 +6,7 @@ a separate public repository as one clean commit, built from the release tag:
 
 1. the tag's files are exported (`git archive`), keeping only the public paths (`[publish] include` minus
    `exclude`; development records and the exchange are always left out);
-2. private item IDs (`ABC-REQ-012` and the like) are removed from the published changelog;
+2. private item IDs are removed from the published changelog;
 3. the export is scanned: every configured term list (no line waiver), local paths with a user name, and the licence
    gate (R-79 – R-81) when `[licence]` is configured; any finding refuses the publish;
 4. the export replaces the content of a **staging clone** of the public repository (never the working checkout, whose
@@ -23,6 +23,7 @@ in one command, and record which one it is on.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -31,6 +32,7 @@ import shutil
 import subprocess
 import tarfile
 import tomllib
+from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
@@ -208,7 +210,10 @@ def scan_export(root: Path, cfg: Any, files: dict[str, bytes], pub: PublicSectio
     ids = private_id_re(cfg, pub)
     out = []
     for rel, data in sorted(files.items()):
-        hits, _ = pv.scan_text(rel, terms, False, honour_marker=False)
+        hits, _ = pv.scan_text(rel, terms, False, honour_marker=False, controlled_access=True)
+        if any(h["kind"] == "controlled_access" for h in hits):
+            out.append("(a file whose path holds a controlled-access accession)")
+            continue
         if hits or (ids and ids.search(rel)):  # AF4: no part of the private path is printed
             out.append("(a file whose path holds a private term or item ID)")
             continue
@@ -221,9 +226,9 @@ def scan_export(root: Path, cfg: Any, files: dict[str, bytes], pub: PublicSectio
                 out.append(f"{rel}: a binary file cannot be scanned; allow its kind in [publish] binary or exclude it")
             continue
         text = data.decode("utf-8", errors="replace")
-        hits, _ = pv.scan_text(text, terms, True, honour_marker=False)
+        hits, _ = pv.scan_text(text, terms, True, honour_marker=False, controlled_access=True)
         for h in hits[:3]:
-            what = "a local path with a user name" if h["kind"] == "local_path" else f"term list {h['term'].label}"
+            what = f"term list {h['term'].label}" if h["kind"] == "term" else pv.hit_label(h)
             out.append(f"{rel}:{h['line']}: {what}")
         if ids:
             for n, line in enumerate(text.splitlines(), start=1):
@@ -234,8 +239,6 @@ def scan_export(root: Path, cfg: Any, files: dict[str, bytes], pub: PublicSectio
 
 
 def _blob_sha(data: bytes) -> str:
-    import hashlib
-
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
@@ -310,14 +313,25 @@ def _screen(lists: Any, cfg: Any, pub: PublicSection, lines: list[str]) -> list[
     ids = private_id_re(cfg, pub)
     out = []
     for ln in lines:
-        hits, _ = pv.scan_text(ln, terms, True, honour_marker=False)
+        hits, _ = pv.scan_text(ln, terms, True, honour_marker=False, controlled_access=True)
+        if any(h["kind"] == "controlled_access" for h in hits):
+            out.append("licence: a finding that names a controlled-access accession (withheld)")
+            continue
         out.append("licence: a finding that names a private term, local path or item ID (withheld)"
                    if hits or (ids and ids.search(ln)) else ln)
     return out
 
 
-def publish(root: Path, cfg: Any, tag: str, push: bool = False, dry_run: bool = False) -> dict[str, Any]:
-    """Build the public commit for `tag` in the staging clone; push only with `push`. Returns a summary."""
+def export_digest(files: dict[str, bytes]) -> str:
+    """Hash the exported paths, executable modes and bytes in a stable order."""
+    executable = getattr(files, "executable", set())
+    entries = [(rel, rel in executable, hashlib.sha256(data).hexdigest()) for rel, data in sorted(files.items())]
+    return "sha256:" + hashlib.sha256(json.dumps(entries, separators=(",", ":")).encode("ascii")).hexdigest()
+
+
+def publish(root: Path, cfg: Any, tag: str, push: bool = False, dry_run: bool = False, *,
+            confirm: Callable[[str, PublicSection], None] | None = None) -> dict[str, Any]:
+    """Scan the export and build the public commit. Confirm a push against that same export before staging."""
     pub = settings(cfg)
     if pub.mode != "mirror":
         raise PublishError("[publish] mode is open: development itself is public; publish by pushing the tag")
@@ -325,12 +339,24 @@ def publish(root: Path, cfg: Any, tag: str, push: bool = False, dry_run: bool = 
         raise PublishError("[publish] remote is not set")
     if not pub.author:
         raise PublishError("[publish] author is not set (the public identity, e.g. a no-reply address)")
-    stage = stage_dir(root, pub)
+    stage_dir(root, pub)
     files, removed, findings = build(root, cfg, tag)  # always: also before a push of a commit built earlier (AF3)
     summary: dict[str, Any] = {"tag": tag, "files": len(files), "ids_removed": removed, "findings": findings,
                                "remote": pub.remote, "branch": pub.branch, "pushed": False}
     if findings or dry_run:
         return summary
+    if push:
+        if confirm is None:
+            raise PublishError("a push requires release authorization")
+        confirm(export_digest(files), pub)
+    summary["commit"] = _publish_scanned(root, pub, tag, files, push)
+    summary["pushed"] = push
+    return summary
+
+
+def _publish_scanned(root: Path, pub: PublicSection, tag: str, files: dict[str, bytes], push: bool) -> str:
+    """Stage the already scanned export. A caller sending it must first obtain release authority."""
+    stage = stage_dir(root, pub)
     if not (stage / ".git").is_dir():  # AF6: created locally; the network is used only by --push
         if stage.exists():
             raise PublishError(f"{pub.staging} exists and is not a staging clone; remove it first")
@@ -355,9 +381,7 @@ def publish(root: Path, cfg: Any, tag: str, push: bool = False, dry_run: bool = 
                 raise PublishError(f"{e}; and the staging refs could not be restored ({', '.join(bad[:3])}): remove "
                                    f"{pub.staging} and publish again") from e
         raise
-    summary["pushed"] = push
-    summary["commit"] = _git(stage, "rev-parse", "--short", f"{tag}^{{commit}}").stdout.strip()  # AJ3: what was sent
-    return summary
+    return _git(stage, "rev-parse", "--short", f"{tag}^{{commit}}").stdout.strip()  # AJ3: what was sent
 
 
 def _refs(stage: Path) -> tuple[dict[str, str], str, str]:
@@ -620,7 +644,7 @@ def open_plan(root: Path, cfg: Any) -> dict[str, Any]:
             continue
         authors.add(parts[1])
         scanned = parts[2] + "\n" + parts[3]  # the whole message and the paths the commit changed
-        hits, _ = pv.scan_text(scanned, terms, True, honour_marker=False)
+        hits, _ = pv.scan_text(scanned, terms, True, honour_marker=False, controlled_access=True)
         if hits or PRIVATE_ID.search(scanned):
             risky.append(parts[0][:12])
     moved = [p for p in ("development", "exchange") if (root / p).is_dir()]

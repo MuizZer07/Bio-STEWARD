@@ -8,7 +8,6 @@ import { newestFirst } from './order';
 import { literal, type Tone, type ViewNode } from './views';
 
 export const NOTIFICATIONS_SCHEMA = 'steward.notifications/0.1';
-export const NOTIFICATIONS_MIN_CLI = '0.21.0';
 export const NOTIFICATION_KINDS = Object.freeze([
   'upgrade', 'exchange', 'task_finished', 'task_failed', 'task_waiting', 'approval', 'gate', 'milestone',
 ] as const);
@@ -45,7 +44,6 @@ export type NotificationsState =
   | { readonly kind: 'none' }
   | { readonly kind: 'loading' }
   | { readonly kind: 'ready'; readonly document: NotificationsDocument }
-  | { readonly kind: 'unsupported'; readonly minimum: string }
   | { readonly kind: 'not-configured' | 'unreadable' | 'failed' };
 
 const ajv = new Ajv({ ownProperties: true });
@@ -360,17 +358,6 @@ export function notificationsSectionNode(
       label: 'Notifications',
       description: 'not read yet · steward notifications',
       icon: { codicon: 'loading~spin' },
-      root: input.root,
-    };
-  }
-  if (state.kind === 'unsupported') {
-    return {
-      id,
-      kind: 'today-notifications',
-      label: 'Notifications',
-      description: `needs steward ${state.minimum} or newer`,
-      tooltip: `The notifications feed needs steward ${state.minimum} or newer (steward notifications --format json).`,
-      icon: { codicon: 'info', tone: 'info' },
       root: input.root,
     };
   }

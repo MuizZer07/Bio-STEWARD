@@ -21,8 +21,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-ACTIONS = ("spend", "amend", "unseal", "freeze.confirmatory", "waive", "policy.change", "anchor", "pin.retire")
-SINGLE_USE = ("amend", "unseal", "freeze.confirmatory", "waive", "policy.change", "pin.retire")
+ACTIONS = ("release.go-public", "release.publish", "spend", "amend", "unseal", "freeze.confirmatory", "waive", "policy.change", "anchor", "pin.retire")
+SINGLE_USE = ("release.go-public", "release.publish", "amend", "unseal", "freeze.confirmatory", "waive", "policy.change", "pin.retire")
 HEADER = "steward-authorization/1"
 PENDING_MAX_BYTES = 1 << 20
 FIELDS = ("repo_id", "action", "object", "scope", "budget", "expires", "baseline", "nonce")
@@ -40,6 +40,7 @@ class Verified:
     principal: str
     payload: dict[str, str]
     trust_source: str = "working-tree"  # env | user | working-tree (unpinned)
+    baseline: str = ""
 
 
 @dataclass
@@ -165,17 +166,16 @@ def pin(root: Path, cfg: Any, baseline: str | None) -> tuple[Path, str, bytes]:
     # that later gains an unsigned policy edit must not become the baseline. Re-pin to move it.
     data.setdefault("repos", {})[cfg.steward.repo_id] = {"baseline": commit, "baseline_ref": ref, "signers": signers.decode(),
                                                           "revoked": revoked, "checkout": str(root.resolve())}
+    from .records import _toml_str
+
     lines = ["# steward trust roots, outside every repository (red-team A3). One entry per repo_id.",
              "# The signer keys are stored by value: editing a repository cannot change them."]
     for rid in sorted(data["repos"]):
         e = data["repos"][rid]
-        lines += [f'\n[repos."{rid}"]', f'baseline = "{e["baseline"]}"']
-        if e.get("baseline_ref"):
-            lines.append(f'baseline_ref = "{e["baseline_ref"]}"  # what was pinned; the baseline is the commit above')
-        if e.get("checkout"):  # per-user file, outside every repository: a local path is fine here
-            lines.append(f'checkout = "{e["checkout"]}"  # a repo_id edit in this checkout cannot detach the pin (review N3)')
-        lines += ['signers = """', e["signers"].rstrip("\n"), '"""',
-                  'revoked = """', e.get("revoked", "").rstrip("\n"), '"""']
+        lines += [f'\n[repos.{_toml_str(rid)}]', f'baseline = {_toml_str(e["baseline"])}']
+        for key in ("baseline_ref", "checkout", "signers", "revoked"):
+            if key in e:
+                lines.append(f"{key} = {_toml_str(e[key])}")
     tf.parent.mkdir(parents=True, exist_ok=True)
     tf.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return tf, ref, signers
@@ -596,7 +596,7 @@ def verify(root: Path, cfg: Any, tag: str, *, action: str | None = None, expecte
         raise AuthError("revoked", "authorization revoked")
     if payload["action"] in SINGLE_USE and payload["nonce"] in (consumed if consumed is not None else consumed_nonces(root, cfg, base)):
         raise AuthError("consumed", "single-use authorization already used")
-    return Verified(tag, principal, payload, trust.source)
+    return Verified(tag, principal, payload, trust.source, base)
 
 
 SSH_BEGIN = b"-----BEGIN SSH SIGNATURE-----"
@@ -673,7 +673,7 @@ def consumed_nonces(root: Path, cfg: Any, commit: str | None = None) -> set[str]
     return nonces
 
 
-def consume(root: Path, cfg: Any, verified: Verified, use: str) -> None:
+def consume(root: Path, cfg: Any, verified: Verified, use: str, *, pinned_ledger: bool = False) -> None:
     from .ledger import Ledger
 
     nonce = verified.payload["nonce"]
@@ -685,7 +685,15 @@ def consume(root: Path, cfg: Any, verified: Verified, use: str) -> None:
         return "consume", {"nonce": nonce, "tag": verified.tag, "action": verified.payload["action"],
                            "principal": verified.principal, "use": use}
 
-    Ledger(root / cfg.policy.ledger, "authorizations", cfg.steward.repo_id).transaction(decide)
+    path = cfg.policy.ledger
+    if pinned_ledger:
+        from .fsutil import escapes_root, open_dir_beneath
+
+        path = _baseline_policy(root, verified.baseline).get("ledger", "development/authorizations.jsonl")
+        if not isinstance(path, str) or escapes_root(path) or not Path(path).name:
+            raise AuthError("consumed", "the pinned baseline has an invalid authorization ledger path")
+        os.close(open_dir_beneath(root, Path(path).parent.parts, create=True))
+    Ledger(root / path, "authorizations", cfg.steward.repo_id, base=root if pinned_ledger else None).transaction(decide)
 
 
 def tag_times(root: Path) -> dict[str, int]:

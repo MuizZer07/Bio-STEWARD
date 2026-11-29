@@ -22,7 +22,11 @@ const MAX_PIXELS = 16 * 1024 * 1024;
 const pagesEl = document.getElementById('pages');
 const statusEl = document.getElementById('status');
 const zoomEl = document.getElementById('zoom');
+const jump = document.getElementById('jump-page');
 const buttons = {
+  previous: document.getElementById('previous-page'),
+  next: document.getElementById('next-page'),
+  go: document.getElementById('go-page'),
   fitWidth: document.getElementById('fit-width'),
   fitPage: document.getElementById('fit-page'),
   zoomIn: document.getElementById('zoom-in'),
@@ -36,7 +40,7 @@ let worker;
 let workerSource;
 let loadingTask;
 let doc;
-let sizes = [];
+const sizes = new Map();
 let generation = 0;
 let observer;
 let current = 1;
@@ -70,7 +74,11 @@ async function close() {
   const task = loadingTask;
   loadingTask = undefined;
   doc = undefined;
-  sizes = [];
+  lastView = '';
+  jump.disabled = buttons.go.disabled = true;
+  buttons.previous.setAttribute('aria-disabled', 'true');
+  buttons.next.setAttribute('aria-disabled', 'true');
+  sizes.clear();
   if (task) await task.destroy().catch(() => undefined);
 }
 
@@ -93,25 +101,27 @@ function startWorker(source) {
 }
 
 async function open(file) {
-  await close();
+  const closing = close();
   const mine = generation;
+  await closing;
+  if (mine !== generation) return;
   statusEl.textContent = 'Opening…';
   try {
     pdfjs ??= await import(PDFJS_CORE);
+    if (mine !== generation) return;
     startWorker(workerSource);
     // The options come from the extension (DOCUMENT_OPTIONS): no eval, no scripting, no forms, no fetch.
     const task = pdfjs.getDocument({ ...file.options, data: file.data });
     loadingTask = task;
     const opened = await task.promise;
     if (mine !== generation) return;
-    const next = [];
-    for (let n = 1; n <= opened.numPages; n += 1) {
-      const viewport = (await opened.getPage(n)).getViewport({ scale: 1 });
-      next.push({ width: viewport.width, height: viewport.height });
-    }
+    const firstPage = await opened.getPage(1);
     if (mine !== generation) return;
+    sizes.set(1, firstPage.getViewport({ scale: 1 }));
     doc = opened;
-    sizes = next;
+    jump.max = String(doc.numPages);
+    jump.value = '';
+    jump.disabled = buttons.go.disabled = false;
     vscode.postMessage({ type: 'loaded', pages: doc.numPages, worker: worker !== undefined });
     current = Math.min(Math.max(1, Number((vscode.getState() ?? {}).page) || 1), doc.numPages);
     layout(current);
@@ -127,35 +137,45 @@ async function open(file) {
 function fitScale() {
   if (typeof zoom === 'number') return zoom;
   const width = Math.max(1, pagesEl.clientWidth - 2 * GAP);
-  const widest = Math.max(...sizes.map((s) => s.width));
-  if (zoom === 'fit-width') return clamp(width / widest);
-  const page = sizes[current - 1] ?? sizes[0];
+  const page = sizes.get(current) ?? sizes.get(1);
+  if (zoom === 'fit-width') return clamp(width / page.width);
   return clamp(Math.min(width / page.width, Math.max(1, pagesEl.clientHeight - 2 * GAP) / page.height));
 }
 
-// Lay the pages out at the zoom (empty boxes of the right size), then draw only those near the view.
+function sizeBox(box, size) {
+  box.style.width = `${Math.floor(size.width * scale)}px`;
+  box.style.height = `${Math.floor(size.height * scale)}px`;
+}
+
+// Start with page 1's dimensions for unknown pages; intersection fills in their actual size.
 function layout(anchor) {
   if (!doc) return;
   observer?.disconnect();
   for (const n of [...drawn.keys()]) release(n);
+  current = anchor;
   scale = fitScale();
-  const boxes = sizes.map((size, i) => {
+  const boxes = document.createDocumentFragment();
+  for (let n = 1; n <= doc.numPages; n += 1) {
     const box = document.createElement('div');
     box.className = 'page';
-    box.dataset.page = String(i + 1);
-    box.style.width = `${Math.floor(size.width * scale)}px`;
-    box.style.height = `${Math.floor(size.height * scale)}px`;
-    return box;
-  });
-  pagesEl.replaceChildren(...boxes);
+    box.dataset.page = String(n);
+    sizeBox(box, sizes.get(n) ?? sizes.get(1));
+    boxes.append(box);
+  }
+  pagesEl.replaceChildren(boxes);
   observer = new IntersectionObserver(onIntersect, { root: pagesEl, rootMargin: '50% 0px' });
-  for (const box of boxes) observer.observe(box);
+  for (const box of pagesEl.children) observer.observe(box);
   scrollToPage(anchor);
+  // The page the reader lands on is drawn at once, not only when the observer reports it: a panel that is not yet
+  // visible (opened behind another editor) still has its first page ready when it is shown.
+  const first = pagesEl.children[anchor - 1];
+  if (first) void draw(anchor, first);
   update();
 }
 
 function onIntersect(entries) {
   for (const entry of entries) {
+    if (entry.target.parentElement !== pagesEl) continue;
     const n = Number(entry.target.dataset.page);
     if (entry.isIntersecting) void draw(n, entry.target);
     else release(n);
@@ -170,6 +190,10 @@ async function draw(n, box) {
   try {
     const page = await doc.getPage(n);
     if (mine !== generation || drawn.get(n) !== entry) return;
+    if (!sizes.has(n)) {
+      sizes.set(n, page.getViewport({ scale: 1 }));
+      sizeBox(box, sizes.get(n));
+    }
     const base = page.getViewport({ scale });
     const ratio = Math.min(window.devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / Math.max(1, base.width * base.height)));
     const viewport = page.getViewport({ scale: scale * ratio });
@@ -205,9 +229,9 @@ function scrollToPage(n) {
   if (box) pagesEl.scrollTop = Math.max(0, box.offsetTop - GAP);
 }
 
-// The page the reader is on: the first one whose lower edge is below a third of the view.
+// The page at the top of the viewport, allowing for the gap above each page.
 function pageInView() {
-  const line = pagesEl.scrollTop + pagesEl.clientHeight / 3;
+  const line = pagesEl.scrollTop + GAP;
   const boxes = pagesEl.children;
   for (let i = 0; i < boxes.length; i += 1) {
     if (boxes[i].offsetTop + boxes[i].offsetHeight > line) return i + 1;
@@ -218,7 +242,11 @@ function pageInView() {
 function update() {
   if (!doc) return;
   current = pageInView();
-  statusEl.textContent = `Page ${current} of ${doc.numPages}`;
+  const status = `Page ${current} of ${doc.numPages}`;
+  if (statusEl.textContent !== status) statusEl.textContent = status;
+  buttons.previous.setAttribute('aria-disabled', String(current === 1));
+  buttons.next.setAttribute('aria-disabled', String(current === doc.numPages));
+  if (document.activeElement !== jump) jump.value = String(current);
   zoomEl.textContent = `${Math.round(scale * 100)}%`;
   buttons.fitWidth.setAttribute('aria-pressed', String(zoom === 'fit-width'));
   buttons.fitPage.setAttribute('aria-pressed', String(zoom === 'fit-page'));
@@ -247,6 +275,26 @@ function setZoom(next) {
   layout(current);
 }
 
+function navigate(page) {
+  if (!doc || !Number.isInteger(page) || page < 1 || page > doc.numPages) return;
+  scrollToPage(page);
+  update();
+}
+
+function jumpToPage() {
+  if (!jump.value || !jump.reportValidity()) return;
+  navigate(jump.valueAsNumber);
+}
+
+buttons.previous.addEventListener('click', () => navigate(current - 1));
+buttons.next.addEventListener('click', () => navigate(current + 1));
+buttons.go.addEventListener('click', jumpToPage);
+jump.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    jumpToPage();
+  }
+});
 buttons.fitWidth.addEventListener('click', () => setZoom('fit-width'));
 buttons.fitPage.addEventListener('click', () => setZoom('fit-page'));
 buttons.zoomIn.addEventListener('click', () => setZoom(clamp(Math.round(scale * STEP * 100) / 100)));
@@ -254,9 +302,16 @@ buttons.zoomOut.addEventListener('click', () => setZoom(clamp(Math.round((scale 
 pagesEl.addEventListener('scroll', () => onFrame(false), { passive: true });
 window.addEventListener('resize', () => onFrame(true));
 document.addEventListener('keydown', (event) => {
-  if (event.ctrlKey || event.metaKey || event.altKey || !doc) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || !doc || event.target === jump) return;
   if (event.key === '+' || event.key === '=') buttons.zoomIn.click();
   else if (event.key === '-') buttons.zoomOut.click();
+  else if (event.key === 'PageUp' || event.key === 'PageDown') {
+    event.preventDefault();
+    navigate(current + (event.key === 'PageUp' ? -1 : 1));
+  } else if (event.key.toLowerCase() === 'g') {
+    event.preventDefault();
+    jump.focus();
+  }
 });
 // An error nothing else caught is reported too, so a page that cannot draw never fails silently.
 window.addEventListener('error', (event) => {

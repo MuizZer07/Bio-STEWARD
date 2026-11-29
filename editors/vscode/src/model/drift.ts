@@ -1,6 +1,6 @@
 // P7 Milestones and Drift (RELEASE_vscode_0.2.0_SPEC §3; design v0.3 §4.2, §4.3): the timeline states.
 //
-// `steward timeline --json` gives each milestone's state: "on track", "at risk", "late", "due (record its outcome)",
+// `steward timeline --format json` gives each milestone's state: "on track", "at risk", "late", "due (record its outcome)",
 // "ready", or a recorded outcome ("met", "moved", "dropped"). Each row shows that state in the CLI's own words, never
 // a computed drift. Newest first (E01): the latest due date first, then the highest ID; the status-bar countdown
 // still names the nearest. Moved dates and the other drift fields of `timeline --format json` are task E04.
@@ -13,11 +13,6 @@ import type { Tone, ViewNode } from './views';
 export const MILESTONES_FILE = 'development/milestones.toml';
 // The CLI's own line for an empty timeline (milestones.render).
 export const NO_MILESTONES = `No milestones. Add them to ${MILESTONES_FILE} (see the guide "Plan to a deadline").`;
-
-export const DRIFT_SOURCE_NOTE = 'Each milestone\'s state as `steward timeline --json` gives it (on track, at risk, ' +
-  'late, due, …), in the CLI\'s own words, the latest due date first. Nothing is computed here. Moved dates, scope, ' +
-  'order and changes without a decision need steward 0.21 or newer (the drift fields of `steward timeline --format ' +
-  'json`): Upgrade CLI.';
 
 // Newest first: the latest due date first, then the highest ID.
 export function milestonesLatestFirst(rows: readonly MilestoneRow[]): MilestoneRow[] {
@@ -159,10 +154,9 @@ export function stateCounts(state: TimelineState | undefined): string {
 // One project: the note, then its milestones. Several: one block per project, in the order given (the Today order).
 export function driftNodes(inputs: readonly DriftInput[]): ViewNode[] {
   if (!inputs.length) return [];
-  const full = inputs.every((input) => input.timeline?.kind === 'ready' && input.timeline.drift !== undefined);
   const note: ViewNode = {
-    id: 'drift/source', kind: 'drift-note', label: full ? 'Milestones and drift' : 'Milestones',
-    description: 'steward timeline · latest due first', tooltip: full ? DRIFT_FULL_NOTE : DRIFT_SOURCE_NOTE,
+    id: 'drift/source', kind: 'drift-note', label: 'Milestones and drift',
+    description: 'steward timeline · latest due first', tooltip: DRIFT_FULL_NOTE,
     icon: { codicon: 'info', tone: 'info' },
   };
   if (inputs.length === 1) return [note, ...projectNodes(inputs[0], `drift/${inputs[0].root}`)];

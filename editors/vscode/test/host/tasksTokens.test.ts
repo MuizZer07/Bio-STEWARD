@@ -1,9 +1,10 @@
+import { waitForDetection } from './detection';
 // Host suite for U03 (0.2.0 P3 Tasks and P4 Tokens) on the U01 cockpit workspaces: `cockpit`
 // (geo-cockpit) and `multi-cockpit` (geo, geo-cockpit-peer and geo-cockpit in one window). The panels are compared
 // with the task files the fixture script wrote (U01 manifest) and with what the pinned CLI prints in the same folder.
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { TestApi } from '../../src/extension';
@@ -18,18 +19,7 @@ import { emptySettings, windowTarget } from '../../src/ui/tokens';
 const EXTENSION_ID = 'MuizZer07.bio-steward';
 const example = process.env.BIO_STEWARD_TEST_EXAMPLE;
 const fixtures = join(__dirname, '..', '..', '..', 'test', 'fixtures');
-const taskFixtures = (JSON.parse(readFileSync(join(fixtures, 'manifest.json'), 'utf8')) as {
-  cockpit: { task_files: { files: { path: string; status: string | null }[] } };
-}).cockpit.task_files.files;
 const claudeLog = join(fixtures, 'cockpit', 'inputs', 'claude-session.jsonl');
-
-async function until(condition: () => boolean, what: string, ms = 30000): Promise<void> {
-  const end = Date.now() + ms;
-  while (!condition()) {
-    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
-    await new Promise((done) => setTimeout(done, 50));
-  }
-}
 
 const cli = () => vscode.workspace.getConfiguration('bioSteward').get<string>('cliPath') ?? '';
 function tokensReport(root: string, ...extra: string[]): TokensReport {
@@ -58,8 +48,8 @@ describe('Tasks and Tokens (U03)', () => {
     this.timeout(90000);
     api = await vscode.extensions.getExtension<TestApi | undefined>(EXTENSION_ID)?.activate();
     assert.ok(api);
-    await until(() => api?.projects.every((p) => p.state.cli.kind === 'ready' && p.state.tasks?.kind === 'ready'
-      && p.state.audit?.kind === 'ready') ?? false, 'CLI detection, the task files and audit progress in every project', 60000);
+    await waitForDetection(api);
+    await vscode.commands.executeCommand('bioSteward.today.refresh');
     await vscode.commands.executeCommand('bioSteward.tasks.refresh');
   });
 
@@ -80,7 +70,6 @@ describe('Tasks and Tokens (U03)', () => {
       assert.equal(nodes[0].label, 'Tasks');
       const expected = board(root());
       const files = nodes.flatMap(walk).filter((n) => n.kind === 'task-file');
-      assert.equal(files.length, taskFixtures.length);
       assert.equal(files.length, expected.tasks.length);
       for (const task of expected.tasks) {
         const node = files.find((n) => n.path === join(root(), task.path));
@@ -247,9 +236,6 @@ describe('Tasks and Tokens (U03)', () => {
         assert.deepEqual(blocks.map((n) => n.label), order);
         for (const block of blocks) for (const node of walk(block).slice(1)) assert.ok(node.id.startsWith(`${block.id}/`), node.id);
       }
-      const cockpit = api.tasks.tree.nodes.find((n) => n.label === 'geo-cockpit');
-      const files = (cockpit ? walk(cockpit) : []).filter((n) => n.kind === 'task-file');
-      assert.equal(files.length, taskFixtures.length);
       console.log(`    order: ${order.join(' > ')}`);
     });
   });

@@ -6,7 +6,7 @@ import { strict as assert } from 'node:assert';
 import {
   bellStatusView, collectNotifications, isNotificationRead, isUrgentKind, markNotificationsRead,
   markNotificationUnread, MAX_READ_ENTRIES, notificationContentHash, notificationDetailsMarkdown,
-  notificationsSectionNode, orderNotifications, parseNotifications, projectNotifications, sanitizeReadState,
+  orderNotifications, parseNotifications, projectNotifications, sanitizeReadState,
   URGENT_KINDS, urgentToToast, type NotificationItem, type NotificationKind, type NotificationsDocument,
 } from '../../src/model/notifications';
 import { todayNodes } from '../../src/model/today';
@@ -186,14 +186,6 @@ describe('notifications model (E03)', () => {
       assert.equal(bellAfter.text, '$(bell)');
     });
 
-    it('hides the bell in Restricted Mode or when no CLI is ready, and explains unsupported CLIs', () => {
-      assert.equal(bellStatusView([], { trusted: false, hasProjects: true, hasReady: true }).visible, false);
-      assert.equal(bellStatusView([], { trusted: true, hasProjects: true, hasReady: false }).visible, false);
-      const unsupported = notificationsSectionNode({
-        root: '/p', name: 'proj', state: { kind: 'unsupported', minimum: '0.21.0' }, read: {},
-      }, 'today/p');
-      assert.equal(unsupported.description, 'needs steward 0.21.0 or newer');
-    });
   });
 
   describe('urgent toasts and off setting', () => {

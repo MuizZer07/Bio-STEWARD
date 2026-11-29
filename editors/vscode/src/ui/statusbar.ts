@@ -28,6 +28,9 @@ export class VerdictStatusBar implements vscode.Disposable {
       tooltip: [`Project: ${project} (Bio-STEWARD: Select Project… to change)`, ...single.tooltip],
       accessibility: `${single.accessibility}, project ${project}`,
     };
+    this.#item.command = state.cli.kind === 'too-old'
+      ? { command: 'bioSteward.upgradeCli', title: 'Upgrade CLI' }
+      : { command: 'bioSteward.showOverview', title: 'Open the Overview' };
     this.#view = view;
     this.#item.text = view.text;
     // Untrusted markdown: no HTML and no command links; every line is escaped as plain text.

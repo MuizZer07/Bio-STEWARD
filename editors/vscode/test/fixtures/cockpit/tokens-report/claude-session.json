@@ -1,6 +1,7 @@
 {
   "currency": null,
   "issues": [],
+  "schema": "steward.tokens_report/0.1",
   "sources": {
     "claude": {
       "files": [
@@ -62,6 +63,14 @@
           ],
           "session": "session-d6440983",
           "time_ms": 946720801000
+        }
+      ],
+      "windows": [
+        {
+          "end": null,
+          "ledger": null,
+          "source": "all activity",
+          "start": "1970-01-01T00:00:00+00:00"
         }
       ]
     }

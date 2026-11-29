@@ -15,9 +15,7 @@ interface ImagePage {
 export class ResearchMapViews implements vscode.Disposable {
   readonly mapTree = new NodeTree();
   readonly chartsTree = new NodeTree();
-  readonly #mapView = vscode.window.createTreeView(PANELS.researchMap.view, {
-    treeDataProvider: this.mapTree, showCollapseAll: true,
-  });
+  readonly #mapView = this.mapTree.createView(PANELS.researchMap.view, { showCollapseAll: true });
   readonly #chartsView = vscode.window.createTreeView(PANELS.charts.view, { treeDataProvider: this.chartsTree });
   readonly #pages = new Map<Project, Map<string | undefined, ImagePage>>();
 
@@ -27,11 +25,11 @@ export class ResearchMapViews implements vscode.Disposable {
     void vscode.commands.executeCommand('setContext', 'bioSteward.chartsEmpty', empty);
     const ordered = trusted ? orderProjects(projects.filter((p) => p.state.trusted), (p) => p.state.audit, (p) => p.state.next) : [];
     this.mapTree.set(researchMapNodes(ordered.map((p) => ({
-      root: p.root, name: p.name, supported: p.capabilities.researchMap, read: p.state.researchMap,
+      root: p.root, name: p.name, read: p.state.researchMap,
       image: p.state.researchMapImage,
     }))));
     this.chartsTree.set(chartNodes(ordered.map((p) => ({
-      root: p.root, name: p.name, supported: p.capabilities.charts, read: p.state.charts,
+      root: p.root, name: p.name, read: p.state.charts,
     }))));
     for (const [project, pages] of this.#pages) {
       if (!ordered.includes(project)) {
@@ -45,7 +43,7 @@ export class ResearchMapViews implements vscode.Disposable {
   }
 
   async showMap(project: Project, current: () => boolean): Promise<vscode.WebviewPanel | undefined> {
-    if (!project.capabilities.researchMap || !current()) return;
+    if (!project.cliPath || !current()) return;
     if (project.state.researchMapImage?.kind !== 'ready') await project.refreshResearchMap();
     if (!current()) return;
     const read = project.state.researchMapImage;
@@ -59,7 +57,7 @@ export class ResearchMapViews implements vscode.Disposable {
   async showChart(project: Project, row: ViewNode, current: () => boolean): Promise<vscode.WebviewPanel | undefined> {
     const read = project.state.charts;
     const chart = read?.kind === 'ready' && read.doc.charts.find((entry) => entry.id === row.code);
-    if (!project.capabilities.charts || !chart || !current()) return;
+    if (!project.cliPath || !chart || !current()) return;
     if (!chart.available) {
       void vscode.window.showInformationMessage(chart.reason ?? 'Chart unavailable.');
       return;

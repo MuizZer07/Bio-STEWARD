@@ -11,7 +11,7 @@ import { MAX_LOG_FILES, selectLogs } from '../../src/tokenLogs';
 import { boundedLog } from '../../src/cli/paths';
 import { commands } from '../../src/cli/commands';
 
-// P4 Tokens (task U03): `steward tokens report --json` of CLI 0.20.6, against the U01 corpus (no source, an empty
+// P4 Tokens (task U03): `steward tokens report --format json` of CLI 0.20.6, against the U01 corpus (no source, an empty
 // source, a log with records). Every number shown is the CLI's; the totals are the sum of its rows.
 
 const fixtures = join(__dirname, '..', '..', '..', 'test', 'fixtures');
@@ -27,13 +27,13 @@ const one = (name: string, logs: LogSelection) =>
   tokensNodes([{ root: '/w/geo-cockpit', name: 'geo-cockpit', tokens: { kind: 'ready', report: reportOf(name) }, logs }]);
 
 describe('Tokens (U03)', () => {
-  describe('steward tokens report --json', () => {
+  describe('steward tokens report --format json', () => {
     it('reads all three U01 fixtures and refuses other documents', () => {
       for (const name of ['no-source', 'empty-source', 'claude-session']) assert.ok(parseTokensReport(raw(name)), name);
       assert.equal(parseTokensReport(readFileSync(join(fixtures, 'cockpit', 'audit-progress', 'geo.json'), 'utf8')), undefined);
       assert.equal(parseTokensReport('{"tasks": [{"task": "x"}], "sources": {}, "issues": [], "currency": null}'), undefined);
       assert.equal(parseTokensReport('not json'), undefined);
-      assert.equal(parseTokensReport('{"tasks": [], "sources": {}, "issues": [], "currency": null, "x": 1}')?.tasks.length, 0);
+      assert.equal(parseTokensReport('{"schema":"steward.tokens_report/0.1","tasks": [], "sources": {}, "issues": [], "currency": null, "x": 1}')?.tasks.length, 0);
     });
   });
 
@@ -79,7 +79,7 @@ describe('Tokens (U03)', () => {
       assert.equal(row?.label, 'all activity');
       assert.equal(row?.description, 'no counts · unavailable · shared, not this project\'s alone');
       assert.match(row?.tooltip ?? '', /Shared activity: the agent logs are this machine's/);
-      assert.deepEqual(row?.children?.map((n) => n.label), ['no usable counts matched the task window']);
+      assert.deepEqual(row?.children?.map((n) => n.label), ['no usable counts matched the task window', 'Windows (1)']);
       assert.equal(nodes.find((n) => n.kind === 'tokens-total')?.description, '0 tokens · 1 task (1 without counts)');
     });
 
@@ -90,7 +90,7 @@ describe('Tokens (U03)', () => {
       assert.deepEqual(claude?.children?.map((n) => [n.label, n.description]), [['claude log 1', 'unavailable · no supported usage records']]);
       const row = nodes.find((n) => n.kind === 'tokens-task');
       assert.deepEqual(row?.children?.map((n) => n.label), ['a selected log has missing or unreadable records',
-        'no usable counts matched the task window']);
+        'no usable counts matched the task window', 'Windows (1)']);
     });
 
     it('adds up the rows and the models for the totals, and counts the rows without counts', () => {

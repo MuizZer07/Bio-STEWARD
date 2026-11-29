@@ -11,20 +11,21 @@ import { commands, isRuleId, type Area, type Invocation, type Rule, type Validat
 import { FeatureDetector } from './cli/features';
 import { reportIgnored } from './cli/git';
 import { locateCli } from './cli/locator';
-import { readJson } from './cli/output';
-import { confinedPath } from './cli/paths';
+import { parseJson, readJson } from './cli/output';
+import { confinedPath, unlinkedFile } from './cli/paths';
 import { CliRunner, type RunResult } from './cli/runner';
 import { downgrade, freshnessOfRun, isWatchedInput, withInputChanged } from './model/freshness';
+import { escapesRoot, globRegExp } from './model/globs';
 import { handoffSetting } from './model/handoff';
+import { taskWatchPatterns } from './model/tasks';
 import { reportValidator, type Report } from './model/report';
 import { parseTimeline, type TimelineState } from './model/timeline';
 import {
   parseBoard, parseDecisions, parseDrift, parseNext, parsePaperStatus, parsePending, parsePlans, parseSprintStatus, parseValidations,
   parseTalkStatus, type FullRead,
   parsePublicationPath, parseReviewImpact, parseReviewRounds, type ReviewImpactDocument,
-  type PendingDocument, type SprintStatusDocument,
+  type SprintStatusDocument,
 } from './model/full';
-import { NO_CAPABILITIES, type Capabilities } from './cli/features';
 import { parseRecordPaths, parseResearchRecords, parseStudies, type RecordsPanel } from './model/records';
 import { parseSchedule, parseTimelineEvents, type Schedule } from './model/events';
 import { parseReleaseReadiness, RELEASE_READINESS_EXITS } from './model/releaseReadiness';
@@ -32,13 +33,12 @@ import { parseChartImage, parseCharts, parseResearchMap, RESEARCH_MAP_SVG, type 
 import { parseHandoffs, parseSprints, parseTokensTrend, type TrendGrouping } from './model/agentWorkspace';
 import { parseAuditProgress, type AuditState } from './model/today';
 import { NO_LOGS, parseTokensReport, type LogSelection, type TokensState } from './model/tokens';
-import { parsePendingText, type ApprovalsState } from './model/approvals';
-import { NOTIFICATIONS_MIN_CLI, parseNotifications, type NotificationsState } from './model/notifications';
-import { parseUpgradeCheck, UPGRADE_MIN_CLI, type UpgradeState } from './model/upgrade';
-import { listTaskFiles } from './taskFiles';
+import { type ApprovalsState } from './model/approvals';
+import { parseNotifications, type NotificationsState } from './model/notifications';
+import { parseUpgradeCheck, type UpgradeState } from './model/upgrade';
 import { findDecisionLogs } from './decisionsFiles';
 import type { DecisionsState } from './model/decisions';
-import { PublishOrder, runReportRequest } from './reportRun';
+import { PublishOrder, REPORT_EXITS, runReportRequest } from './reportRun';
 import {
   initialState, withReport, withRunFailure, withRunning, type ProjectState,
 } from './model/views';
@@ -54,8 +54,12 @@ interface Options {
   workspaceRoots?: () => readonly string[];
   // Watch the project's files for freshness (S1). Off only in unit-style use without a VS Code watcher.
   watch?: boolean;
+  onDetected?: (project: Project) => void;
+  panelVisible?: (panel: 'today' | 'tasks' | 'decisions' | 'timeline') => boolean;
   // V01: several projects are open, so the research timeline reads them all (`timeline --events --all-projects`).
   allProjects?: () => boolean;
+  // E02: the agent logs of the machine settings (bioSteward.tokens.*Logs), for `tokens trend` as for `tokens report`.
+  tokenLogs?: () => Promise<LogSelection>;
 }
 
 export const HANDOFF_LIMIT_BYTES = 1024 * 1024;
@@ -64,6 +68,11 @@ export type Handoff =
   | { readonly kind: 'found'; readonly path: string; readonly text: string }
   | { readonly kind: 'missing'; readonly path: string }
   | { readonly kind: 'unreadable'; readonly reason: string };
+
+// E02: one handoff as committed, read through its `show_argv` (`steward session history --show COMMIT`).
+export type CommittedHandoff =
+  | { readonly kind: 'ready'; readonly commit: string; readonly path: string; readonly text: string }
+  | { readonly kind: 'unavailable'; readonly reason: string };
 
 export type ReportLocation = { readonly path: string; readonly where: 'repository' | 'extension'; readonly why: string };
 
@@ -87,8 +96,6 @@ export class Project implements vscode.Disposable {
   #reviewsGeneration = 0;
   #tokensRunner: CliRunner | undefined;
   #tokensGeneration = 0;
-  #approvalsRunner: CliRunner | undefined;
-  #approvalsGeneration = 0;
   // E04: one runner (flight) and one generation per full-form document, so a read never supersedes another panel's.
   readonly #fullRunners = new Map<string, CliRunner>();
   readonly #fullGenerations = new Map<string, number>();
@@ -98,6 +105,11 @@ export class Project implements vscode.Disposable {
   #upgradeRunner: CliRunner | undefined;
   #upgradeGeneration = 0;
   #tasksGeneration = 0;
+  #taskWatchPaths: readonly RegExp[] = [];
+  #decisionWatchPaths: readonly RegExp[] = [];
+  #mapRead?: Promise<void>;
+  #mapInputs = 0;
+  #mapInputsRead = -1;
   #tasksTimer: ReturnType<typeof setTimeout> | undefined;
   #decisionsGeneration = 0;
   #decisionsTimer: ReturnType<typeof setTimeout> | undefined;
@@ -106,7 +118,6 @@ export class Project implements vscode.Disposable {
   #generation = 0;
   #timelineGeneration = 0;
   #cliVersion: string | undefined;
-  #nextBrief = false;
   readonly #watcher: vscode.FileSystemWatcher | undefined;
   #canonicalRoot: string | undefined;
   #running = 0;
@@ -199,40 +210,39 @@ export class Project implements vscode.Disposable {
     let path = relative(this.root, uri.fsPath);
     // Events can name the canonical path (macOS: /tmp is /private/tmp).
     if (this.#canonicalRoot && (path === '..' || path.startsWith('..'))) path = relative(this.#canonicalRoot, uri.fsPath);
-    this.#watchEvents.push({ path: path.replaceAll('\\', '/'), input: isWatchedInput(path) });
+    path = path.replaceAll('\\', '/');
+    const input = isWatchedInput(path);
+    this.#watchEvents.push({ path, input });
     if (this.#watchEvents.length > 200) this.#watchEvents.splice(0, this.#watchEvents.length - 200);
-    // P3: a Markdown file or steward.toml changed: list the task files again (debounced; no CLI call).
-    if (/\.md$/i.test(path) || path === 'steward.toml') this.#scheduleTasks();
-    // P6: steward.toml or a decisions log may have changed: find the logs again (debounced; no CLI call).
-    if (/\.md$/i.test(path) || path === 'steward.toml' || this.#isDecisionLog(path)) this.#scheduleDecisions();
-    if (!isWatchedInput(path)) return;
-    this.#inputChanges.push(path.replaceAll('\\', '/'));
+    if (!input) return;
+    this.#mapInputs++;
+    const configChanged = path === 'steward.toml';
+    if (configChanged && this.#state.kitAreas !== undefined) void this.refreshKitAreas();
+    if (configChanged || this.#taskWatchPaths.some((pattern) => pattern.test(path))) this.#scheduleTasks();
+    if (configChanged || this.#decisionWatchPaths.some((pattern) => pattern.test(path))) this.#scheduleDecisions();
+    this.#inputChanges.push(path);
     if (this.#inputChanges.length > 200) this.#inputChanges.splice(0, this.#inputChanges.length - 200);
     if (this.#running) this.#changedDuringRun = true;
     this.#set(withInputChanged(this.#state));
-    if (path.replaceAll('\\', '/') === 'development/milestones.toml') this.#scheduleTimeline();
+    if (path === 'development/milestones.toml') this.#scheduleTimeline();
   }
 
   #timelineTimer: ReturnType<typeof setTimeout> | undefined;
 
   #scheduleTasks(): void {
-    if (this.#state.tasks === undefined) return;
+    if (this.#state.board === undefined) return;
     clearTimeout(this.#tasksTimer);
-    this.#tasksTimer = setTimeout(() => void this.refreshTasks(), 500);
-  }
-
-  #isDecisionLog(path: string): boolean {
-    const state = this.#state.decisions;
-    return state?.kind === 'ready' && state.logs.some((log) => log.path === path.replaceAll('\\', '/'));
+    this.#tasksTimer = setTimeout(() => {
+      if (this.options.panelVisible?.('tasks') !== false) void this.refreshTasks();
+    }, 500);
   }
 
   #scheduleDecisions(): void {
-    if (this.#state.decisions === undefined) return;
+    if (this.#state.decisions === undefined && this.#state.events === undefined) return;
     clearTimeout(this.#decisionsTimer);
     this.#decisionsTimer = setTimeout(() => {
-      void this.refreshDecisions();
-      // V01: a decision or another dated record may have changed.
-      void this.refreshEvents();
+      if (this.#state.decisions && this.options.panelVisible?.('decisions') !== false) void this.refreshDecisions();
+      if (this.#state.events && this.options.panelVisible?.('timeline') !== false) void this.refreshEvents();
     }, 500);
   }
 
@@ -240,9 +250,11 @@ export class Project implements vscode.Disposable {
     clearTimeout(this.#timelineTimer);
     this.#timelineTimer = setTimeout(() => {
       void this.refreshTimeline();
-      void this.refreshAudit();
-      void this.refreshNext();
-      void this.refreshEvents();
+      if (this.options.panelVisible?.('today') !== false) {
+        if (this.#state.audit) void this.refreshAudit();
+        if (this.#state.next) void this.refreshNext();
+      }
+      if (this.#state.events && this.options.panelVisible?.('timeline') !== false) void this.refreshEvents();
     }, 1000);
   }
 
@@ -272,13 +284,12 @@ export class Project implements vscode.Disposable {
     const generation = ++this.#generation;
     const current = () => generation === this.#generation && this.#trusted();
     this.#runner = undefined;
-    this.#nextBrief = false;
     this.#timelineRunner = undefined;
     this.#summaryRunner = undefined;
     this.#auditRunner = undefined;
     this.#tokensRunner = undefined;
-    this.#approvalsRunner = undefined;
     this.#fullRunners.clear();
+    this.#mapRead = undefined;
     this.#reviewsGeneration++;
     this.#cliPath = undefined;
     this.#notificationsRunner = undefined;
@@ -288,7 +299,7 @@ export class Project implements vscode.Disposable {
       this.#set({ ...this.#state, trusted: false });
       return;
     }
-    this.#set({ ...this.#state, trusted: true, plans: undefined, validations: undefined, papers: undefined, talks: undefined,
+    this.#set({ ...this.#state, trusted: true, kitAreas: undefined, plans: undefined, validations: undefined, papers: undefined, talks: undefined,
       releaseReadiness: undefined, publicationPath: undefined, reviews: undefined, reviewImpacts: undefined, researchMap: undefined,
       researchMapImage: undefined, charts: undefined, researchRecords: undefined, studies: undefined, recordPaths: undefined,
       handoffs: undefined, sprintHistory: undefined, tokensTrend: undefined, tokensTrendImage: undefined,
@@ -320,7 +331,8 @@ export class Project implements vscode.Disposable {
       }
       if (detected.mode === 'too-old') {
         log.warn(`steward ${detected.version} is older than ${this.options.minimumCli} · ${detected.path}`);
-        this.#set({ ...this.#state, cli: { kind: 'too-old', version: detected.version, minimum: this.options.minimumCli } });
+        this.#set({ ...this.#state, notifications: undefined, upgrade: undefined,
+          cli: { kind: 'too-old', version: detected.version, minimum: this.options.minimumCli } });
         return;
       }
       if (detected.mode === 'unreadable') {
@@ -331,12 +343,10 @@ export class Project implements vscode.Disposable {
       const newer = detected.newerThanTested ? ' · CLI newer than tested' : '';
       log.info(`[${this.name}] steward ${detected.version} · ${detected.mode}${newer} · ${detected.path}`);
       this.#runner = runner;
-      this.#nextBrief = detected.capabilities.nextBrief;
       this.#timelineRunner = this.#runnerFor(location.path, 'timeline');
       this.#summaryRunner = this.#runnerFor(location.path, 'summary');
       this.#auditRunner = this.#runnerFor(location.path, 'audit');
       this.#tokensRunner = this.#runnerFor(location.path, 'tokens');
-      this.#approvalsRunner = this.#runnerFor(location.path, 'approvals');
       this.#cliPath = location.path;
       this.#notificationsRunner = this.#runnerFor(location.path, 'notifications');
       this.#upgradeRunner = this.#runnerFor(location.path, 'upgrade');
@@ -347,32 +357,13 @@ export class Project implements vscode.Disposable {
       const state = changedCli ? downgrade(this.#state, 'stale') : this.#state;
       this.#set({
         ...state,
-        cli: { kind: 'ready', version: detected.version, mode: detected.mode, newerThanTested: detected.newerThanTested,
-          capabilities: detected.capabilities },
+        cli: { kind: 'ready', version: detected.version, mode: detected.mode, newerThanTested: detected.newerThanTested },
       });
       if (!this.#state.full && !this.#state.partial && this.#state.run === 'none') await this.#loadSavedReport(generation);
-      void this.refreshTimeline();
-      void this.refreshAudit();
-      void this.refreshTasks();
-      void this.refreshPlans();
-      void this.refreshReleaseReadiness();
-      void this.refreshResearchMap();
-      void this.refreshCharts();
-      void this.refreshHandoffs();
-      void this.refreshSprintHistory();
-      void this.refreshTokensTrend();
-      void this.refreshRecords();
-      void this.refreshValidation();
-      void this.refreshPublicationPath();
-      void this.refreshReviews();
-      void this.refreshPapers();
-      void this.refreshTalks();
-      void this.refreshApprovals();
-      void this.refreshDecisions();
-      void this.refreshNext();
-      void this.refreshNotifications();
-      void this.refreshUpgrade();
-      void this.refreshEvents();
+      if (!current()) return;
+      // Status bar and the upgrade action need these local probes even with the sidebar closed.
+      await Promise.all([this.refreshTimeline(), this.refreshNotifications(), this.refreshUpgrade()]);
+      if (current()) this.options.onDetected?.(this);
     } catch (error) {
       if (!current()) return;
       log.warn(`CLI detection failed · ${String(error)}`);
@@ -515,6 +506,10 @@ export class Project implements vscode.Disposable {
         }
         case 'exit':
           log.info(`steward check exited ${run.exitCode}`);
+          if (run.exitCode === 78) {
+            this.#set(withRunFailure(this.#state, 'not-configured'));
+            return 'failed';
+          }
           if (run.exitCode === 64) {
             // A scoped run's usage error (a rule the CLI does not have, for example) says nothing about the project.
             if (scope) {
@@ -548,8 +543,10 @@ export class Project implements vscode.Disposable {
     // The countdown reads gates too; it follows a completed full run, never a file change (no background checks).
     if (!scope) {
       void this.refreshTimeline();
-      void this.refreshAudit();
-      void this.refreshNext();
+      if (this.options.panelVisible?.('today') !== false) {
+        if (this.#state.audit) void this.refreshAudit();
+        if (this.#state.next) void this.refreshNext();
+      }
       void this.refreshNotifications();
     }
     return 'completed';
@@ -567,10 +564,6 @@ export class Project implements vscode.Disposable {
       signal: signal ? AbortSignal.any([signal, this.#lifetime.signal]) : this.#lifetime.signal,
     });
     return runner === this.#summaryRunner && this.#trusted() ? result : undefined;
-  }
-
-  get supportsNextBrief(): boolean {
-    return this.#state.cli.kind === 'ready' && this.#nextBrief;
   }
 
   async rowRead(invocation: Invocation): Promise<RunResult | undefined> {
@@ -596,15 +589,10 @@ export class Project implements vscode.Disposable {
     return true;
   }
 
-  // What the CLI's interface offers (E04); nothing beyond CLI 0.20.6 until it is ready.
-  get capabilities(): Capabilities {
-    return this.#state.cli.kind === 'ready' ? this.#state.cli.capabilities ?? NO_CAPABILITIES : NO_CAPABILITIES;
-  }
-
   // E04: one read of a full-form document on its own flight. Undefined when the read was superseded by a later one,
   // cancelled, or the workspace is not trusted (the state is then left as it is).
   async #readDocument<T>(flight: string, invocation: Invocation | readonly string[], parse: (stdout: string) => T | undefined,
-    acceptedExits: readonly number[] = [0]):
+    acceptedExits: readonly number[] = [0], notConfiguredExits: readonly number[] = [78]):
     Promise<FullRead<T> | undefined> {
     const cli = this.#cliPath;
     if (!cli || this.#state.cli.kind !== 'ready' || !this.#trusted()) return undefined;
@@ -622,8 +610,8 @@ export class Project implements vscode.Disposable {
     let read: FullRead<T>;
     if (result.kind === 'unreadable') read = { kind: 'unreadable' };
     else if (result.kind !== 'completed') read = { kind: 'failed' };
-    // 78: not configured (CLI 0.21 and later); 64: a usage error, which is how 0.20.6 says it.
-    else if (result.exitCode === 78 || result.exitCode === 64) read = { kind: 'not-configured' };
+    // The interface distinguishes a missing project configuration from a usage error.
+    else if (notConfiguredExits.includes(result.exitCode ?? -1)) read = { kind: 'not-configured' };
     else if (!acceptedExits.includes(result.exitCode ?? -1)) read = { kind: 'failed' };
     else {
       const doc = parse(result.stdout);
@@ -637,9 +625,17 @@ export class Project implements vscode.Disposable {
     return read;
   }
 
+  async refreshKitAreas(): Promise<void> {
+    const read = await this.#readDocument('kit-areas', commands.check({ mode: 'json', areas: ['config'] }), (stdout) => {
+      const parsed = parseJson(stdout, reportValidator());
+      return parsed.kind === 'valid' ? parsed.value.verdict.coverage.areas?.configured ?? [] : undefined;
+    }, REPORT_EXITS, [78]);
+    if (read) this.#set({ ...this.#state, kitAreas: read.kind === 'ready' ? read.doc : [] });
+  }
+
   // P1 Today, full form (E04): `steward next --format json`, when the CLI offers it. Read-only.
   async refreshNext(): Promise<ProjectState['next']> {
-    if (!this.capabilities.next) return this.#state.next;
+    if (!this.cliPath) return this.#state.next;
     if (!this.#state.next || this.#state.next.kind === 'none') this.#set({ ...this.#state, next: { kind: 'loading' } });
     const next = await this.#readDocument('next', commands.next(), parseNext);
     if (next) this.#set({ ...this.#state, next });
@@ -654,7 +650,7 @@ export class Project implements vscode.Disposable {
   // V01 Timeline: `steward timeline --events --format json`, with --all-projects when several projects are open,
   // when the CLI offers it. Read-only.
   async refreshEvents(): Promise<ProjectState['events']> {
-    if (!this.capabilities.timelineEvents) return this.#state.events;
+    if (!this.cliPath) return this.#state.events;
     if (!this.#state.events || this.#state.events.kind === 'none') this.#set({ ...this.#state, events: { kind: 'loading' } });
     const events = await this.#readDocument('timeline-events',
       commands.timelineEvents({ format: 'json', allProjects: this.allProjects }), parseTimelineEvents);
@@ -665,14 +661,14 @@ export class Project implements vscode.Disposable {
   // V01 Schedule: the SVG `steward timeline --events --format svg` draws (with --all-projects when several projects
   // are open), and its text alternative. Undefined when the CLI does not offer it or the read was superseded.
   async readSchedule(): Promise<FullRead<Schedule> | undefined> {
-    if (!this.capabilities.timelineEvents) return undefined;
+    if (!this.cliPath) return undefined;
     return this.#readDocument('timeline-schedule', commands.timelineEvents({ format: 'svg', allProjects: this.allProjects }),
       parseSchedule);
   }
 
   // The live sprint view, full form (E04): `steward sprint status ID --format json`, when the CLI offers it.
   async sprintStatus(id: string): Promise<SprintStatusDocument | undefined> {
-    if (!this.capabilities.sprintStatusJson) return undefined;
+    if (!this.cliPath) return undefined;
     let invocation: Invocation;
     try {
       invocation = commands.sprintStatus(id);
@@ -683,15 +679,24 @@ export class Project implements vscode.Disposable {
     return read?.kind === 'ready' && read.doc.id === id ? read.doc : undefined;
   }
 
-  // S3: `steward timeline --json`, on its own flight so it never supersedes a queued check. With CLI 0.21 and later,
+  // S3: `steward timeline --format json`, on its own flight so it never supersedes a queued check. With CLI 0.21 and later,
   // `timeline --format json`, whose drift fields the Milestones and Drift panel shows (E04).
-  async refreshTimeline(): Promise<TimelineState | undefined> {
+  // A caller whose read a newer one supersedes (a debounced file change, say) gets the newer read's result, never
+  // the state from before it (AH5: reads now queue for a CLI slot, so a newer request can overtake an awaited one).
+  #timelineRead?: Promise<TimelineState | undefined>;
+
+  refreshTimeline(): Promise<TimelineState | undefined> {
+    const read = this.#readTimeline();
+    this.#timelineRead = read;
+    return read.then((result) => (this.#timelineRead && this.#timelineRead !== read ? this.#timelineRead : result));
+  }
+
+  async #readTimeline(): Promise<TimelineState | undefined> {
     const runner = this.#timelineRunner;
     if (!runner || this.#state.cli.kind !== 'ready' || !this.#trusted()) return this.#state.timeline;
     const generation = ++this.#timelineGeneration;
     if (!this.#state.timeline || this.#state.timeline.kind === 'none') this.#set({ ...this.#state, timeline: { kind: 'loading' } });
-    const versioned = this.capabilities.timelineJson;
-    const result = await runner.run(versioned ? commands.timelineFull() : commands.timeline(), { signal: this.#lifetime.signal });
+    const result = await runner.run(commands.timeline(), { signal: this.#lifetime.signal });
     if (generation !== this.#timelineGeneration || runner !== this.#timelineRunner) return this.#state.timeline;
     let timeline: TimelineState;
     if (result.kind === 'cancelled' || result.kind === 'superseded' || result.kind === 'untrusted') return this.#state.timeline;
@@ -702,9 +707,9 @@ export class Project implements vscode.Disposable {
     else if (result.exitCode !== 0) timeline = { kind: 'failed' };
     else {
       const parsed = parseTimeline(result.stdout);
-      const drift = versioned ? parseDrift(result.stdout) : undefined;
-      if (!parsed || (versioned && !drift)) timeline = { kind: 'unreadable' };
-      else timeline = parsed.milestones.length ? { kind: 'ready', rows: parsed.milestones, ...(drift ? { drift } : {}) } : { kind: 'none' };
+      const drift = parseDrift(result.stdout);
+      if (!parsed || !drift) timeline = { kind: 'unreadable' };
+      else timeline = parsed.milestones.length ? { kind: 'ready', rows: parsed.milestones, drift } : { kind: 'none' };
     }
     if (timeline.kind !== 'ready' && timeline.kind !== 'none' && timeline.kind !== 'not-configured') {
       this.options.log.warn(`[${this.name}] steward timeline: ${timeline.kind}${result.kind === 'completed' ? ` (exit ${result.exitCode})` : ''}`);
@@ -713,9 +718,8 @@ export class Project implements vscode.Disposable {
     return timeline;
   }
 
-  // P1, P2 (0.2.0): `steward audit progress --json`, on its own flight so it never supersedes a check or
-  // the timeline. Read-only. Run after detection, after a full check, when the milestones file changes, and when
-  // Today or "Where am I?" is refreshed; never on other file changes.
+  // P1, P2 (0.2.0): `steward audit progress --format json`, on its own flight so it never supersedes a check or
+  // the timeline. Read-only. Loaded by Today or "Where am I?" and refreshed after a check or milestone change.
   async refreshAudit(): Promise<AuditState | undefined> {
     const runner = this.#auditRunner;
     if (!runner || this.#state.cli.kind !== 'ready' || !this.#trusted()) return this.#state.audit;
@@ -727,7 +731,7 @@ export class Project implements vscode.Disposable {
     let audit: AuditState;
     if (result.kind === 'unreadable') audit = { kind: 'unreadable' };
     else if (result.kind !== 'completed') audit = { kind: 'failed' };
-    else if (result.exitCode === 64) audit = { kind: 'not-configured' };
+    else if (result.exitCode === 64 || result.exitCode === 78) audit = { kind: 'not-configured' };
     else if (result.exitCode !== 0) audit = { kind: 'failed' };
     else {
       const parsed = parseAuditProgress(result.stdout);
@@ -740,36 +744,35 @@ export class Project implements vscode.Disposable {
     return audit;
   }
 
-  // P3: the task files and their Status lines, read from the files. No CLI call; trusted workspaces only.
-  async refreshTasks(): Promise<ProjectState['tasks']> {
-    if (!this.#trusted()) return this.#state.tasks;
-    // A direct read supersedes one a file change scheduled.
+  async refreshTasks(): Promise<ProjectState['board']> {
     clearTimeout(this.#tasksTimer);
+    const runner = this.#runner;
+    if (!runner || !this.#trusted()) return this.#state.board;
+    if (!this.#state.board) this.#set({ ...this.#state, board: { kind: 'loading' } });
     const generation = ++this.#tasksGeneration;
-    if (this.#state.tasks === undefined) this.#set({ ...this.#state, tasks: { kind: 'loading' } });
-    let tasks: NonNullable<ProjectState['tasks']>;
-    try {
-      tasks = await listTaskFiles(this.#canonicalRoot ?? await realpath(this.root));
-    } catch (error) {
-      tasks = { kind: 'unreadable', reason: error instanceof Error ? error.message : String(error) };
+    const [board, patterns] = await Promise.all([
+      this.#readDocument('task-board', commands.taskBoard(), parseBoard),
+      readText(join(this.root, 'steward.toml'), HANDOFF_LIMIT_BYTES).then(taskWatchPatterns, () => []),
+    ]);
+    if (!board || runner !== this.#runner || !this.#trusted()) return this.#state.board;
+    const taskChanges = new Map<string, string>();
+    if (board.kind === 'ready') {
+      for (const { path } of board.doc.tasks) {
+        const file = await unlinkedFile(this.root, path);
+        if (!file) continue;
+        const stat = await lstat(file).catch(() => undefined);
+        if (stat?.isFile()) taskChanges.set(path, stat.mtime.toISOString());
+      }
     }
-    if (generation !== this.#tasksGeneration || !this.#trusted()) return this.#state.tasks;
-    this.#set({ ...this.#state, tasks });
-    await this.refreshBoard();
-    return tasks;
-  }
-
-  // P3 Tasks, full form (E04): `steward task board --format json`, when the CLI offers it. Read-only.
-  async refreshBoard(): Promise<ProjectState['board']> {
-    if (!this.capabilities.taskBoard) return this.#state.board;
-    if (!this.#state.board || this.#state.board.kind === 'none') this.#set({ ...this.#state, board: { kind: 'loading' } });
-    const board = await this.#readDocument('task-board', commands.taskBoard(), parseBoard);
-    if (board) this.#set({ ...this.#state, board });
+    if (runner === this.#runner && this.#trusted() && generation === this.#tasksGeneration) {
+      this.#taskWatchPaths = patterns;
+      this.#set({ ...this.#state, board, taskChanges });
+    }
     return this.#state.board;
   }
 
   async refreshPlans(): Promise<ProjectState['plans']> {
-    if (!this.capabilities.plans) return undefined;
+    if (!this.cliPath) return undefined;
     if (!this.#state.plans) this.#set({ ...this.#state, plans: { kind: 'loading' } });
     const plans = await this.#readDocument('plans', commands.plans(), parsePlans);
     if (plans) this.#set({ ...this.#state, plans });
@@ -777,31 +780,48 @@ export class Project implements vscode.Disposable {
   }
 
   async refreshReleaseReadiness(): Promise<void> {
-    if (!this.capabilities.releaseReadiness || !this.#trusted()) return;
+    if (!this.cliPath) return;
     if (!this.#state.releaseReadiness) this.#set({ ...this.#state, releaseReadiness: { kind: 'loading' } });
     const releaseReadiness = await this.#readDocument('release-readiness', commands.releaseReadiness(),
-      parseReleaseReadiness, RELEASE_READINESS_EXITS);
+      // 64: no file names the project's version (CLI 1.0 asks for VERSION), so there is no release to check yet.
+      parseReleaseReadiness, RELEASE_READINESS_EXITS, [78, 64]);
     if (releaseReadiness) this.#set({ ...this.#state, releaseReadiness });
   }
 
-  async refreshResearchMap(): Promise<void> {
-    if (!this.capabilities.researchMap || !this.#trusted()) return;
-    if (!this.#state.researchMap) {
-      this.#set({ ...this.#state, researchMap: { kind: 'loading' }, researchMapImage: { kind: 'loading' } });
-    }
-    // Each request publishes independently, through the document reader's per-command generation check.
-    await Promise.all([
-      this.#readDocument('research-map-json', commands.researchMap(), parseResearchMap).then((researchMap) => {
-        if (researchMap) this.#set({ ...this.#state, researchMap });
-      }),
-      this.#readDocument('research-map-svg', RESEARCH_MAP_SVG, parseChartImage).then((researchMapImage) => {
-        if (researchMapImage) this.#set({ ...this.#state, researchMapImage });
-      }),
-    ]);
+  async refreshResearchMap(reuseMap = false): Promise<void> {
+    if (!this.cliPath) return;
+    if (!this.#state.researchMapImage) this.#set({ ...this.#state, researchMapImage: { kind: 'loading' } });
+    const map = this.#refreshMapDocument(reuseMap);
+    const image = await this.#readDocument('research-map-svg', RESEARCH_MAP_SVG, parseChartImage);
+    if (image) this.#set({ ...this.#state, researchMapImage: image });
+    await map;
+  }
+
+  #refreshMapDocument(reuse = false): Promise<void> {
+    if (!this.cliPath) return Promise.resolve();
+    if (this.#mapRead) return this.#mapRead;
+    if (reuse && this.#mapInputs === this.#mapInputsRead &&
+        this.#state.researchMap?.kind === 'ready' && this.#state.recordPaths?.kind === 'ready') return Promise.resolve();
+    const inputs = this.#mapInputs;
+    const request = this.#readDocument('research-map-json', commands.researchMap(), (stdout) => ({
+      map: parseResearchMap(stdout), paths: parseRecordPaths(stdout),
+    })).then((read) => {
+      if (!read) return;
+      const researchMap = read.kind !== 'ready' ? read : read.doc.map
+        ? { kind: 'ready' as const, doc: read.doc.map } : { kind: 'unreadable' as const };
+      const recordPaths = read.kind !== 'ready' ? read : read.doc.paths
+        ? { kind: 'ready' as const, doc: read.doc.paths } : { kind: 'unreadable' as const };
+      this.#mapInputsRead = inputs;
+      this.#set({ ...this.#state, researchMap, recordPaths });
+    }).finally(() => {
+      if (this.#mapRead === request) this.#mapRead = undefined;
+    });
+    this.#mapRead = request;
+    return request;
   }
 
   async refreshCharts(): Promise<void> {
-    if (!this.capabilities.charts || !this.#trusted()) return;
+    if (!this.cliPath) return;
     if (!this.#state.charts) this.#set({ ...this.#state, charts: { kind: 'loading' } });
     const charts = await this.#readDocument('charts', commands.charts(), parseCharts);
     if (charts) this.#set({ ...this.#state, charts });
@@ -810,22 +830,47 @@ export class Project implements vscode.Disposable {
   readChart(id: string): Promise<FullRead<ChartImage> | undefined> {
     const index = this.#state.charts;
     const chart = index?.kind === 'ready' && index.doc.charts.find((entry) => entry.id === id);
-    if (!this.capabilities.charts || !chart || !chart.available) return Promise.resolve(undefined);
+    if (!this.cliPath || !chart || !chart.available) return Promise.resolve(undefined);
     // The runner restricts argv to the CLI's known stdout-only chart forms.
     return this.#readDocument(`chart-svg:${chart.id}`, chart.argv, parseChartImage);
   }
 
   // B01 Handoffs: `steward session history --format json`, when the CLI offers it. Read-only.
   async refreshHandoffs(): Promise<void> {
-    if (!this.capabilities.sessionHistory || !this.#trusted()) return;
+    if (!this.cliPath) return;
     if (!this.#state.handoffs) this.#set({ ...this.#state, handoffs: { kind: 'loading' } });
     const handoffs = await this.#readDocument('session-history', commands.sessionHistory(), parseHandoffs);
     if (handoffs) this.#set({ ...this.#state, handoffs });
   }
 
+  // E02: an older handoff as committed, through the `show_argv` the CLI gave with it (allow-listed in the runner:
+  // `steward session history --show COMMIT` only). Read-only: the CLI reads the Git objects and prints the file.
+  async readCommittedHandoff(commit: string): Promise<CommittedHandoff> {
+    const cli = this.#cliPath;
+    const read = this.#state.handoffs;
+    const handoff = read?.kind === 'ready' ? read.doc.handoffs.find((entry) => entry.commit === commit) : undefined;
+    if (!handoff) return { kind: 'unavailable', reason: 'the handoff is no longer in steward session history' };
+    if (!handoff.show_argv) return { kind: 'unavailable', reason: 'steward session history gave no show_argv for it' };
+    if (!cli || this.#state.cli.kind !== 'ready' || !this.#trusted()) return { kind: 'unavailable', reason: 'the CLI is not ready' };
+    let runner = this.#fullRunners.get('session-history-show');
+    if (!runner) {
+      runner = this.#runnerFor(cli, 'session-history-show');
+      this.#fullRunners.set('session-history-show', runner);
+    }
+    const result = await runner.runHandoffShow(handoff.show_argv, handoff.commit, { signal: this.#lifetime.signal });
+    if (result.kind === 'process-error') return { kind: 'unavailable', reason: result.message };
+    if (result.kind !== 'completed') return { kind: 'unavailable', reason: `the CLI did not finish (${result.kind})` };
+    if (result.exitCode !== 0) {
+      this.options.log.warn(`[${this.name}] steward session history --show ${commit}: exit ${result.exitCode}`);
+      return { kind: 'unavailable', reason: `steward session history --show exited ${result.exitCode}` };
+    }
+    if (Buffer.byteLength(result.stdout) > HANDOFF_LIMIT_BYTES) return { kind: 'unavailable', reason: 'the handoff is larger than 1 MiB' };
+    return { kind: 'ready', commit, path: handoff.path, text: result.stdout };
+  }
+
   // B01 Sprint History: `steward sprint list --format json`, when the CLI offers it. Read-only.
   async refreshSprintHistory(): Promise<void> {
-    if (!this.capabilities.sprintList || !this.#trusted()) return;
+    if (!this.cliPath) return;
     if (!this.#state.sprintHistory) this.#set({ ...this.#state, sprintHistory: { kind: 'loading' } });
     const sprintHistory = await this.#readDocument('sprint-list', commands.sprintList(), parseSprints);
     if (sprintHistory) this.#set({ ...this.#state, sprintHistory });
@@ -834,28 +879,33 @@ export class Project implements vscode.Disposable {
   // B01 Token Trends: `steward tokens trend --by BY` as JSON and as the chart the CLI draws, when the CLI offers it.
   // With `by`, the grouping changes and both are read again. Read-only.
   async refreshTokensTrend(by?: TrendGrouping): Promise<void> {
-    if (!this.capabilities.tokensTrend || !this.#trusted()) return;
+    if (!this.cliPath) return;
     const grouping = by ?? this.#state.tokensTrendBy ?? 'sprint';
     if (!this.#state.tokensTrend || grouping !== this.#state.tokensTrendBy) {
       this.#set({ ...this.#state, tokensTrendBy: grouping, tokensTrend: { kind: 'loading' }, tokensTrendImage: { kind: 'loading' } });
     }
+    // E02: the machine's log settings, as Tokens passes them; with none set, the CLI reads steward.toml [tokens].
+    const selection = await this.options.tokenLogs?.().catch(() => NO_LOGS) ?? NO_LOGS;
+    const logs = { ...selection.files, boundaries: selection.boundaries };
+    const files = Object.values(selection.files).reduce((sum, list) => sum + list.length, 0);
+    if (this.#state.tokensTrendLogs !== files) this.#set({ ...this.#state, tokensTrendLogs: files });
     // The two reads publish independently; a read for a grouping no longer chosen is dropped.
     await Promise.all([
-      this.#readDocument('tokens-trend-json', commands.tokensTrend(grouping, 'json'), parseTokensTrend).then((tokensTrend) => {
+      this.#readDocument('tokens-trend-json', commands.tokensTrend(grouping, 'json', logs), parseTokensTrend).then((tokensTrend) => {
         if (tokensTrend && this.#state.tokensTrendBy === grouping) this.#set({ ...this.#state, tokensTrend });
       }),
-      this.#readDocument('tokens-trend-svg', commands.tokensTrend(grouping, 'svg'), parseChartImage).then((tokensTrendImage) => {
+      this.#readDocument('tokens-trend-svg', commands.tokensTrend(grouping, 'svg', logs), parseChartImage).then((tokensTrendImage) => {
         if (tokensTrendImage && this.#state.tokensTrendBy === grouping) this.#set({ ...this.#state, tokensTrendImage });
       }),
     ]);
   }
 
-  async refreshRecords(panel?: RecordsPanel): Promise<void> {
+  async refreshRecords(panel?: RecordsPanel, reuseMap = false): Promise<void> {
     if (!this.#trusted()) return;
     const reads: Promise<void>[] = [];
-    if (panel !== 'studies' && this.capabilities.researchRecords) reads.push(this.#refreshResearchRecords());
-    if (panel !== 'researchRecords' && this.capabilities.studies) reads.push(this.#refreshStudies());
-    if (reads.length && this.capabilities.recordPaths) reads.push(this.#refreshRecordPaths());
+    if (panel !== 'studies') reads.push(this.#refreshResearchRecords());
+    if (panel !== 'researchRecords') reads.push(this.#refreshStudies());
+    if (reads.length) reads.push(this.#refreshMapDocument(reuseMap));
     await Promise.all(reads);
   }
 
@@ -869,13 +919,8 @@ export class Project implements vscode.Disposable {
     if (studies) this.#set({ ...this.#state, studies });
   }
 
-  async #refreshRecordPaths(): Promise<void> {
-    const recordPaths = await this.#readDocument('record-paths', commands.recordPaths(), parseRecordPaths);
-    if (recordPaths) this.#set({ ...this.#state, recordPaths });
-  }
-
   async refreshValidation(): Promise<ProjectState['validations']> {
-    if (!this.capabilities.validationList) return undefined;
+    if (!this.cliPath) return undefined;
     if (!this.#state.validations) this.#set({ ...this.#state, validations: { kind: 'loading' } });
     const validations = await this.#readDocument('validation-list', commands.validationList(), parseValidations);
     if (validations) this.#set({ ...this.#state, validations });
@@ -885,7 +930,7 @@ export class Project implements vscode.Disposable {
   async newValidation(draft: ValidationDraft,
     confirm: (cli: string, args: readonly string[]) => Promise<boolean>): Promise<RunResult> {
     const runner = this.#runner;
-    if (!runner || !this.capabilities.validationList || !this.#trusted()) return { kind: 'cancelled' };
+    if (!runner || !this.#trusted()) return { kind: 'cancelled' };
     const result = await this.#runnerFor(runner.cliPath, 'validation-new').run(commands.validationNew(draft), {
       signal: this.#lifetime.signal,
       confirm: async (cli, args) => await confirm(cli, args) && runner === this.#runner,
@@ -897,20 +942,20 @@ export class Project implements vscode.Disposable {
   }
 
   async refreshPublicationPath(): Promise<void> {
-    if (!this.capabilities.publicationPath || !this.#trusted()) return;
+    if (!this.cliPath) return;
     if (!this.#state.publicationPath) this.#set({ ...this.#state, publicationPath: { kind: 'loading' } });
     const publicationPath = await this.#readDocument('path', commands.path(), parsePublicationPath);
     if (publicationPath) this.#set({ ...this.#state, publicationPath });
   }
 
   async refreshReviews(): Promise<void> {
-    if (!this.capabilities.reviewStatus || !this.#trusted()) return;
+    if (!this.cliPath) return;
     const generation = ++this.#reviewsGeneration;
     if (!this.#state.reviews) this.#set({ ...this.#state, reviews: { kind: 'loading' } });
     const reviews = await this.#readDocument('review-status', commands.reviewStatus(), parseReviewRounds, [0, 1]);
     if (!reviews || generation !== this.#reviewsGeneration || !this.#trusted()) return;
     this.#set({ ...this.#state, reviews, reviewImpacts: undefined });
-    if (reviews.kind !== 'ready' || !this.capabilities.reviewImpact) return;
+    if (reviews.kind !== 'ready') return;
     // Compare one round at a time. A newer refresh supersedes the remaining comparisons.
     const impacts = new Map<string, FullRead<ReviewImpactDocument>>();
     for (const round of reviews.doc.rounds) {
@@ -926,14 +971,14 @@ export class Project implements vscode.Disposable {
 
   async buildReviewLetter(id: string): Promise<FullRead<string> | undefined> {
     const reviews = this.#state.reviews;
-    if (!this.capabilities.reviewStatus || reviews?.kind !== 'ready' || !reviews.doc.rounds.some((round) => round.id === id)) return;
+    if (!this.cliPath || reviews?.kind !== 'ready' || !reviews.doc.rounds.some((round) => round.id === id)) return;
     return this.#readDocument('review-letter', commands.reviewLetter(id), (stdout) => stdout.trim() ? stdout : undefined);
   }
 
   // W01: the Papers and Talks panels, from `paper status` / `talk status --format json` (CLI 0.25 and later).
   // Read-only: the CLI reads the records and the files on disk; nothing is built or exported.
   async refreshPapers(): Promise<ProjectState['papers']> {
-    if (!this.capabilities.paperStatus) return undefined;
+    if (!this.cliPath) return undefined;
     if (!this.#state.papers) this.#set({ ...this.#state, papers: { kind: 'loading' } });
     const papers = await this.#readDocument('paper-status', commands.paperStatus(), parsePaperStatus);
     if (papers) this.#set({ ...this.#state, papers });
@@ -941,7 +986,7 @@ export class Project implements vscode.Disposable {
   }
 
   async refreshTalks(): Promise<ProjectState['talks']> {
-    if (!this.capabilities.talkStatus) return undefined;
+    if (!this.cliPath) return undefined;
     if (!this.#state.talks) this.#set({ ...this.#state, talks: { kind: 'loading' } });
     const talks = await this.#readDocument('talk-status', commands.talkStatus(), parseTalkStatus);
     if (talks) this.#set({ ...this.#state, talks });
@@ -961,23 +1006,22 @@ export class Project implements vscode.Disposable {
       decisions = { kind: 'unreadable', reason: error instanceof Error ? error.message : String(error) };
     }
     if (generation !== this.#decisionsGeneration || !this.#trusted()) return this.#state.decisions;
+    this.#decisionWatchPaths = decisions.kind === 'ready'
+      ? decisions.settings.patterns.filter((pattern) => !escapesRoot(pattern)).map(globRegExp) : [];
     this.#set({ ...this.#state, decisions });
-    // P6 full form (E04): the entries and open questions of `steward decisions --format json`, when offered.
-    if (this.capabilities.decisionsJson) {
-      if (!this.#state.decisionsDoc || this.#state.decisionsDoc.kind === 'none') this.#set({ ...this.#state, decisionsDoc: { kind: 'loading' } });
-      const doc = await this.#readDocument('decisions', commands.decisions(), parseDecisions);
-      if (doc) this.#set({ ...this.#state, decisionsDoc: doc });
-    }
+    if (!this.#state.decisionsDoc || this.#state.decisionsDoc.kind === 'none') this.#set({ ...this.#state, decisionsDoc: { kind: 'loading' } });
+    const doc = await this.#readDocument('decisions', commands.decisions(), parseDecisions);
+    if (doc) this.#set({ ...this.#state, decisionsDoc: doc });
     return this.#state.decisions;
   }
 
-  // P4: `steward tokens report --json` with the agent logs of the settings, on its own flight. Read-only.
+  // P4: `steward tokens report --format json` with the agent logs of the settings, on its own flight. Read-only.
   async refreshTokens(logs: LogSelection = NO_LOGS): Promise<TokensState | undefined> {
     const runner = this.#tokensRunner;
     if (!runner || this.#state.cli.kind !== 'ready' || !this.#trusted()) return this.#state.tokens;
     const generation = ++this.#tokensGeneration;
     if (!this.#state.tokens || this.#state.tokens.kind === 'none') this.#set({ ...this.#state, tokens: { kind: 'loading' } });
-    const invocation = commands.tokensReport({ ...logs.files, boundaries: logs.boundaries }, this.capabilities.tokensJson);
+    const invocation = commands.tokensReport({ ...logs.files, boundaries: logs.boundaries });
     this.options.log.info(`[${this.name}] steward ${invocation.args.slice(0, 4).join(' ')} (${invocation.paths.length} agent log${invocation.paths.length === 1 ? '' : 's'})`);
     const result = await runner.run(invocation, { signal: this.#lifetime.signal });
     if (generation !== this.#tokensGeneration || runner !== this.#tokensRunner) return this.#state.tokens;
@@ -999,64 +1043,12 @@ export class Project implements vscode.Disposable {
     return tokens;
   }
 
-  // P5: `steward authorize pending --all-projects`, its text kept as printed, on its own flight. Read-only.
-  // Run after detection, on Refresh Approvals, and when a signing terminal the extension opened is closed.
   async refreshApprovals(): Promise<ApprovalsState | undefined> {
-    return (await this.#readApprovals()).state;
-  }
-
-  // The same read, but only its own answer: undefined unless this very call ran the CLI to the end (a superseded,
-  // cancelled or untrusted read gives no state, so a card is never bound to an earlier queue; U09).
-  async readApprovalsNow(): Promise<ApprovalsState | undefined> {
-    const read = await this.#readApprovals();
-    return read.fresh ? read.state : undefined;
-  }
-
-  // V03: fresh snapshot of both the text queue and (when offered) `authorize pending --format json` from this very
-  // call; undefined if either read was superseded, cancelled or untrusted.
-  async readApprovalsSnapshotNow(): Promise<{ readonly approvals: ApprovalsState; readonly pending?: FullRead<PendingDocument> } | undefined> {
-    const read = await this.#readApprovals();
-    if (!read.fresh || read.state?.kind !== 'ready') return undefined;
-    if (this.capabilities.pendingJson && !read.pendingFresh) return undefined;
-    return { approvals: read.state, pending: read.pending };
-  }
-
-  async #readApprovals(): Promise<{
-    state: ApprovalsState | undefined;
-    pending: FullRead<PendingDocument> | undefined;
-    fresh: boolean;
-    pendingFresh: boolean;
-  }> {
-    const runner = this.#approvalsRunner;
-    const stale = () => ({ state: this.#state.approvals, pending: this.#state.pending, fresh: false, pendingFresh: false });
-    if (!runner || this.#state.cli.kind !== 'ready' || !this.#trusted()) return stale();
-    const generation = ++this.#approvalsGeneration;
-    if (!this.#state.approvals || this.#state.approvals.kind === 'none') this.#set({ ...this.#state, approvals: { kind: 'loading' } });
-    const result = await runner.run(commands.authorizePending(), { signal: this.#lifetime.signal });
-    if (generation !== this.#approvalsGeneration || runner !== this.#approvalsRunner) return stale();
-    if (result.kind === 'cancelled' || result.kind === 'superseded' || result.kind === 'untrusted') return stale();
-    let approvals: ApprovalsState;
-    if (result.kind === 'unreadable') approvals = { kind: 'unreadable' };
-    else if (result.kind !== 'completed') approvals = { kind: 'failed' };
-    else if (result.exitCode === 64) approvals = { kind: 'not-configured' };
-    else if (result.exitCode !== 0) approvals = { kind: 'failed', message: result.stderr.trim() || undefined };
-    else approvals = parsePendingText(result.stdout);
-    if (approvals.kind !== 'ready') {
-      this.options.log.warn(`[${this.name}] steward authorize pending: ${approvals.kind}${result.kind === 'completed' ? ` (exit ${result.exitCode})` : ''}`);
-    }
-    this.#set({ ...this.#state, approvals });
-    // P5 full form (E04 / V03): each payload's scope, budget, object, requester, hashes and signing command from
-    // `authorize pending --format json`.
-    let pending: FullRead<PendingDocument> | undefined;
-    let pendingFresh = false;
-    if (this.capabilities.pendingJson) {
-      pending = await this.#readDocument('approvals-json', commands.authorizePendingJson(), parsePending);
-      if (pending) {
-        this.#set({ ...this.#state, pending });
-        pendingFresh = this.#trusted() && generation === this.#approvalsGeneration && runner === this.#approvalsRunner;
-      }
-    }
-    return { state: approvals, pending, fresh: this.#trusted() && generation === this.#approvalsGeneration, pendingFresh };
+    if (!this.cliPath || !this.#trusted()) return undefined;
+    if (!this.#state.approvals) this.#set({ ...this.#state, approvals: { kind: 'loading' } });
+    const approvals = await this.#readDocument('approvals', commands.authorizePendingJson(), parsePending);
+    if (approvals) this.#set({ ...this.#state, approvals });
+    return approvals;
   }
 
   // E03: `steward notifications --format json`, on its own flight. Read-only.
@@ -1064,11 +1056,6 @@ export class Project implements vscode.Disposable {
     const runner = this.#notificationsRunner;
     if (!runner || this.#state.cli.kind !== 'ready' || !this.#trusted()) return this.#state.notifications;
     const generation = ++this.#notificationsGeneration;
-    if (this.#state.cli.capabilities && !this.#state.cli.capabilities.notifications) {
-      const unsupported: NotificationsState = { kind: 'unsupported', minimum: NOTIFICATIONS_MIN_CLI };
-      this.#set({ ...this.#state, notifications: unsupported });
-      return unsupported;
-    }
     if (!this.#state.notifications || this.#state.notifications.kind === 'none') {
       this.#set({ ...this.#state, notifications: { kind: 'loading' } });
     }
@@ -1078,17 +1065,13 @@ export class Project implements vscode.Disposable {
     let notifications: NotificationsState;
     if (result.kind === 'unreadable') notifications = { kind: 'unreadable' };
     else if (result.kind !== 'completed') notifications = { kind: 'failed' };
-    else if (result.exitCode === 78) notifications = { kind: 'not-configured' };
-    else if (result.exitCode === 64) {
-      notifications = this.#state.cli.capabilities?.notifications
-        ? { kind: 'not-configured' }
-        : { kind: 'unsupported', minimum: NOTIFICATIONS_MIN_CLI };
-    } else if (result.exitCode !== 0) notifications = { kind: 'failed' };
+    else if (result.exitCode === 78 || result.exitCode === 64) notifications = { kind: 'not-configured' };
+    else if (result.exitCode !== 0) notifications = { kind: 'failed' };
     else {
       const parsed = parseNotifications(result.stdout);
       notifications = parsed ? { kind: 'ready', document: parsed } : { kind: 'unreadable' };
     }
-    if (notifications.kind !== 'ready' && notifications.kind !== 'not-configured' && notifications.kind !== 'unsupported') {
+    if (notifications.kind !== 'ready' && notifications.kind !== 'not-configured') {
       this.options.log.warn(`[${this.name}] steward notifications: ${notifications.kind}${result.kind === 'completed' ? ` (exit ${result.exitCode})` : ''}`);
     }
     this.#set({ ...this.#state, notifications });
@@ -1100,11 +1083,6 @@ export class Project implements vscode.Disposable {
     const runner = this.#upgradeRunner;
     if (!runner || this.#state.cli.kind !== 'ready' || !this.#trusted()) return this.#state.upgrade;
     const generation = ++this.#upgradeGeneration;
-    if (this.#state.cli.capabilities && !this.#state.cli.capabilities.upgradeCheck) {
-      const unsupported: UpgradeState = { kind: 'unsupported', minimum: UPGRADE_MIN_CLI };
-      this.#set({ ...this.#state, upgrade: unsupported });
-      return unsupported;
-    }
     if (!this.#state.upgrade || this.#state.upgrade.kind === 'none') {
       this.#set({ ...this.#state, upgrade: { kind: 'loading' } });
     }
@@ -1114,17 +1092,13 @@ export class Project implements vscode.Disposable {
     let upgrade: UpgradeState;
     if (result.kind === 'unreadable') upgrade = { kind: 'unreadable' };
     else if (result.kind !== 'completed') upgrade = { kind: 'failed' };
-    else if (result.exitCode === 78) upgrade = { kind: 'not-configured' };
-    else if (result.exitCode === 64) {
-      upgrade = this.#state.cli.capabilities?.upgradeCheck
-        ? { kind: 'not-configured' }
-        : { kind: 'unsupported', minimum: UPGRADE_MIN_CLI };
-    } else if (result.exitCode !== 0) upgrade = { kind: 'failed' };
+    else if (result.exitCode === 78 || result.exitCode === 64) upgrade = { kind: 'not-configured' };
+    else if (result.exitCode !== 0) upgrade = { kind: 'failed' };
     else {
       const parsed = parseUpgradeCheck(result.stdout);
       upgrade = parsed ? { kind: 'ready', check: parsed } : { kind: 'unreadable' };
     }
-    if (upgrade.kind !== 'ready' && upgrade.kind !== 'not-configured' && upgrade.kind !== 'unsupported') {
+    if (upgrade.kind !== 'ready' && upgrade.kind !== 'not-configured') {
       this.options.log.warn(`[${this.name}] steward upgrade --check: ${upgrade.kind}${result.kind === 'completed' ? ` (exit ${result.exitCode})` : ''}`);
     }
     this.#set({ ...this.#state, upgrade });

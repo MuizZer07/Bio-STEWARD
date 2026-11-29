@@ -55,17 +55,9 @@ def source(root: Path, cfg: Any, rel: str, *, read=None, hash_file=None) -> Path
 def scan(root: Path, cfg: Any, text: str) -> list[str]:
     """Publication privacy scan: every configured term list must be usable (an unusable list is a refusal, never a
     clean scan), and no line waiver applies (T2, T3)."""
-    from . import privacy as pv
+    from .privacy import outbound_findings
 
-    from .records import read_rel
-
-    lists = pv.load(root, cfg, read=lambda rel: read_rel(root, rel))  # AF12: term lists read without links
-    broken = [s.name for s in lists if s.state in ("missing", "unreadable") or s.errors]  # an empty list is fine
-    if broken:
-        return [f"term list(s) {', '.join(broken)} cannot be used"]
-    terms = [t for s in lists for t in s.terms]
-    found, _ = pv.scan_text(text, terms, True, honour_marker=False)
-    return sorted({h["term"].label if h["kind"] == "term" else "local path" for h in found})
+    return outbound_findings(root, cfg, text)
 
 
 def _read_nofollow(root: Path, rel: str) -> bytes:

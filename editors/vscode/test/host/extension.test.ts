@@ -1,9 +1,10 @@
+import { createHash } from 'node:crypto';
 // Host suite (VS Code test host, `npm run test:host`).
 // T01: the extension loads, activates and registers its commands.
 // T04: verdict views on the GEO example. T05: Problems and Explain on workspaces from the pinned release.
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
@@ -47,6 +48,7 @@ describe('extension in the test host', () => {
     const all = await vscode.commands.getCommands(true);
     for (const command of ['bioSteward.showLog', 'bioSteward.runCheck', 'bioSteward.showOverview',
       'bioSteward.results.groupBy', 'bioSteward.redetect', 'bioSteward.explainRule',
+      'bioSteward.refreshAll', 'bioSteward.openPanelHelp',
       'bioSteward.initialize', 'bioSteward.openInitWalkthrough', 'bioSteward.applyInit']) {
       assert.ok(all.includes(command), command);
     }
@@ -88,7 +90,9 @@ describe('extension in the test host', () => {
       const required = verdict.gates[0].required_count;
       assert.equal(gate.description, `✓ ELIGIBLE · 0 blocking of ${required} required`);
       const counts = find(api.overview.tree.nodes, 'full/counts');
-      assert.equal(counts?.description, `✓ ${verdict.summary.counts.PASS} PASS · ✗ 0 FAIL · ◐ 0 INCOMPLETE · ? 0 UNKNOWN · – ${verdict.summary.counts.NOT_APPLICABLE} NOT APPLICABLE`);
+      assert.ok(counts);
+      assert.equal(counts.description, `${verdict.summary.counts.PASS} pass · 0 fail · 0 inc · 0 unk · ${verdict.summary.counts.NOT_APPLICABLE} n/a`);
+      assert.match(api.overview.tree.getTreeItem(counts).accessibilityInformation?.label ?? '', /0 INCOMPLETE, 0 UNKNOWN, 74 NOT APPLICABLE/);
 
       const groups = api.results.tree.nodes;
       assert.deepEqual(groups.map((g) => [g.label, g.children?.length ?? 0]), [
@@ -162,7 +166,7 @@ describe('extension in the test host', () => {
     // D2 (T11-08): each of the three webviews links exactly its one named command and escapes CLI and repository
     // text. The live panels' options (one enabled command, no scripts, no local resources) are asserted where each
     // panel opens: Explain below (geo), Skills Preview in skills.test.ts (toy), Init Preview in init.test.ts (init).
-    it('the three webview pages link only their own command and escape hostile CLI and repository text (D2)', () => {
+    it('test_AH25_script_free_previews_keep_command_links_and_escape_cli_text', () => {
       const hostile = '<script>alert(1)</script> <a href="command:bioSteward.applyInit">x</a> [y](command:bioSteward.runCheck) " & \'\n' +
         'would create   <img src=x onerror=alert(2)>\n';
       const pages: [string, string, string][] = [
@@ -175,7 +179,12 @@ describe('extension in the test host', () => {
       for (const [name, html, command] of pages) {
         const links = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
         assert.deepEqual(links.map((l) => l.replace(/\?.*$/, '')), command ? [`command:${command}`] : [], `${name}: ${links.join(' ')}`);
-        assert.match(html, /<meta http-equiv="Content-Security-Policy" content="default-src 'none'">/, name);
+        // The static style block is allowed by its hash (no per-render nonce, so a page's HTML is stable).
+        const style = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1];
+        assert.ok(style, name);
+        assert.match(html, /<meta http-equiv="Content-Security-Policy" content="default-src 'none';/, name);
+        assert.ok(html.includes(`style-src 'sha256-${createHash('sha256').update(style, 'utf8').digest('base64')}'`), name);
+        assert.match(html, /white-space: pre-wrap/, name);
         assert.doesNotMatch(html, /<script|<img|<a href="command:bioSteward\.applyInit">x|<b>/, name);
         assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), `${name}: the text is escaped, not dropped`);
       }
@@ -229,6 +238,71 @@ describe('extension in the test host', () => {
           await vscode.commands.executeCommand('bioSteward.runCheck');
         }
         await until(() => !findDiagnostic(), `${code} to disappear after the fix`);
+      });
+    }
+
+    if (example === 'toy') {
+      it('test_AH9_opens_named_gate_evidence_and_reruns_with_the_pinned_cli', async function () {
+        this.timeout(60_000);
+        assert.ok(api);
+        const project = api.project;
+        await until(() => project.state.cli.kind === 'ready', 'CLI detection');
+        const cli = project.cliPath;
+        assert.ok(cli);
+        const config = join(project.root, 'steward.toml');
+        const original = readFileSync(config, 'utf8');
+        const claims = join(project.root, 'development', 'claims.toml');
+        const study = join(project.root, 'development', 'studies', 'gate-study.toml');
+        const validation = join(project.root, 'development', 'validation', 'VAL-001.toml');
+        const scratch = join(project.root, 'test-named-gate-report.json');
+        assert.ok([claims, study, validation].every((file) => !existsSync(file)));
+        const run = (args: string[]) => execFileSync(cli, [...args, '--repo', project.root], {
+          encoding: 'utf8', env: { ...process.env, STEWARD_NO_REGISTRY: '1' },
+        });
+        try {
+          writeFileSync(config, original + '\n[evidence]\nclaims = "development/claims.toml"\n'
+            + '[studies]\ndir = "development/studies"\n[gates.default]\nrequire = ["R-01"]\n'
+            + '[gates.validated]\nrequire = ["R-01"]\nrequire_validated = true\n');
+          mkdirSync(join(project.root, 'development'), { recursive: true });
+          writeFileSync(claims, 'schema = "steward.claims/0.1"\n[[claims]]\nid = "C1"\n'
+            + 'text = "Eight donors are held out."\nvalue = 8\nvalue_key = "n_donors"\n');
+          run(['study', 'new', 'gate-study', '--title', 'The benchmark study', '--kind', 'benchmark']);
+          run(['validation', 'new', '--claim', 'Eight donors are held out.', '--value', 'n_donors', '--study', 'gate-study',
+            '--kind', 'replication', '--by', 'Reviewer', '--dated', '2026-11-29']);
+          const report: Report = JSON.parse(run(['check', '--format', 'json']));
+          assert.equal(report.verdict.results.find((r) => r.rule === 'R-90')?.status, 'PASS');
+          const gate = report.verdict.gates.find(({ name }) => name === 'validated');
+          assert.ok(gate);
+          assert.ok(gate.blocking.some((r) => r.rule === 'R-90' && r.status === 'INCOMPLETE'));
+          writeFileSync(scratch, JSON.stringify(report));
+          assert.ok(await project.showReportFile(scratch));
+          const openBlocker = async (rerun: boolean) => {
+            const row = find(api!.overview.tree.nodes, 'full/gate:validated')?.children
+              ?.find(({ kind }) => kind === 'blocking')?.children?.find(({ ref }) => ref?.rule === 'R-90');
+            assert.ok(row);
+            assert.equal(row.rerunGate, rerun);
+            const command = api!.overview.tree.getTreeItem(row).command!;
+            const uri = await vscode.commands.executeCommand<vscode.Uri>(command.command, ...command.arguments ?? []);
+            return (await vscode.workspace.openTextDocument(uri)).getText();
+          };
+          // The report, not the state object: the watcher may mark it stale for the files this test wrote.
+          const before = project.state.full?.report;
+          assert.match(await openBlocker(true), /INCOMPLETE: a paper still states a contradicted claim/);
+          assert.equal(project.state.full?.report, before, 'the named check leaves the displayed full report in place');
+          assert.ok(project.recentRuns.some(({ args }) => args === 'check --format json --gate validated'));
+          gate.results = [{
+            ...report.verdict.results.find((r) => r.rule === 'R-90')!,
+            status: 'INCOMPLETE', reason: 'Named gate evidence', details: [{ message: 'A validation result is pending' }],
+          }];
+          writeFileSync(scratch, JSON.stringify(report));
+          assert.ok(await project.showReportFile(scratch));
+          assert.match(await openBlocker(false), /Named gate evidence.*A validation result is pending/s);
+        } finally {
+          writeFileSync(config, original);
+          for (const file of [scratch, claims, study, validation]) rmSync(file, { force: true });
+          await project.runCheck();
+          await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+        }
       });
     }
 
@@ -388,7 +462,7 @@ describe('extension in the test host', () => {
       }
     });
 
-    it('the countdown equals `steward timeline --json` (S3, AC-S3)', async function () {
+    it('the countdown equals `steward timeline --format json` (S3, AC-S3)', async function () {
       this.timeout(60000);
       assert.ok(api);
       const file = join(root(), 'development', 'milestones.toml');
@@ -401,7 +475,7 @@ describe('extension in the test host', () => {
           'buffer_days = 2', '',
           '[[milestone]]', 'id = "release"', 'title = "Release"', 'kind = "release"', `due = ${iso(Date.now() + 30 * day)}`, ''].join('\n'));
         await until(() => api?.project.state.timeline?.kind === 'ready', 'the timeline after the milestones file changed', 15000);
-        const stdout = execFileSync(cli(), ['timeline', '--repo', root(), '--json'], { encoding: 'utf8',
+        const stdout = execFileSync(cli(), ['timeline', '--repo', root(), '--format', 'json'], { encoding: 'utf8',
           env: { ...process.env, STEWARD_NO_REGISTRY: '1' } });
         const next = (JSON.parse(stdout) as { milestones: { id: string; days_left: number; state: string; outcome?: unknown }[] })
           .milestones.find((m) => !m.outcome);

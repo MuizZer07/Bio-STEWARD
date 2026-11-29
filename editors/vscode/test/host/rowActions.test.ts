@@ -1,3 +1,4 @@
+import { waitForDetection } from './detection';
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import { basename, relative } from 'node:path';
@@ -40,15 +41,7 @@ describe('E02 row clicks and actions', function () {
     const activated = await vscode.extensions.getExtension<TestApi>('MuizZer07.bio-steward')?.activate();
     assert.ok(activated);
     api = activated;
-    const until = Date.now() + 60_000;
-    // V01: the timeline events are read after detection too; wait until that read has ended, so it does not redraw
-    // the panels (with new rows) while a test holds one of their rows.
-    const settled = () => api.project.state.cli.kind === 'ready' && (!api.project.capabilities.timelineEvents ||
-      (api.project.state.events !== undefined && api.project.state.events.kind !== 'loading'));
-    while (!settled()) {
-      if (Date.now() > until) throw new Error('The pinned CLI is not ready');
-      await new Promise((done) => setTimeout(done, 50));
-    }
+    await waitForDetection(api);
   });
 
   afterEach(async () => {
@@ -108,14 +101,17 @@ describe('E02 row clicks and actions', function () {
     assert.match(await inspect(blockers), /steward timeline/);
   });
 
-  it('hands task and milestone briefs from the CLI to the clipboard', async function () {
+  it('test_AH26_hands_selected_task_briefs_to_the_clipboard_and_copies_dispatch', async function () {
     if (profile !== 'cockpit') this.skip();
     await vscode.commands.executeCommand('bioSteward.tasks.refresh');
     await vscode.commands.executeCommand('bioSteward.drift.refresh');
     const task = flatten(api.tasks.tree.nodes).find((node) => node.kind === 'task-file');
     assert.ok(task?.path);
     const before = Date.now();
-    const text = await vscode.commands.executeCommand<string>('bioSteward.row.handToAgent', task);
+    const text = await api.taskActions.brief(task, async (options) => {
+      assert.deepEqual(new Set(options.map(({ agent }) => agent)), new Set(['generic', 'codex', 'gemini', 'claude']));
+      return options.find(({ agent }) => agent === 'gemini');
+    });
     assert.ok(text);
     assert.equal(api.clipboard.text, text);
     assert.ok(Buffer.byteLength(text) <= MAX_BRIEF_BYTES);
@@ -123,8 +119,20 @@ describe('E02 row clicks and actions', function () {
     assert.ok(command?.args.includes(relative(api.project.root, task.path)));
     const cli = api.project.cliPath;
     assert.ok(cli);
-    assert.equal(text, execFileSync(cli, ['task', 'brief', '--repo', api.project.root, task.path, '--for', 'codex'],
+    assert.equal(text, execFileSync(cli, ['task', 'brief', '--repo', api.project.root, task.path, '--for', 'gemini'],
       { encoding: 'utf8', env: { ...process.env, STEWARD_NO_REGISTRY: '1' } }));
+    // The board may have been drawn again since the brief: dispatch from the row now shown.
+    const shown = flatten(api.tasks.tree.nodes).find((node) => node.kind === 'task-file' && node.path === task.path);
+    assert.ok(shown);
+    await api.taskActions.dispatch(shown, async (options) => {
+      assert.deepEqual(new Set(options.map(({ agent }) => agent)), new Set(['auto', 'codex', 'antigravity']));
+      return options.find(({ agent }) => agent === 'antigravity');
+    }, async (line) => {
+      assert.match(line, /task dispatch .* --to antigravity$/);
+      return true;
+    });
+    assert.match(api.clipboard.text, /--to antigravity$/);
+    assert.ok(!api.project.recentRuns.some(({ args }) => args.startsWith('task dispatch')));
     const milestone = api.drift.tree.nodes.find((node) => node.kind === 'drift-milestone');
     assert.ok(milestone);
     const brief = await vscode.commands.executeCommand<string>('bioSteward.row.milestoneBrief', milestone);

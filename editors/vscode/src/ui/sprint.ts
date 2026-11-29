@@ -27,6 +27,7 @@ export interface LiveSprintOptions {
   notify: (notice: Notice) => void;
   watch?: boolean;
   // E04: `steward sprint status ID --format json` for a shown sprint, when the CLI offers it (undefined otherwise).
+  statusVisible?: () => boolean;
   status?: (id: string) => Promise<SprintStatusDocument | undefined>;
 }
 
@@ -94,13 +95,13 @@ export class LiveSprint implements vscode.Disposable {
   }
 
   // Waits for the current read, or reads now when the last read is at least a second old.
-  async refresh(): Promise<void> {
+  async refresh(forceStatus = false): Promise<void> {
     if (this.#disposed) return;
     if (this.#reading) {
       this.#again = true;
       return this.#reading;
     }
-    this.#reading = this.#read().finally(() => {
+    this.#reading = this.#read(forceStatus).finally(() => {
       this.#reading = undefined;
       if (this.#again) {
         this.#again = false;
@@ -120,10 +121,10 @@ export class LiveSprint implements vscode.Disposable {
     this.#again = false;
     this.#lastRead = 0;
     this.#lastStatus = 0;
-    return this.refresh();
+    return this.refresh(true);
   }
 
-  async #read(): Promise<void> {
+  async #read(forceStatus: boolean): Promise<void> {
     const wait = this.#lastRead + MIN_REFRESH_MS - Date.now();
     if (wait > 0) await new Promise((done) => setTimeout(done, wait));
     if (this.#disposed) return;
@@ -152,7 +153,7 @@ export class LiveSprint implements vscode.Disposable {
     this.#changed.fire();
     // The CLI's status reads git, so it runs at most every STATUS_MS while the ledgers change (and at once on the
     // panel's refresh button).
-    const status = this.options.status;
+    const status = forceStatus || this.options.statusVisible?.() !== false ? this.options.status : undefined;
     if (status && this.#snapshots.length && Date.now() - this.#lastStatus < STATUS_MS) return;
     if (status && this.#snapshots.length) {
       const read = await Promise.all(this.#snapshots.filter((s) => s.plan).map(async (s) => [s.id, await status(s.id)] as const));
@@ -179,7 +180,7 @@ export class SprintView implements vscode.Disposable {
   readonly #view: vscode.TreeView<ViewNode>;
 
   constructor() {
-    this.#view = vscode.window.createTreeView(SPRINT_VIEW, { treeDataProvider: this.tree, showCollapseAll: true });
+    this.#view = this.tree.createView(SPRINT_VIEW, { showCollapseAll: true });
   }
 
   update(live: LiveSprint | undefined, trusted: boolean, description?: string, now = Date.now()): void {

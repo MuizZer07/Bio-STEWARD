@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isAllowed, type Invocation } from '../../src/cli/commands';
 import { isUpgradeVersion, upgradeArgs, upgradeCommand, upgradeEnvironment } from '../../src/cli/upgrade';
-import { parseUpgradeCheck, summarizeContractCheck, upgradeDialog, type UpgradeCheck } from '../../src/model/upgrade';
+import { localReleaseMessage, parseUpgradeCheck, summarizeContractCheck, upgradeDialog, type UpgradeCheck } from '../../src/model/upgrade';
 import type { Report } from '../../src/model/report';
 import { initialState, overviewNodes, withReport, type ProjectState } from '../../src/model/views';
 
@@ -29,6 +29,11 @@ function sampleCheck(overrides: Partial<UpgradeCheck> = {}): UpgradeCheck {
 }
 
 describe('Upgrade CLI (E03)', () => {
+  it('test_AH32_reports_no_local_release_notice', () => {
+    assert.match(localReleaseMessage(sampleCheck({ latest_version: null, upgrade_available: false })), /No local release notice/);
+    assert.match(localReleaseMessage(sampleCheck({ upgrade_available: false })), /up to date.*0.23.0/);
+  });
+
   describe('steward upgrade --check --format json parser', () => {
     it('accepts valid documents with and without an available upgrade', () => {
       const available = sampleCheck();

@@ -142,6 +142,19 @@ Usage and input errors can report a diagnostic on stderr and leave stdout empty.
 Discovery and the default read commands use local data. To query configured
 remote peers explicitly, use `steward exchange status --fetch --format json`.
 
+## Gate evidence and MCP output
+
+In `steward.report/0.1`, `verdict.results` describes the selected gate's check. A gate entry
+can include its own `results` for R-90 when its validation policy produces a result different
+from the default or selected gate. Match a blocker by rule, subject and status, looking first
+in that gate's `results` and then in `verdict.results`. See the
+[1.0 stability contract](stability.md) for check exits and error documents.
+
+The read-only MCP server requests `--format json` on every CLI invocation. Successful CLI-backed
+tools return tagged JSON in `structuredContent.stdout`. The `report_rule` and `runs` tools
+return arrays of rows. `report_rule` accepts registered rule IDs with two or more digits after
+`R-`.
+
 ## Optional fields added in S7 (1.0)
 
 Every schema stays `/0.1`; these fields are optional, so a reader of 0.27.0 output keeps working.

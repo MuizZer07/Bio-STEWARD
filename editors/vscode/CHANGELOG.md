@@ -4,6 +4,93 @@ The extension has its own version numbers and tags (`vscode-vX.Y.Z`). The builds
 numbered 0.0.x. Since then each extension version names the CLI it was tested with and is built as a `.vsix` that is
 sideloaded in the adopting projects; it goes to the Marketplace only after v1.0. Newest first.
 
+## 1.0.1 (2026-11-29)
+
+The R1 fix pass (sprint 2026-11-29-f1, E1 and E2; findings AH5 – AH7, AH9, AH19 – AH26, AH32).
+It still requires `bio-steward` 1.0.0 or newer and is tested with 1.0.0; it reads the optional fields CLI 1.0.1 adds
+when they are there.
+Not published: install the `.vsix`.
+
+### Fixed
+- **Far fewer CLI processes** (AH5). Activation runs three light probes (the status bar, notifications, the upgrade
+  check); every other panel reads when it is shown. At most three CLI processes run at once across all projects,
+  and a panel's refresh button never waits behind them. The research map is read once for both of its views, Release
+  Readiness (which runs a full check) only when its panel is shown, and Markdown changes refresh Tasks and Decisions
+  only for the paths those panels read.
+- **Sprints with `agent = "antigravity"` or `"auto"`** show in the Sprint view (AH6). **Exit 78** (no `steward.toml`)
+  reads as "not configured", not as a failure (AH7).
+- **The CLI's whole 1.0 surface:** the check areas `tidy`, `validation` and `review`, all six skill kits, and rule IDs
+  of three digits (AH19).
+- **Restricted Mode** ignores a workspace's values of the three window-level settings too (AH20).
+- **PDF viewer:** files over 50 MiB open in another viewer instead; pdf.js's worker is read once; pages are sized
+  from page 1 and corrected as they are drawn; the first page is drawn at once (AH21); previous, next and jump-to-page
+  controls (Page Up, Page Down, `g`), with visible focus (AH25).
+- **The Marketplace README's figures** point at the extension's folder in the public tree (AH22). The upgrade check
+  says "No local release notice" when the CLI knows no newer version (AH32).
+- **A named gate's R-90 blocker** opens that gate's own evidence (from CLI 1.0.1), or offers to rerun the check with
+  that gate (AH9).
+
+### Changed
+- **A quieter sidebar** (AH24): the less used groups start collapsed, the Publication panels show only in a project
+  that configures papers or talks, the map is **Research · Map**, the Command Palette has one **Refresh All** and one
+  **Open Panel Help** in place of a refresh and a help command per panel, and Overview has one run button.
+- **Themed, wrapping webviews** (AH25) with every Restricted Mode panel offering **Manage Workspace Trust**; the
+  pages' one style block is allowed by its hash, so an Approvals card's links stay valid across redraws.
+- **Hand to Agent and Dispatch** offer every agent, the project's `[delegation]` choice first (AH26).
+
+## 1.0.0 (stable, 2026-11-29)
+
+The S7 step of the roadmap to v1.0 (sprint 2026-11-28-s7, tasks E01 – E03): the extension's first stable version,
+on the stable CLI. **It requires `bio-steward` 1.0.0** (`minimumCli` and `testedWithCli` are both 1.0.0); every
+fallback for an older CLI is gone. Not published: install the `.vsix`. The Marketplace and Open VSX follow the
+reviews R1 – R3.
+
+### What 1.0 promises
+- **It reads the CLI's 1.0 contract and nothing else:** the commands and options `steward interface` lists, the
+  `steward.<name>/0.1` JSON documents (read with `--format json`) and the exit codes 0, 1, 2, 3 and 64. The CLI keeps
+  these until 2.0, so a steward 1.x newer than 1.0.0 is read the same way; the Overview marks it "CLI newer than
+  tested".
+- **One state on an older CLI.** Below 1.0.0 every panel and the status bar say "Bio-STEWARD for VS Code 1.0 needs
+  steward 1.0.0 or newer", with **Upgrade CLI** (the upgrade steps, then **Re-detect CLI**).
+- **The rules of every earlier version stay:** every number and state comes from the CLI; no network call, no model
+  call, no telemetry; nothing runs in Restricted Mode; it never signs, never reads a key and never passes `--yes`.
+
+### Changed
+- **CLI 1.0.0 only** (E01). The detection checks the version first, then the published interface. The fallback
+  paths, the "needs steward 0.2x or newer" rows of single panels and the fallback rows of Today and Tasks are gone.
+  Every reader uses `--format json`; no legacy `--json` argv remains (a unit test checks it). Approvals reads the
+  one JSON queue and binds **✍ Sign** to the CLI's full nonce and payload hash.
+- **An older handoff opens as committed** (E02). Clicking it runs the handoff's `show_argv`
+  (`steward session history --show COMMIT`, allow-listed for exactly that form and that handoff's commit) and shows
+  the file read-only in Markdown preview. Nothing in the working tree changes. When the CLI cannot print it, the
+  details page opens with the CLI's reason.
+- **Token Trends passes the machine's log settings** (E02): the `bioSteward.tokens.*Logs` files go to
+  `steward tokens trend` as `--claude`, `--codex` and `--gemini`, as they go to `tokens report`. An **Agent logs**
+  row says where the logs came from.
+- **Sprint History shows closed sprints** (E02): a closed sprint's row starts with **closed**, with when and how it
+  closed (`steward sprint close`, or stopped with every task done or skipped).
+- **The bundled help** opens with what version 1.0 needs and promises, with a figure (E03), and its table of panels
+  lists Handoffs, Sprint History and Token Trends.
+- **Smaller:** the E01 removals took about 10 KB off the `.vsix`; the help's new figure adds about 5 KB.
+
+### Known limits
+- **Approvals orders local cards by their payload file's time.** The CLI 1.0.0 queue gives no preparation time, so
+  cards with no readable local payload (peer cards) come after the dated ones.
+- **Upgrade CLI on an older CLI shows steps; it runs nothing.** The automatic upgrade (`steward upgrade --to`, in a
+  visible terminal after you confirm) needs a supported CLI's own check.
+- **The Charts panel's `tokens-trend` chart** runs the CLI's fixed chart command, without the log settings; Token
+  Trends passes them.
+- **Token Trends reads the logs when the CLI is found**, not when its panel is first shown, as it did since 0.7.0.
+- **Group By** in Token Trends applies to every open project for the window's session; it is not saved.
+- **The `.vsix` is about 0.74 MB** (740 KB, 20 files; 745 KB in 0.7.0), almost all of it pdf.js.
+
+### Development
+- `npm run test:host` runs the host tests through `steward sprint serial` when the CLI offers it, so only one VS Code
+  runs the tests at a time in a sprint (E02); `test:host:direct` runs them as before.
+- The fixtures are regenerated from CLI 1.0.0. Tests of the removed fallback paths are gone (E01).
+- A new figure, `cli-1.0`, drawn from the view model: the Overview on 1.0.0, the one state on an older CLI, and the
+  contract the extension reads. It ships in the `.vsix` for the bundled help (E03).
+
 ## 0.7.0 (agent workspace, 2026-11-28)
 
 The S6 step of the roadmap to v1.0 (sprint 2026-11-28-s6, tasks B01 – B03): the **Agents** group gains Handoffs,

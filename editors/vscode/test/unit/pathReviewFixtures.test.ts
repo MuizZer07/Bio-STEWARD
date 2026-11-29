@@ -36,7 +36,7 @@ describe('W04 Path, Review Rounds and Validation on the CLI 0.25.0 fixtures', ()
       const reviews = parseReviewRounds(text('review-status', name));
       assert.ok(reviews, `${name} review status parses`);
       assert.deepEqual(reviews.rounds, []);
-      const [round] = reviewsNodes([{ ...project(name), reviews: { kind: 'ready', doc: reviews }, impactSupported: true }]);
+      const [round] = reviewsNodes([{ ...project(name), reviews: { kind: 'ready', doc: reviews } }]);
       assert.match(round.label, /No review rounds recorded\.$/);
       const validations = parseValidations(text('validation-list', name));
       assert.ok(validations, `${name} validation list parses`);

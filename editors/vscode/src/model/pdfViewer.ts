@@ -15,6 +15,7 @@
 
 export const PDF_VIEWER_TYPE = 'bioSteward.pdfViewer';
 export const PDF_PROTOCOL_VERSION = 1;
+export const PDF_LIMIT_BYTES = 50 * 1024 * 1024;
 
 // The media/ folder the page may load from, and the files in it. pdfjs/ is copied in by the build (esbuild.mjs).
 export const PDF_MEDIA = ['media', 'pdf'] as const;
@@ -131,7 +132,7 @@ export function viewerCsp(nonce: string, source: string): string {
 
 const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-// The page: a toolbar (page n / N, fit width, fit page, −, +) and the pages. `script` is the webview URI of
+// The page has a toolbar for navigation and zoom, followed by the pages. `script` is the webview URI of
 // media/pdf/viewer.js; it finds pdf.js beside it (PDFJS_CORE, PDFJS_WORKER) and imports it only when a file arrives.
 export function viewerHtml(input: { nonce: string; source: string; script: string; title: string }): string {
   const { nonce } = input;
@@ -146,15 +147,23 @@ export function viewerHtml(input: { nonce: string; source: string; script: strin
   html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
   body { background: var(--vscode-editor-background); color: var(--vscode-foreground);
     font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); display: flex; flex-direction: column; }
-  #bar { display: flex; align-items: center; gap: 6px; padding: 4px 8px; flex: none;
+  #bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px; flex: none;
     border-bottom: 1px solid var(--vscode-panel-border, transparent); background: var(--vscode-editorWidget-background); }
   #bar button { background: var(--vscode-button-secondaryBackground); color: var(--vscode-button-secondaryForeground);
     border: none; padding: 2px 8px; cursor: pointer; font: inherit; border-radius: 2px; }
   #bar button:hover { background: var(--vscode-button-secondaryHoverBackground); }
   #bar button[aria-pressed="true"] { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
+  #bar label { display: flex; align-items: center; gap: 4px; }
+  #jump-page { width: 5ch; font: inherit; background: var(--vscode-input-background);
+    color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, transparent); }
+  #bar button:focus-visible, #jump-page:focus-visible, #pages:focus-visible {
+    outline: 2px solid var(--vscode-focusBorder); outline-offset: 2px; }
+  #pages:focus-visible { outline-offset: -2px; }
+  #bar button:disabled, #bar button[aria-disabled="true"] { color: var(--vscode-disabledForeground); cursor: default; }
   #bar .spacer { flex: 1; }
   #status { min-width: 9em; }
   #pages { position: relative; flex: 1; overflow: auto; padding: 12px 0; }
+  #pages:has(> .page)::after { content: ""; display: block; height: max(0px, calc(100% - 24px)); }
   .page { position: relative; margin: 0 auto 12px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
   .page canvas { display: block; width: 100%; height: 100%; }
   #message { padding: 16px; }
@@ -163,6 +172,10 @@ export function viewerHtml(input: { nonce: string; source: string; script: strin
 <body>
 <div id="bar" role="toolbar" aria-label="PDF">
   <span id="status" aria-live="polite">Opening…</span>
+  <button id="previous-page" type="button" title="Previous page (Page Up)" aria-disabled="true">Previous</button>
+  <button id="next-page" type="button" title="Next page (Page Down)" aria-disabled="true">Next</button>
+  <label for="jump-page">Page <input id="jump-page" type="number" min="1" step="1" title="Jump to page (Enter)" disabled></label>
+  <button id="go-page" type="button" aria-label="Go to page" disabled>Go</button>
   <span class="spacer"></span>
   <button id="fit-width" type="button" title="Fit the page width to the panel">Fit width</button>
   <button id="fit-page" type="button" title="Show a whole page">Fit page</button>

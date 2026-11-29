@@ -3,7 +3,6 @@ import * as vscode from 'vscode';
 import { PANELS } from '../model/panels';
 import { papersNodes, pinKey, talksNodes } from '../model/publication';
 import { orderProjects } from '../model/today';
-import type { ViewNode } from '../model/views';
 import type { Project } from '../project';
 import { NodeTree } from './tree';
 
@@ -47,9 +46,7 @@ const trustedProjects = (projects: readonly Project[], trusted: boolean) =>
 
 export class PapersView implements vscode.Disposable {
   readonly tree = new NodeTree();
-  readonly #view = vscode.window.createTreeView<ViewNode>(PANELS.papers.view, {
-    treeDataProvider: this.tree, showCollapseAll: true,
-  });
+  readonly #view = this.tree.createView(PANELS.papers.view, { showCollapseAll: true });
 
   constructor(private readonly pins: PaperPins) {}
 
@@ -57,7 +54,7 @@ export class PapersView implements vscode.Disposable {
     const emptyKey = !trusted ? 'untrusted' : projects.length ? '' : 'none';
     void vscode.commands.executeCommand('setContext', 'bioSteward.papersEmpty', emptyKey);
     this.tree.set(papersNodes(trustedProjects(projects, trusted).map((p) => ({
-      root: p.root, name: p.name, supported: p.capabilities.paperStatus, papers: p.state.papers,
+      root: p.root, name: p.name, papers: p.state.papers,
       pinned: (key: string) => this.pins.has(key),
     }))));
   }
@@ -70,15 +67,13 @@ export class PapersView implements vscode.Disposable {
 
 export class TalksView implements vscode.Disposable {
   readonly tree = new NodeTree();
-  readonly #view = vscode.window.createTreeView<ViewNode>(PANELS.talks.view, {
-    treeDataProvider: this.tree, showCollapseAll: true,
-  });
+  readonly #view = this.tree.createView(PANELS.talks.view, { showCollapseAll: true });
 
   update(projects: readonly Project[], trusted: boolean): void {
     const emptyKey = !trusted ? 'untrusted' : projects.length ? '' : 'none';
     void vscode.commands.executeCommand('setContext', 'bioSteward.talksEmpty', emptyKey);
     this.tree.set(talksNodes(trustedProjects(projects, trusted).map((p) => ({
-      root: p.root, name: p.name, supported: p.capabilities.talkStatus, talks: p.state.talks,
+      root: p.root, name: p.name, talks: p.state.talks,
     }))));
   }
 

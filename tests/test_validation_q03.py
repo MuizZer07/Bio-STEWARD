@@ -347,3 +347,78 @@ def test_committed_record_edited_or_deleted_is_a_finding(cli, example):
     git("commit", "-q", "-am", "delete")
     r90 = one(cli.check(example, "validation")[1], "R-90")  # no record left: the deletion is still found
     assert r90["status"] == "FAIL" and "R-90.record_removed" in codes(r90)
+
+
+@pytest.mark.parametrize(("first_ref", "second_ref"), [
+    (("--value", "n_donors"), ("--value", "n_samples")),
+    (("--claim-map", "C1"), ("--claim-map", "C2")),
+    (("--paper", "main", "--section", "Introduction"), ("--paper", "main", "--section", "Benchmark design")),
+])
+def test_AH1_wrong_claim_supersession_is_refused_and_ignored(cli, example, first_ref, second_ref):
+    _claim_map(example)
+    append(example, "development/claims.toml",
+           '\n[[claims]]\nid = "C2"\ntext = "Samples are counted."\nvalue = 24\nvalue_key = "n_samples"\n')
+    _study(cli, example, "expr-clf")
+    common = ("--study", "expr-clf", "--kind", "replication", "--by", "Reviewer",
+              "--evidence-file", "benchmarks/splits/test.txt")
+    _new(cli, example, *common, *first_ref, "--claim", "First claim.", "--outcome", "contradicts",
+         "--dated", "2026-11-28")
+    first = one(cli.check(example, "validation")[1], "R-90")
+    assert first["status"] == "INCOMPLETE" and "R-90.paper_states_contradicted" in codes(first)
+    code, out, err = cli("validation", "new", "--repo", example, *common, *second_ref, "--claim", "Second claim.",
+                         "--outcome", "supports", "--dated", "2026-11-29", "--supersedes", "VAL-001")
+    assert (code, out) == (65, "")
+    assert "VAL-001" in err and "different claim" in err
+    assert not (example / "development/validation/VAL-002.toml").exists()
+
+    path = _new(cli, example, *common, *second_ref, "--claim", "Second claim.", "--outcome", "supports",
+                "--dated", "2026-11-29")
+    edit(example, path, 'supersedes = ""', 'supersedes = "VAL-001"')
+    r90 = one(cli.check(example, "validation")[1], "R-90")
+    assert r90["status"] == "FAIL"
+    detail = next(d for d in r90["details"] if d["code"] == "R-90.supersedes_claim_mismatch")
+    assert (detail["path"], detail["value"]) == (path, "VAL-002")
+    assert "R-90.paper_states_contradicted" in codes(r90)
+    listed = json.loads(cli("validation", "list", "--repo", example, "--format", "json")[1])
+    assert listed["contradictions"] == ["VAL-001"]
+    assert listed["records"][1]["current"] and listed["records"][1]["superseded_by"] == []
+
+
+def test_AH1_same_claim_supersession_uses_structured_identity(cli, example):
+    _study(cli, example, "expr-clf")
+    common = ("--study", "expr-clf", "--kind", "replication", "--by", "Reviewer",
+              "--evidence-file", "benchmarks/splits/test.txt", "--paper", "main")
+    _new(cli, example, *common, "--section", "Benchmark design", "--claim", "Original wording.",
+         "--outcome", "contradicts", "--dated", "2026-11-28")
+    _new(cli, example, *common, "--section", " BENCHMARK  DESIGN ", "--claim", "Updated wording.",
+         "--outcome", "supports", "--dated", "2026-11-29", "--supersedes", "VAL-001")
+    listed = json.loads(cli("validation", "list", "--repo", example, "--format", "json")[1])
+    assert len(listed["claims"]) == 1
+    assert listed["contradictions"] == [] and listed["records"][1]["superseded_by"] == ["VAL-002"]
+    assert one(cli.check(example, "validation")[1], "R-90")["status"] == "PASS"
+
+
+def test_AH9_gate_specific_results_resolve_blockers(cli, example):
+    _claim_map(example)
+    _study(cli, example, "expr-clf")
+    _new(cli, example, "--claim", "Eight donors are held out.", "--value", "n_donors", "--study", "expr-clf",
+         "--kind", "replication", "--by", "Reviewer", "--dated", "2026-11-29")
+    append(example, "steward.toml", '\n[gates.relaxed]\nrequire = ["R-01", "R-90"]\n'
+           '[gates.validated]\nrequire = ["R-01"]\nrequire_validated = true\n'
+           '[gates.default]\nrequire = ["R-01"]\n')
+    default_code, default = cli.check(example)
+    named_code, named = cli.check(example, gate="validated")
+    assert default_code == 0 and named_code == 2
+    assert one(default, "R-90")["status"] == "PASS"
+    strict = one(named, "R-90")
+    assert strict["status"] == "INCOMPLETE"
+    assert gate(default, "validated")["results"] == [strict]
+    assert gate(named, "validated")["results"] == [strict]
+    assert "results" not in gate(default, "relaxed")
+    assert gate(named, "relaxed")["results"] == [one(default, "R-90")]
+    for report in (_valid(default), _valid(named)):
+        for g in report["verdict"]["gates"]:
+            lookup = {(r["rule"], r["subject"]): r["status"]
+                      for r in [*report["verdict"]["results"], *g.get("results", [])]}
+            for b in g["blocking"]:
+                assert lookup[b["rule"], b["subject"]] == b["status"]

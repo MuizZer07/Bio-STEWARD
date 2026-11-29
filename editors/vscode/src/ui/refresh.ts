@@ -2,6 +2,7 @@
 // runs that panel's CLI commands again at once, past the debounce timers and the sprint view's one-read-a-second
 // pacing, and shows VS Code's progress bar in the panel while they run. It runs nothing in an untrusted workspace.
 import * as vscode from 'vscode';
+import { asUserRequest } from '../cli/runner';
 import { PANELS, type PanelId } from '../model/panels';
 
 export { PANELS, panelTitle, type Panel, type PanelGroup, type PanelId } from '../model/panels';
@@ -25,7 +26,7 @@ export class Refreshes {
     return vscode.window.withProgress({ location: { viewId: PANELS[panel].view }, title: `Refreshing ${PANELS[panel].name}` },
       async () => {
         try {
-          return await work();
+          return await asUserRequest(work);
         } finally {
           record.ended = Date.now();
         }

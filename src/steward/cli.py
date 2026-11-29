@@ -104,9 +104,11 @@ def subcommand_dest(command: str) -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    from .init import bundles as _bundles
+
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--repo", type=Path, help="repository directory (default: search upwards from here)")
-    common.add_argument("--no-color", action="store_true", help="plain output (output is never coloured in v0.1)")
+    common.add_argument("--no-color", action="store_true", help="plain output (no ANSI colour)")
     common.add_argument("--config-overlay", metavar="FILE", help="an additions-only configuration overlay (else "
                         "STEWARD_CONFIG_OVERLAY, else steward.local.toml)")
 
@@ -138,17 +140,20 @@ def build_parser() -> argparse.ArgumentParser:
     pi.add_argument("--skills", type=Path, metavar="DIR", action="append",
                     help="copy skills into DIR (e.g. .agents/skills); repeat for more harnesses: the first DIR holds the "
                          "one copy, the others link to it")
-    pi.add_argument("--kits", metavar="LIST", help="skill bundles to copy with --skills: core, paper, talk "
-                    "(default: core, plus paper with --paper)")
+    pi.add_argument("--kits", metavar="LIST",
+                    help=f"skill bundles to copy with --skills: {', '.join(_bundles())} "
+                         "(default: core, plus paper with --paper, talk with --talk, and the goals' kits)")
     pi.add_argument("--dry-run", action="store_true", help="print the plan; write nothing")
     pi.add_argument("--format", choices=["text", "json"], default="text",
-                    help="with --dry-run: print the plan as versioned JSON (0.21.0)")
+                    help="with --dry-run: print the plan as versioned JSON")
     pi.add_argument("--paper", nargs="?", const="main", metavar="NAME",
                     help="also scaffold a LaTeX paper (paper/ for 'main', papers/NAME/ otherwise)")
 
     pi.add_argument("--talk", metavar="NAME", help="also scaffold a Beamer talk in talks/NAME/")
     pi.add_argument("--project", metavar="NAME", help="project name (default: the main repository's directory)")
     pi.add_argument("--templates", metavar="LIST", help="templates to add regardless of profile: contract, prior-work")
+    pi.add_argument("--no-prompt", action="store_true",
+                    help="never ask interactive questions (skip the delegation prompt)")
 
     pc = sub.add_parser("check", parents=[common], help="evaluate the rules; read-only",
                         epilog="A toolkit fault can replace the local .steward/last-error.json diagnostic. A check lists "
@@ -168,20 +173,20 @@ def build_parser() -> argparse.ArgumentParser:
                     "The exit code is the gate's: a FAIL outside every gate exits 0 (use --fail-on fail)")
     pc.add_argument("--fail-on", choices=["fail", "incomplete"],
                     help="for scripts: exit non-zero when any result is FAIL (fail), or FAIL, INCOMPLETE or UNKNOWN "
-                    "(incomplete), whatever the gate says (0.21.0)")
+                    "(incomplete), whatever the gate says")
     pc.add_argument("--summary", action="store_true",
                     help="compact text: counts, gates and every non-PASS result; the full evidence stays in --output")
     pc.add_argument("--rule", metavar="R-xx", help="check only the areas of this rule and show its results with every "
-                    "detail (0.20.1)")
+                    "detail")
     pc.add_argument("--all", action="store_true", dest="all_lines",
                     help="with --summary: one line per not-applicable rule (default: one folded line naming them)")
     pc.add_argument("--digest-only", action="store_true",
-                    help="evaluate no rule: recompute the inputs digest of the report given with --against (0.21.0)")
+                    help="evaluate no rule: recompute the inputs digest of the report given with --against")
     pc.add_argument("--against", metavar="FILE", help="with --digest-only: a report written by `steward check` "
                     "(--output FILE or --format json), or - for stdin")
     pex_ = sub.add_parser("explain", parents=[common], help="what a rule checks, why, its result codes and fixes")
     pex_.add_argument("rule", nargs="?", help="a rule ID, e.g. R-42")
-    pex_.add_argument("--all", action="store_true", dest="all_rules", help="every rule, in catalogue order (0.21.0)")
+    pex_.add_argument("--all", action="store_true", dest="all_rules", help="every rule, in catalogue order")
     pex_.add_argument("--format", choices=["text", "json"], default="text", help="print text or versioned JSON")
 
     psk = sub.add_parser("skills", parents=[common], help="the bundled skills, their bundles and this project's copies")
@@ -294,7 +299,7 @@ def build_parser() -> argparse.ArgumentParser:
     pu.add_argument("--seed")
     pu.add_argument("--label")
     pu.add_argument("--run-id", metavar="ID", help="the run's id (default: a new one); the sprint dispatcher passes it "
-                    "to link a task to its run (0.21.0)")
+                    "to link a task to its run")
     pu.add_argument("--contract", metavar="ID", help="the benchmark contract this run serves (R-39 timing check)")
     pu.add_argument("--metrics", metavar="FILE", help="small JSON metrics file recorded by value (<= 64 KiB) for steward diff run")
     pu.add_argument("--recover", action="store_true", help="mark started runs whose supervisor is gone as interrupted")
@@ -319,24 +324,26 @@ def build_parser() -> argparse.ArgumentParser:
 
     prl = sub.add_parser("release", parents=[common], help="release manifest, distribution audit and readiness")
     rsub = prl.add_subparsers(dest="release_command", required=True, parser_class=_Parser)
-    rpb = rsub.add_parser("publish", parents=[common], help="publish a release tag to the public repository (model A, 0.19.0)")
+    rpb = rsub.add_parser("publish", parents=[common], help="publish a release tag to the public repository (model A)")
     rpb.add_argument("tag")
     rpb.add_argument("--push", action="store_true", help="push the public commit and tag after the summary")
     rpb.add_argument("--dry-run", action="store_true", help="export and scan only")
+    rpb.add_argument("--authorization", metavar="TAG")
     rls = rsub.add_parser("status", parents=[common], help="the last public release and what is not yet published")
     add_json_format(rls, "release status")
     rrd = rsub.add_parser("readiness", parents=[common],
-                          help="one advisory checklist for the next release; signs, tags and writes nothing (0.27.0)")
+                          help="one advisory checklist for the next release; signs, tags and writes nothing")
     rrd.add_argument("version", nargs="?", metavar="VERSION",
                      help="the version to release (default: the version pyproject.toml names)")
     add_json_format(rrd, "release readiness")
     rgp = rsub.add_parser("go-public", parents=[common],
-                          help="go public with a release mirror: readiness, the plan, and with --apply the steps (0.20.3)")
+                          help="go public with a release mirror: readiness, the plan, and with --apply the steps")
     rgp.add_argument("--owner", required=True, help="the GitHub owner (user or organisation)")
     rgp.add_argument("--name", required=True, help="the public repository's name (usually the current one)")
     rgp.add_argument("--dev-name", help="the private development repository's new name (default NAME-dev)")
     rgp.add_argument("--tag", help="the release to publish first (default: the latest v* tag)")
     rgp.add_argument("--apply", action="store_true", help="run the steps (renames and creates repositories, pushes)")
+    rgp.add_argument("--authorization", metavar="TAG")
     rgp.add_argument("--public", action="store_true",
                      help="create the release repository public at once (default: private, so you look first)")
     rsu = rsub.add_parser("setup", parents=[common], help="choose how releases go public: mirror (A) or open development (B)")
@@ -471,7 +478,7 @@ def build_parser() -> argparse.ArgumentParser:
     pc.add_argument("--work", type=Path, required=True, metavar="DIR")
     pc.add_argument("--run", metavar="RUN_ID", help="the steward run record of the replay (recorded, not verified)")
 
-    pbm = sub.add_parser("benchmark", parents=[common], help="benchmark contract checks (v0.7)")
+    pbm = sub.add_parser("benchmark", parents=[common], help="benchmark contract checks")
     bsub = pbm.add_subparsers(dest="benchmark_command", required=True, parser_class=_Parser)
     bsp = bsub.add_parser("splits", parents=[common], help="per-split counts, ID and group overlaps, checks run")
     bsp.add_argument("contract", help="the contract file (repository-relative)")
@@ -490,7 +497,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_json_options(bre, "benchmark results")
 
     psp = sub.add_parser("sprint", parents=[common],
-                         help="a supervised sequence of agent tasks for a window of time (0.13.0)")
+                         help="a supervised sequence of agent tasks for a window of time")
     spsub = psp.add_subparsers(dest="sprint_command", required=True, parser_class=_Parser)
     sph = spsub.add_parser("list", parents=[common], help="show sprint history, newest first")
     add_json_format(sph, "sprint list")
@@ -520,45 +527,44 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "skip":
             x.add_argument("--reason", required=True)
     srl = spsub.add_parser("reload", parents=[common],
-                           help="order the dispatcher to read the sprint file again, also while a task runs (0.21.0)")
+                           help="order the dispatcher to read the sprint file again, also while a task runs")
     srl.add_argument("id")
     sstop = spsub.add_parser("stop", parents=[common], help="stop dispatching; --now also stops running tasks")
     sstop.add_argument("id")
     sstop.add_argument("--now", action="store_true")
     scl = spsub.add_parser("close", parents=[common],
                            help="close a sprint: record a stop, write the report, record closed; refused while a task "
-                                "runs (S7)")
+                                "runs")
     scl.add_argument("id")
     sse = spsub.add_parser("serial", parents=[common],
                            help="run a command under the sprint's serial lock (repository-wide outside a sprint), one "
-                                "at a time (S7)")
+                                "at a time")
     sse.add_argument("argv", nargs=argparse.REMAINDER, metavar="-- CMD", help="the command and its arguments")
     sre = spsub.add_parser("recheck", parents=[common],
-                           help="run a failed task's done commands on its branch's head and record done or failed (0.21.0)")
+                           help="run a failed task's done commands on its branch's head and record done or failed")
     sre.add_argument("id")
     sre.add_argument("task")
     sac = spsub.add_parser("accept", parents=[common],
-                           help="mark a worker's task in review done, after the master verified it (0.23.0)")
+                           help="mark a worker's task in review done, after the master verified it")
     sac.add_argument("id")
     sac.add_argument("task")
     srw = spsub.add_parser("rework", parents=[common],
-                           help="send a worker's task in review back, with a note, to the same agent or the master "
-                                "(0.23.0)")
+                           help="send a worker's task in review back, with a note, to the same agent or the master")
     srw.add_argument("id")
     srw.add_argument("task")
     srw.add_argument("--note", required=True, help="what to change")
     srw.add_argument("--to", choices=["same", "master"], default="same",
                      help="who does it again: the agent of the last attempt (default) or the master")
     sad = spsub.add_parser("add", parents=[common],
-                           help="add a task written into the sprint file after the sprint opened (0.21.0)")
+                           help="add a task written into the sprint file after the sprint opened")
     sad.add_argument("id")
     sad.add_argument("task")
     swa = spsub.add_parser("watch", parents=[common],
-                           help="one line per new event (states, commits, tool steps) until nothing runs (0.21.0)")
+                           help="one line per new event (states, commits, tool steps) until nothing runs")
     swa.add_argument("id")
     swa.add_argument("--poll", type=float, default=2.0, metavar="S", help="seconds between looks (default 2)")
 
-    pch = sub.add_parser("channel", parents=[common], help="switch a tool between its stable and dev source (0.19.0)")
+    pch = sub.add_parser("channel", parents=[common], help="switch a tool between its stable and dev source")
     chsub = pch.add_subparsers(dest="channel_command", required=True, parser_class=_Parser)
     chu = chsub.add_parser("use", parents=[common], help="install a [[channel]] tool from its stable or dev source")
     chu.add_argument("name")
@@ -567,14 +573,14 @@ def build_parser() -> argparse.ArgumentParser:
     chu.add_argument("--yes", action="store_true", help="run the install command (otherwise it is printed)")
     chs = chsub.add_parser("status", parents=[common], help="which source each [[channel]] tool was last installed from")
     add_json_format(chs, "channel status")
-    plc = sub.add_parser("licence", parents=[common], help="licence governance: inventory and third-party notices (0.19.0)")
+    plc = sub.add_parser("licence", parents=[common], help="licence governance: inventory and third-party notices")
     lcsub = plc.add_subparsers(dest="licence_command", required=True, parser_class=_Parser)
     lci = lcsub.add_parser("inventory", parents=[common], help="every dependency with its licence and the policy's verdict")
     add_json_options(lci, "licence inventory")
     lcn = lcsub.add_parser("notices", parents=[common], help="third-party notices (Markdown) or an SBOM (CycloneDX JSON)")
     lcn.add_argument("--format", choices=["md", "cyclonedx"], default="md")
     lcn.add_argument("--write", action="store_true", help="write the notices file declared in [licence] notices")
-    pst = sub.add_parser("study", parents=[common], help="study records: inputs, references, tools, results, papers (0.18.0)")
+    pst = sub.add_parser("study", parents=[common], help="study records: inputs, references, tools, results, papers")
     stsub = pst.add_subparsers(dest="study_command", required=True, parser_class=_Parser)
     stn = stsub.add_parser("new", parents=[common], help="create a study record from the template")
     stn.add_argument("id")
@@ -594,10 +600,10 @@ def build_parser() -> argparse.ArgumentParser:
     stf = stsub.add_parser("fingerprint", parents=[common], help="compare recorded file digests; --write fills missing ones")
     stf.add_argument("id")
     stf.add_argument("--write", action="store_true")
-    stf.add_argument("--accept", metavar="PATH", help="record a changed file's new bytes on purpose (0.20.2)")
+    stf.add_argument("--accept", metavar="PATH", help="record a changed file's new bytes on purpose")
     add_json_format(stf, "study fingerprint", write_option="--write")
     pst_ = sub.add_parser("stranger-test", parents=[common],
-                          help="a newcomer's first hour with a release, by an agent that has never seen it (0.20.2)")
+                          help="a newcomer's first hour with a release, by an agent that has never seen it")
     stsub_ = pst_.add_subparsers(dest="stranger_command", required=True, parser_class=_Parser)
     stb_ = stsub_.add_parser("brief", parents=[common], help="write the self-contained prompt for an agent")
     stb_.add_argument("--tag", required=True, help="the release (tag or commit) the stranger installs")
@@ -607,10 +613,10 @@ def build_parser() -> argparse.ArgumentParser:
     str_.add_argument("report", type=Path)
     str_.add_argument("--tag", required=True)
     str_.add_argument("--agent", required=True, help="who ran it, e.g. codex, gemini")
-    pex = sub.add_parser("example", parents=[common], help="copy a worked example into a new folder (0.20.0)")
+    pex = sub.add_parser("example", parents=[common], help="copy a worked example into a new folder")
     pex.add_argument("name", choices=["biology"], help="biology: a public GEO series (GSE7621) checked end to end")
     pex.add_argument("dest", type=Path, help="a new or empty folder")
-    pdt = sub.add_parser("data", parents=[common], help="public data: fetch with provenance into a study (0.20.0)")
+    pdt = sub.add_parser("data", parents=[common], help="public data: fetch with provenance into a study")
     dtsub = pdt.add_subparsers(dest="data_command", required=True, parser_class=_Parser)
     dtf = dtsub.add_parser("fetch", parents=[common], help="download an accession's files, check them, record them in a study")
     dtf.add_argument("source", metavar="SOURCE:ACCESSION",
@@ -621,10 +627,11 @@ def build_parser() -> argparse.ArgumentParser:
     dtf.add_argument("--dest", metavar="DIR", help="folder in the repository (default data/raw/ACCESSION)")
     dtf.add_argument("--sha256", metavar="HEX", help="the expected sha256 (one file), when the source states one")
     dtf.add_argument("--dry-run", action="store_true", help="show the files and where they go; download nothing")
-    prs = sub.add_parser("research", parents=[common], help="literature reviews, novelty maps, gaps, dead ends (0.18.0)")
+    prs = sub.add_parser("research", parents=[common], help="literature reviews, novelty maps, gaps, dead ends")
     rssub = prs.add_subparsers(dest="research_command", required=True, parser_class=_Parser)
     rsn = rssub.add_parser("new", parents=[common], help="create a research record from its template")
-    rsn.add_argument("kind", choices=["review", "novelty", "gaps", "dead-end"])
+    rsn.add_argument("kind", choices=["review", "literature-review", "novelty", "gaps", "dead-end"],
+                     help="record kind: review (alias: literature-review), novelty, gaps, dead-end")
     rsn.add_argument("id")
     rsn.add_argument("--title", required=True)
     rsm = rssub.add_parser("map", parents=[common], help="map research records and their references")
@@ -651,11 +658,13 @@ def build_parser() -> argparse.ArgumentParser:
     tkb.add_argument("task", type=Path)
     tkb.add_argument("--for", dest="agent", choices=["codex", "gemini", "claude", "generic"], default="generic")
     tkb.add_argument("--output", type=Path, metavar="FILE")
+    tkb.add_argument("--strict", action="store_true",
+                     help="exit 64 and write nothing when the task still holds template placeholders")
     tkx = tksub.add_parser("dispatch", parents=[common],
-                           help="run a task's brief with Codex or Antigravity, headless, and keep the report (0.20.4)")
+                           help="run a task's brief with Codex or Antigravity, headless, and keep the report")
     tkx.add_argument("task", type=Path)
     tkx.add_argument("--to", dest="agent", required=True, choices=["codex", "antigravity", "auto"],
-                     help="auto (0.23.0): the first available worker of [delegation] that has a headless dispatch")
+                     help="auto: the first available worker of [delegation] that has a headless dispatch")
     tkx.add_argument("--implement", action="store_true",
                      help="let it change files (in a checkout of its own; nothing is committed); default: a review")
     tkx.add_argument("--inline", action="store_true",
@@ -696,7 +705,7 @@ def build_parser() -> argparse.ArgumentParser:
     for agent in ("claude", "codex", "gemini"):  # S7 (C04): the log options `tokens report` has
         tot.add_argument(f"--{agent}", action="append", type=Path, metavar="FILE", default=[],
                          help=f"read this {agent} session log (may be repeated; replaces steward.toml [tokens])")
-    ppn = sub.add_parser("pins", parents=[common], help="pinned dependencies: deprecate, retire (keep the artifact), restore (0.17.0)")
+    ppn = sub.add_parser("pins", parents=[common], help="pinned dependencies: deprecate, retire (keep the artifact), restore")
     pnsub = ppn.add_subparsers(dest="pins_command", required=True, parser_class=_Parser)
     pns = pnsub.add_parser("status", parents=[common], help="each pin's state and why, and the object a retirement approval signs")
     add_json_options(pns, "pins status")
@@ -707,7 +716,7 @@ def build_parser() -> argparse.ArgumentParser:
     pno = pnsub.add_parser("restore", parents=[common], help="reinstall a retired pin from its kept artifact and run its check")
     pno.add_argument("name")
 
-    pau = sub.add_parser("audit", parents=[common], help="read-only evidence for audits (0.14.0)")
+    pau = sub.add_parser("audit", parents=[common], help="read-only evidence for audits")
     ausub = pau.add_subparsers(dest="audit_command", required=True, parser_class=_Parser)
     aup = ausub.add_parser("progress", parents=[common],
                            help="the Progress Audit's evidence: where we are, use by other projects, pending work, reach")
@@ -758,7 +767,7 @@ def build_parser() -> argparse.ArgumentParser:
     pnt.add_argument("--against", type=Path, metavar="REPORT",
                      help="an earlier check report: name each gate that has turned not eligible since (runs a check)")
 
-    pst = sub.add_parser("storage", parents=[common], help="large artifacts by hash; resource audit (v0.8)")
+    pst = sub.add_parser("storage", parents=[common], help="large artifacts by hash; resource audit")
     ssub = pst.add_subparsers(dest="storage_command", required=True, parser_class=_Parser)
     sr = ssub.add_parser("record", parents=[common], help="hash a file and write its entry in the artifact registry")
     sr.add_argument("path")
@@ -779,7 +788,7 @@ def build_parser() -> argparse.ArgumentParser:
     scl.add_argument("--class", dest="classes", action="append", choices=["toolkit", "python", "docs", "declared", "linked"],
                      help="classes to plan (default: toolkit, python, docs, declared; linked only when named)")
 
-    sub.add_parser("mcp", parents=[common], help="optional MCP server over stdio (read-only tools; v0.8)")
+    sub.add_parser("mcp", parents=[common], help="optional MCP server over stdio (read-only tools)")
     pex = sub.add_parser("exchange", parents=[common], help="requests and feedback between projects (constitution Article V)")
     xsub = pex.add_subparsers(dest="exchange_command", required=True, parser_class=_Parser)
     xsub.add_parser("init", parents=[common], help="create the exchange/ folder")
@@ -1183,7 +1192,7 @@ def cmd_init(args: argparse.Namespace) -> int:
     from .init import bundles
 
     goals = args.goals or []
-    if (goals or args.paper is not None) and (root / "steward.toml").is_symlink():  # AF18, AO3: before anything
+    if (goals or args.paper is not None or args.talk is not None) and (root / "steward.toml").is_symlink():  # AF18, AO3: before anything
         print("steward: steward.toml is a link; nothing was set up", file=sys.stderr)
         return EXIT_DATAERR
     if "paper" in goals and args.paper is None:
@@ -1214,7 +1223,7 @@ def cmd_init(args: argparse.Namespace) -> int:
             "profile": args.profile, "kits": kits, "goals": goals, "templates": templates,
             "actions": [{"verb": a.verb, "path": a.path, "note": a.note,
                          **({"content": a.content} if a.verb == "print" else {})} for a in acts],
-            "tables": _planned_tables(root, acts, goals, args.paper),
+            "tables": _planned_tables(root, acts, goals, args.paper, args.talk),
             "next": _init_next(goals),
         })
         return EXIT_OK
@@ -1223,6 +1232,8 @@ def cmd_init(args: argparse.Namespace) -> int:
         if a.verb == "print":
             print(a.content)
     if args.dry_run:
+        for t in _planned_tables(root, acts, goals, args.paper, args.talk):
+            print(f"would append   steward.toml  [{t}]")
         return EXIT_OK
     try:
         apply(root, acts, skills)
@@ -1236,12 +1247,14 @@ def cmd_init(args: argparse.Namespace) -> int:
         _cu.register(root, _lc(root))
     except Exception:  # noqa: BLE001 - registration never fails init
         pass
-    if goals and (root / "steward.toml").is_symlink():  # AF18: never extended through a link
+    if (goals or args.paper is not None or args.talk is not None) and (root / "steward.toml").is_symlink():  # AF18: never extended through a link
         print("steward: steward.toml is a link; the goal tables were not added", file=sys.stderr)
         return EXIT_DATAERR
     added = _goal_tables(root, goals)
     if args.paper is not None:  # 0.20.1 (STW-033): an existing steward.toml gains the paper's table too
         added += _paper_table(root, args.paper)
+    if args.talk is not None:  # AH15: an existing steward.toml gains the talk's table too
+        added += _talk_table(root, args.talk, paper=args.paper)
     for t in added:
         print(f"append         steward.toml  [{t}]")
     print("Next:\n" + "\n".join(f"  {i}. {st}" for i, st in enumerate(_init_next(goals), start=1)))
@@ -1261,7 +1274,7 @@ def _offer_delegation(args: argparse.Namespace, root: Path) -> int:
         return EXIT_OK
     print("Delegation: `steward agents setup` finds claude, codex and agy, and writes [delegation] (the master and "
           "the workers) after you confirm.")
-    if not sys.stdin.isatty():
+    if getattr(args, "no_prompt", False) or not (sys.stdin.isatty() and sys.stdout.isatty()):
         return EXIT_OK
     try:
         answer = input("Set up delegation now? [y/N] ")
@@ -1273,7 +1286,8 @@ def _offer_delegation(args: argparse.Namespace, root: Path) -> int:
     return _agents_setup(argparse.Namespace(yes=False, master=None), root, cfg)
 
 
-def _planned_tables(root: Path, acts: list[Any], goals: list[str], paper: str | None) -> list[str]:
+def _planned_tables(root: Path, acts: list[Any], goals: list[str], paper: str | None,
+                    talk: str | None = None) -> list[str]:
     """The steward.toml tables a real run would append after its plan (C7): computed, never written."""
     from .records import RecordRefused, read_rel
 
@@ -1284,7 +1298,11 @@ def _planned_tables(root: Path, acts: list[Any], goals: list[str], paper: str | 
         except (RecordRefused, ValueError, OSError):
             return []
     tables = _goal_tables(root, goals, planned=made)
-    return tables + (_paper_table(root, paper, planned=made) if paper is not None else [])
+    if paper is not None:
+        tables += _paper_table(root, paper, planned=made)
+    if talk is not None:
+        tables += _talk_table(root, talk, paper=paper, planned=made)
+    return tables
 
 
 def _init_next(goals: list[str]) -> list[str]:
@@ -1377,6 +1395,26 @@ def _paper_table(root: Path, name: str, planned: str | None = None) -> list[str]
     if planned is None:
         safe_write(root, "steward.toml", (current.rstrip("\n") + "\n" + paper_block(name)).encode("utf-8"))
     return [f"paper.{name}"]
+
+
+def _talk_table(root: Path, name: str, paper: str | None = None, planned: str | None = None) -> list[str]:
+    import tomllib
+
+    from .fsutil import safe_write
+    from .init import talk_block
+    from .records import RecordRefused, read_rel
+
+    try:
+        current = planned if planned is not None else read_rel(root, "steward.toml").decode("utf-8")
+        talks = tomllib.loads(current).get("talk") or {}
+    except (RecordRefused, ValueError) as e:
+        print(f"steward: steward.toml cannot be extended ({e}); add [talk.{name}] yourself", file=sys.stderr)
+        return []
+    if name in talks:
+        return []
+    if planned is None:
+        safe_write(root, "steward.toml", (current.rstrip("\n") + "\n" + talk_block(name, paper)).encode("utf-8"))
+    return [f"talk.{name}"]
 
 
 @functools.lru_cache(maxsize=1)
@@ -1643,7 +1681,10 @@ def cmd_check(args: argparse.Namespace) -> int:
         except Exception:  # noqa: BLE001 - the registry never changes a check's outcome
             pass
     except UnknownGate as e:
-        print(f"steward: unknown gate '{e}'", file=sys.stderr)
+        message = f"unknown gate '{e}'"
+        print(f"steward: {message}", file=sys.stderr)
+        if args.format == "json":
+            write_document(error_document("invalid_input", message, EXIT_USAGE))
         return EXIT_USAGE
     gate_name = report.pop("_gate")
     if args.format == "json" or args.output is not None:
@@ -2534,15 +2575,16 @@ def _announce(args: argparse.Namespace, root: Path, cfg: Any, code: str, xc: Any
     stem, num = first.rsplit("-", 1)
     notice_ids = {to: f"{stem}-{int(num) + k:03d}" for k, to in enumerate(consumers)}
     shipped_by: dict[str, list[str]] = {}
+    to_ship = {}
     for i in named:
-        kind_from = xc.parse(inbox[i])[0]
-        if xc.current(hist.get(i, [])) in ("accepted", "deferred"):
-            xc.set_state(root, cfg.steward.repo_id, i, "shipped", f"{args.tag}: listed in the {version} changelog",
-                         code, False, kind_from.get("kind"), place="inbox")
-            print(f"{i}: shipped ({args.tag})")
-        last = xc.states(root).get(i, [])
-        if xc.current(last) == "shipped" and xc.note_tag(last[-1].get("note")) == args.tag:  # U7: shipped in this one
-            shipped_by.setdefault(kind_from.get("from"), []).append(i)
+        item = xc.parse(inbox[i])[0]
+        last = hist.get(i, [])
+        state = xc.current(last)
+        if state in ("accepted", "deferred"):
+            to_ship[i] = item.get("kind")
+        if i in to_ship or (state == "shipped" and xc.note_tag(last[-1].get("note")) == args.tag):
+            shipped_by.setdefault(item.get("from"), []).append(i)
+    notices = []
     for to in consumers:
         two_way = False
         if to in peers:
@@ -2561,7 +2603,20 @@ def _announce(args: argparse.Namespace, root: Path, cfg: Any, code: str, xc: Any
         text = xc.render(fields, "\n" + section + ("\n## Shipped items\n" + "".join(f"- {i}\n" for i in mine) if mine else "")
                          + licence_summary)
         xc.Item.model_validate(xc.parse(text)[0])
-        dest = xc.write_new(root, "outbox" if two_way else "oneway", f"{iid}.md", text.encode("utf-8"))
+        sub = "outbox" if two_way else "oneway"
+        data = text.encode("utf-8")
+        try:
+            xc.screen_outbound(root, cfg, sub, f"{iid}.md", data)
+        except xc.BoundaryError as e:
+            print(f"steward: {e}", file=sys.stderr)
+            return EXIT_DATAERR
+        notices.append((iid, two_way, sub, data))
+    for iid, kind in to_ship.items():
+        xc.set_state(root, cfg.steward.repo_id, iid, "shipped", f"{args.tag}: listed in the {version} changelog",
+                     code, False, kind, place="inbox")
+        print(f"{iid}: shipped ({args.tag})")
+    for iid, two_way, sub, data in notices:
+        dest = xc.write_new(root, sub, f"{iid}.md", data)
         before = xc.entries_of(root, iid)
         try:
             xc.set_state(root, cfg.steward.repo_id, iid, "filed" if two_way else "sent", None, code, not two_way, "release")
@@ -4396,12 +4451,14 @@ def cmd_exchange(args: argparse.Namespace) -> int:
             body = "\n## Need\n\n## Proposed generic shape\n\n## Verify\n"
             text = xc.render(fields, body)
             item = xc.Item.model_validate(xc.parse(text)[0])
+            data = text.encode("utf-8")
+            xc.screen_outbound(root, cfg, "oneway" if args.oneway else "outbox", f"{iid}.md", data)
             if args.oneway:
                 xc.ledger_ok(root)
-                dest = xc.write_new(root, "oneway", f"{iid}.md", text.encode("utf-8"))
+                dest = xc.write_new(root, "oneway", f"{iid}.md", data)
                 xc.forget(dest)  # a one-way item records no state: release the held directory now
             else:
-                dest = xc.file_outbox(root, cfg.steward.repo_id, item, text.encode("utf-8"))
+                dest = xc.file_outbox(root, cfg.steward.repo_id, item, data)
             print(f"{iid}: {dest.relative_to(root).as_posix()}" + ("" if args.oneway else " (filed)"))
             return EXIT_OK
         if args.exchange_command == "receive":
@@ -4516,6 +4573,12 @@ def cmd_exchange(args: argparse.Namespace) -> int:
                                                                            for h in ohits[:10]) + ")", file=sys.stderr)
                                 status = EXIT_DATAERR
                                 continue
+                            try:
+                                xc.screen_outbound(root, cfg, "outbox", f"{target}.md", orig)
+                            except xc.BoundaryError as e:
+                                print(f"steward: {e}", file=sys.stderr)
+                                status = EXIT_DATAERR
+                                continue
                             xc.ledger_ok(root)
                             dest = xc.write_new(root, "outbox", f"{target}.md", orig)
                             before = xc.entries_of(root, target)
@@ -4579,8 +4642,10 @@ def cmd_exchange(args: argparse.Namespace) -> int:
             answers = f"{args.id} sha256:{_hl.sha256(hit[1].read_bytes()).hexdigest()}"  # FB-017: which bytes
             text = xc.render(fields, f"\n## Decision\n{args.state}: {note}\n\n## Answers\n{answers}\n")
             xc.Item.model_validate(xc.parse(text)[0])
+            data = text.encode("utf-8")
+            xc.screen_outbound(root, cfg, "responses", f"{rid}.md", data)
             xc.ledger_ok(root)
-            dest = xc.write_new(root, "responses", f"{rid}.md", text.encode("utf-8"))
+            dest = xc.write_new(root, "responses", f"{rid}.md", data)
             before = xc.entries_of(root, args.id)
             try:
                 xc.set_state(root, cfg.steward.repo_id, args.id, args.state, note, code, False, head.get("kind"),
@@ -4686,17 +4751,16 @@ def cmd_exchange(args: argparse.Namespace) -> int:
                 print(f"steward: no exchange item {args.id}", file=sys.stderr)
                 return EXIT_USAGE
             head, body = xc.parse(hit[1].read_text(encoding="utf-8"))
-            from . import privacy as pv  # §5a: the text passes the public term lists before it leaves (review N6)
+            from .privacy import outbound_findings
 
-            publics = [t for s in pv.load(root, cfg) if s.public and s.state == "ok" for t in s.terms]
-            found, _ = pv.scan_text(f"{head.get('title')}\n{body}", publics, True)
-            if found:
-                labels = sorted({h["term"].label if h["kind"] == "term" else "local path" for h in found})
-                print(f"steward: export refused: the text contains {', '.join(labels)}; reword it first", file=sys.stderr)
-                return EXIT_DATAERR
             meta = [f"- Filed: {head.get('filed')}"] + ([f"- Version tested: {head['against']}"] if head.get("against") else []) \
                 + ([f"- Reproduced: {head['reproduced']}"] if head.get("reproduced") else [])
-            sys.stdout.write(f"# {head.get('title')}\n\n" + "\n".join(meta) + "\n" + body)
+            text = f"# {head.get('title')}\n\n" + "\n".join(meta) + "\n" + body
+            findings = outbound_findings(root, cfg, text)
+            if findings:
+                print(f"steward: export refused: {', '.join(findings)}; reword it first", file=sys.stderr)
+                return EXIT_DATAERR
+            sys.stdout.write(text)
             return EXIT_OK
     except xc.BoundaryError as e:
         print(f"steward: refused: {e}", file=sys.stderr)

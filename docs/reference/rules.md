@@ -559,13 +559,14 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
 
 *multi-project governance · rule version 1*
 
-- **Checks:** Exchange items pass their schema, are uniquely numbered, in their places, with legal state transitions, and what this project sends holds no public term. An outbox item without a receipt after the configured number of days is advisory. Check the peer's ref and ask it to pull and commit the receipt. An outbox item that differs from the bytes the peer's committed receipt records is INCOMPLETE at once. Untracked files that git ignores, and untracked OS metadata files (.DS_Store, Thumbs.db, desktop.ini, ._*), are left out.
+- **Checks:** Exchange items pass their schema, are uniquely numbered, in their places, with legal state transitions, and what this project sends holds no public term or controlled-access accession. An outbox item without a receipt after the configured number of days is advisory. Check the peer's ref and ask it to pull and commit the receipt. An outbox item that differs from the bytes the peer's committed receipt records is INCOMPLETE at once. Untracked files that git ignores, and untracked OS metadata files (.DS_Store, Thumbs.db, desktop.ini, ._*), are left out.
 - **Why:** Requests between projects must not get lost, duplicated or decided twice.
 - **A PASS does not mean:** The other project agrees with the recorded state.
 - **Fix:** fix the item or ledger entry named. Record states with `steward exchange state ID STATE --note ...`. For a missing receipt, check the peer's ref and ask it to pull and commit its receipt. For an item edited after the peer received it, restore the received bytes, or re-file the revision under a new ID
 - **Result codes:**
   - `R-53.awaiting_reply`: one-way: the other project owes no reply
   - `R-53.bad_transition`: an exchange item's ledger records a disallowed state transition
+  - `R-53.controlled_access`: an outgoing exchange item includes a controlled-access accession
   - `R-53.deferred_stale`: a deferred inbox item's target version has already been released
   - `R-53.duplicate_id`: two exchange items or aliases claim the same exchange ID
   - `R-53.invalid`: cannot be read
@@ -1112,7 +1113,7 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
 
 *project governance · rule version 1*
 
-- **Checks:** A release has its required files, a manifest that matches the distributions and bundles, and an audit with no development files, secrets or private terms.
+- **Checks:** A release has its required files, a manifest that matches the distributions and bundles, and an audit with no development files, secrets, private terms or controlled-access accessions.
 - **Why:** What ships must be what was declared, and nothing more.
 - **A PASS does not mean:** The software does what it should.
 - **Fix:** add the required files, `steward release manifest` after building, remove refused members
@@ -1129,6 +1130,7 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
   - `R-42.citation_validator_error`: running cffconvert failed unexpectedly
   - `R-42.claims_changed`: the claim map changed after the release manifest was written
   - `R-42.claims_not_passing`: the release claim map (R-40) is not passing
+  - `R-42.controlled_access`: a release artifact name or member includes a controlled-access accession
   - `R-42.excluded`: a distribution archive includes a path matched by the exclusion patterns
   - `R-42.forbidden_member`: a distribution archive contains a forbidden file or directory
   - `R-42.identity_missing`: the release manifest is missing a required project identity field
@@ -1717,7 +1719,7 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
 
 *project governance · rule version 1*
 
-- **Checks:** Advisory: each validation record (development/validation/<ID>.toml) is well formed; its claim (a claim-map entry, a values-registry key or a paper section), its study and its evidence exist, and an evidence file keeps the SHA-256 recorded with it. A committed record is never edited or deleted: a new record supersedes it, as the decisions log is append-only (R-38). A current contradicting outcome is listed, and named in the claim map's result (R-40) and in steward path; a paper that still states the claim is flagged until a later record supersedes the contradiction or the paper names the record. With [validation] require_validated, each claim in the claim map needs a current validation past planned.
+- **Checks:** Advisory: each validation record (development/validation/<ID>.toml) is well formed; its claim (a claim-map entry, a values-registry key or a paper section), its study and its evidence exist, and an evidence file keeps the SHA-256 recorded with it. A committed record is never edited or deleted: a new record for the same claim supersedes it. A link to a different claim fails R-90 at the successor and leaves the earlier record current. A current contradicting outcome is listed, and named in the claim map's result (R-40) and in steward path; a paper that still states the claim is flagged until a later record supersedes the contradiction or the paper names the record. With [validation] require_validated, each claim in the claim map needs a current validation past planned.
 - **Why:** A result that contradicts a claim is easy to lose when a supporting one comes later, or when an outcome is edited in place; a paper can keep stating a claim its own validation contradicts.
 - **A PASS does not mean:** That the evidence is strong or the claim true: the records are declared facts, and their statistics and assay files are a scientist's call.
 - **Fix:** record a new validation that supersedes the old one (steward validation new --supersedes ID); never edit one
@@ -1735,5 +1737,6 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
   - `R-90.record_removed`: a committed validation record was deleted instead of superseded
   - `R-90.study_missing`: the study record a validation names does not exist
   - `R-90.superseded_twice`: two records supersede the same validation record
+  - `R-90.supersedes_claim_mismatch`: a validation record names a superseded record for a different claim
   - `R-90.supersedes_loop`: the supersedes chain returns to itself
   - `R-90.supersedes_unknown`: a validation record supersedes a record that does not exist

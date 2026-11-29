@@ -74,17 +74,15 @@ export function planRowId(root: string, plan: Plan): string {
 interface PlansInput {
   readonly root: string;
   readonly name: string;
-  readonly supported: boolean;
   readonly plans?: FullRead<PlansDocument>;
 }
 
 export function plansNodes(inputs: readonly PlansInput[]): ViewNode[] {
   return inputs.flatMap((input) => {
-    const { root, name, supported, plans } = input;
+    const { root, name, plans } = input;
     const note = (label: string, index = 0): ViewNode => ({ id: `${root}/plans/note/${index}`, kind: 'plans-note', label, root });
     let children: ViewNode[];
-    if (!supported) children = [note('Plans needs a CLI that offers steward plans (0.24 or newer).')];
-    else if (plans?.kind !== 'ready') children = [note(fullProblem(plans?.kind ?? 'none', PLANS_SOURCE))];
+    if (plans?.kind !== 'ready') children = [note(fullProblem(plans?.kind ?? 'none', PLANS_SOURCE))];
     else {
       const { history, notes } = plans.doc;
       // The CLI orders plans and the task lists that carry a recorded chronology.

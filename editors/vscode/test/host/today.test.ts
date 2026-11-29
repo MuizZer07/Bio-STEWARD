@@ -1,3 +1,4 @@
+import { waitForDetection } from './detection';
 // Host suite for U02 (0.2.0 P1 Today and P2 "Where am I?") on the U01 cockpit workspaces:
 // `cockpit` (geo-cockpit with its peer beside it) and `multi-cockpit` (geo, geo-cockpit-peer and geo-cockpit as
 // three folders of one window). Each compares the panels with what the pinned CLI prints in the same folder.
@@ -15,17 +16,9 @@ import type { Project } from '../../src/project';
 const EXTENSION_ID = 'MuizZer07.bio-steward';
 const example = process.env.BIO_STEWARD_TEST_EXAMPLE;
 
-async function until(condition: () => boolean, what: string, ms = 30000): Promise<void> {
-  const end = Date.now() + ms;
-  while (!condition()) {
-    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
-    await new Promise((done) => setTimeout(done, 50));
-  }
-}
-
 const cli = () => vscode.workspace.getConfiguration('bioSteward').get<string>('cliPath') ?? '';
 function audit(root: string): AuditProgress {
-  const stdout = execFileSync(cli(), ['audit', 'progress', '--repo', root, '--json'], { encoding: 'utf8',
+  const stdout = execFileSync(cli(), ['audit', 'progress', '--repo', root, '--format', 'json'], { encoding: 'utf8',
     env: { ...process.env, STEWARD_NO_REGISTRY: '1' } });
   const parsed = parseAuditProgress(stdout);
   assert.ok(parsed, 'the CLI\'s audit progress is readable');
@@ -50,8 +43,7 @@ describe('Today and Where am I? (U02)', () => {
     this.timeout(90000);
     api = await vscode.extensions.getExtension<TestApi | undefined>(EXTENSION_ID)?.activate();
     assert.ok(api);
-    await until(() => api?.projects.every((p) => p.state.cli.kind === 'ready' && p.state.audit?.kind === 'ready') ?? false,
-      'CLI detection and audit progress in every project', 60000);
+    await waitForDetection(api);
     await vscode.commands.executeCommand('bioSteward.today.refresh');
   });
 

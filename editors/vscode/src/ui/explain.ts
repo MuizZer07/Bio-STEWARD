@@ -1,3 +1,4 @@
+import { scriptFreeStyle } from '../model/webviewStyle';
 import * as vscode from 'vscode';
 import { isRuleId } from '../cli/commands';
 import { resultCode } from '../model/findings';
@@ -30,7 +31,7 @@ export function explainHtml(rule: string, stdout: string, code?: string): string
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'">
+${scriptFreeStyle()}
 <title>Bio-STEWARD Explain ${escapeHtml(rule)}</title>
 </head>
 <body>

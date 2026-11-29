@@ -1,41 +1,23 @@
-// P5 Approvals, as cards (design v0.8, which overrides v0.3 §2.2 and RELEASE_vscode_0.2.0_SPEC §3 P5; V03).
-//
-// The webview uses `default-src 'none'` and enables only the approval details, payload and sign command URIs.
-// Details reads the queue line on the current page. The View and Sign links carry the full nonce, project index
-// and page generation. Both handlers revalidate them:
-//   - the link must name a card of the page now shown (same generation, same project root, same nonce);
-//   - the payload file is read, `authorize pending` is read again (that very read must finish: a superseded or failed
-//     read refuses), and the file is read once more; both reads and the card must have the same SHA-256;
-//   - ✍ Sign binds to the JSON item (CLI 0.24.0+, model/approvals.ts `bindJsonCard`: full nonce, matching SHA-256,
-//     bytes matching the JSON item, exact CLI `--expect-sha256` command) or falls back to the fresh queue line on an
-//     older CLI (`bindCard`). The modal's action, expiry, summary and SHA-256 all come from that one read.
-//
-// ✍ Sign shows a modal confirmation; for the high-stakes actions the person also types the action's name. Only then,
-// in the same call, a dedicated visible terminal runs the CLI's signing command (`steward authorize sign NONCE
-// --expect-sha256 HASH --repo ROOT` on CLI 0.24+, or `steward authorize sign-pending --repo ROOT` on an older CLI;
-// src/cli/signing.ts) with an environment the extension gives in full (`strictEnv`), so a workspace's terminal
-// settings cannot reach it. An agent's executeCommand reaches the same modal and nothing else: no code path runs the
-// signing command without the modal accepted in that call.
+// The card handlers verify a fresh CLI queue and fresh payload bytes before they open a preview or terminal.
 import { realpath } from 'node:fs/promises';
 import * as vscode from 'vscode';
 import {
-  APPROVAL_DETAILS_COMMAND, approvalsHtml, bindApprovalsCard, CARD_COMMANDS, isNonce, needsTypedName, pendingItem, SIGN_BUTTON,
+  APPROVAL_DETAILS_COMMAND, approvalsHtml, bindJsonCard, CARD_COMMANDS, isNonce, needsTypedName, SIGN_BUTTON,
   SIGN_COMMAND, signDialog, typedNamePrompt, VIEW_PAYLOAD_COMMAND, type ApprovalsBlock, type ApprovalsPage, type ApprovalsState,
   type Binding, type PayloadRead, type SignDetails,
 } from '../model/approvals';
-import type { PendingDocument } from '../model/full';
 import { orderProjects } from '../model/today';
 import type { Project } from '../project';
 import { payloadRead, readPendingPayload, readQueueCode, type PayloadText } from '../pendingPayload';
 import type { DetailsView } from './preview';
-import { boundSigningCommand, signingCommand, signingEnvironment } from '../cli/signing';
+import { boundSigningCommand, signingEnvironment } from '../cli/signing';
 
 export { APPROVAL_DETAILS_COMMAND, SIGN_COMMAND, VIEW_PAYLOAD_COMMAND };
 export const APPROVALS_VIEW = 'bioSteward.approvals';
 export const APPROVALS_REFRESH_COMMAND = 'bioSteward.approvals.refresh';
 export const PAYLOAD_SCHEME = 'bio-steward-payload';
 
-const waitingCount = (state: ApprovalsState | undefined) => (state?.kind === 'ready' ? state.waiting ?? 0 : 0);
+const waitingCount = (state: ApprovalsState | undefined) => (state?.kind === 'ready' ? state.doc.waiting : 0);
 
 // A card of the page now shown: the project root, the full nonce and the SHA-256 the card displays.
 export interface RenderedCard {
@@ -61,6 +43,12 @@ export class ApprovalsView implements vscode.WebviewViewProvider, vscode.Disposa
   });
 
   #view: vscode.WebviewView | undefined;
+  readonly #visibility = new vscode.EventEmitter<void>();
+  readonly onDidChangeVisibility = this.#visibility.event;
+
+  get visible(): boolean {
+    return this.#view?.visible ?? false;
+  }
   #html = approvalsHtml({ kind: 'none' });
   #badge: vscode.ViewBadge | undefined;
   #updates = 0;
@@ -68,8 +56,7 @@ export class ApprovalsView implements vscode.WebviewViewProvider, vscode.Disposa
   #generation = 0;
   #page: ApprovalsPage = { kind: 'none' };
   #cards: ReadonlyMap<string, RenderedCard> = new Map();
-  // What was read of each payload file, per approvals + pending JSON state (either changing recomputes bindings).
-  #reads = new WeakMap<ApprovalsState, { readonly pending: PendingDocument | undefined; readonly reads: ReadonlyMap<string, PayloadRead> }>();
+  #reads = new WeakMap<ApprovalsState, ReadonlyMap<string, PayloadRead>>();
   readonly #registration = vscode.window.registerWebviewViewProvider(APPROVALS_VIEW, this);
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -77,9 +64,12 @@ export class ApprovalsView implements vscode.WebviewViewProvider, vscode.Disposa
     view.webview.options = ApprovalsView.options;
     view.webview.html = this.#html;
     view.badge = this.#badge;
+    const visibility = view.onDidChangeVisibility(() => this.#visibility.fire());
     view.onDidDispose(() => {
+      visibility.dispose();
       if (this.#view === view) this.#view = undefined;
     });
+    this.#visibility.fire();
   }
 
   // The page's HTML and options (the tests read them even while the panel is hidden).
@@ -110,16 +100,15 @@ export class ApprovalsView implements vscode.WebviewViewProvider, vscode.Disposa
       || typeof position !== 'number' || !Number.isSafeInteger(position) || position < 0) return;
     const block = this.#page.blocks.find((candidate) => candidate.index === index);
     if (!block || projects[block.index]?.root !== block.root) return;
-    const line = block.approvals?.kind === 'ready' ? block.approvals.lines[position] : undefined;
-    if (line?.kind !== 'payload') return;
-    const read = line.nonce ? block.payloads.get(line.nonce) : undefined;
-    const item = pendingItem(block.pending, line, read?.kind === 'read' ? read.nonce : undefined);
+    const item = block.approvals?.kind === 'ready' ? block.approvals.doc.items[position] : undefined;
+    if (!item) return;
+    const read = block.payloads.get(item.nonce);
     const next = read?.kind !== 'read' ? 'Open the project that owns the payload to review it.'
-      : line.state === 'waiting' && read.binding?.kind === 'bound' ? 'View exactly what you are approving, then use Sign on the card.'
+      : item.state === 'waiting' && read.binding?.kind === 'bound' ? 'View exactly what you are approving, then use Sign on the card.'
         : 'Review the payload from the card.';
-    return details.show(`${line.action ?? 'Approval'} · ${line.nonce ?? ''}`, 'steward authorize pending --all-projects',
+    return details.show(`${item.action} · ${item.nonce.slice(0, 12)}`, 'steward authorize pending --all-projects --format json',
       [
-        line.text,
+        item.summary ?? '',
         read?.kind === 'read' ? `Payload SHA-256: ${read.sha256}` : '',
         item?.sign_command ? `Sign command: ${item.sign_command}` : '',
       ].filter(Boolean).join('\n'), next);
@@ -131,16 +120,16 @@ export class ApprovalsView implements vscode.WebviewViewProvider, vscode.Disposa
     const update = ++this.#updates;
     let page: ApprovalsPage;
     let waiting = 0;
+    const old = projects.find((project) => project.state.cli.kind === 'too-old')?.state.cli;
     if (!trusted) page = { kind: 'untrusted' };
+    else if (old?.kind === 'too-old') page = { kind: 'too-old', minimum: old.minimum };
     else if (!projects.length) page = { kind: 'none' };
     else {
       const ordered = orderProjects(projects.filter((project) => project.state.trusted), (project) => project.state.audit);
       const blocks = await Promise.all(ordered.map(async (project): Promise<ApprovalsBlock> => {
-        const pending = project.state.pending?.kind === 'ready' ? project.state.pending.doc : undefined;
         return {
           root: project.root, name: project.name, index: projects.indexOf(project), approvals: project.state.approvals,
-          pending,
-          payloads: await this.#payloads(project.root, project.state.approvals, pending),
+          payloads: await this.#payloads(project.root, project.state.approvals),
         };
       }));
       page = { kind: 'ready', blocks };
@@ -162,22 +151,23 @@ export class ApprovalsView implements vscode.WebviewViewProvider, vscode.Disposa
     }
   }
 
-  async #payloads(root: string, state: ApprovalsState | undefined, pending?: PendingDocument): Promise<ReadonlyMap<string, PayloadRead>> {
+  async #payloads(root: string, state: ApprovalsState | undefined): Promise<ReadonlyMap<string, PayloadRead>> {
     if (state?.kind !== 'ready') return new Map();
     const known = this.#reads.get(state);
-    if (known && known.pending === pending) return known.reads;
+    if (known) return known;
     const reads = new Map<string, PayloadRead>();
     const code = await readQueueCode(root);
-    for (const line of state.lines) {
-      if (line.kind !== 'payload' || !line.nonce || reads.has(line.nonce)) continue;
-      const read = await payloadRead(root, line.nonce, state, code, pending);
-      if (read) reads.set(line.nonce, read);
+    for (const item of state.doc.items) {
+      if (item.peer !== null || !isNonce(item.nonce) || reads.has(item.nonce)) continue;
+      const read = await payloadRead(root, item.nonce, state.doc, code);
+      if (read) reads.set(item.nonce, read);
     }
-    this.#reads.set(state, { pending, reads });
+    this.#reads.set(state, reads);
     return reads;
   }
 
   dispose(): void {
+    this.#visibility.dispose();
     this.#registration.dispose();
   }
 }
@@ -239,17 +229,13 @@ async function findCard(projects: readonly Project[], view: ApprovalsView, nonce
   const before = await readPendingPayload(project.root, nonce);
   if (before.kind !== 'read') return nothing(`cannot be read: the payload file ${before.reason}`);
   if (before.sha256 !== rendered.sha256) return nothing('changed since the card was drawn (another SHA-256)');
-  const fresh = await project.readApprovalsSnapshotNow();
-  if (!fresh) return nothing('could not be checked: the fresh steward authorize pending read did not complete');
-  if (project.capabilities.pendingJson && fresh.pending?.kind !== 'ready') {
-    return nothing('could not be checked: the fresh steward authorize pending --format json read did not complete');
-  }
+  const fresh = await project.refreshApprovals();
+  if (fresh?.kind !== 'ready') return nothing('could not be checked against a fresh approval queue');
   const payload = await readPendingPayload(project.root, nonce);
   if (payload.kind !== 'read' || payload.sha256 !== before.sha256) return nothing('changed while the queue was read');
   const canonicalRoot = await realpath(project.root).catch(() => undefined);
   if (!canonicalRoot) return nothing('cannot be shown: the project folder cannot be read');
-  const pendingDoc = fresh.pending?.kind === 'ready' ? fresh.pending.doc : undefined;
-  const binding = bindApprovalsCard(fresh.approvals, pendingDoc, await readQueueCode(project.root), nonce, payload.sha256, payload.text);
+  const binding = bindJsonCard(fresh.doc, await readQueueCode(project.root), nonce, payload.sha256, payload.text);
   if (binding.kind === 'display-only' && binding.reason.endsWith('is not in the queue')) {
     return nothing('is not in a fresh steward authorize pending read');
   }
@@ -312,19 +298,12 @@ export async function signCard(projects: readonly Project[], view: ApprovalsView
     log?.(`[${project.name}] Approvals: ${payload.nonce.slice(0, 12)} is display-only (${binding.reason}); nothing done`);
     return undefined;
   }
-  const state = binding.mode === 'json' ? binding.item.state : binding.line.state;
-  if (state !== 'waiting') return undefined;
   const cli = project.cliPath;
   if (!cli) return undefined;
-  const command = binding.mode === 'json'
-    ? boundSigningCommand(cli, binding.item.nonce, binding.item.payload_sha256, project.root)
-    : signingCommand(cli, project.root);
-  // Everything the modal says of the payload comes from the one read whose SHA-256 it shows.
+  const command = boundSigningCommand(cli, binding.item.nonce, binding.item.payload_sha256, project.root);
   const { action, summary, expires } = binding.fields;
-  const details: SignDetails = binding.mode === 'json'
-    ? { project: project.name, action, summary, expires, nonce: binding.item.nonce, sha256: payload.sha256,
-      line: command.line, cliCommand: binding.signCommand, mode: 'sign' }
-    : { project: project.name, action, summary, expires, sha256: payload.sha256, line: command.line, mode: 'sign-pending' };
+  const details: SignDetails = { project: project.name, action, summary, expires, nonce: binding.item.nonce,
+    sha256: payload.sha256, line: command.line, cliCommand: binding.signCommand };
   if (!await (hooks.confirm ?? confirmSigning)(details)) return undefined;
   if (needsTypedName(action) && await (hooks.typeName ?? typeActionName)(action) !== action) return undefined;
   // The world may have changed while the modal was open: run only if the project, its CLI and the bytes shown stand.

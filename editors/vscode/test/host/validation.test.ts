@@ -1,3 +1,4 @@
+import { waitForDetection } from './detection';
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, realpathSync, unlinkSync } from 'node:fs';
@@ -23,11 +24,8 @@ describe('Validation panel (W03)', () => {
     const activated = await vscode.extensions.getExtension<TestApi>('MuizZer07.bio-steward')?.activate();
     assert.ok(activated);
     api = activated;
-    const deadline = Date.now() + 30000;
-    while (!api.projects.length || api.projects.some((p) => p.state.validations?.kind !== 'ready')) {
-      if (Date.now() >= deadline) throw new Error('Validation did not load during activation');
-      await new Promise((done) => setTimeout(done, 50));
-    }
+    await waitForDetection(api);
+    await vscode.commands.executeCommand('bioSteward.validation.refresh');
   });
 
   function run(root: string, action: string, ...args: string[]) {

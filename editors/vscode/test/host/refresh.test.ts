@@ -1,3 +1,4 @@
+import { waitForDetection } from './detection';
 // Host suite for E01 (RELEASE_vscode_0.3.0_SPEC): the refresh button in every panel's title bar, on the U01 cockpit
 // workspace (geo-cockpit). Each refresh must run that panel's CLI commands (or re-read its files) at once, past the
 // debounce timers and the sprint view's pacing, with the panel's progress shown while it runs. The commands a
@@ -13,14 +14,6 @@ import { PANELS, type PanelId } from '../../src/model/panels';
 const EXTENSION_ID = 'MuizZer07.bio-steward';
 const example = process.env.BIO_STEWARD_TEST_EXAMPLE;
 
-async function until(condition: () => boolean, what: string, ms = 30000): Promise<void> {
-  const end = Date.now() + ms;
-  while (!condition()) {
-    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
-    await new Promise((done) => setTimeout(done, 50));
-  }
-}
-
 describe('a refresh button on every panel (E01)', () => {
   let api: TestApi | undefined;
 
@@ -29,9 +22,7 @@ describe('a refresh button on every panel (E01)', () => {
     this.timeout(90000);
     api = await vscode.extensions.getExtension<TestApi | undefined>(EXTENSION_ID)?.activate();
     assert.ok(api);
-    await until(() => api?.projects.every((p) => p.state.cli.kind === 'ready' && p.state.audit?.kind === 'ready'
-      && p.state.tasks?.kind === 'ready' && p.state.decisions?.kind === 'ready' && p.state.approvals?.kind === 'ready') ?? false,
-    'CLI detection and the first reads', 60000);
+    await waitForDetection(api);
   });
 
   // Run a panel's refresh command; return the CLI commands the project queued while it ran, and its record.
@@ -52,6 +43,18 @@ describe('a refresh button on every panel (E01)', () => {
     return { runs: project.recentRuns.filter((r) => !before.has(r)).map((r) => r.args), ms };
   }
   const ran = (runs: string[], prefix: string) => runs.some((args) => args.startsWith(prefix));
+
+  it('test_AH24_refresh_all_runs_one_full_check_for_the_shared_verdict', async function () {
+    this.timeout(120_000);
+    assert.ok(api);
+    const project = api.project;
+    const before = new Set(project.recentRuns);
+    await vscode.commands.executeCommand('bioSteward.refreshAll');
+    const fullChecks = project.recentRuns.filter((run) => !before.has(run) && run.args.startsWith('check --format json --output'));
+    assert.equal(fullChecks.length, 1);
+    assert.ok(project.state.full);
+    assert.ok(api.refreshes.some(({ panel, ended }) => panel === 'tasks' && ended !== undefined));
+  });
 
   it('Now · Today runs steward notifications, steward audit progress and steward timeline at once', async function () {
     this.timeout(60000);
@@ -89,19 +92,20 @@ describe('a refresh button on every panel (E01)', () => {
     this.timeout(60000);
     assert.ok(api);
     const project = api.projects[0];
+    // AH5: panels load when shown, so the board's first read is a cold start; time a second one, as Sprint does.
+    await refresh('tasks');
     const file = join(project.root, 'development', 'tasks', 'GEO-004-figures.md');
-    const before = project.state.tasks;
+    const before = project.state.board;
     // Later than every file's own time (the workspace was copied just now), so this file is the latest change.
     const when = new Date(Math.floor(Date.now() / 1000) * 1000 + 3_600_000);
     utimesSync(file, when, when);
     const { ms } = await refresh('tasks');
-    assert.notEqual(project.state.tasks, before, 'a new read');
+    assert.notEqual(project.state.board, before, 'a new read');
     assert.ok(ms < 500, `the refresh did not wait for the debounce (${ms} ms)`);
     // Newest first: the file changed last is the first open task.
     const first = api.tasks.tree.nodes.find((n) => n.kind === 'task-file');
     assert.equal(first?.label, 'GEO-004 · GEO-004-figures.md', 'the board row of the file changed last');
-    const state = project.state.tasks;
-    assert.equal(state?.kind === 'ready' ? state.files.find((f) => f.id === 'GEO-004')?.changed : undefined, when.toISOString());
+    assert.equal(project.state.taskChanges?.get('development/tasks/GEO-004-figures.md'), when.toISOString());
   });
 
   it('Work · Sprint reads the sprint files at once, twice in a row, past the one-read-a-second pacing', async function () {
@@ -202,7 +206,7 @@ describe('a refresh button on every panel (E01)', () => {
     assert.equal(api?.project.state.charts?.kind, 'ready');
   });
   for (const [panel, command] of [['researchRecords', 'research list'], ['studies', 'study list']] as const) {
-    it(`Research map · ${PANELS[panel].name} reloads its list and the file paths`, async function () {
+    it(`Research · ${PANELS[panel].name} reloads its list and the file paths`, async function () {
       this.timeout(60000);
       assert.ok(api);
       const { runs } = await refresh(panel);

@@ -82,31 +82,40 @@ def audit(dist: Path, exclude: list[str], lists: list[Any] | None = None, local_
         if not isinstance(src, str) and (src.errors or (src.public and src.state != "ok")):
             findings.append({"artifact": "(configuration)", "member": src.file, "code": "terms_unavailable", "term": src.name})
     for art in artifacts(dist):
+        if pv.CONTROLLED_ACCESS.search(art.name):
+            label = "(artifact name withheld)"
+            listing[label] = listing.get(label, 0) + len(members(art))
+            findings.append({"artifact": label, "member": "(artifact name)", "code": "controlled_access"})
+            continue
         ms = members(art)
         listing[art.name] = len(ms)
         for name, data in ms:
+            if pv.CONTROLLED_ACCESS.search(name):
+                findings.append({"artifact": art.name, "member": "(member name withheld)", "code": "controlled_access"})
+                continue
             if any(glob_match(name, e) for e in exclude):
                 findings.append({"artifact": art.name, "member": name, "code": "excluded"})
                 continue
-            if any(glob_match(name, a) for a in allow) or name in list_files:  # a packaged list is exempt from itself
-                continue
-            terms = [t for globs, ts in groups if not any(glob_match(name, g) for g in globs) for t in ts]
+            exempt = any(glob_match(name, a) for a in allow) or name in list_files
+            terms = [] if exempt else [t for globs, ts in groups if not any(glob_match(name, g) for g in globs) for t in ts]
             for t in terms:
                 if t.regex.search(name):
                     findings.append({"artifact": art.name, "member": name, "code": "private_term_in_name" if not t.public
                                      else "policy_term_in_name", "term": t.label})
             if data is None or b"\x00" in data[:8192]:
-                unscanned.append({"artifact": art.name, "member": name, "reason": "too large" if data is None else "binary"})
+                if not exempt:
+                    unscanned.append({"artifact": art.name, "member": name, "reason": "too large" if data is None else "binary"})
                 continue
-            hits, _ = pv.scan_text(data.decode("utf-8", errors="replace"), terms, local_paths, rel=name,
-                                   sha=hashlib.sha256(data).hexdigest())
+            hits, _ = pv.scan_text(data.decode("utf-8", errors="replace"), terms, local_paths and not exempt, rel=name,
+                                   sha=hashlib.sha256(data).hexdigest(), honour_marker=False, controlled_access=True)
             for h in hits:
-                if h["kind"] == "local_path":
-                    findings.append({"artifact": art.name, "member": name, "code": "local_path", "line": h["line"]})
+                if h["kind"] != "term":
+                    findings.append({"artifact": art.name, "member": name, "code": h["kind"], "line": h["line"]})
                 else:
                     findings.append({"artifact": art.name, "member": name, "line": h["line"], "term": h["term"].label,
                                      "code": "policy_term" if h["term"].public else "private_term",
-                                     **({"value": h["term"].text} if h["term"].public else {})})
+                                     **({"value": h["term"].text} if h["term"].public and
+                                        not pv.CONTROLLED_ACCESS.search(h["term"].text) else {})})
     return {"artifacts": listing, "findings": findings, "unscanned": unscanned}
 
 
@@ -182,9 +191,9 @@ def _content_findings(dist: Path, artifact: str, member: str, lists: list[Any], 
         if data is None or b"\x00" in data[:8192]:
             return found, [{"artifact": artifact, "member": member, "reason": "too large" if data is None else "binary"}]
         hits, _ = pv.scan_text(data.decode("utf-8", errors="replace"), terms, bool(priv is None or priv.local_paths),
-                               rel=member, sha=hashlib.sha256(data).hexdigest())
+                               rel=member, sha=hashlib.sha256(data).hexdigest(), honour_marker=False, controlled_access=True)
         return found + [{"artifact": artifact, "member": member, "line": h["line"],
-                         "code": "local_path" if h["kind"] == "local_path" else ("policy_term" if h["term"].public else "private_term"),
+                         "code": h["kind"] if h["kind"] != "term" else ("policy_term" if h["term"].public else "private_term"),
                          **({"term": h["term"].label} if h["kind"] == "term" else {})} for h in hits], []
     return found, [{"artifact": artifact, "member": member, "reason": "not found"}]
 
@@ -234,6 +243,10 @@ def audit_for(root: Path, cfg: Any, dist: Path, read=None) -> dict[str, Any]:
                 else:
                     keep.append(f)
             out["findings"] = keep
+    for row in out["findings"]:
+        for key in ("artifact", "member"):
+            if pv.CONTROLLED_ACCESS.search(row[key]):
+                row[key] = f"({key} name withheld)"
     return out
 
 

@@ -30,6 +30,9 @@ Ask your agent: *"Build the project's documentation site and tell me what change
 
 ## Generate the project README block
 
+Generated project pages, README content and badge values are screened for configured terms, local user paths
+and controlled-access accessions before writing.
+
 Run `steward docs readme` to append a generated block to the root `README.md`. To choose its position, add
 these two lines on their own before running the command.
 

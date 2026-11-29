@@ -1,7 +1,7 @@
 // P1 Today and P2 "Where am I?" (RELEASE_vscode_0.2.0_SPEC §3). Today is a tree over every open
 // project; "Where am I?" is a read-only virtual markdown document holding the page of src/model/today.ts, and
 // **Copy as Agent Brief** copies the same page with the handoff cut short. Read-only: the CLI calls are
-// `audit progress --json` and `timeline --json` (both allow-listed); the handoff is read as a file.
+// `next --format json`, `audit progress --format json` and `timeline --format json`.
 import { createHash } from 'node:crypto';
 import * as vscode from 'vscode';
 import {
@@ -35,7 +35,7 @@ export class TodayView implements vscode.Disposable {
 
   constructor(private readonly readStore?: NotificationsReadStore,
     private readonly exchangeRead: (root: string, id: string) => boolean = () => false) {
-    this.#view = vscode.window.createTreeView(TODAY_VIEW, { treeDataProvider: this.tree, showCollapseAll: true });
+    this.#view = this.tree.createView(TODAY_VIEW, { showCollapseAll: true });
     this.#disposables.push(
       this.#view.onDidExpandElement((event) => {
         if (event.element.kind === 'today-notifications' && event.element.root) {
@@ -94,7 +94,7 @@ export class TodayView implements vscode.Disposable {
       audit: project.state.audit, timeline: project.state.timeline, next: project.state.next,
       notifications: project.state.notifications ?? { kind: 'none' },
       readNotifications,
-      handoff: project.state.trusted ? await handoffOf(project) : undefined,
+      handoff: project.cliPath ? await handoffOf(project) : undefined,
       exchangeRead: (id) => this.exchangeRead(project.root, id),
     })));
     if (generation !== this.#generation) return;

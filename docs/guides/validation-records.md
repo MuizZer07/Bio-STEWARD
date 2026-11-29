@@ -44,7 +44,7 @@ planned = true
 | `evidence` | `file` (a file in the repository, with its SHA-256 written when recorded), `accession`, `doi`, or `planned = true` |
 | `outcome` | `planned`, `running`, `supports`, `contradicts`, `inconclusive`; a decided outcome needs its evidence |
 | `dated`, `by`, `model` | when, and who recorded it: a person, or an agent with its model |
-| `supersedes` | the earlier record this one replaces |
+| `supersedes` | the earlier record for the same claim that this one replaces |
 
 The options name each field: `--claim-map ID`, `--value KEY` or `--paper NAME --section HEADING`;
 `--evidence-file PATH`, `--accession ID` or `--doi DOI`; `--outcome`, `--note`, `--model`, `--supersedes ID`,
@@ -60,6 +60,11 @@ steward validation new --claim "Probe sets differ in the disease group." --value
   --study my-study --kind independent_cohort --doi 10.5555/example.1 --outcome supports \
   --supersedes VAL-001 --by "A. Scientist"
 ```
+
+A supersession must use the same value key, the same claim-map ID, or the same paper and section.
+Section headings match regardless of case and whitespace. A different claim reference makes
+`validation new` exit 65. If a record on disk has a wrong-claim link, R-90 reports
+`R-90.supersedes_claim_mismatch` on the successor and leaves the earlier record current.
 
 The superseded record stays on file and in the list. Once a record is committed, R-90 compares it with its first
 committed version in every later commit and in the working tree, as R-38 does for the decisions log: an edited or

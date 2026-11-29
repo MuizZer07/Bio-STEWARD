@@ -23,6 +23,8 @@ and line. See [Read decisions and open questions](decisions.md).
 
 ## Read session handoff history
 
+Session handoff screening checks for controlled-access accessions alongside the project's configured terms and local user paths.
+
 ```sh
 steward session history
 steward session history --limit 3 --format json

@@ -1,4 +1,4 @@
-// P4 Tokens (RELEASE_vscode_0.2.0_SPEC §3; design v0.6 §3): `steward tokens report --json` per task window and
+// P4 Tokens (RELEASE_vscode_0.2.0_SPEC §3; design v0.6 §3): `steward tokens report --format json` per task window and
 // model, with totals, for every open project; **Start Task Window…** and **Done Task Window…** run `steward task
 // start ID` / `steward task done ID` after a modal that shows the exact command line. The agent logs come from
 // three machine settings (src/tokenLogs.ts); with none set, the panel says how to set them.
@@ -9,7 +9,7 @@ import { orderProjects } from '../model/today';
 import {
   isWindowId, logFolderHints, SETTING_KEYS, TOKEN_AGENTS, tokensNodes, type LogSelection, type TokenAgent,
 } from '../model/tokens';
-import type { ViewNode } from '../model/views';
+import type { ProjectState, ViewNode } from '../model/views';
 import type { Project } from '../project';
 import type { RunResult } from '../cli/runner';
 import { selectLogs } from '../tokenLogs';
@@ -44,20 +44,23 @@ export class TokensView implements vscode.Disposable {
   readonly tree = new NodeTree();
   readonly #view: vscode.TreeView<ViewNode>;
   #logs: LogSelection | undefined;
-  // The projects whose report has been read since start-up (the first read waits until the panel is shown).
-  readonly #read = new Set<Project>();
+  // Remember the CLI state used to read each report while the panel is visible.
+  readonly #read = new Map<Project, ProjectState['cli']>();
   readonly #visibility: vscode.Disposable;
 
   constructor(private readonly projects: () => readonly Project[], private readonly trusted: () => boolean) {
-    this.#view = vscode.window.createTreeView(TOKENS_VIEW, { treeDataProvider: this.tree, showCollapseAll: true });
-    // The report reads the agents' logs, so it runs when the panel is first shown, then on request.
-    this.#visibility = this.#view.onDidChangeVisibility(() => this.#readUnread());
+    this.#view = this.tree.createView(TOKENS_VIEW, { showCollapseAll: true });
+    // The report reads the agents' logs when the panel is shown or on request.
+    this.#visibility = this.#view.onDidChangeVisibility(({ visible }) => {
+      if (visible) this.#readUnread();
+      else this.#read.clear();
+    });
   }
 
-  // While the panel is shown, read each project whose CLI is ready and that has not been read yet.
+  // While the panel is shown, read each project whose CLI is ready and whose current CLI has not been read yet.
   #readUnread(): void {
     if (!this.#view.visible || !this.trusted()) return;
-    const unread = this.projects().filter((project) => project.state.cli.kind === 'ready' && !this.#read.has(project));
+    const unread = this.projects().filter((project) => project.state.cli.kind === 'ready' && this.#read.get(project) !== project.state.cli);
     if (unread.length) void this.refresh(unread);
   }
 
@@ -69,7 +72,7 @@ export class TokensView implements vscode.Disposable {
   async refresh(only?: readonly Project[]): Promise<void> {
     if (!this.trusted()) return;
     const projects = only ?? this.projects();
-    for (const project of projects) if (project.state.cli.kind === 'ready') this.#read.add(project);
+    for (const project of projects) if (project.state.cli.kind === 'ready') this.#read.set(project, project.state.cli);
     this.#logs = await selectLogs(logSettings());
     const logs = this.#logs;
     await Promise.all(projects.map((project) => project.refreshTokens(logs)));
@@ -124,7 +127,7 @@ export function windowTarget(projects: readonly Project[], first: unknown, secon
   }
   if (node?.kind === 'task-file' && typeof node.path === 'string') {
     const project = projects.find((p) => node.path!.startsWith(`${p.root}/`));
-    const candidate = windowCandidates(project?.state.tasks).find((c) => `${project?.root}/${c.path}` === node.path);
+    const candidate = windowCandidates(project?.state.board, project?.state.taskChanges).find((c) => `${project?.root}/${c.path}` === node.path);
     return { project, id: candidate?.id };
   }
   if (typeof first === 'string' && typeof second === 'string') return { project: projects.find((p) => p.root === first), id: second };
@@ -138,7 +141,7 @@ async function pickProject(projects: readonly Project[], title: string): Promise
 }
 
 async function pickId(project: Project, action: 'start' | 'done'): Promise<string | undefined> {
-  const fromTasks = windowCandidates(project.state.tasks).map((c) => ({ label: c.id, description: c.status, detail: c.path }));
+  const fromTasks = windowCandidates(project.state.board, project.state.taskChanges).map((c) => ({ label: c.id, description: c.status, detail: c.path }));
   const tokens = project.state.tokens;
   const fromReport = tokens?.kind === 'ready'
     ? tokens.report.tasks.filter((t) => isWindowId(t.task)).map((t) => ({ label: t.task, description: 'a window in steward tokens report', detail: undefined }))

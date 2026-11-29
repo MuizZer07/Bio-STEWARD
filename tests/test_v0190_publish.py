@@ -7,6 +7,8 @@ import pytest
 
 from test_v0120_features import gsh, xproj  # noqa: F401
 
+pytestmark = pytest.mark.usefixtures("confirm_release")
+
 AUTHOR = "Public Name <12345+public@users.noreply.github.com>"  # scrub: allow (a synthetic no-reply address)
 
 

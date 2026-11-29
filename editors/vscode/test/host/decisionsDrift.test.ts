@@ -1,3 +1,4 @@
+import { waitForDetection } from './detection';
 // Host suite for U05 (0.2.0 P6 Decisions and P7 Milestones and Drift) on the U01 cockpit workspaces: `cockpit`
 // (geo-cockpit) and `multi-cockpit` (geo, geo-cockpit-peer and geo-cockpit in one window). Decisions is compared
 // with the file on disk; Drift with what the pinned CLI prints in the same folder. Nothing here changes the folder.
@@ -18,17 +19,9 @@ import type { ViewNode } from '../../src/model/views';
 const EXTENSION_ID = 'MuizZer07.bio-steward';
 const example = process.env.BIO_STEWARD_TEST_EXAMPLE;
 
-async function until(condition: () => boolean, what: string, ms = 30000): Promise<void> {
-  const end = Date.now() + ms;
-  while (!condition()) {
-    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
-    await new Promise((done) => setTimeout(done, 50));
-  }
-}
-
 const cli = () => vscode.workspace.getConfiguration('bioSteward').get<string>('cliPath') ?? '';
 function timeline(root: string): TimelineDocument {
-  const stdout = execFileSync(cli(), ['timeline', '--repo', root, '--json'], { encoding: 'utf8',
+  const stdout = execFileSync(cli(), ['timeline', '--repo', root, '--format', 'json'], { encoding: 'utf8',
     env: { ...process.env, STEWARD_NO_REGISTRY: '1' } });
   const parsed = parseTimeline(stdout);
   assert.ok(parsed, 'the CLI\'s timeline is readable');
@@ -53,9 +46,8 @@ describe('Decisions and Drift (U05)', () => {
     this.timeout(90000);
     api = await vscode.extensions.getExtension<TestApi | undefined>(EXTENSION_ID)?.activate();
     assert.ok(api);
-    await until(() => api?.projects.every((p) => p.state.cli.kind === 'ready' && p.state.decisions?.kind === 'ready'
-      && p.state.audit?.kind === 'ready' && p.state.timeline !== undefined && p.state.timeline.kind !== 'loading') ?? false,
-    'CLI detection, the decisions log, audit progress and the timeline in every project', 60000);
+    await waitForDetection(api);
+    await vscode.commands.executeCommand('bioSteward.today.refresh');
     await vscode.commands.executeCommand('bioSteward.decisions.refresh');
     await vscode.commands.executeCommand('bioSteward.drift.refresh');
   });
@@ -103,7 +95,7 @@ describe('Decisions and Drift (U05)', () => {
       assert.equal(sha(file), before, 'the decisions log is not changed');
     });
 
-    it('Drift shows each milestone of steward timeline --json with the CLI\'s state, the latest due first (parity, E01)', () => {
+    it('Drift shows each milestone of steward timeline --format json with the CLI\'s state, the latest due first (parity, E01)', () => {
       assert.ok(api);
       const expected = timeline(root()).milestones;
       const nodes = api.drift.tree.nodes;

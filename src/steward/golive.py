@@ -18,6 +18,8 @@ from pathlib import Path
 from typing import Any
 
 KINDS = (  # (name, how a finding of this kind is recognised, what to do)
+    ("controlled-access accessions", re.compile(r"controlled-access accession"),
+     "keep the accessions in private records and remove them from the public export"),
     ("private item IDs", re.compile(r"private item ID|private term or item ID"),
      "replace them with neutral references in public files (the development history keeps the originals)"),
     ("local paths", re.compile(r"local path"),
@@ -41,12 +43,9 @@ class Readiness:
         return not any(self.groups.values())
 
 
-def readiness(root: Path, cfg: Any, tag: str) -> Readiness:
-    """The tag's export as `release publish` builds it, every finding grouped by kind."""
-    from . import publish as pb
-
-    files, _, findings = pb.build(root, cfg, tag)
-    r = Readiness(tag, len(files))
+def readiness(tag: str, files: int, findings: list[str]) -> Readiness:
+    """Group the findings from the scanned public export."""
+    r = Readiness(tag, files)
     for f in findings:
         kind = next((k for k, rx, _ in KINDS if rx.search(f)), "other")
         r.groups.setdefault(kind, []).append(f)
@@ -163,21 +162,11 @@ def public_exists(owner: str, name: str) -> bool | None:
 
 
 def run_step(root: Path, cmd: list[str]) -> subprocess.CompletedProcess:
-    """One step; `steward …` steps run this toolkit's own CLI in-process for the same repository."""
+    """Run one setup step before sending the approved export."""
     if cmd[0] == "steward-internal" and cmd[1] == "record-remote":
         try:
             record_remote(root, cmd[2])
         except Exception as e:  # noqa: BLE001
             return subprocess.CompletedProcess(cmd, 1, "", str(e))
         return subprocess.CompletedProcess(cmd, 0, "", "")
-    if cmd[0] == "steward":
-        import contextlib
-        import io
-
-        from .cli import main
-
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = main(cmd[1:] + ["--repo", str(root)])
-        return subprocess.CompletedProcess(cmd, code, out.getvalue(), err.getvalue())
     return subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=300)

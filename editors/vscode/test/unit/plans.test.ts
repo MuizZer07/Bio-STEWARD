@@ -1,5 +1,5 @@
 import { strict as assert } from 'node:assert';
-import { parsePlans, type Plan } from '../../src/model/full';
+import { parsePlans } from '../../src/model/full';
 import { planSummary, plansNodes, planTasks } from '../../src/model/plans';
 
 const source = { title: 'Example plan', state: 'recorded', path: 'development/INDEX.md', line: 8 };
@@ -22,7 +22,7 @@ describe('V02 Plans model', () => {
   it('validates the published document and preserves the CLI order and source anchors', () => {
     const doc = parsePlans(raw());
     assert.ok(doc);
-    const nodes = plansNodes([{ root: '/project', name: 'Project', supported: true, plans: { kind: 'ready', doc } }]);
+    const nodes = plansNodes([{ root: '/project', name: 'Project', plans: { kind: 'ready', doc } }]);
     assert.deepEqual(nodes.map((row) => row.label), stored.map((plan) => `${plan.id} · ${plan.title}`));
     for (const [index, row] of nodes.entries()) {
       const plan = stored[index];
@@ -52,30 +52,5 @@ describe('V02 Plans model', () => {
     assert.match(planTasks(release), /no task entries/);
   });
 
-  it('supports older and empty projects alongside a project with plan records', () => {
-    const empty = parsePlans(raw([]));
-    assert.ok(empty);
-    const nodes = plansNodes([
-      { root: '/old', name: 'Older project', supported: false },
-      { root: '/empty', name: 'Empty project', supported: true, plans: { kind: 'ready', doc: empty } },
-    ]);
-    assert.deepEqual(nodes.map((node) => node.root), ['/old', '/empty']);
-    assert.match(nodes[0].children?.[0].label ?? '', /needs a CLI/);
-    assert.equal(nodes[1].children?.[0].label, 'No plans recorded.');
-  });
 
-  it('rejects unknown tags, absolute paths, invalid lines and malformed progress or drift', () => {
-    const [sprint] = stored;
-    assert.equal(parsePlans(raw(stored, 'steward.plans/9')), undefined);
-    for (const change of [{ path: '/outside' }, { path: 'C:\\outside' }, { line: 0 },
-      { progress: { done: 1, total: '2', tasks: [] } }, { drift: { missing_tasks: 1 } }]) {
-      assert.equal(parsePlans(raw([{ ...sprint, ...change }])), undefined);
-    }
-    assert.equal(parsePlans(raw([{ ...sprint, drift: null }]))?.plans[0].drift, null);
-  });
-
-  it('uses a distinct note when drift is unavailable', () => {
-    const [release] = parsePlans(raw())!.plans.filter((plan): plan is Extract<Plan, { kind: 'release' }> => plan.kind === 'release');
-    assert.ok(planSummary({ ...release, drift: null }).includes('Drift unavailable'));
-  });
 });

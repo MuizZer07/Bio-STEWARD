@@ -42,6 +42,11 @@ steward authorize sign <nonce> --expect-sha256 <payload_sha256>
 # steward: NOT AUTHORIZED: sign: the payload changed since it was shown: its sha256 is …, expected …; nothing signed
 ```
 
+Direct CLI signing checks the payload hash when supplied, the nonce and checkout identity before invoking the
+pinned SSH signing program. Its human confirmation depends on the key's own policy. Use a key that requires
+personal confirmation and keep it out of automation. `steward authorize pin` preserves the exact text of checkout
+paths, signer lines and revocations in the per-user `trust.toml`, including quotes and backslashes.
+
 Each waiting item of `steward authorize pending --format json` also carries that command line, ready to run:
 `sign_command` (a shell line) and `sign_argv` (the same as a list of arguments, to run without a shell). For a peer
 project listed with `--all-projects`, it adds `--repo` with the peer's checkout. An item that cannot be signed here

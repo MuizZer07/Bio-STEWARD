@@ -15,7 +15,7 @@ describe('N01 Research map and Charts', () => {
       const image = parseChartImage(fixture(`${name}.svg`));
       const charts = parseCharts(fixture(`${name}.charts.json`));
       assert.ok(map && image && charts);
-      const input = { root: '/project', name, supported: true, read: { kind: 'ready', doc: map } as const };
+      const input = { root: '/project', name, read: { kind: 'ready', doc: map } as const };
       const rows = researchMapNodes([{ ...input, image: { kind: 'ready', doc: image } }]);
       assert.equal(rows[0]?.kind, 'research-map-image');
       assert.deepEqual(rows.slice(1).map((row) => row.kind), [...new Set(map.nodes.map((node) => node.kind))].map(() => 'research-map-kind'));
@@ -38,23 +38,23 @@ describe('N01 Research map and Charts', () => {
       ],
     }));
     assert.ok(read);
-    const groups = researchMapNodes([{ root: '/project', name: 'A project', supported: true, read: { kind: 'ready', doc: read } }]);
+    const groups = researchMapNodes([{ root: '/project', name: 'A project', read: { kind: 'ready', doc: read } }]);
     assert.deepEqual(groups[1].children?.map(({ label }) => label), ['Newer', 'Earlier']);
     assert.match(groups[1].children?.[1].description ?? '', /Dead end/);
     assert.match(groups[2].children?.[0].description ?? '', /Contradicts · Stale/);
   });
 
-  it('groups the records and charts by project and names the required CLI on older installations', () => {
+  it('groups the records and charts by project and reports unreadable output', () => {
     const map = parseResearchMap(fixture('toy.json'));
     const charts = parseCharts(fixture('toy.charts.json'));
     assert.ok(map && charts);
     const first = { root: '/first', name: 'First project', supported: true };
-    const second = { root: '/second', name: 'Second project', supported: false };
+    const second = { root: '/second', name: 'Second project', read: { kind: 'unreadable' } as const };
     const mapRows = researchMapNodes([{ ...first, read: { kind: 'ready', doc: map } }, second]);
     const chartRows = chartNodes([{ ...first, read: { kind: 'ready', doc: charts } }, second]);
     for (const rows of [mapRows, chartRows]) {
       assert.deepEqual(rows.map(({ root, label }) => [root, label]), [[first.root, first.name], [second.root, second.name]]);
-      assert.match(rows[1].children?.[0].label ?? '', /0\.26 or newer/);
+      assert.match(rows[1].children?.map(({ label }) => label).join(' ') ?? '', /no readable answer/);
     }
   });
 

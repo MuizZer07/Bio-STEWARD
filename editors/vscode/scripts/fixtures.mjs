@@ -13,11 +13,7 @@
 //   - `steward example biology` for the GEO example.
 // The checkout's own src/, schemas/ and examples/ are never read.
 //
-// The reduced panels of 0.2.0 (RELEASE_vscode_0.2.0_SPEC §3, task U01) add test/fixtures/cockpit/: what 0.20.6 prints
-// for `audit progress --json`, `timeline --json`, `tokens report --json` (no source, an empty source, a log with
-// records) and `authorize pending` (with and without --all-projects), run on the plain GEO example and on two
-// workspaces made for them (geo-cockpit and its peer: exchange items, a signing queue, a task board whose Status
-// lines vary, milestones in five states, a sprint plan). Every workspace change is made with the CLI's own commands
+// Cockpit fixtures capture the pinned CLI outputs on the example and scratch workspaces.
 // where one exists; only the task files, the board, the milestones file and the configuration tables are written
 // here, as a user would write them. See COCKPIT_NORMALISED for the two values that are replaced.
 //
@@ -286,7 +282,7 @@ const TASK_FILES = [
 const taskFile = ({ id, title, status, implementer }) => [
   `# ${id}: ${title}`, '', `- **ID:** ${id}`, ...(status === null ? [] : [`- **Status:** ${status}`]),
   '- **Owner:** fixtures', ...(implementer ? [`- **Implementer:** ${implementer}`] : []), '', '## Work', '',
-  'Written by scripts/fixtures.mjs for the reduced Tasks panel.', '',
+  'Written by scripts/fixtures.mjs for the Tasks panel.', '',
 ].join('\n');
 
 const BOARD = [
@@ -720,29 +716,22 @@ const COCKPIT_INPUTS = {
 // Each output: the workspace, the arguments after `steward` (an { input } is a file of COCKPIT_INPUTS), and whether
 // stdout is JSON or text. Every command runs with --repo <workspace>, from the workspace.
 const COCKPIT = {
-  'audit-progress/geo': { workspace: 'geo', argv: ['audit', 'progress', '--json'], format: 'json',
-    about: 'P1 / P2 reduced, nothing pending: no exchange, no queue, no milestones, no sprints' },
-  'audit-progress/geo-cockpit': { workspace: 'geo-cockpit', argv: ['audit', 'progress', '--json'], format: 'json',
-    about: 'P1 / P2 reduced: open exchange items, own open requests, a signature waiting, milestones, a sprint ' +
+  'audit-progress/geo': { workspace: 'geo', argv: ['audit', 'progress', '--format', 'json'], format: 'json',
+    about: 'Progress audit, nothing pending: no exchange, no queue, no milestones, no sprints' },
+  'audit-progress/geo-cockpit': { workspace: 'geo-cockpit', argv: ['audit', 'progress', '--format', 'json'], format: 'json',
+    about: 'Progress audit: open exchange items, own open requests, a signature waiting, milestones, a sprint ' +
       'with open tasks' },
-  'timeline/geo': { workspace: 'geo', argv: ['timeline', '--json'], format: 'json', about: 'P7 reduced, no milestones' },
-  'timeline/geo-cockpit': { workspace: 'geo-cockpit', argv: ['timeline', '--json'], format: 'json',
-    about: 'P2 / P7 reduced: one milestone per state (met, due (record its outcome), late, on track, ready)' },
-  'tokens-report/no-source': { workspace: 'geo-cockpit', argv: ['tokens', 'report', '--json'], format: 'json',
+  'timeline/geo': { workspace: 'geo', argv: ['timeline', '--format', 'json'], format: 'json', about: 'Timeline, no milestones' },
+  'timeline/geo-cockpit': { workspace: 'geo-cockpit', argv: ['timeline', '--format', 'json'], format: 'json', volatile: volatileCommits,
+    about: 'P2 / Timeline: one milestone per state (met, due (record its outcome), late, on track, ready)' },
+  'tokens-report/no-source': { workspace: 'geo-cockpit', argv: ['tokens', 'report', '--format', 'json'], format: 'json',
     about: 'P4, no source given: every agent unavailable with no files' },
   'tokens-report/empty-source': { workspace: 'geo-cockpit', format: 'json',
-    argv: ['tokens', 'report', '--json', '--claude', { input: 'empty.jsonl' }],
+    argv: ['tokens', 'report', '--format', 'json', '--claude', { input: 'empty.jsonl' }],
     about: 'P4, a configured but empty source: an empty Claude log' },
   'tokens-report/claude-session': { workspace: 'geo-cockpit', format: 'json',
-    argv: ['tokens', 'report', '--json', '--claude', { input: 'claude-session.jsonl' }],
+    argv: ['tokens', 'report', '--format', 'json', '--claude', { input: 'claude-session.jsonl' }],
     about: 'P4, a log with records: one model, a cache read and write, one Read and its output size' },
-  'authorize-pending/geo': { workspace: 'geo', argv: ['authorize', 'pending'], format: 'text',
-    about: 'P5 reduced, an empty queue' },
-  'authorize-pending/geo-cockpit': { workspace: 'geo-cockpit', argv: ['authorize', 'pending'], format: 'text',
-    about: 'P5 reduced: a waiting and an expired payload' },
-  'authorize-pending/geo-cockpit-all-projects': { workspace: 'geo-cockpit', format: 'text',
-    argv: ['authorize', 'pending', '--all-projects'],
-    about: 'P5 reduced across projects: this queue, a peer without a checkout (skipped), the peer\'s waiting payload' },
   // E04: the full forms, from the documents CLI 0.21 / 0.22 publish (`steward interface`). `--now` fixes the clock of
   // the commands that take it, so their times hold on every run.
   'full/interface': { workspace: 'geo', argv: ['interface', '--format', 'json'], format: 'json',
@@ -953,18 +942,6 @@ function runCockpit(root, inputsDir, name, dues) {
   return { entry, text };
 }
 
-// What the reduced Tasks panel must show for each task file of geo-cockpit (AC-P3): the Status line's value as the
-// file holds it, or null without one. These are this script's own inputs (TASK_FILES), listed for the tests.
-function taskFilesEntry() {
-  return {
-    workspace: 'geo-cockpit',
-    about: 'written by this script (inputs, not CLI output); status is the text after "**Status:**" as written, ' +
-      'null when the file has no Status line',
-    specs: 'development/tasks/*.md', board: 'development/BOARD.md',
-    files: TASK_FILES.map(({ path, id, status }) => ({ path, id, status })),
-  };
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Generation
 
@@ -1015,15 +992,14 @@ function generate(target) {
       outputs[name] = entry;
     }
     const cockpit = {
-      about: 'What the reduced panels of extension 0.2.0 read (RELEASE_vscode_0.2.0_SPEC §3), as CLI ' +
-        `${version} prints it: stdout byte for byte, except as "normalised" says.`,
+      about: 'Versioned JSON and chart output from CLI ' +
+        `${version}: stdout byte for byte, except as "normalised" says.`,
       now: COCKPIT_NOW,
       normalised: COCKPIT_NORMALISED,
       outputs: Object.fromEntries(Object.keys(COCKPIT).map((name) => [name, outputs[name]])),
       inputs: Object.fromEntries(Object.keys(COCKPIT_INPUTS).map((file) => [file, {
         file: `cockpit/inputs/${file}`, sha256: sha256(COCKPIT_INPUTS[file]),
       }])),
-      task_files: taskFilesEntry(),
       queue: {
         'geo-cockpit': { waiting: fixedNonce('geo-cockpit', 'waiting'), expired: fixedNonce('geo-cockpit', 'expired') },
         'geo-cockpit-peer': { waiting: fixedNonce('geo-cockpit-peer', 'waiting') },

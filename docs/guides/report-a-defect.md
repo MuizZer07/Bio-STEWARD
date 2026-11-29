@@ -28,7 +28,8 @@ steward issue --from-last-error
 ```
 
 - **A description.** Use the first form for a toolkit problem you can describe in generic terms. The report is
-  screened against the project's term lists and for local user paths. Keep project details in your own records.
+  screened against the project's term lists and for local user paths and controlled-access accessions. Steward
+  checks the rendered report and destination path before filing.
 - **The last fault.** When the CLI meets a fault of its own, it prints a hint and keeps a diagnostic in
   `.steward/last-error.json` (git-ignored, replaced at the next fault, yours to delete at any time). The record holds
   the error type, toolkit file and line references, a fingerprint, the installed version, the command name, the flag

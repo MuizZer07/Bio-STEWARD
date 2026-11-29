@@ -45,6 +45,13 @@ const at = (iso: string) => Date.parse(iso);
 
 describe('live sprint view (T13, S9)', () => {
   describe('the sprint-file reader', () => {
+    for (const agent of ['antigravity', 'auto']) {
+      it(`test_AH6_parses_${agent}`, () => {
+        const plan = parsePlan(planText.replace('agent = "shell"', `agent = "${agent}"`));
+        assert.equal(plan.tasks[0].agent, agent);
+      });
+    }
+
     it('reads the recorded sprint file: id, window, dispatch, twelve tasks in order, limits', () => {
       const plan = parsePlan(planText);
       assert.equal(plan.id, SID);
@@ -388,14 +395,14 @@ describe('live sprint view (T13, S9)', () => {
       }
     });
 
-    it('shows the commit the ledger records when a task ends, and says commits mid-task are not shown', () => {
+    it('shows the commit the ledger records when a task ends, and reports when the CLI status has not been read', () => {
       const nodes = sprintNodes([snap()], { now: at('2026-11-26T22:30:00Z') });
       const t01 = ledgerLines.find((l) => l.task === 'T01' && l.state === 'done')!;
       assert.equal(byId(nodes, `sprint/${SID}/task/T01/commit`)?.label, `commit: ${String(t01.commit).slice(0, 12)}`);
       assert.match(byId(nodes, `sprint/${SID}/task/T01/commit`)?.tooltip ?? '', /the commit the sprint ledger records when T01 ended/);
       const running = sprintNodes([snap(firstLines(4))], { now: at('2026-11-26T20:27:30Z') });
       assert.equal(byId(running, `sprint/${SID}/task/T01/commit`), undefined);
-      assert.match(byId(running, `sprint/${SID}/task/T01`)?.tooltip ?? '', /reads no git/);
+      assert.match(byId(running, `sprint/${SID}/task/T01`)?.tooltip ?? '', /steward sprint status details have not been read/);
       assert.equal(walk(nodes).some((n) => n.id.endsWith('/git') || n.id.endsWith('/last-commit')), false);
     });
   });

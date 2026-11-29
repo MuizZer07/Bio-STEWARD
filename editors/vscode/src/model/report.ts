@@ -1,6 +1,6 @@
 // The `steward.report/0.1` document (`steward check --format json`) and its validator.
 //
-// The types mirror src/schemas/steward.report-0.1.schema.json, the byte-checked copy from the pinned release tag.
+// The base types mirror src/schemas/steward.report-0.1.schema.json, the byte-checked copy from the pinned release tag.
 // They are written out rather than generated (no generator is a dependency); test/unit/report.test.ts fails when a
 // property or a required key here differs from the schema.
 import Ajv2020 from 'ajv/dist/2020';
@@ -26,6 +26,8 @@ export interface Gate {
   evaluated_count: number;
   pass_count?: number;
   not_applicable_count?: number;
+  // Added after 1.0.0. A named gate can report its own evidence for an overridden rule.
+  results?: ResultItem[];
   blocking: GateRef[];
   waived: WaivedGateRef[];
 }
@@ -99,6 +101,26 @@ let compiled: ValidateFunction<Report> | undefined;
 
 // Compiled once, on first use: the schema is draft 2020-12 and carries annotations (title, default) only.
 export function reportValidator(): ValidateFunction<Report> {
-  compiled ??= new Ajv2020({ strict: false, allErrors: false }).compile<Report>(schema);
+  if (!compiled) {
+    // Keep the pinned schema fixture byte-identical while accepting rule IDs added by later 1.x CLIs.
+    const compatibleSchema = structuredClone(schema);
+    compatibleSchema.$defs.ResultItem.properties.rule.pattern = '^R-\\d{2,}$';
+    compiled = new Ajv2020({ strict: false, allErrors: false }).compile<Report>({
+      ...compatibleSchema,
+      additionalProperties: true,
+      $defs: {
+        ...Object.fromEntries(Object.entries(compatibleSchema.$defs).map(([key, definition]) =>
+          [key, { ...definition, additionalProperties: true }])),
+        Gate: {
+          ...compatibleSchema.$defs.Gate,
+          additionalProperties: true,
+          properties: {
+            ...compatibleSchema.$defs.Gate.properties,
+            results: { type: 'array', items: { $ref: '#/$defs/ResultItem' } },
+          },
+        },
+      },
+    });
+  }
   return compiled;
 }

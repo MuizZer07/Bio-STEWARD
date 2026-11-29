@@ -1,10 +1,11 @@
 // The Agents group's history panels (RELEASE_v0.27.0_SPEC B01): Handoffs, Sprint History and Token Trends.
 // Each reads one CLI document and shows it; every number and state is the CLI's. Pure: no `vscode` import.
 //
-// - Handoffs: `steward session history --format json` (steward.handoffs/0.1).
-// - Sprint History: `steward sprint list --format json` (steward.sprints/0.1).
+// - Handoffs: `steward session history --format json` (steward.handoffs/0.1). E02 (CLI 1.0): an older handoff opens
+//   as committed, read-only, through its `show_argv` (`steward session history --show COMMIT`).
+// - Sprint History: `steward sprint list --format json` (steward.sprints/0.1); E02: a closed sprint says so.
 // - Token Trends: `steward tokens trend --by sprint|agent|day --format json` (steward.tokens_trend/0.1), and the
-//   chart the same command draws with `--format svg`.
+//   chart the same command draws with `--format svg`; E02: with the machine's log settings, as Tokens passes them.
 import Ajv from 'ajv';
 import { parseJson } from '../cli/output';
 import { fullProblem, type FullRead } from './full';
@@ -39,6 +40,8 @@ export interface Handoff {
   readonly read_first: readonly string[];
   readonly signature: string | null;
   readonly since_previous: { readonly commits: number; readonly tasks: AddedRecords; readonly decisions: AddedRecords } | null;
+  // CLI 1.0 (optional; with a commit only): the argv that prints this handoff as committed.
+  readonly show_argv?: readonly string[];
 }
 
 export interface HandoffsDocument {
@@ -63,6 +66,9 @@ export interface SprintSummary {
   readonly started: string | null;
   readonly finished: string | null;
   readonly elapsed_seconds: number | null;
+  // CLI 1.0 (optional; only for a closed sprint): when, and whether `sprint close` recorded it or a stop with every
+  // task done or skipped.
+  readonly closed?: { readonly time: string | null; readonly via: 'close' | 'stop' };
 }
 
 export interface SprintsDocument {
@@ -123,6 +129,7 @@ const validateHandoffs = ajv.compile<HandoffsDocument>(object(['schema', 'path',
       tests: nullableText, next_steps: texts, open_decisions: texts, open_items: texts, working_agreements: texts,
       read_first: texts, signature: nullableText,
       since_previous: { anyOf: [{ type: 'null' }, object(['commits', 'tasks', 'decisions'], { commits: count, tasks: added, decisions: added })] },
+      show_argv: { type: 'array', minItems: 1, maxItems: 16, items: text },
     })),
 }));
 
@@ -137,6 +144,7 @@ const validateSprints = ajv.compile<SprintsDocument>(object(['schema', 'sprints'
       agents: list(object(['agent', 'tasks'], { agent: text, tasks: count })), merged: count, accepted: count,
       reworked: count, report: nullableText, started: nullableText, finished: nullableText,
       elapsed_seconds: { type: ['number', 'null'], minimum: 0 },
+      closed: object(['time', 'via'], { time: nullableText, via: { enum: ['close', 'stop'] } }),
     })),
 }));
 
@@ -259,9 +267,15 @@ export function handoffSummary(handoff: Handoff): string {
   ].join('\n');
 }
 
-// How an older handoff can be read as it was committed, in a terminal (the extension runs no git for it).
+// E02: the command that prints an older handoff as committed: its `show_argv`, as the CLI gave it.
 export function handoffShowCommand(handoff: Handoff): string | undefined {
-  return handoff.commit ? `git show ${handoff.commit}:${handoff.path}` : undefined;
+  return handoff.commit && handoff.show_argv ? handoff.show_argv.join(' ') : undefined;
+}
+
+// E02: a closed sprint, in words (the time and how it was closed are the CLI's).
+export function closedLine(closed: NonNullable<SprintSummary['closed']>): string {
+  return `${closed.time ?? 'time not recorded'} · ${closed.via === 'close' ? 'by steward sprint close'
+    : 'stopped with every task done or skipped'}`;
 }
 
 export function sprintSummary(sprint: SprintSummary): string {
@@ -274,6 +288,7 @@ export function sprintSummary(sprint: SprintSummary): string {
     `Merged ${sprint.merged} · accepted ${sprint.accepted} · reworked ${sprint.reworked}`,
     sprint.started ? `Ran ${sprint.started} → ${sprint.finished ?? '…'}${time ? ` (${time})` : ''}` : 'Not started: the ledger has no entry yet.',
     `Report: ${sprint.report ?? 'none written'}`,
+    ...(sprint.closed ? [`Closed: ${closedLine(sprint.closed)}`] : []),
   ].join('\n');
 }
 
@@ -282,11 +297,9 @@ export function sprintSummary(sprint: SprintSummary): string {
 interface ProjectInput<T> {
   readonly root: string;
   readonly name: string;
-  readonly supported: boolean;
   readonly read?: FullRead<T>;
 }
 
-const needs = (panel: string, command: string) => `${panel} needs steward 0.27 or newer (${command}): Upgrade CLI`;
 
 function perProject<I extends ProjectInput<unknown>>(inputs: readonly I[], key: string,
   body: (input: I, note: (label: string) => ViewNode) => ViewNode[]): ViewNode[] {
@@ -307,9 +320,8 @@ const itemRows = (root: string, id: string, items: readonly string[]): ViewNode[
   items.map((item, index) => ({ id: `${id}/${index}`, kind: 'agents-item', root, label: item, tooltip: item }));
 
 export function handoffNodes(inputs: readonly ProjectInput<HandoffsDocument>[]): ViewNode[] {
-  return perProject(inputs, 'handoffs', ({ root, supported, read }, note) => {
-    if (!supported) return [note(needs('Handoffs', 'steward session history'))];
-    if (read?.kind !== 'ready') return [note(fullProblem(read?.kind ?? 'none', HANDOFFS_SOURCE))];
+  return perProject(inputs, 'handoffs', ({ root, read }, note) => {
+        if (read?.kind !== 'ready') return [note(fullProblem(read?.kind ?? 'none', HANDOFFS_SOURCE))];
     const rows: ViewNode[] = [];
     if (read.doc.note) rows.push(note(read.doc.note));
     handoffsNewestFirst(read.doc).forEach((handoff, index) => {
@@ -339,12 +351,15 @@ export function handoffNodes(inputs: readonly ProjectInput<HandoffsDocument>[]):
       rows.push({
         id, kind: 'handoff', root, label: handoff.date ?? 'Not committed',
         description: [handoff.state[0], current ? 'current' : handoff.commit?.slice(0, 7)].filter(Boolean).join(' · '),
-        tooltip: handoff.path, details: handoffSummary(handoff), source: HANDOFFS_SOURCE, code: String(index),
+        tooltip: handoff.path, details: handoffSummary(handoff), source: HANDOFFS_SOURCE,
         icon: { codicon: current ? 'history' : 'git-commit' }, children, expanded: current,
-        // The newest handoff opens the current file (Markdown preview); an older one opens its details page.
-        ...(current ? { path: handoff.path, command: 'openFile' as const } : {}),
+        // The newest handoff opens the current file (Markdown preview). An older one opens as committed, read-only,
+        // through its show_argv (E02; the row's code is its commit); without one, its details page.
+        ...(current ? { path: handoff.path, command: 'openFile' as const }
+          : handoff.commit && handoff.show_argv ? { code: handoff.commit } : {}),
         next: current ? 'Open the handoff file to resume from it.'
-          : `Read this handoff as committed in a terminal: ${handoffShowCommand(handoff) ?? 'it has no commit'}`,
+          : handoffShowCommand(handoff) ? `Click the row to read this handoff as committed (read-only): ${handoffShowCommand(handoff)}`
+            : 'This handoff has no commit to read it from.',
       });
     });
     if (!read.doc.handoffs.length && !read.doc.note) rows.push(note('No handoffs recorded.'));
@@ -353,9 +368,8 @@ export function handoffNodes(inputs: readonly ProjectInput<HandoffsDocument>[]):
 }
 
 export function sprintHistoryNodes(inputs: readonly ProjectInput<SprintsDocument>[]): ViewNode[] {
-  return perProject(inputs, 'sprint-history', ({ root, supported, read }, note) => {
-    if (!supported) return [note(needs('Sprint History', 'steward sprint list'))];
-    if (read?.kind !== 'ready') return [note(fullProblem(read?.kind ?? 'none', SPRINT_HISTORY_SOURCE))];
+  return perProject(inputs, 'sprint-history', ({ root, read }, note) => {
+        if (read?.kind !== 'ready') return [note(fullProblem(read?.kind ?? 'none', SPRINT_HISTORY_SOURCE))];
     const rows = sprintsNewestFirst(read.doc).map((sprint): ViewNode => {
       const id = JSON.stringify([root, 'sprint-history', sprint.id]);
       const time = elapsed(sprint.elapsed_seconds);
@@ -370,14 +384,17 @@ export function sprintHistoryNodes(inputs: readonly ProjectInput<SprintsDocument
           description: `merged ${sprint.merged} · accepted ${sprint.accepted} · reworked ${sprint.reworked}` },
         { id: `${id}/ran`, kind: 'agents-item', root, label: 'Ran',
           description: sprint.started ? `${sprint.started} → ${sprint.finished ?? '…'}${time ? ` · ${time}` : ''}` : 'not started' },
+        ...(sprint.closed ? [{ id: `${id}/closed`, kind: 'agents-item' as const, root, label: 'Closed',
+          description: closedLine(sprint.closed), icon: { codicon: 'lock' } }] : []),
       ];
       if (sprint.report) children.push(fileRow(root, `${id}/report`, 'Report', sprint.report, SPRINT_HISTORY_SOURCE, sprint.report));
       children.push(fileRow(root, `${id}/file`, 'Sprint file', sprint.path, SPRINT_HISTORY_SOURCE, sprint.path));
       return {
         id, kind: 'sprint-history', root, label: sprint.id,
-        description: [plural(sprint.task_count, 'task'), stateLine(sprint.state_counts), time].filter(Boolean).join(' · '),
+        description: [sprint.closed ? 'closed' : undefined, plural(sprint.task_count, 'task'), stateLine(sprint.state_counts), time]
+          .filter(Boolean).join(' · '),
         tooltip: sprint.report ?? sprint.path, details: sprintSummary(sprint), source: SPRINT_HISTORY_SOURCE,
-        icon: { codicon: sprint.report ? 'notebook' : 'history' },
+        icon: { codicon: sprint.closed ? 'lock' : sprint.report ? 'notebook' : 'history' },
         // Opens the report (Markdown in preview) when one was written, otherwise the sprint file.
         path: sprint.report ?? sprint.path, command: 'openFile', code: sprint.id, children,
       };
@@ -390,17 +407,27 @@ export function sprintHistoryNodes(inputs: readonly ProjectInput<SprintsDocument
 interface TrendInput extends ProjectInput<TokensTrendDocument> {
   readonly by: TrendGrouping;
   readonly image?: FullRead<ChartImage>;
+  // E02: the agent log files of the machine settings the read passed (0 or none: steward.toml [tokens]).
+  readonly logs?: number;
+}
+
+// E02: where the trend's agent logs came from, as the extension passed them.
+export function trendLogsLine(files: number | undefined): string {
+  return files ? `Agent logs: ${plural(files, 'file')} from the machine settings (bioSteward.tokens.*Logs)`
+    : 'Agent logs: as steward.toml [tokens] names them (no machine setting is set)';
 }
 
 const GROUPING_LABELS: Readonly<Record<TrendGrouping, string>> = { sprint: 'By sprint', agent: 'By agent', day: 'By day' };
 
 export function trendNodes(inputs: readonly TrendInput[]): ViewNode[] {
-  return perProject(inputs, 'token-trends', ({ root, supported, read, by, image }, note) => {
-    if (!supported) return [note(needs('Token Trends', 'steward tokens trend'))];
+  return perProject(inputs, 'token-trends', ({ root, read, by, image, logs }, note) => {
     const rows: ViewNode[] = [{
       id: `${root}/token-trends/image`, kind: 'trend-image', root, label: 'Open Token Trend Chart',
       icon: { codicon: 'graph' }, code: by, source: trendSource(by, 'svg'),
       description: image?.kind === 'ready' ? GROUPING_LABELS[by] : fullProblem(image?.kind ?? 'none', trendSource(by, 'svg')),
+    }, {
+      id: `${root}/token-trends/logs`, kind: 'agents-note', root, label: trendLogsLine(logs),
+      icon: { codicon: 'file' }, source: trendSource(by),
     }];
     if (read?.kind !== 'ready') return [...rows, note(fullProblem(read?.kind ?? 'none', trendSource(by)))];
     const doc = read.doc;

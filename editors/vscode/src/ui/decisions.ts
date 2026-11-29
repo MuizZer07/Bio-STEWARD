@@ -18,7 +18,7 @@ export class DecisionsView implements vscode.Disposable {
   readonly #view: vscode.TreeView<ViewNode>;
 
   constructor() {
-    this.#view = vscode.window.createTreeView(DECISIONS_VIEW, { treeDataProvider: this.tree, showCollapseAll: true });
+    this.#view = this.tree.createView(DECISIONS_VIEW, { showCollapseAll: true });
   }
 
   // Every project, in the Today order (one block each, never mixed).

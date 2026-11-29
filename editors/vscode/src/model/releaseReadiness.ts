@@ -77,21 +77,18 @@ export function readinessFix({ id, fix }: ReadinessItem): 'file' | 'command' | u
 export interface ReadinessProject {
   readonly root: string;
   readonly name: string;
-  readonly supported: boolean;
   readonly read?: FullRead<ReleaseReadinessDocument>;
 }
 
 export function releaseReadinessNodes(inputs: readonly ReadinessProject[]): ViewNode[] {
-  return inputs.flatMap(({ root, name, supported, read }) => {
+  return inputs.flatMap(({ root, name, read }) => {
     const prefix = `${root}/release-readiness`;
     const source = RELEASE_READINESS_SOURCE;
     const note = (label: string): ViewNode => ({
       id: `${prefix}/note`, kind: 'release-readiness-note', root, label, source, next: 'Refresh Release Readiness after updating the project or CLI.',
     });
     let children: ViewNode[];
-    if (!supported) {
-      children = [note('Release Readiness needs a CLI that offers steward release readiness (0.27 or newer).')];
-    } else if (read?.kind === 'not-configured') {
+    if (read?.kind === 'not-configured') {
       children = [note('Configure the project and record its release version, then refresh Release Readiness.')];
     } else if (read?.kind !== 'ready') {
       children = [note(fullProblem(read?.kind ?? 'none', source))];

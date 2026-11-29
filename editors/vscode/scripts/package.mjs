@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(dirname(fileURLToPath(import.meta.url)));
-const { version } = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
+const { version, repository } = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
 const target = `bio-steward-${version}.vsix`;
 
 function epoch() {
@@ -37,7 +37,8 @@ if (!/^\d+$/.test(sde)) {
 
 function build(out) {
   const vsce = join(here, 'node_modules', '@vscode', 'vsce', 'vsce');
-  const r = spawnSync(process.execPath, [vsce, 'package', '--no-dependencies', '--out', out],
+  const r = spawnSync(process.execPath, [vsce, 'package', '--no-dependencies', '--baseImagesUrl',
+    `${repository.url.replace(/\.git$/, '')}/raw/HEAD/${repository.directory}/`, '--out', out],
     { cwd: here, stdio: 'inherit', env: { ...process.env, SOURCE_DATE_EPOCH: sde } });
   if (r.status !== 0) process.exit(r.status ?? 1);
   return createHash('sha256').update(readFileSync(join(here, out))).digest('hex');

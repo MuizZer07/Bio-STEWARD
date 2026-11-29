@@ -83,7 +83,7 @@ def parse(src: TermSource, raw: bytes) -> None:
         if src.patterns:
             try:
                 rx = re.compile(s, flags)
-            except re.error as e:
+            except (re.error, RecursionError, OverflowError) as e:
                 src.errors.append({"code": "R-07.bad_pattern", "value": f"{src.name}:{lineno}", "message": str(e)})
                 continue
         elif s.startswith("substr:"):
@@ -111,10 +111,10 @@ def load(root: Path, cfg: Any, read=None) -> list[TermSource]:
     read = read or (lambda rel: (root / rel).read_bytes())
     out = sources(cfg)
     for src in out:
-        if not (root / src.file).is_file():
-            src.state = "missing"
-            continue
         try:
+            if not (root / src.file).is_file():
+                src.state = "missing"
+                continue
             parse(src, read(src.file))
         except (OSError, UnicodeDecodeError):
             src.state = "unreadable"
@@ -171,9 +171,10 @@ def _accepted(line: str, m: re.Match[str], rules: list[Any], used: dict[int, int
 
 
 def scan_text(text: str, terms: list[Term], local_paths: bool, honour_marker: bool = True, rel: str | None = None,
-              sha: str | None = None, *, controlled_access: bool = False) -> tuple[list[dict[str, Any]], int]:
+              sha: str | None = None, *, controlled_access: bool = True) -> tuple[list[dict[str, Any]], int]:
     """(hits, allowed line count). A hit is {line, column, kind, term?}. Publication scans pass
-    `honour_marker=False`: a repository's waiver for committed text never waives what is published (T3). With `rel`
+    `honour_marker=False`: a repository's waiver for committed text never waives what is published (T3). Controlled-access accessions are checked unless disabled for a scoped scan.
+    With `rel`
     (and the file's `sha`), a list's accepted occurrences apply: an occurrence is accepted only where a rule's path,
     term, context, count and hash all hold; any other occurrence in the same file is a hit (REQ-009)."""
     hits, allowed = [], 0
@@ -202,6 +203,26 @@ def scan_text(text: str, terms: list[Term], local_paths: bool, honour_marker: bo
         if controlled_access and (first := CONTROLLED_ACCESS.search(line)):
             hits.append({"line": lineno, "column": first.start() + 1, "kind": "controlled_access"})
     return hits, allowed
+
+
+def outbound_findings(root: Path, cfg: Any, text: str) -> list[str]:
+    """Screen outbound text against every configured list and return safe labels."""
+    from .records import read_rel
+
+    lists = load(root, cfg, read=lambda rel: read_rel(root, rel))
+    broken = [s.name for s in lists if s.state in ("missing", "unreadable") or s.errors]
+    if broken:
+        return [f"term list(s) {', '.join(broken)} cannot be used"]
+    hits, _ = scan_text(text, [t for s in lists for t in s.terms], True, honour_marker=False, controlled_access=True)
+    return sorted({hit_label(h) for h in hits})
+
+
+def hit_label(hit: dict[str, Any]) -> str:
+    if hit["kind"] == "term":
+        return hit["term"].label
+    if hit["kind"] == "controlled_access":
+        return "controlled-access accession"
+    return "local path"
 
 
 def exempt(rel: str, lists: list[TermSource], extra_allow: list[str]) -> bool:

@@ -1,3 +1,5 @@
+import { taskWatchPatterns } from '../../src/model/tasks';
+import { cliVersions } from './cliVersions';
 import { strict as assert } from 'node:assert';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -5,11 +7,10 @@ import { join } from 'node:path';
 import { commands, type Invocation } from '../../src/cli/commands';
 import { FeatureDetector } from '../../src/cli/features';
 import type { RunResult } from '../../src/cli/runner';
-import { approvalsHtml, pageLinks, parsePendingText, pendingItem } from '../../src/model/approvals';
 import { decisionsNodes, decisionsNewestFirst } from '../../src/model/decisions';
 import { driftNodes } from '../../src/model/drift';
 import {
-  parseBoard, parseDecisions, parseDrift, parseNext, parsePending, parseSprintStatus, type BoardDocument,
+  parseBoard, parseDecisions, parseDrift, parseNext, parseSprintStatus, type BoardDocument,
   type DecisionsDocument, type NextDocument, type SprintStatusDocument,
 } from '../../src/model/full';
 import { snapshotOf, sprintNodes } from '../../src/model/sprint';
@@ -39,9 +40,9 @@ function must<T>(value: T | undefined, what: string): T {
 }
 
 describe('the full forms on the pinned CLI (E04)', () => {
-  it('finds every full form in the interface the pinned CLI publishes, and none on an older CLI', async () => {
+  it('finds every full form in the interface the pinned CLI publishes', async () => {
     const doc = JSON.parse(raw('interface')) as { tool_version: string };
-    const detector = new FeatureDetector({ minimumCli: '0.20.6', testedWithCli: doc.tool_version });
+    const detector = new FeatureDetector({ ...cliVersions });
     const runner = (answer: (args: readonly string[]) => RunResult) => ({
       cliPath: '/steward', run: async (command: Invocation) => answer(command.args),
     });
@@ -54,9 +55,6 @@ describe('the full forms on the pinned CLI (E04)', () => {
       assert.equal(full.capabilities[key], true, key);
     }
     assert.equal(full.capabilities.validationList, true);
-    const old = await new FeatureDetector({ minimumCli: '0.20.6', testedWithCli: doc.tool_version }).detect(runner((args) =>
-      (args[0] === '--version' ? completed('steward 0.20.6\n') : completed('', 64))));
-    assert.ok('capabilities' in old && Object.values({ ...old.capabilities, checkReport: false }).every((v) => !v));
   });
 
   it('builds each full-form command as the interface names it, read-only', () => {
@@ -64,13 +62,12 @@ describe('the full forms on the pinned CLI (E04)', () => {
     assert.deepEqual(commands.plans().args, ['plans', '--format', 'json']);
     assert.deepEqual(commands.taskBoard().args, ['task', 'board', '--format', 'json']);
     assert.deepEqual(commands.decisions().args, ['decisions', '--format', 'json']);
-    assert.deepEqual(commands.timelineFull().args, ['timeline', '--format', 'json']);
+    assert.deepEqual(commands.timeline().args, ['timeline', '--format', 'json']);
     assert.deepEqual(commands.authorizePendingJson().args, ['authorize', 'pending', '--all-projects', '--format', 'json']);
     assert.deepEqual(commands.sprintStatus('2026-11-27-vscode-0.1').args, ['sprint', 'status', '2026-11-27-vscode-0.1', '--format', 'json']);
-    assert.deepEqual(commands.tokensReport({}, true).args, ['tokens', 'report', '--format', 'json']);
-    assert.deepEqual(commands.tokensReport({}).args, ['tokens', 'report', '--json']);
+    assert.deepEqual(commands.tokensReport({}).args, ['tokens', 'report', '--format', 'json']);
     for (const bad of ['', '-x', '../up', 'a b']) assert.throws(() => commands.sprintStatus(bad), /Invalid sprint ID/, bad);
-    for (const invocation of [commands.next(), commands.plans(), commands.taskBoard(), commands.decisions(), commands.timelineFull(),
+    for (const invocation of [commands.next(), commands.plans(), commands.taskBoard(), commands.decisions(), commands.timeline(),
       commands.authorizePendingJson(), commands.sprintStatus('s1')]) {
       assert.equal(invocation.confirmation, false, invocation.args.join(' '));
       assert.ok(!invocation.args.includes('--yes'));
@@ -122,12 +119,6 @@ describe('the full forms on the pinned CLI (E04)', () => {
       assert.ok(page.includes('## Needs tidying · from steward next'));
       assert.ok(!page.includes('Not on this page yet'));
       for (const entry of next.waiting_on_human) assert.ok(page.includes(`\`${entry.command}\``), entry.id);
-    });
-
-    it('falls back to the other sources, and says so, when steward next gives no readable answer', () => {
-      const nodes = todayNodes([{ ...input, next: { kind: 'unreadable' } }]);
-      assert.ok(nodes.some((n) => n.label === 'steward next gave no readable answer; see the log'));
-      assert.ok(nodes.some((n) => n.kind === 'today-resume'));
     });
 
     it('shows Since then from steward next newest first, opening file sources at their line and git events as details (V03)', () => {
@@ -197,20 +188,11 @@ describe('the full forms on the pinned CLI (E04)', () => {
     });
 
     it('orders by the task file\'s latest change, then by ID, highest first', () => {
-      const files = board.tasks.map((t, i) => ({ path: t.path, changed: i === 0 ? '2026-11-01T00:00:00Z' : undefined }));
-      const order = orderBoard(board, { kind: 'ready', settings: { configured: true, specs: [], archive: [], statuses: [], closed: [] },
-        files, more: 0 });
+      const order = orderBoard(board, new Map([[board.tasks[0].path, '2026-11-01T00:00:00Z']]));
       const open = board.tasks.filter((t) => !t.closed && !t.archived);
       assert.equal(order.open[0].id, open[0].id, 'the changed file first');
       const rest = order.open.slice(1).map((t) => t.id);
       assert.deepEqual(rest, [...rest].sort().reverse());
-    });
-
-    it('lists the task files, and says why, when the board gives no readable answer', () => {
-      const nodes = tasksNodes([{ root: ROOT, name: 'geo-cockpit', board: { kind: 'failed' },
-        tasks: { kind: 'ready', settings: { configured: true, specs: [], archive: [], statuses: [], closed: [] }, files: [], more: 0 } }]);
-      assert.ok(nodes.some((n) => n.label === 'steward task board did not finish; see the log'));
-      assert.ok(nodes.some((n) => n.label === 'No task files'));
     });
 
     it('refuses another document', () => {
@@ -256,59 +238,6 @@ describe('the full forms on the pinned CLI (E04)', () => {
       assert.equal(multi[1].description, '1 open (1 stale) · 1 closed');
       // Invalid stale type is rejected.
       assert.equal(parseBoard(JSON.stringify({ ...rich, tasks: [{ ...rich.tasks[0], stale: 'yes' }] })), undefined);
-    });
-  });
-
-  describe('Approvals: authorize pending --format json', () => {
-    const pending = must(parsePending(raw('authorize-pending/geo-cockpit-all-projects')), 'pending');
-    const text = readFileSync(join(fixtures, 'cockpit', 'authorize-pending', 'geo-cockpit-all-projects.txt'), 'utf8');
-    const state = parsePendingText(text);
-
-    it('puts each payload\'s scope, budget, object, requester and hashes on the card of its line', () => {
-      assert.equal(state.kind, 'ready');
-      if (state.kind !== 'ready') return;
-      for (const line of state.lines.filter((l) => l.kind === 'payload')) {
-        const item = pendingItem(pending, line);
-        assert.ok(item, line.text);
-        assert.equal(item.project, line.code);
-        assert.ok(item.nonce.startsWith(line.nonce ?? '-'));
-      }
-      const html = approvalsHtml({ kind: 'ready', blocks: [{ root: ROOT, name: 'geo-cockpit', index: 0, approvals: state,
-        payloads: new Map(), pending }] });
-      for (const item of pending.items) {
-        assert.ok(html.includes(`Object: <code>${item.object}</code>`), item.nonce);
-        assert.ok(html.includes(`Payload SHA-256 (steward authorize pending): <code>${item.payload_sha256}</code>`), item.nonce);
-        assert.ok(html.includes(`Scope: <code>${item.scope}</code>`), item.nonce);
-      }
-      assert.ok(html.includes('from authorize pending --format json'));
-      // No link is added but the details link E02 gives every card (here, with no payload read, the only links):
-      // each is the approvals.details command with numeric arguments, one per card.
-      const links = pageLinks(html);
-      assert.ok(links.length > 0);
-      for (const link of links) assert.match(link, /^command:bioSteward\.approvals\.details\?%5B\d+%2C\d+%2C\d+%5D$/);
-    });
-
-    it('matches a card to no item when two items share the prefix or the project differs, and shows sign_command on waiting cards (V03)', () => {
-      const line = { text: '', kind: 'payload' as const, code: 'GEO', nonce: pending.items[0].nonce.slice(0, 12) };
-      assert.equal(pendingItem({ ...pending, items: [pending.items[0], pending.items[0]] }, line), undefined);
-      assert.equal(pendingItem(pending, { ...line, code: 'OTHER' }), undefined);
-      // With CLI 0.24.0 sign_argv and sign_command, the card shows the CLI command without adding extra links.
-      const waiting = pending.items.find((i) => i.state === 'waiting' && i.peer === null)!;
-      const signArgv = ['steward', 'authorize', 'sign', waiting.nonce, '--expect-sha256', waiting.payload_sha256];
-      const signCmd = signArgv.join(' ');
-      const richPending = must(parsePending(JSON.stringify({
-        ...pending,
-        items: pending.items.map((i) => (i === waiting
-          ? { ...i, sign_argv: signArgv, sign_command: signCmd }
-          : { ...i, sign_argv: null, sign_command: null })),
-      })), 'pending 0.24');
-      assert.equal(state.kind, 'ready');
-      if (state.kind !== 'ready') return;
-      const html = approvalsHtml({ kind: 'ready', blocks: [{ root: ROOT, name: 'geo-cockpit', index: 0, approvals: state,
-        payloads: new Map(), pending: richPending }] });
-      assert.ok(html.includes(`Sign command (steward authorize pending): <code>${signCmd}</code>`));
-      const links = pageLinks(html);
-      for (const link of links) assert.match(link, /^command:bioSteward\.approvals\.details\?%5B\d+%2C\d+%2C\d+%5D$/);
     });
   });
 
@@ -359,9 +288,6 @@ describe('the full forms on the pinned CLI (E04)', () => {
       assert.equal(nodes.filter((n) => n.kind === 'drift-milestone').length, rows.length);
     });
 
-    it('reads no drift from the legacy document', () => {
-      assert.equal(parseDrift(readFileSync(join(fixtures, 'cockpit', 'timeline', 'geo-cockpit.json'), 'utf8')), undefined);
-    });
   });
 
   describe('Sprint: sprint status --format json', () => {
@@ -500,3 +426,16 @@ describe('token counts that work (E04, roadmap §3)', () => {
 
 // Unused-type guard: the board and decisions document types stay exported for the views.
 export type { BoardDocument, DecisionsDocument };
+
+it('test_AH5_watches_configured_task_paths_including_new_files', () => {
+  const paths = taskWatchPatterns(
+    '[tasks]\nspecs = ["work/**/*.md"]\narchive = ["archive/*.md"]\nboard = "notes/Board.md"',
+  );
+  for (const path of ['work/new.md', 'work/nested/new.md', 'archive/closed.md', 'notes/Board.md']) {
+    assert.ok(paths.some((pattern) => pattern.test(path)), path);
+  }
+  for (const path of ['README.md', 'work/nested/data.json', 'archive/nested/closed.md', 'notes/meeting.md']) {
+    assert.equal(paths.some((pattern) => pattern.test(path)), false, path);
+  }
+  assert.ok(taskWatchPatterns('').some((pattern) => pattern.test('development/tasks/new.md')));
+});

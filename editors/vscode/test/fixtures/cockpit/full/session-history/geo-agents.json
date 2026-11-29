@@ -15,6 +15,13 @@
       "read_first": [
         "development/INDEX.md"
       ],
+      "show_argv": [
+        "steward",
+        "session",
+        "history",
+        "--show",
+        "1111111111111111111111111111111111111111"
+      ],
       "signature": "fixtures · Third session handoff",
       "since_previous": {
         "commits": 2,
@@ -47,6 +54,13 @@
       "path": "development/HANDOFF.md",
       "read_first": [
         "development/INDEX.md"
+      ],
+      "show_argv": [
+        "steward",
+        "session",
+        "history",
+        "--show",
+        "2222222222222222222222222222222222222222"
       ],
       "signature": "fixtures · Second session handoff",
       "since_previous": {
@@ -84,6 +98,13 @@
       "path": "development/HANDOFF.md",
       "read_first": [
         "development/INDEX.md"
+      ],
+      "show_argv": [
+        "steward",
+        "session",
+        "history",
+        "--show",
+        "3333333333333333333333333333333333333333"
       ],
       "signature": "fixtures · First session handoff",
       "since_previous": null,

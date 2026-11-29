@@ -6,6 +6,9 @@ steward check talk --summary
 steward check --summary
 ```
 
+In a repository that already has `steward.toml`, `steward init --talk lab-update` safely appends `[talk.lab-update]`
+(use `--dry-run` to preview without writing) and creates `talks/lab-update/`.
+
 Expected gate: `Gate default: NOT ELIGIBLE` until the plan is filled in: R-21 (the plan's `TBD` fields), R-22 (a
 human confirms the research stage), R-23, R-25, R-26 and R-28 (they follow from the stage, the duration and the
 structure).

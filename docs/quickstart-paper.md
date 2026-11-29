@@ -25,7 +25,8 @@ evaluated by a full `steward check`.
     ```
 
 2. Write `\val{name}` in the LaTeX source instead of the number.
-3. `steward paper values --write` regenerates the macros; R-10 fails when a number in the text has no source.
+3. `steward paper values --write` regenerates the macros; R-10 names a number in the
+   text that has no source (`R-10.literal`): a note while drafting, INCOMPLETE with `--final`.
 4. Before submission: `steward check --final --summary` (placeholders, venue limits, citations, consistency).
 
 Ask your agent: *"Use the paper-kit skill to wire the results into the manuscript."*

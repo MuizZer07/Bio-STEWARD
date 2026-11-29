@@ -7,14 +7,12 @@
 import type { Gate, GateRef, Report, ResultItem, Status } from './report';
 import { resultCode } from './findings';
 import type { TimelineState } from './timeline';
-import type { TaskListState } from './tasks';
 import type { AuditState } from './today';
 import type { TokensState } from './tokens';
 import type { ApprovalsState } from './approvals';
 import type { DecisionsState } from './decisions';
-import type { Capabilities } from '../cli/features';
 import type {
-  BoardDocument, DecisionsDocument, FullRead, NextDocument, PaperStatusDocument, PendingDocument, PlansDocument,
+  BoardDocument, DecisionsDocument, FullRead, NextDocument, PaperStatusDocument, PlansDocument,
   TalkStatusDocument, ValidationsDocument,
 } from './full';
 import type { NotificationsState } from './notifications';
@@ -50,8 +48,6 @@ export type CliState =
   | { readonly kind: 'failed' }
   | {
     readonly kind: 'ready'; readonly version: string; readonly mode: string; readonly newerThanTested: boolean;
-    // What the CLI's interface offers (src/cli/features.ts); absent: nothing beyond CLI 0.20.6 (E04).
-    readonly capabilities?: Capabilities;
   };
 
 export type RunState = 'none' | 'running' | 'completed' | 'unreadable' | 'not-configured' | 'failed';
@@ -62,25 +58,24 @@ export interface ProjectState {
   readonly name?: string;
   readonly cli: CliState;
   readonly run: RunState;
+  readonly kitAreas?: readonly string[];
   // The newest full report: the only source of a gate badge.
   readonly full?: LoadedReport;
   // A scoped report newer than `full`; cleared by the next full report.
   readonly partial?: LoadedReport;
-  // `steward timeline --json` for the countdown (S3); absent until the CLI is ready.
+  // `steward timeline --format json` for the countdown (S3); absent until the CLI is ready.
   readonly timeline?: TimelineState;
-  // `steward audit progress --json` for Today and "Where am I?" (0.2.0 P1, P2).
+  // `steward audit progress --format json` for Today and "Where am I?" (0.2.0 P1, P2).
   readonly audit?: AuditState;
-  // P3: the task files and their Status lines, read from the files (no CLI call).
-  readonly tasks?: TaskListState | { readonly kind: 'loading' };
-  // P4: `steward tokens report --json`.
+  // P4: `steward tokens report --format json`.
   readonly tokens?: TokensState;
-  // P5: the text of `steward authorize pending --all-projects`.
+  // The versioned approval queue.
   readonly approvals?: ApprovalsState;
   // P6: the decisions log steward.toml names, found on disk (no CLI call; its entries are not read).
   readonly decisions?: DecisionsState;
-  // E04, the full forms (CLI 0.21 and later): `steward next` for Today, `task board` for Tasks, and `authorize pending
-  // --format json` for the Approvals cards. Absent when the CLI does not offer them.
+  // The CLI next steps and task board. File modification times order the board rows.
   readonly next?: FullRead<NextDocument>;
+  readonly taskChanges?: ReadonlyMap<string, string>;
   readonly board?: FullRead<BoardDocument>;
   readonly plans?: FullRead<PlansDocument>;
   readonly researchMap?: FullRead<ResearchMapDocument>;
@@ -94,6 +89,8 @@ export interface ProjectState {
   readonly tokensTrend?: FullRead<TokensTrendDocument>;
   readonly tokensTrendImage?: FullRead<ChartImage>;
   readonly tokensTrendBy?: TrendGrouping;
+  // E02: how many agent log files of the machine settings the last trend read passed (0: steward.toml [tokens]).
+  readonly tokensTrendLogs?: number;
   readonly researchRecords?: FullRead<ResearchRecordsDocument>;
   readonly studies?: FullRead<StudiesDocument>;
   readonly recordPaths?: FullRead<RecordPaths>;
@@ -101,7 +98,6 @@ export interface ProjectState {
   readonly publicationPath?: FullRead<PathDocument>;
   readonly reviews?: FullRead<ReviewRoundsDocument>;
   readonly reviewImpacts?: ReviewImpacts;
-  readonly pending?: FullRead<PendingDocument>;
   // `steward decisions --format json` for the Decisions panel.
   readonly decisionsDoc?: FullRead<DecisionsDocument>;
   // E03: `steward notifications --format json`.
@@ -231,6 +227,7 @@ export interface ViewNode {
   // Plain text; the UI never renders it as markdown or HTML.
   readonly tooltip?: string;
   readonly details?: string;
+  readonly accessibilityLabel?: string;
   readonly icon?: { readonly codicon: string; readonly tone?: Tone };
   // Dim the row label (used for read notifications, alongside the word "read" in description and accessibility).
   readonly dimmed?: boolean;
@@ -252,6 +249,8 @@ export interface ViewNode {
   readonly source?: string;
   readonly anchor?: Readonly<{ path: string; line?: number }>;
   readonly ref?: { readonly rule: string; readonly subject: string; readonly status: Status; readonly index?: number };
+  readonly gate?: string;
+  readonly rerunGate?: boolean;
   // W01: words added to the row's context value after its kind, for the row actions its menus offer (Papers: pinned
   // or unpinned, pdf; Talks: export).
   readonly contexts?: readonly string[];
@@ -259,33 +258,52 @@ export interface ViewNode {
 
 const statusIcon = (status: Status) => ({ codicon: STATUS_LOOK[status].codicon, tone: STATUS_LOOK[status].tone });
 
-function findResult(report: Report, ref: GateRef): number {
-  return report.verdict.results.findIndex((r) => r.rule === ref.rule && r.subject === ref.subject && r.status === ref.status);
+const matchesRef = (ref: GateRef, result: ResultItem | undefined) =>
+  result?.rule === ref.rule && result.subject === ref.subject && result.status === ref.status;
+
+export function gateResult(report: Report, gate: string | undefined, ref: GateRef): ResultItem | undefined {
+  const evidence = report.verdict.gates.find((entry) => entry.name === gate)?.results?.find((r) => matchesRef(ref, r));
+  return evidence ?? report.verdict.results.find((result) => matchesRef(ref, result));
 }
 
-function refNode(report: Report, ref: GateRef, id: string): ViewNode {
-  const index = findResult(report, ref);
-  const result = index >= 0 ? report.verdict.results[index] : undefined;
+export function gateResultDetail(result: ResultItem): string {
+  return [`${result.status}: ${result.reason}`, ...result.details.map((detail) => {
+    const { label, description } = detailLabel(detail);
+    const code = resultCode(result.rule, detail.code);
+    return [code && code !== label ? code : undefined, label, description].filter(Boolean).join(' · ');
+  }), ...result.evidence.map(({ path, sha256 }) => `${path} · SHA-256 ${sha256}`)].join('\n');
+}
+
+function refNode(report: Report, gate: Gate, ref: GateRef, id: string, blocking: boolean): ViewNode {
+  const result = gateResult(report, gate.name, ref);
+  const index = result ? report.verdict.results.indexOf(result) : -1;
   const look = STATUS_LOOK[ref.status];
+  const rerunGate = blocking && gate.evaluated && !result && /^[a-z][a-z0-9_-]{0,31}$/.test(gate.name);
   return {
     id,
     kind: 'ref',
     label: result ? `${ref.rule} ${result.name}` : ref.rule,
-    description: `${look.text} · ${ref.subject}`,
-    tooltip: result ? `${look.text}: ${result.reason}` : look.text,
+    description: `${look.text} · ${rerunGate ? 'Rerun gate' : ref.subject}`,
+    accessibilityLabel: rerunGate ? `${ref.rule}, ${look.text}, ${ref.subject}, rerun gate ${gate.name}` : undefined,
+    tooltip: result ? `${look.text}: ${result.reason}` : rerunGate ? `Click to rerun gate ${gate.name}` : look.text,
+    details: result ? gateResultDetail(result) : undefined,
+    gate: gate.name,
+    rerunGate,
+    source: `steward check · gate ${gate.name}`,
     icon: statusIcon(ref.status),
     ref: { rule: ref.rule, subject: ref.subject, status: ref.status, index: index >= 0 ? index : undefined },
   };
 }
 
-function refList(report: Report, kind: 'blocking' | 'waived', refs: readonly GateRef[], prefix: string): ViewNode {
+function refList(report: Report, gate: Gate, kind: 'blocking' | 'waived', prefix: string): ViewNode {
+  const refs = gate[kind];
   const title = kind === 'blocking' ? 'Blocking' : 'Waived';
   return {
     id: `${prefix}/${kind}`,
     kind,
     label: `${title} (${refs.length})`,
     description: refs.length ? undefined : 'none',
-    children: refs.map((ref, i) => refNode(report, ref, `${prefix}/${kind}/${i}`)),
+    children: refs.map((ref, i) => refNode(report, gate, ref, `${prefix}/${kind}/${i}`, kind === 'blocking')),
     expanded: kind === 'blocking' && refs.length > 0,
   };
 }
@@ -310,8 +328,8 @@ function gateNode(report: Report, gate: Gate, partialRun: boolean, prefix: strin
     children: [
       { id: `${id}/reason`, kind: 'gate-reason', label: 'Reason', description: gate.reason, tooltip: gate.reason },
       { id: `${id}/counts`, kind: 'gate-counts', label: 'Required results', description: counted.join(' · ') },
-      refList(report, 'blocking', gate.blocking, id),
-      refList(report, 'waived', gate.waived, id),
+      refList(report, gate, 'blocking', id),
+      refList(report, gate, 'waived', id),
     ],
   };
 }
@@ -319,7 +337,13 @@ function gateNode(report: Report, gate: Gate, partialRun: boolean, prefix: strin
 function countsNode(report: Report, prefix: string): ViewNode {
   const { counts } = report.verdict.summary;
   const parts = COUNT_ORDER.map((s) => `${STATUS_LOOK[s].glyph} ${counts[s]} ${STATUS_LOOK[s].text}`);
-  return { id: `${prefix}/counts`, kind: 'counts', label: 'Counts', description: parts.join(' · '), tooltip: parts.join('\n') };
+  const short: Record<Status, string> = { PASS: 'pass', FAIL: 'fail', INCOMPLETE: 'inc', UNKNOWN: 'unk', NOT_APPLICABLE: 'n/a' };
+  return {
+    id: `${prefix}/counts`, kind: 'counts', label: 'Counts',
+    description: COUNT_ORDER.map((s) => `${counts[s]} ${short[s]}`).join(' · '),
+    tooltip: parts.join('\n'),
+    accessibilityLabel: `Counts, ${COUNT_ORDER.map((s) => `${counts[s]} ${STATUS_LOOK[s].text}`).join(', ')}`,
+  };
 }
 
 function worstNode(report: Report, prefix: string): ViewNode {
@@ -412,11 +436,7 @@ function cliNode(state: ProjectState): ViewNode[] {
     kind: 'cli',
     label: `steward ${state.cli.version}`,
     description: `${state.cli.mode} mode${newer}`,
-    tooltip: state.cli.mode === 'limited'
-      ? 'Limited mode: this CLI has no machine interface. Freshness is by file changes only, and explanations are shown as text.'
-      : state.cli.mode === 'full'
-        ? 'Full mode: this CLI publishes its machine interface (steward interface), and the extension reads what it lists.'
-        : `${state.cli.mode} mode`,
+    tooltip: 'This CLI publishes its machine interface (steward interface).',
     icon: { codicon: 'info' },
   }];
 }
@@ -590,13 +610,16 @@ function byGate(loaded: LoadedReport): ViewNode[] {
     const id = `gate:${gate.name}`;
     const badge = gateBadge(gate, loaded.partial);
     const list = (kind: 'blocking' | 'waived', refs: readonly GateRef[]): ViewNode => {
-      const indices = refs.map((ref) => findResult(report, ref));
+      const indices = refs.map((ref) => {
+        const result = gateResult(report, gate.name, ref);
+        return result ? report.verdict.results.indexOf(result) : -1;
+      });
       for (const i of indices) if (i >= 0) referenced.add(i);
       const listId = `${id}/${kind}`;
       return group(listId, kind === 'blocking' ? 'Blocking' : 'Waived', refs.map((_, i) => i),
         refs.map((ref, i) => indices[i] >= 0
           ? resultNode(loaded, indices[i], listId, true)
-          : refNode(report, ref, `${listId}/${i}`)),
+          : refNode(report, gate, ref, `${listId}/${i}`, kind === 'blocking')),
         { expanded: kind === 'blocking' && refs.length > 0 });
     };
     return {
@@ -683,14 +706,22 @@ const FRESHNESS_NOTES: Readonly<Record<Freshness, string>> = Object.freeze({
   unknown: 'Freshness unknown: the extension cannot tell whether project files changed since this report was made.',
 });
 
+export function cliRequirement(minimum: string): string {
+  return `Bio-STEWARD for VS Code 1.0 needs steward ${minimum} or newer`;
+}
+
+export function upgradeRequiredNode(root: string, minimum: string): ViewNode {
+  return { id: `upgrade-required/${root}`, kind: 'cli', root, label: cliRequirement(minimum),
+    description: 'Upgrade CLI', command: 'upgradeCli', icon: { codicon: 'warning', tone: 'warning' } };
+}
+
 export function statusBarView(state: ProjectState, gateName: string): StatusBarView {
   if (!state.trusted) return message('Restricted Mode', 'The workspace is not trusted, so no check runs. Trust it to run checks.');
   switch (state.cli.kind) {
     case 'detecting': return message('starting', 'Looking for the steward CLI.', true);
     case 'missing': return message('CLI not found', 'No steward program was found. Install bio-steward, or set bioSteward.cliPath.');
     case 'invalid-setting': return message('CLI path invalid', 'bioSteward.cliPath does not name a program.');
-    case 'too-old': return message(`CLI ${literal(state.cli.version)} too old`,
-      `steward ${state.cli.version} is older than ${state.cli.minimum}, the oldest this extension supports.`);
+    case 'too-old': return message('Upgrade CLI', cliRequirement(state.cli.minimum));
     case 'failed': return message('CLI not working', 'The steward CLI did not answer; see the log.');
     case 'ready': break;
   }

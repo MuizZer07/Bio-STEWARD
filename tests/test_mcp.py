@@ -197,3 +197,40 @@ def test_L3_transport_is_denied_whatever_the_git_version_or_repository_config():
     cfg = " ".join(fsutil.SAFE_GIT_CONFIG)
     for proto in ("file", "git", "ssh", "http", "https", "ext"):
         assert f"protocol.{proto}.allow=never" in cfg, proto
+
+
+def test_AH14_cli_backed_tools_use_versioned_json(example, monkeypatch):
+    from steward import mcp
+
+    calls = []
+    monkeypatch.setattr(mcp, "_cli", lambda argv: (calls.append(argv) or 0,
+                                                  '{"verdict":{"results":[]}}', ""))
+    server = mcp.Server(example)
+    arguments = {"report_rule": {"rule": "R-01"}, "diff_run": {"a": "run-01", "b": "run-02"},
+                 "benchmark_splits": {"contract": CONTRACT}, "benchmark_results": {"contract": CONTRACT}}
+    for name in sorted(EXPECTED - {"runs"}):
+        server.call(name, arguments.get(name, {}))
+    assert len(calls) == len(EXPECTED) - 1
+    for argv in calls:
+        assert "--json" not in argv and argv[-2:] == ["--format", "json"], argv
+
+
+def test_AH14_tools_expose_tagged_cli_output(example, monkeypatch):
+    monkeypatch.delenv("STEWARD_NO_DEPRECATION_NOTICE", raising=False)
+    replies = session(example, INIT, call(2, "benchmark_splits", contract=CONTRACT), call(3, "check", gate="missing"))
+    splits, unknown_gate = [reply["result"] for reply in replies[1:]]
+    assert not splits["isError"] and splits["structuredContent"]["stderr"] == ""
+    assert json.loads(splits["structuredContent"]["stdout"])["schema"] == "steward.benchmark_splits/0.1"
+    assert unknown_gate["isError"] and unknown_gate["structuredContent"]["exit_code"] == 64
+    assert json.loads(unknown_gate["structuredContent"]["stdout"])["schema"] == "steward.error/0.1"
+
+
+def test_AH14_report_rule_accepts_three_digits(example, monkeypatch):
+    from steward import mcp
+    from steward.rules import RULES
+
+    monkeypatch.setitem(RULES, "R-100", ("fixture.rule", 1))
+    row = {"rule": "R-100", "subject": "."}
+    monkeypatch.setattr(mcp, "_cli", lambda _: (0, json.dumps({"verdict": {"results": [row]}}), ""))
+    result = mcp.Server(example).call("report_rule", {"rule": "R-100"})
+    assert json.loads(result["stdout"]) == [row]

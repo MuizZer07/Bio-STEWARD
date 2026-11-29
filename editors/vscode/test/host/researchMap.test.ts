@@ -13,7 +13,6 @@ describe('N01 research map and charts in VS Code', () => {
     assert.ok(api);
     const project = api.project;
     while (project.state.cli.kind === 'detecting') await new Promise((done) => setTimeout(done, 50));
-    assert.ok(project.capabilities.researchMap && project.capabilities.charts);
 
     await vscode.commands.executeCommand('bioSteward.researchMap.refresh');
     const nodes = api.researchMap.mapTree.nodes;

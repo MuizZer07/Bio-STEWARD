@@ -205,6 +205,13 @@
           "title": "Required Count",
           "type": "integer"
         },
+        "results": {
+          "items": {
+            "$ref": "#/$defs/ResultItem"
+          },
+          "title": "Results",
+          "type": "array"
+        },
         "waived": {
           "items": {
             "$ref": "#/$defs/WaivedGateRef"

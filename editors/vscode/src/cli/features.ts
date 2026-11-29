@@ -3,35 +3,6 @@ import { commands } from './commands';
 import { parseJson } from './output';
 import type { CliRunner, RunResult } from './runner';
 
-interface InterfaceDocument {
-  schema: 'steward.interface/1';
-  interface: 1;
-  tool_version: string;
-  schemas: string[];
-  json_commands: string[][];
-  exit_codes: Record<string, unknown>;
-}
-
-const ajv = new Ajv({ ownProperties: true });
-const validateInterface = ajv.compile<InterfaceDocument>({
-  type: 'object',
-  required: ['schema', 'interface', 'tool_version', 'schemas', 'json_commands', 'exit_codes'],
-  properties: {
-    schema: { const: 'steward.interface/1' },
-    interface: { const: 1 },
-    tool_version: { type: 'string' },
-    schemas: { type: 'array', items: { type: 'string', minLength: 1 } },
-    json_commands: {
-      type: 'array',
-      items: { type: 'array', minItems: 1, items: { type: 'string', minLength: 1 } },
-    },
-    exit_codes: { type: 'object' },
-  },
-});
-
-// The document CLI 0.21 and later publish (`steward interface`, schema steward.interface/1): `interface_version` and a
-// `commands` map from a command's words ("check", "skills list") to its JSON argv, instead of the drafted
-// `interface` and `json_commands` above. Both are read; the commands map is turned into the same argument lists.
 interface PublishedInterface {
   schema: 'steward.interface/1';
   interface_version: 1;
@@ -39,6 +10,7 @@ interface PublishedInterface {
   commands: Record<string, { argv?: string[] }>;
 }
 
+const ajv = new Ajv({ ownProperties: true });
 const validatePublishedInterface = ajv.compile<PublishedInterface>({
   type: 'object',
   required: ['schema', 'interface_version', 'tool_version', 'commands'],
@@ -59,16 +31,6 @@ const validatePublishedInterface = ajv.compile<PublishedInterface>({
 function publishedCommands(document: PublishedInterface): string[][] {
   return Object.entries(document.commands).map(([words, spec]) => [...words.split(' ').filter(Boolean), ...(spec.argv ?? [])]);
 }
-
-const validateNewerInterface = ajv.compile<{ schema: string; interface: number; tool_version: string }>({
-  type: 'object',
-  required: ['schema', 'interface', 'tool_version'],
-  properties: {
-    schema: { type: 'string' },
-    interface: { type: 'integer', minimum: 2 },
-    tool_version: { type: 'string' },
-  },
-});
 
 const versions = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([A-Za-z0-9.-]+))?(?:\+[A-Za-z0-9.-]+)?$/;
 
@@ -99,50 +61,42 @@ function compareVersions(left: string, right: string): number {
   return leftParts.length - rightParts.length;
 }
 
-const legacy = Object.freeze({
-  checkReport: true,
-  explainJson: false,
-  digest: false,
-  initPreviewJson: false,
-  skillsInventory: false,
-  // E04, the full forms: each command's versioned document, as `steward interface` lists it (CLI 0.21 and later).
-  next: false,
-  taskBoard: false,
-  plans: false,
-  researchRecords: false,
-  studies: false,
-  recordPaths: false,
-  validationList: false,
-  publicationPath: false,
-  reviewStatus: false,
-  reviewImpact: false,
-  pendingJson: false,
-  decisionsJson: false,
-  timelineJson: false,
-  sprintStatusJson: false,
-  tokensJson: false,
-  notifications: false,
-  upgradeCheck: false,
-  nextBrief: false,
-  // V01: `timeline --events` (CLI 0.24 and later), which also draws the schedule (`--format svg`) and reads the
-  // exchange's projects (`--all-projects`).
-  timelineEvents: false,
-  // W01: `paper status` and `talk status` as JSON (CLI 0.25 and later), for the Papers and Talks panels.
-  paperStatus: false,
-  talkStatus: false,
-  researchMap: false,
-  charts: false,
-  releaseReadiness: false,
-  // B01: the Agents group's history panels (CLI 0.27 and later).
-  sessionHistory: false,
-  sprintList: false,
-  tokensTrend: false,
-});
-
-export type Capabilities = Readonly<Record<keyof typeof legacy, boolean>>;
-export const NO_CAPABILITIES: Capabilities = legacy;
+type Capabilities = {
+  readonly checkReport: boolean;
+  readonly explainJson: boolean;
+  readonly digest: boolean;
+  readonly initPreviewJson: boolean;
+  readonly skillsInventory: boolean;
+  readonly next: boolean;
+  readonly taskBoard: boolean;
+  readonly plans: boolean;
+  readonly researchRecords: boolean;
+  readonly studies: boolean;
+  readonly recordPaths: boolean;
+  readonly validationList: boolean;
+  readonly publicationPath: boolean;
+  readonly reviewStatus: boolean;
+  readonly reviewImpact: boolean;
+  readonly pendingJson: boolean;
+  readonly decisionsJson: boolean;
+  readonly timelineJson: boolean;
+  readonly sprintStatusJson: boolean;
+  readonly tokensJson: boolean;
+  readonly notifications: boolean;
+  readonly upgradeCheck: boolean;
+  readonly nextBrief: boolean;
+  readonly timelineEvents: boolean;
+  readonly paperStatus: boolean;
+  readonly talkStatus: boolean;
+  readonly researchMap: boolean;
+  readonly charts: boolean;
+  readonly releaseReadiness: boolean;
+  readonly sessionHistory: boolean;
+  readonly sprintList: boolean;
+  readonly tokensTrend: boolean;
+};
 type InterfaceFeatures =
-  | { mode: 'limited' | 'newer-interface' | 'full'; capabilities: Capabilities }
+  | { mode: 'full'; capabilities: Capabilities }
   | { mode: 'unreadable'; probe: 'interface' };
 
 export type Detection =
@@ -195,16 +149,12 @@ export class FeatureDetector {
 
   async #detectInterface(runner: ProbeRunner, version: string, signal?: AbortSignal): Promise<InterfaceFeatures | Exclude<RunResult, { kind: 'completed' }>> {
     const result = await runner.run(commands.interface(), { signal });
-    if (result.kind === 'completed' && result.exitCode === 64) return { mode: 'limited', capabilities: legacy };
     if (result.kind !== 'completed' && result.kind !== 'unreadable') return result;
     if (result.kind === 'completed' && result.exitCode === 0) {
-      const drafted = parseJson(result.stdout, validateInterface);
-      const published = drafted.kind === 'valid' ? undefined : parseJson(result.stdout, validatePublishedInterface);
-      const parsed = drafted.kind === 'valid'
-        ? { tool_version: drafted.value.tool_version, json_commands: drafted.value.json_commands }
-        : published?.kind === 'valid'
-          ? { tool_version: published.value.tool_version, json_commands: publishedCommands(published.value) }
-          : undefined;
+      const published = parseJson(result.stdout, validatePublishedInterface);
+      const parsed = published.kind === 'valid'
+        ? { tool_version: published.value.tool_version, json_commands: publishedCommands(published.value) }
+        : undefined;
       if (parsed && parsed.tool_version === version) {
         const offers = (...prefix: string[]) => parsed.json_commands.some((args) =>
           args.length >= prefix.length && prefix.every((arg, index) => args[index] === arg));
@@ -247,11 +197,6 @@ export class FeatureDetector {
             tokensTrend: offers('tokens', 'trend', '--format', 'json'),
           }),
         };
-      }
-      const newer = parseJson(result.stdout, validateNewerInterface);
-      if (newer.kind === 'valid' && newer.value.tool_version === version &&
-          newer.value.schema === `steward.interface/${newer.value.interface}`) {
-        return { mode: 'newer-interface', capabilities: legacy };
       }
     }
     return { mode: 'unreadable', probe: 'interface' };

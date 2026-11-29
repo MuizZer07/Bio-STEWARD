@@ -71,7 +71,7 @@ describe('live sprint view in the test host (T13, S9)', function () {
     assert.equal(api.sprint.view.tree.nodes[0]?.label, `SPRINT ${SID}`);
     assert.match(node('task/T01')?.description ?? '', /^RUNNING .+ · shell$/);
     assert.equal(node('task/T01/git'), undefined, 'no git facts: the view reads no git (D1)');
-    assert.match(node('task/T01')?.tooltip ?? '', /reads no git/);
+    assert.match(node('task/T01')?.tooltip ?? '', /sprint status details have not been read/);
     assert.equal(node('task/T02')?.description, 'PLANNED (waits for T01)');
     assert.match(api.sprint.statusBar.text ?? '', /^▶ T01 \d.* · 0\/12$/);
     assert.deepEqual(api.sprint.notices, []);

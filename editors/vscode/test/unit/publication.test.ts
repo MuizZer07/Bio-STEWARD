@@ -1,19 +1,16 @@
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { commands, isAllowed, type Invocation } from '../../src/cli/commands';
-import { FeatureDetector } from '../../src/cli/features';
-import type { RunResult } from '../../src/cli/runner';
+import { commands, isAllowed } from '../../src/cli/commands';
 import {
   parsePaperStatus, parseTalkStatus, type PaperEntry, type PaperStatusDocument, type TalkStatusDocument,
 } from '../../src/model/full';
 import {
-  PAPERS_UNSUPPORTED, paperRowId, papersNodes, pinKey, pinnedFirst, TALKS_UNSUPPORTED, talkRowId, talksNodes, worstOf,
+  paperRowId, papersNodes, pinKey, pinnedFirst, talkRowId, talksNodes, worstOf,
 } from '../../src/model/publication';
 import type { ViewNode } from '../../src/model/views';
 
 // The pinned CLI (package.json bioSteward.testedWithCli): the fixtures come from it.
-const PIN: string = JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'package.json'), 'utf8')).bioSteward.testedWithCli;
 
 // W01 (RELEASE_v0.25.0_SPEC): the Papers and Talks panels, read from what CLI 0.25.0 prints for `paper status` and
 // `talk status --format json` on both worked examples (test/fixtures/cockpit/full/paper-status/ and talk-status/,
@@ -55,25 +52,6 @@ describe('Papers and Talks (W01)', () => {
     }
   });
 
-  it('finds paper status and talk status in the interface the pinned CLI publishes, and not on an older CLI', async () => {
-    const runner = (answer: (args: readonly string[]) => RunResult) => ({
-      cliPath: '/steward', run: async (command: Invocation) => answer(command.args),
-    });
-    const completed = (stdout: string): RunResult => ({ kind: 'completed', exitCode: 0, stdout, stderr: '' });
-    const doc = JSON.parse(raw('interface.json')) as { tool_version: string; commands: Record<string, unknown> };
-    assert.equal(doc.tool_version, PIN);
-    const full = await new FeatureDetector({ minimumCli: '0.20.6', testedWithCli: PIN }).detect(runner((args) =>
-      (args[0] === '--version' ? completed(`steward ${doc.tool_version}\n`) : completed(raw('interface.json')))));
-    assert.ok('capabilities' in full && full.capabilities.paperStatus && full.capabilities.talkStatus);
-    delete doc.commands['paper status'];
-    delete doc.commands['talk status'];
-    doc.tool_version = '0.24.0';
-    const older = await new FeatureDetector({ minimumCli: '0.20.6', testedWithCli: PIN }).detect(runner((args) =>
-      (args[0] === '--version' ? completed('steward 0.24.0\n') : completed(JSON.stringify(doc)))));
-    assert.ok('capabilities' in older && older.mode === 'full');
-    assert.ok(!older.capabilities.paperStatus && !older.capabilities.talkStatus);
-  });
-
   it('reads every fixture document, and nothing that is not its schema or names a path outside the project', () => {
     for (const name of ['geo', 'toy']) {
       assert.equal(papersDoc(name).schema, 'steward.paper_status/0.1');
@@ -90,7 +68,7 @@ describe('Papers and Talks (W01)', () => {
   });
 
   it('shows each paper with its build state, readiness and manifest, as the CLI reports them', () => {
-    const [built] = papersNodes([{ root: ROOT, name: 'toy', supported: true, pinned: none,
+    const [built] = papersNodes([{ root: ROOT, name: 'toy', pinned: none,
       papers: { kind: 'ready', doc: papersDoc('toy') } }]);
     assert.equal(built.kind, 'paper');
     assert.equal(built.id, paperRowId(ROOT, 'main'));
@@ -110,7 +88,7 @@ describe('Papers and Talks (W01)', () => {
     assert.deepEqual(children.slice(3).map((c) => [c.label, c.path, c.command]),
       [['Spec', 'paper/spec.toml', 'openFile'], ['Venue', 'paper/venue.toml', 'openFile']]);
 
-    const [draft] = papersNodes([{ root: '/w/geo', name: 'geo', supported: true, pinned: none,
+    const [draft] = papersNodes([{ root: '/w/geo', name: 'geo', pinned: none,
       papers: { kind: 'ready', doc: papersDoc('geo') } }]);
     assert.equal(draft.description, 'no PDF built yet · readiness PASS · manifest incomplete · 3 not present');
     assert.deepEqual(draft.contexts, ['unpinned']);
@@ -122,7 +100,7 @@ describe('Papers and Talks (W01)', () => {
 
   it('puts pinned papers first, each group in the CLI order (newest first)', () => {
     assert.deepEqual(pinnedFirst(['a', 'b', 'c', 'd'], (x) => x === 'c' || x === 'a'), ['a', 'c', 'b', 'd']);
-    const nodes = (pins: readonly string[]) => papersNodes([{ root: ROOT, name: 'toy', supported: true,
+    const nodes = (pins: readonly string[]) => papersNodes([{ root: ROOT, name: 'toy',
       pinned: (key) => pins.includes(key), papers: { kind: 'ready', doc: twoPapers() } }]);
     assert.deepEqual(nodes([]).map((n) => n.label.split(' · ')[0]), ['main', 'preprint'], 'the CLI order, unpinned');
     const pinned = nodes([pinKey(ROOT, 'preprint')]);
@@ -137,7 +115,7 @@ describe('Papers and Talks (W01)', () => {
   });
 
   it('shows each talk with its plan, export and layout checks', () => {
-    const [talk] = talksNodes([{ root: ROOT, name: 'toy', supported: true, talks: { kind: 'ready', doc: talksDoc('toy') } }]);
+    const [talk] = talksNodes([{ root: ROOT, name: 'toy', talks: { kind: 'ready', doc: talksDoc('toy') } }]);
     assert.equal(talk.kind, 'talk');
     assert.equal(talk.id, talkRowId(ROOT, 'progress-update'));
     assert.equal(talk.description, 'beamer · progress-update · technical · 10 min · stage development · export available · layout PASS');
@@ -149,7 +127,7 @@ describe('Papers and Talks (W01)', () => {
     assert.deepEqual(talk.children![2].children!.map((c) => [c.label, c.description]),
       [['R-28 talk.visual', 'PASS · talks/progress-update']]);
     const missing = { ...talksDoc('toy').talks[0], export: { state: 'missing', path: null } };
-    const [unexported] = talksNodes([{ root: ROOT, name: 'toy', supported: true,
+    const [unexported] = talksNodes([{ root: ROOT, name: 'toy',
       talks: { kind: 'ready', doc: { schema: 'steward.talk_status/0.1', talks: [missing] } } }]);
     assert.ok(unexported.description!.includes('not exported yet'));
     assert.deepEqual(unexported.contexts, []);
@@ -165,29 +143,26 @@ describe('Papers and Talks (W01)', () => {
   });
 
   it('says what is missing: no papers or talks, a CLI without the commands, a read that failed', () => {
-    const [noTalks] = talksNodes([{ root: '/w/geo', name: 'geo', supported: true, talks: { kind: 'ready', doc: talksDoc('geo') } }]);
+    const [noTalks] = talksNodes([{ root: '/w/geo', name: 'geo', talks: { kind: 'ready', doc: talksDoc('geo') } }]);
     assert.deepEqual([noTalks.kind, noTalks.label], ['talks-note', 'No talks: steward.toml declares no [talk.NAME] table.']);
-    assert.equal(papersNodes([{ root: ROOT, name: 'toy', supported: false, pinned: none }])[0].label, PAPERS_UNSUPPORTED);
-    assert.equal(talksNodes([{ root: ROOT, name: 'toy', supported: false }])[0].label, TALKS_UNSUPPORTED);
-    assert.match(PAPERS_UNSUPPORTED, /steward 0\.25 or newer.*Upgrade CLI/);
-    assert.equal(papersNodes([{ root: ROOT, name: 'toy', supported: true, pinned: none, papers: { kind: 'failed' } }])[0].label,
+    assert.equal(papersNodes([{ root: ROOT, name: 'toy', pinned: none, papers: { kind: 'failed' } }])[0].label,
       'steward paper status --format json did not finish; see the log');
-    assert.equal(talksNodes([{ root: ROOT, name: 'toy', supported: true, talks: { kind: 'loading' } }])[0].label,
+    assert.equal(talksNodes([{ root: ROOT, name: 'toy', talks: { kind: 'loading' } }])[0].label,
       'steward talk status --format json: not read yet');
   });
 
   it('groups by project when several are open, and never mixes their rows', () => {
     const nodes = papersNodes([
-      { root: '/w/toy', name: 'toy', supported: true, pinned: none, papers: { kind: 'ready', doc: papersDoc('toy') } },
-      { root: '/w/geo', name: 'geo', supported: true, pinned: none, papers: { kind: 'ready', doc: papersDoc('geo') } },
+      { root: '/w/toy', name: 'toy', pinned: none, papers: { kind: 'ready', doc: papersDoc('toy') } },
+      { root: '/w/geo', name: 'geo', pinned: none, papers: { kind: 'ready', doc: papersDoc('geo') } },
     ]);
     assert.deepEqual(nodes.map((n) => [n.kind, n.label]), [['papers-project', 'toy'], ['papers-project', 'geo']]);
     for (const project of nodes) {
       for (const node of walk(project).slice(1)) assert.ok(node.id.includes(project.root!), node.id);
     }
     const talks = talksNodes([
-      { root: '/w/toy', name: 'toy', supported: true, talks: { kind: 'ready', doc: talksDoc('toy') } },
-      { root: '/w/geo', name: 'geo', supported: true, talks: { kind: 'ready', doc: talksDoc('geo') } },
+      { root: '/w/toy', name: 'toy', talks: { kind: 'ready', doc: talksDoc('toy') } },
+      { root: '/w/geo', name: 'geo', talks: { kind: 'ready', doc: talksDoc('geo') } },
     ]);
     assert.deepEqual(talks.map((n) => [n.kind, n.label, n.children![0].kind]),
       [['talks-project', 'toy', 'talk'], ['talks-project', 'geo', 'talks-note']]);

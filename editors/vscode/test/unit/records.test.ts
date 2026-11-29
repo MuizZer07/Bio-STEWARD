@@ -1,3 +1,4 @@
+import { cliVersions } from './cliVersions';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,8 +13,7 @@ const project = { root: '/project', name: 'Example', supported: true };
 describe('Records explorer (N02)', () => {
   it('detects the three JSON reads by capability and builds fixed read-only invocations', async () => {
     // The pinned CLI, as package.json names it (the fixtures come from it).
-    const pinnedCli = JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'package.json'), 'utf8')).bioSteward.testedWithCli;
-    const versions = { minimumCli: '0.20.6', testedWithCli: pinnedCli };
+    const versions = { ...cliVersions };
     for (const version of [versions.testedWithCli, versions.minimumCli]) {
       const pinned = version === versions.testedWithCli;
       const detected = await new FeatureDetector(versions).detect({
@@ -89,6 +89,5 @@ describe('Records explorer (N02)', () => {
     assert.equal(parseStudies(JSON.stringify({ schema: 'steward.study_list/0.1', studies: [{ ...study, check: 3 }], invalid: [] })), undefined);
     assert.equal(parseResearchRecords('{"schema":"steward.research_list/0.1","records":[]}'), undefined);
     assert.equal(parseRecordPaths('{"schema":"steward.research_map/0.2","nodes":[]}'), undefined);
-    assert.match(recordsNodes('studies', [{ ...project, supported: false }])[0].label, /needs a CLI that offers steward study list/);
   });
 });

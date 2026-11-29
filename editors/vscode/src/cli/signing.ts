@@ -1,27 +1,6 @@
-// P5 (design v0.8 §2 – §3; RELEASE_v0.24.0_SPEC V03): the signing flow's one write path.
-//
-// The extension never signs. After the person accepts the modal confirmation of a card's ✍ Sign (and, for the
-// high-stakes actions, types the action's name), it runs the CLI's signing command as the process of a dedicated,
-// visible terminal:
-// - With CLI 0.24.0 and later (`authorize pending --format json` gives `sign_argv` / `sign_command`):
-//   `steward authorize sign <nonce> --expect-sha256 <sha256> --repo ROOT`, bound to the exact payload bytes shown.
-//   The CLI checks `--expect-sha256` before signing and refuses if anything changed; the key's own prompt completes it.
-// - With an older CLI (0.20.6 – 0.23.x): `steward authorize sign-pending --repo ROOT`, where the CLI prints each
-//   waiting payload and asks before each signature.
-//
-// What this module holds, and why it is safe:
-// - Neither command is an `Invocation`, so the background runner (src/cli/runner.ts) refuses it: `isAllowed` knows
-//   only what src/cli/commands.ts built.
-// - The flags are fixed (`authorize sign <32-hex> --expect-sha256 <64-hex> --repo ROOT`, or `authorize sign-pending
-//   --repo ROOT`). Nothing here can add another; the CLI's flag that skips its question is never written in this
-//   extension's source.
-// - No shell runs it and no text is sent to any terminal: the terminal's process is the CLI itself, so nothing can
-//   be typed after it, and a path cannot be read as shell syntax.
-// - No key is read and no file is opened here.
+// The hash-bound signing command is opened only in a dedicated visible terminal after user confirmation.
 import { isAbsolute } from 'node:path';
 
-// The CLI arguments before `--repo ROOT` (CLI 0.20.6 `authorize sign-pending`, and CLI 0.24.0 `authorize sign`).
-const SIGN_PENDING: readonly string[] = Object.freeze(['authorize', 'sign-pending']);
 const NONCE = /^[0-9a-f]{32}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 
@@ -48,11 +27,6 @@ function validSha256(value: string): string {
 // POSIX single quotes, as src/ui/skills.ts shows a command line (macOS, Linux and WSL only, VX10). Display only.
 function quote(part: string): string {
   return /^[\w./:=,-]+$/.test(part) ? part : `'${part.replaceAll("'", "'\\''")}'`;
-}
-
-// The arguments after the program (older CLI): `authorize sign-pending --repo ROOT`.
-export function signingArgs(root: string): readonly string[] {
-  return Object.freeze([...SIGN_PENDING, '--repo', absolute(root, 'project root')]);
 }
 
 // The CLI's own argument vector for signing one waiting payload of this project (CLI 0.24.0 `authorize.sign_argv`).
@@ -82,12 +56,6 @@ export interface SigningCommand {
   readonly line: string;
   // The CLI's own `sign_command` when bound to a JSON item (CLI 0.24.0+).
   readonly cliCommand?: string;
-}
-
-export function signingCommand(cli: string, root: string): SigningCommand {
-  const program = absolute(cli, 'CLI path');
-  const args = signingArgs(root);
-  return Object.freeze({ program, args, line: [program, ...args].map(quote).join(' ') });
 }
 
 export function boundSigningCommand(cli: string, nonce: string, sha256: string, root: string): SigningCommand {

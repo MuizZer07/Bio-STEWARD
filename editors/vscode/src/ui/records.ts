@@ -11,7 +11,7 @@ export class RecordsView implements vscode.Disposable {
   readonly #view: vscode.TreeView<ViewNode>;
 
   constructor(readonly panel: RecordsPanel) {
-    this.#view = vscode.window.createTreeView(PANELS[panel].view, { treeDataProvider: this.tree, showCollapseAll: true });
+    this.#view = this.tree.createView(PANELS[panel].view, { showCollapseAll: true });
   }
 
   update(projects: readonly Project[], trusted: boolean): void {
@@ -19,7 +19,7 @@ export class RecordsView implements vscode.Disposable {
     void vscode.commands.executeCommand('setContext', `bioSteward.${this.panel}Empty`, empty);
     const ordered = trusted ? orderProjects(projects.filter((p) => p.state.trusted), (p) => p.state.audit, (p) => p.state.next) : [];
     this.tree.set(recordsNodes(this.panel, ordered.map((p) => ({
-      root: p.root, name: p.name, supported: p.capabilities[this.panel],
+      root: p.root, name: p.name,
       researchRecords: p.state.researchRecords, studies: p.state.studies, recordPaths: p.state.recordPaths,
     }))));
   }

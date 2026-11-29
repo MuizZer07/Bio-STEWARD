@@ -2,7 +2,7 @@
 // webview panel, with no other extension installed: read-only, offline and light.
 //
 // - One panel per file, reused when the file is opened again (it then shows the file as it is now).
-// - The extension host reads the bytes (vscode.workspace.fs.readFile, never a write) and sends them to the page;
+// - The extension host reads up to 50 MiB and sends the bytes to the page;
 //   the page has no file-system access, and its CSP forbids every network load (src/model/pdfViewer.ts).
 // - The text of pdf.js's worker goes with the first file after the page's ready only (B03): the page starts its
 //   worker once and keeps it, so sending the same file again to a live page sends the bytes alone.
@@ -11,12 +11,16 @@
 //   again. Closing the panel frees everything: the webview, its worker and every listener here.
 // - bioSteward.pdf.viewer = 'vscode' hands the file to VS Code instead, as extension 0.5.0 did.
 import { randomBytes } from 'node:crypto';
+import { constants } from 'node:fs';
+import { open as openFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import * as vscode from 'vscode';
 import {
-  type FromPage, openMessage, parseFromPage, PDF_MEDIA, PDFJS_WORKER, PDF_PAGE_SCRIPT, PDF_VIEWER_TYPE, pdfViewerSetting,
+  type FromPage, openMessage, parseFromPage, PDF_LIMIT_BYTES, PDF_MEDIA, PDFJS_WORKER, PDF_PAGE_SCRIPT, PDF_VIEWER_TYPE, pdfViewerSetting,
   type PdfViewerSetting, viewerHtml, WorkerHandOff,
 } from '../model/pdfViewer';
+
+const OPEN_ANOTHER_VIEWER = 'Open with another viewer';
 
 type Loaded = Extract<FromPage, { type: 'loaded' }>;
 type View = Extract<FromPage, { type: 'view' }>;
@@ -55,6 +59,8 @@ export const pdfViewerChoice = (uri?: vscode.Uri): PdfViewerSetting =>
 export class PdfViewer implements vscode.Disposable {
   readonly #panels = new Map<string, Entry>();
   readonly #media: vscode.Uri;
+  #worker?: Promise<string>;
+  #workerReads = 0;
 
   constructor(extensionUri: vscode.Uri, private readonly log: (line: string) => void = () => undefined) {
     this.#media = vscode.Uri.joinPath(extensionUri, ...PDF_MEDIA);
@@ -69,7 +75,16 @@ export class PdfViewer implements vscode.Disposable {
     await this.open(uri);
   }
 
-  async open(uri: vscode.Uri): Promise<vscode.WebviewPanel> {
+  async open(uri: vscode.Uri): Promise<vscode.WebviewPanel | undefined> {
+    try {
+      if ((await vscode.workspace.fs.stat(uri)).size > PDF_LIMIT_BYTES) {
+        this.#offerAnotherViewer(uri);
+        return undefined;
+      }
+    } catch (error) {
+      void vscode.window.showWarningMessage(`Bio-STEWARD: Could not open PDF: ${(error as Error).message}`);
+      return undefined;
+    }
     const existing = this.#panels.get(uri.toString());
     if (existing) {
       existing.panel.reveal();
@@ -115,30 +130,78 @@ export class PdfViewer implements vscode.Disposable {
   }
 
   async #sendNow(entry: Entry): Promise<void> {
-    if (!this.#panels.has(entry.uri.toString())) return;
+    if (this.#panels.get(entry.uri.toString()) !== entry) return;
     entry.loaded = undefined;
     entry.view = undefined;
     entry.error = undefined;
     const withWorker = entry.handOff.take();
-    let data: Uint8Array;
+    let data: Uint8Array | undefined;
     let worker: string | undefined;
     try {
-      data = await vscode.workspace.fs.readFile(entry.uri);
-      if (withWorker) worker = new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(this.#media, PDFJS_WORKER)));
+      data = await this.#readPdf(entry.uri);
+      if (data && withWorker) worker = await this.#workerSource();
     } catch (error) {
       // The page still has no worker: the next send tries again.
       if (withWorker) entry.handOff.ready();
       this.#fail(entry, `Could not read ${entry.uri.fsPath}: ${(error as Error).message}`);
       return;
     }
-    if (!this.#panels.has(entry.uri.toString())) return;
-    // readFile gives a Node Buffer, which reaches the page as a plain object; a plain Uint8Array of the same bytes
-    // reaches it as a Uint8Array.
-    const bytes = new Uint8Array(data.byteLength);
-    bytes.set(data);
+    if (this.#panels.get(entry.uri.toString()) !== entry) return;
+    if (data === undefined) {
+      entry.panel.dispose();
+      this.#offerAnotherViewer(entry.uri);
+      return;
+    }
     entry.sent.opens += 1;
     if (worker !== undefined) entry.sent.workers += 1;
-    await entry.panel.webview.postMessage(openMessage(basename(entry.uri.fsPath), bytes, worker));
+    await entry.panel.webview.postMessage(openMessage(basename(entry.uri.fsPath), data, worker));
+  }
+
+  // Read through one descriptor. A replacement or a file growing after stat cannot exceed the transfer limit.
+  async #readPdf(uri: vscode.Uri): Promise<Uint8Array | undefined> {
+    const file = await openFile(uri.fsPath, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW);
+    try {
+      const status = await file.stat();
+      if (!status.isFile()) throw new Error('Expected a regular PDF file');
+      if (status.size > PDF_LIMIT_BYTES) return undefined;
+      const bytes = new Uint8Array(status.size);
+      let length = 0;
+      while (length < bytes.length) {
+        const { bytesRead } = await file.read(bytes, length, bytes.length - length, length);
+        if (!bytesRead) break;
+        length += bytesRead;
+      }
+      const latest = await file.stat();
+      if (latest.size > PDF_LIMIT_BYTES) return undefined;
+      if (length !== bytes.length || latest.size !== status.size || latest.mtimeMs !== status.mtimeMs) {
+        throw new Error('The PDF changed while it was being read. Open it again.');
+      }
+      return bytes;
+    } finally {
+      await file.close();
+    }
+  }
+
+  #workerSource(): Promise<string> {
+    if (!this.#worker) {
+      this.#workerReads++;
+      this.#worker = Promise.resolve(vscode.workspace.fs.readFile(vscode.Uri.joinPath(this.#media, PDFJS_WORKER)))
+        .then((source) => new TextDecoder().decode(source))
+        .catch((error: unknown) => {
+          this.#worker = undefined;
+          throw error;
+        });
+    }
+    return this.#worker;
+  }
+
+  #offerAnotherViewer(uri: vscode.Uri): void {
+    void vscode.window.showWarningMessage(
+      'Bio-STEWARD: This PDF exceeds the built-in viewer’s 50 MiB limit.', OPEN_ANOTHER_VIEWER,
+    ).then((choice) => {
+      if (choice === OPEN_ANOTHER_VIEWER) return vscode.commands.executeCommand('vscode.open', uri, { preview: true });
+      return undefined;
+    });
   }
 
   #receive(entry: Entry, raw: unknown): void {
@@ -173,6 +236,10 @@ export class PdfViewer implements vscode.Disposable {
   }
 
   // ── For the tests ──────────────────────────────────────────────────────────────────────────────────────────
+
+  get workerReads(): number {
+    return this.#workerReads;
+  }
 
   get openCount(): number {
     return this.#panels.size;

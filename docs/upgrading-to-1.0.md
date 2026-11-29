@@ -63,8 +63,9 @@ validation, for every gate that requires R-90. In 1.0 the gate says it:
 [validation]
 require_validated = true
 
-# 1.0
+# 1.0: the key goes in the gate that should need validations (a gate always lists its rules in `require`)
 [gates.submission]
+require = ["R-01", "R-10", "R-90"]
 require_validated = true
 ```
 

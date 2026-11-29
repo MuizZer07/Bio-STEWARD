@@ -79,20 +79,20 @@
 <text x="270" y="871" fill="#9d9d9d" font-size="12.5">Talks shows each talk's plan, its exported deck and its layout checks, so you</text>
 <text x="270" y="888" fill="#9d9d9d" font-size="12.5">know what is ready to present.</text>
 <rect x="20" y="712" width="820" height="190" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
-<text x="36" y="932" fill="#ffffff" font-size="14" font-weight="700">Research map</text>
-<text x="52" y="954" fill="#cccccc" font-size="12.5" font-weight="700">Research map · Research map</text>
+<text x="36" y="932" fill="#ffffff" font-size="14" font-weight="700">Research</text>
+<text x="52" y="954" fill="#cccccc" font-size="12.5" font-weight="700">Research · Map</text>
 <text x="824" y="954" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="954" fill="#9d9d9d" font-size="12.5">Research map shows how questions, evidence and outputs connect, so you can point</text>
-<text x="270" y="971" fill="#9d9d9d" font-size="12.5">your agents to the records behind a claim.</text>
-<text x="52" y="993" fill="#cccccc" font-size="12.5" font-weight="700">Research map · Charts</text>
+<text x="270" y="954" fill="#9d9d9d" font-size="12.5">Map shows how questions, evidence and outputs connect, so you can point your</text>
+<text x="270" y="971" fill="#9d9d9d" font-size="12.5">agents to the records behind a claim.</text>
+<text x="52" y="993" fill="#cccccc" font-size="12.5" font-weight="700">Research · Charts</text>
 <text x="824" y="993" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
 <text x="270" y="993" fill="#9d9d9d" font-size="12.5">Charts opens the figures your project can draw, so you and your agents can</text>
 <text x="270" y="1010" fill="#9d9d9d" font-size="12.5">review the same research records.</text>
-<text x="52" y="1032" fill="#cccccc" font-size="12.5" font-weight="700">Research map · Research Records</text>
+<text x="52" y="1032" fill="#cccccc" font-size="12.5" font-weight="700">Research · Research Records</text>
 <text x="824" y="1032" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
 <text x="270" y="1032" fill="#9d9d9d" font-size="12.5">Research Records shows recent research decisions and checks so you and your</text>
 <text x="270" y="1049" fill="#9d9d9d" font-size="12.5">agents can find records that need attention.</text>
-<text x="52" y="1071" fill="#cccccc" font-size="12.5" font-weight="700">Research map · Studies</text>
+<text x="52" y="1071" fill="#cccccc" font-size="12.5" font-weight="700">Research · Studies</text>
 <text x="824" y="1071" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
 <text x="270" y="1071" fill="#9d9d9d" font-size="12.5">Studies shows the CLI fingerprint verdict for each study so you and your agents</text>
 <text x="270" y="1088" fill="#9d9d9d" font-size="12.5">can check its recorded inputs.</text>

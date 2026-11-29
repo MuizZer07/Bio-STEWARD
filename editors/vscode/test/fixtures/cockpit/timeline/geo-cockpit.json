@@ -1,4 +1,67 @@
 {
+  "drift": {
+    "changes": [
+      {
+        "commit": "0000000000000000000000000000000000000000",
+        "decision": null,
+        "due": {
+          "after": "2099-07-01T00:00:00+00:00",
+          "before": "2099-06-01T00:00:00+00:00"
+        },
+        "fields": [
+          "due"
+        ],
+        "id": "review",
+        "kind": "milestone",
+        "path": "development/milestones.toml",
+        "time": "2000-01-01T00:00:00+00:00"
+      }
+    ],
+    "date": [
+      {
+        "current_due": "2099-07-01T00:00:00+00:00",
+        "days": 30.0,
+        "first_due": "2099-06-01T00:00:00+00:00",
+        "id": "review",
+        "moves": 1,
+        "recorded_move": false
+      }
+    ],
+    "history": "available",
+    "notes": [],
+    "order": [
+      {
+        "earlier": "preprint",
+        "later": "review",
+        "started_tasks": [
+          "GEO-004"
+        ]
+      },
+      {
+        "earlier": "preprint",
+        "later": "release",
+        "started_tasks": [
+          "GEO-002"
+        ]
+      },
+      {
+        "earlier": "review",
+        "later": "release",
+        "started_tasks": [
+          "GEO-002"
+        ]
+      }
+    ],
+    "scope": [
+      {
+        "id": "GEO-006",
+        "line": null,
+        "milestone": null,
+        "path": "development/tasks/GEO-006-notes.md",
+        "reason": "unassigned_task"
+      }
+    ]
+  },
   "milestones": [
     {
       "days_left": -9767.0,
@@ -103,5 +166,6 @@
       "state": "ready",
       "title": "Data release"
     }
-  ]
+  ],
+  "schema": "steward.timeline/0.1"
 }

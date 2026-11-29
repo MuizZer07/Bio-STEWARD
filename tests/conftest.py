@@ -95,3 +95,16 @@ def _mcp_read_only_reset():
 def _no_machine_registry(monkeypatch):
     """0.13.0: tests never write the machine's project registry (the registry tests turn it on in a temporary home)."""
     monkeypatch.setenv("STEWARD_NO_REGISTRY", "1")
+
+
+@pytest.fixture
+def confirm_release(monkeypatch):
+    """Use terminal confirmation in tests of local release transport."""
+    from steward import upgrade
+
+    def confirm(prompt):
+        assert "[y/N]" in prompt
+        return "y"
+
+    monkeypatch.setattr(upgrade, "_interactive_terminal", lambda: True)
+    monkeypatch.setattr("builtins.input", confirm)

@@ -5,6 +5,7 @@
 // Every event, date, state and word is the CLI's. What the extension adds is presentation only: the events grouped by
 // month (the first seven characters of the CLI's UTC time), newest first; with several projects open, one timeline
 // across them (each project's own run with --all-projects, an event read twice kept once). Pure: no `vscode` import.
+import { scriptFreeStyle } from './webviewStyle';
 import Ajv from 'ajv';
 import { isAbsolute, join, normalize } from 'node:path';
 import { parseJson } from '../cli/output';
@@ -14,7 +15,6 @@ import { newestFirst } from './order';
 import type { Tone, ViewNode } from './views';
 
 // The CLI release that first draws the research timeline (task P02 of RELEASE_v0.24.0_SPEC).
-export const EVENTS_MIN_CLI = '0.24.0';
 
 export type EventKind = 'milestone' | 'milestone_moved' | 'milestone_outcome' | 'decision' | 'release' | 'paper' | 'review'
   | 'research' | 'sprint' | 'task';
@@ -117,15 +117,12 @@ export const TIMELINE_NOTE = 'Everything the records date, on one time axis, as 
   'records, sprint windows and their tasks. Newest first, grouped by month (UTC). Click an event to open its source ' +
   'at its line. Show Schedule draws the same events as the CLI\'s chart. Nothing is computed here.';
 
-export const TIMELINE_UNSUPPORTED = `The research timeline needs steward ${EVENTS_MIN_CLI.replace(/\.0$/, '')} or newer ` +
-  '(`steward timeline --events`): Upgrade CLI.';
 
 // One open project, its CLI, and its read of `steward timeline --events --format json` (with --all-projects when
 // several projects are open).
 export interface EventsInput {
   readonly root: string;
   readonly name: string;
-  readonly supported: boolean;
   readonly read?: FullRead<TimelineEventsDocument>;
 }
 
@@ -281,10 +278,6 @@ export function timelineNodes(inputs: readonly EventsInput[], options: EventsOpt
     icon: { codicon: 'info', tone: 'info' },
   };
   const problems: ViewNode[] = inputs.flatMap((input): ViewNode[] => {
-    if (!input.supported) {
-      return [{ id: `timeline/problem/${input.root}`, kind: 'timeline-note', label: several ? `${input.name}: ${TIMELINE_UNSUPPORTED}` : TIMELINE_UNSUPPORTED,
-        icon: { codicon: 'warning', tone: 'warning' }, root: input.root, command: 'upgradeCli' }];
-    }
     const kind = input.read?.kind ?? 'none';
     if (kind === 'ready') return [];
     return [{ id: `timeline/problem/${input.root}`, kind: 'timeline-note', label: several ? `${input.name}: ${PROBLEMS[kind]}` : PROBLEMS[kind],
@@ -356,7 +349,7 @@ export function escapeHtml(value: string): string {
 }
 
 // The Schedule page: the CLI's SVG as an image (a data: URL in an <img>, so nothing in it runs), then its text
-// alternative. No script; the content security policy allows data: images and nothing else.
+// alternative. Its policy permits the inline theme style and data: images.
 export function scheduleHtml(schedule: Schedule, options: { project: string; command: string }): string {
   const image = `data:image/svg+xml;base64,${Buffer.from(schedule.svg, 'utf8').toString('base64')}`;
   // The description lists the events after "Newest first:", separated by "; ".
@@ -366,7 +359,7 @@ export function scheduleHtml(schedule: Schedule, options: { project: string; com
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:">
+${scriptFreeStyle(true)}
 <title>${escapeHtml(`Schedule: ${options.project}`)}</title>
 </head>
 <body>

@@ -36,7 +36,8 @@ antigravity = "gemini-4-neon-high"
 - **AGENTS block.** When `AGENTS.md` carries steward's delimited block (`<!-- >>> steward -->`), `steward agents setup`
   and `steward init` update it to name the project's master and workers so every agent session sees the same roles.
 - **Onboarding and checks.** `steward init` offers `steward agents setup` when it finds an installed agent CLI and no
-  `[delegation]` table. With `[delegation]` declared, `steward check agents` runs advisory rule **R-89**, reporting any
+  `[delegation]` table, and asks interactively only when both stdin and stdout are terminals (pass `--no-prompt` to
+  skip the prompt). With `[delegation]` declared, `steward check agents` runs advisory rule **R-89**, reporting any
   configured agent that is not installed.
 
 ## 2. Check who can run
@@ -63,6 +64,8 @@ Both the `using-steward` and `task-lifecycle` skills carry these rules so the ma
 doing every subtask itself.
 
 ## 4. Delegate a brief or a sprint task
+
+The privacy screen refuses to export a task brief that contains a controlled-access accession.
 
 **Headless brief dispatch (`--to auto`):**
 

@@ -171,7 +171,7 @@ function activityBar(height) {
 function overview() {
   const state = views.withReport(ready(), report('geo-fail-date-symbol'));
   const width = 760;
-  const p = panel({ x: 48, y: 30, width: width - 48, title: 'QUALITY · OVERVIEW', nodes: views.overviewNodes(state), actions: '⛁  ↺  ▷  ⟳' });
+  const p = panel({ x: 48, y: 30, width: width - 48, title: 'QUALITY · OVERVIEW', nodes: views.overviewNodes(state), actions: '⛁  ↺  ⟳  ?' });
   const sb = views.statusBarView(state, 'default');
   const h = 30 + p.height + 22;
   const body = `${activityBar(h)}
@@ -253,7 +253,7 @@ function howItWorks() {
   const body = `${MARKER}
 ${box(20, 20, 250, 128, 'VS Code: Bio-STEWARD', ['Today · Approvals · Tasks · Tokens', 'Overview · Results · Problems · Sprint', 'Decisions · Drift · Agent Skills', 'status bar: gate, freshness, countdown'], C.accent)}
 ${box(370, 20, 220, 128, 'Allow-listed runner', ['one typed builder per command;', 'no shell; --repo; timeout;', 'cancel kills the process tree'])}
-${box(690, 20, 250, 128, 'Your steward CLI', ['bio-steward 0.20.6 or newer,', 'installed by you (pipx, uv, pip);', 'it decides every status and gate'], C.passed)}
+${box(690, 20, 250, 128, 'Your steward CLI', ['bio-steward 1.0.0 or newer,', 'installed by you (pipx, uv, pip);', 'it decides every status and gate'], C.passed)}
 ${box(20, 216, 250, 128, 'Validation', ['JSON checked against the bundled', 'steward.report/0.1 schema, with', 'size and path limits; otherwise', '"unreadable", never a partial view'])}
 ${box(690, 216, 250, 128, 'Report file', ['.steward/report.json when git', 'ignores it (you and your agents', 'read one report); otherwise the', 'extension\'s own storage'])}
 ${box(370, 216, 220, 128, 'Never', ['no network requests, no AI,', 'no telemetry; it never signs:', 'your key does, in a terminal;', 'Restricted Mode runs nothing'], C.failed)}
@@ -292,7 +292,6 @@ ${elbow([[400, 230], [400, 190], [150, 190], [150, 138]], 'Run Check')}
 // panels' own view models, as the unit parity tests feed them.
 
 const cockpit = (name) => readFileSync(join(here, 'test', 'fixtures', 'cockpit', name), 'utf8');
-const corpus = JSON.parse(readFileSync(join(here, 'test', 'fixtures', 'manifest.json'), 'utf8')).cockpit;
 const ROOT = '/home/you/geo-cockpit';
 
 // Word wrap to a number of characters.
@@ -517,10 +516,10 @@ function researchMapFigure() {
   const studies = records.recordsNodes('studies', [{ ...one, recordPaths: paths,
     studies: { kind: 'ready', doc: records.parseStudies(cockpit('full/study-list/geo-records.json')) } }]);
   const panels = [
-    ['RESEARCH MAP · RESEARCH MAP', map, '⟳  ?'],
-    ['RESEARCH MAP · CHARTS', charts, '⟳  ?'],
-    ['RESEARCH MAP · RESEARCH RECORDS', researchRecords, '⟳  ?'],
-    ['RESEARCH MAP · STUDIES', studies, '⟳  ?'],
+    ['RESEARCH · MAP', map, '⟳  ?'],
+    ['RESEARCH · CHARTS', charts, '⟳  ?'],
+    ['RESEARCH · RESEARCH RECORDS', researchRecords, '⟳  ?'],
+    ['RESEARCH · STUDIES', studies, '⟳  ?'],
   ];
   let y = 0;
   const bodies = [];
@@ -580,6 +579,52 @@ function releaseReadinessFigure() {
     'Drawing of the Release Readiness panel on CLI 0.27, rendered by its view model (not a screenshot) from a copy of the toy example whose CHANGELOG is one version behind. The summary row names the target tag and the CLI\'s advisory state; then each checklist item in the CLI\'s fixed order with its state and, where there is one, its fix. A fix that is a file opens it (Open Fix File); one that is a command is shown in a confirmation and copied (Copy Fix Command). The panel runs no fix, never tags and never runs release publish.');
 }
 
+// E03: what extension 1.0 needs. On the left, the Overview and status bar on the pinned CLI (the GEO example's
+// fixture report); on the right, the one state every panel shows on an older CLI (views.upgradeRequiredNode and the
+// too-old status bar, as the extension draws them); below, the parts of the CLI's 1.0 contract the extension reads.
+function cli10Figure() {
+  const width = 1140;
+  const colW = 540;
+  const rx = width - colW;
+  const minimum = READY.version;
+  const parts = [MARKER];
+  const heading = (x, y, text, tone) => `<text x="${x}" y="${y}" fill="${tone}" font-weight="700" font-size="13">${esc(text)}</text>`;
+  parts.push(heading(8, 20, `steward ${minimum} or newer: every panel reads the CLI`, C.passed));
+  parts.push(heading(rx + 8, 20, 'an older steward (here 0.27.0): one state everywhere', C.warning));
+  const good = views.withReport(ready(), report('geo'));
+  const left = panel({ x: 0, y: 32, width: colW, title: 'QUALITY · OVERVIEW', nodes: views.overviewNodes(good), actions: '⛁  ↺  ⟳  ?' });
+  parts.push(left.body);
+  let ly = 32 + left.height;
+  parts.push(`<rect x="0" y="${ly}" width="${colW}" height="22" fill="${C.status}" stroke="${C.border}"/>`);
+  parts.push(statusItem(0, ly, views.statusBarView(good, 'default')));
+  ly += 22;
+  const old = { ...views.initialState(true), cli: { kind: 'too-old', version: '0.27.0', minimum } };
+  const blocked = [views.upgradeRequiredNode(ROOT, minimum)];
+  let ry = 32;
+  for (const title of ['QUALITY · OVERVIEW', 'WORK · TASKS', 'AGENTS · HANDOFFS', 'NOW · APPROVALS']) {
+    const p = panel({ x: rx, y: ry, width: colW, title, nodes: blocked, actions: '⟳  ?' });
+    parts.push(p.body);
+    ry += p.height + 6;
+  }
+  parts.push(`<rect x="${rx}" y="${ry}" width="${colW}" height="22" fill="${C.status}" stroke="${C.border}"/>`);
+  parts.push(statusItem(rx, ry, views.statusBarView(old, 'default')));
+  ry += 22;
+  parts.push(`<text x="${rx + 8}" y="${ry + 20}" fill="${C.dim}" font-size="12">Upgrade CLI shows the upgrade steps; then Re-detect CLI.</text>`);
+  ry += 28;
+  const by = Math.max(ly, ry) + 26;
+  parts.push(heading(8, by - 8, 'What the extension reads: the CLI\'s 1.0 contract, kept until 2.0', C.info));
+  const bw = (width - 64) / 3;
+  const contract = [
+    ['Commands', ['each command and option', 'steward interface lists keeps', 'its name and meaning']],
+    ['JSON', ['every steward.<name>/0.1 document', 'keeps its fields and their types;', 'a change adds optional fields']],
+    ['Exit codes', ['all 13 published codes', '(0 – 3, 64, 65, 70 … 130) keep', 'the meanings panels read']],
+  ];
+  contract.forEach(([title, lines], i) => parts.push(box(16 + i * (bw + 16), by, bw, 100, title, lines, C.accent)));
+  const height = by + 108;
+  return svg(width, height, parts.join('\n'),
+    `Drawing of what Bio-STEWARD for VS Code 1.0 needs, rendered by the extension's view model (not a screenshot). Left: the Overview and the status bar with steward ${minimum}, from the GEO example's fixture report. Right: on an older steward every panel and the status bar show the same requirement, with Upgrade CLI. Below: the parts of the CLI's 1.0 contract the extension reads; a CLI newer than ${minimum} adds to them and the Overview marks it "CLI newer than tested".`);
+}
+
 // B01: the Token Trends chart page's image is the CLI's own SVG; this is the fixture output of steward tokens trend
 // --by sprint --format svg on the geo-agents workspace, byte for byte.
 const tokenTrendImage = () => cockpit('full/tokens-trend-svg/geo-agents-sprint.svg');
@@ -610,6 +655,14 @@ function pdfViewerFigure() {
   out.push(`<rect x="0" y="${barY}" width="${width}" height="${barH}" fill="${C.box}"/>`);
   out.push(`<line x1="0" y1="${top}" x2="${width}" y2="${top}" stroke="${C.boxLine}"/>`);
   out.push(`<text x="14" y="${barY + 20}" fill="${C.text}">Page 1 of N</text>`);
+  const navigation = [label('previous-page'), label('next-page'), 'Page  1', label('go-page')];
+  let navX = 100;
+  for (const text of navigation) {
+    const w = Math.ceil(text.length * 7.2 + 18);
+    out.push(`<rect x="${navX}" y="${barY + 5}" width="${w}" height="20" rx="2" fill="#3a3d41"/>`);
+    out.push(`<text x="${navX + w / 2}" y="${barY + 19.5}" fill="#ffffff" font-size="12.5" text-anchor="middle">${esc(text)}</text>`);
+    navX += w + 6;
+  }
   const buttons = [[label('fit-width'), true], [label('fit-page')], [label('zoom-out')], ['100%', false, true], [label('zoom-in')]];
   let bx = width - 12;
   const drawn = [];
@@ -673,14 +726,16 @@ const strip = (s) => unescape(s.replace(/<br>/g, '\n').replace(/<[^>]+>/g, ''));
 
 // The Approvals webview: the page approvalsHtml builds, its cards drawn as boxes. The fixture workspace has no
 // payload files, so the hash shown is a placeholder that says which file the panel hashes, and each card is drawn as
-// bound (its queue line describes its file, which the panel checks with bindCard before it offers ✍ Sign).
+// bound (its queue item matches its file, which the panel checks before it offers ✍ Sign).
 function approvalsFigure() {
-  const parsed = approvals.parsePendingText(cockpit('authorize-pending/geo-cockpit-all-projects.txt'));
-  const lineOf = (nonce) => parsed.lines.find((line) => line.nonce === nonce.slice(0, 12));
-  const payloads = new Map(Object.values(corpus.queue['geo-cockpit']).map((nonce) => [nonce.slice(0, 12),
-    { kind: 'read', nonce, sha256: `‹the SHA-256 of .steward/pending/${nonce}.txt›`, binding: { kind: 'bound', line: lineOf(nonce), fields: {} } }]));
   const pending = full.parsePending(cockpit('full/authorize-pending/geo-cockpit-all-projects.json'));
-  const html = approvals.approvalsHtml({ kind: 'ready', blocks: [{ root: ROOT, name: 'geo-cockpit', index: 0, approvals: parsed, payloads, pending }] });
+  const payloads = new Map(pending.items.filter((item) => item.peer === null).map((item) => [item.nonce, {
+    kind: 'read', nonce: item.nonce, sha256: `‹the SHA-256 of .steward/pending/${item.nonce}.txt›`,
+    binding: { kind: 'bound', item },
+  }]));
+  const html = approvals.approvalsHtml({ kind: 'ready', blocks: [{
+    root: ROOT, name: 'geo-cockpit', index: 0, approvals: { kind: 'ready', doc: pending }, payloads,
+  }] });
   const body = html.slice(html.indexOf('<body>') + 7, html.indexOf('</body>')).trim();
   const width = 820;
   const out = [];
@@ -730,7 +785,7 @@ function approvalsFigure() {
     }
   }
   return svg(width, y, `<rect width="${width}" height="${y}" rx="10" fill="${C.side}"/>\n${out.join('\n')}`,
-    'Drawing of the Approvals panel: the page its view model builds from the fixture text of steward authorize pending --all-projects, one card per payload line, with the fields of authorize pending --format json (not a screenshot). The baselines and the CLI\'s payload hashes are normalised to zeros in the fixture, which has no payload files, so the hash read from the file is a placeholder naming the file the panel hashes; each action\'s colour icon is drawn as a plain mark (¤ for spend). The peer\'s payload has no buttons.');
+    'Drawing of the Approvals panel: the page its view model builds from the fixture JSON of steward authorize pending --all-projects --format json, one card per queue item (not a screenshot). The baselines and the CLI\'s payload hashes are normalised to zeros in the fixture, which has no payload files, so the hash read from the file is a placeholder naming the file the panel hashes; each action\'s colour icon is drawn as a plain mark (¤ for spend). The peer\'s payload has no buttons.');
 }
 
 // ✍ Sign, step by step, with the modal dialog and the typed-name box as the view model words them. V04: on CLI 0.24,
@@ -738,15 +793,14 @@ function approvalsFigure() {
 // authorize sign the CLI gives (sign_argv), checked word for word.
 function signFlowFigure() {
   const width = 960;
-  const line = parsedWaiting();
   const item = full.parsePending(cockpit('full/authorize-pending/geo-cockpit-all-projects.json')).items
-    .find((entry) => entry.state === 'waiting' && entry.nonce.startsWith(line.nonce));
+    .find((entry) => entry.state === 'waiting' && entry.peer === null);
   const command = signing.boundSigningCommand('/home/you/.local/bin/steward', item.nonce, item.payload_sha256, ROOT);
   if (!signing.matchesCliSignCommand(item.sign_argv, item.sign_command, item.nonce, item.payload_sha256)) {
     throw new Error('the fixture\'s sign_argv is not the hash-bound command');
   }
   const dialog = approvals.signDialog({ project: 'geo-cockpit', action: item.action, summary: item.summary, expires: item.expires,
-    sha256: item.payload_sha256, line: command.line, nonce: item.nonce, cliCommand: command.cliCommand, mode: 'sign' });
+    sha256: item.payload_sha256, line: command.line, nonce: item.nonce, cliCommand: command.cliCommand });
   const typed = approvals.typedNamePrompt('unseal');
   const steps = [
     ['1  ✍ Sign', ['on a waiting card; its', 'link names the nonce,', 'project and page'], C.accent],
@@ -807,12 +861,7 @@ ${wrap(typed.prompt, 40).map((l, j) => `<text x="${tx + 16}" y="${my + 86 + j * 
 <text x="${tx + 16}" y="${my + 156}" fill="${C.dim}" font-size="11">${esc(approvals.TYPED_NAME_ACTIONS.slice(3).join(', '))}</text>`);
   const h = Math.max(my + mh, my + 172) + 6;
   return svg(width, h, parts.join('\n'),
-    `How ✍ Sign works on CLI 0.24: the steps, the modal dialog as the view model words it for the fixture's waiting payload (${line.nonce}), bound to its item of authorize pending --format json (the fixture normalises the payload SHA-256 to zeros), and the box a high-stakes action adds (drawn, not a screenshot). With an older CLI step 4 runs authorize sign-pending --repo ROOT, which prints each waiting payload and asks before each signature. The extension never signs and never reads a key.`);
-}
-
-function parsedWaiting() {
-  const parsed = approvals.parsePendingText(cockpit('authorize-pending/geo-cockpit.txt'));
-  return parsed.lines.find((l) => l.kind === 'payload' && l.state === 'waiting');
+    `How ✍ Sign works: the steps, the modal dialog as the view model words it for the fixture's waiting payload (${item.nonce.slice(0, 12)}), bound to its item of authorize pending --format json (the fixture normalises the payload SHA-256 to zeros), and the box a high-stakes action adds (drawn, not a screenshot). The extension never signs and never reads a key.`);
 }
 
 // The Marketplace icon (vsce wants a PNG of at least 128 px): the Bio-STEWARD logo, a shield with a green check over
@@ -843,6 +892,7 @@ const FIGURES = {
   timeline: [timelineFigure], schedule: [scheduleFigure], plans: [plansFigure], publication: [publicationFigure],
   'research-map': [researchMapFigure], 'research-map-image': [researchMapImage], 'pdf-viewer': [pdfViewerFigure],
   agents: [agentsFigure], 'token-trend': [tokenTrendImage], 'release-readiness': [releaseReadinessFigure],
+  'cli-1.0': [cli10Figure],
   icon: [icon, 'media/icon.svg', 'icon.png', 1],
 };
 

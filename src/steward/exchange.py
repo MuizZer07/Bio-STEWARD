@@ -568,6 +568,15 @@ def machine_for(place: str, kind: str | None) -> dict[str | None, set[str]]:
     return REQUESTER if place == "outbox" else TWO_WAY
 
 
+def screen_outbound(root: Path, cfg: Any, sub: str, name: str, data: bytes) -> None:
+    """Screen the destination path and the bytes that will be filed."""
+    from .privacy import outbound_findings
+
+    findings = outbound_findings(root, cfg, f"exchange/{sub}/{name}\n{data.decode('utf-8')}")
+    if findings:
+        raise BoundaryError(f"outgoing item refused: {', '.join(findings)}; reword it first")
+
+
 def file_outbox(root: Path, repo_id: str, item: Item, data: bytes) -> Path:
     """Write an outgoing item and its filed state, recovering the file if the state was never appended."""
     ledger_ok(root)

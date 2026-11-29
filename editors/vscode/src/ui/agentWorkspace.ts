@@ -24,9 +24,9 @@ export class AgentWorkspaceViews implements vscode.Disposable {
   readonly sprintHistoryTree = new NodeTree();
   readonly trendsTree = new NodeTree();
   readonly #views = [
-    vscode.window.createTreeView(PANELS.handoffs.view, { treeDataProvider: this.handoffsTree, showCollapseAll: true }),
-    vscode.window.createTreeView(PANELS.sprintHistory.view, { treeDataProvider: this.sprintHistoryTree, showCollapseAll: true }),
-    vscode.window.createTreeView(PANELS.tokenTrends.view, { treeDataProvider: this.trendsTree, showCollapseAll: true }),
+    this.handoffsTree.createView(PANELS.handoffs.view, { showCollapseAll: true }),
+    this.sprintHistoryTree.createView(PANELS.sprintHistory.view, { showCollapseAll: true }),
+    this.trendsTree.createView(PANELS.tokenTrends.view, { showCollapseAll: true }),
   ];
   readonly #pages = new Map<Project, ChartPage>();
 
@@ -37,14 +37,14 @@ export class AgentWorkspaceViews implements vscode.Disposable {
     }
     const ordered = trusted ? orderProjects(projects.filter((p) => p.state.trusted), (p) => p.state.audit, (p) => p.state.next) : [];
     this.handoffsTree.set(handoffNodes(ordered.map((p) => ({
-      root: p.root, name: p.name, supported: p.capabilities.sessionHistory, read: p.state.handoffs,
+      root: p.root, name: p.name, read: p.state.handoffs,
     }))));
     this.sprintHistoryTree.set(sprintHistoryNodes(ordered.map((p) => ({
-      root: p.root, name: p.name, supported: p.capabilities.sprintList, read: p.state.sprintHistory,
+      root: p.root, name: p.name, read: p.state.sprintHistory,
     }))));
     this.trendsTree.set(trendNodes(ordered.map((p) => ({
-      root: p.root, name: p.name, supported: p.capabilities.tokensTrend, read: p.state.tokensTrend,
-      image: p.state.tokensTrendImage, by: p.state.tokensTrendBy ?? 'sprint',
+      root: p.root, name: p.name, read: p.state.tokensTrend,
+      image: p.state.tokensTrendImage, by: p.state.tokensTrendBy ?? 'sprint', logs: p.state.tokensTrendLogs,
     }))));
     for (const [project, page] of this.#pages) {
       if (!ordered.includes(project)) {
@@ -66,7 +66,7 @@ export class AgentWorkspaceViews implements vscode.Disposable {
   }
 
   async showChart(project: Project, current: () => boolean): Promise<vscode.WebviewPanel | undefined> {
-    if (!project.capabilities.tokensTrend || !current()) return;
+    if (!project.cliPath || !current()) return;
     if (project.state.tokensTrendImage?.kind !== 'ready') await project.refreshTokensTrend();
     if (!current()) return;
     const by = project.state.tokensTrendBy ?? 'sprint';

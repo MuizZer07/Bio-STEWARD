@@ -330,11 +330,13 @@ def test_S9_every_emitted_code_is_listed_and_no_fragment_is(cli, proj):
     from steward.rules import RULES
 
     with open(proj / "steward.toml", "a") as f:
-        f.write('\n[exchange]\ncode = "TOY"\n\n[[terms]]\nname = "gone"\nfile = "development/gone.txt"\n'
+        f.write('\n[exchange]\ncode = "TOY"\n')
+    assert cli("exchange", "init")[0] == 0
+    assert cli("exchange", "new", "request", "--to", "PEER", "--title", "A need")[0] == 0
+    with open(proj / "steward.toml", "a") as f:
+        f.write('\n[[terms]]\nname = "gone"\nfile = "development/gone.txt"\n'
                 '\n[[terms]]\nname = "bad"\nfile = "development/bad.txt"\n')
     (proj / "development/bad.txt").write_bytes(b"\xff\xfe\n")  # R-07.list_unreadable (dynamic)
-    cli("exchange", "init")
-    cli("exchange", "new", "request", "--to", "PEER", "--title", "A need")
     item = next((proj / "exchange/outbox").glob("*.md"))
     item.write_bytes(item.read_bytes() + b"\xff")  # R-53.invalid (through a helper)
     _, rep = cli.check(proj)

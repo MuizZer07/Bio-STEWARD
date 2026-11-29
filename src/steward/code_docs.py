@@ -287,6 +287,7 @@ CODE_DOCS: dict[str, str] = {
     "R-42.excluded": "a distribution archive includes a path matched by the exclusion patterns",
     "R-42.forbidden_member": "a distribution archive contains a forbidden file or directory",
     "R-42.identity_missing": "the release manifest is missing a required project identity field",
+    "R-42.controlled_access": "a release artifact name or member includes a controlled-access accession",
     "R-42.local_path": "a release artifact contains an absolute local home path",
     "R-42.lock_changed": "a lock file changed after the release manifest was written",
     "R-42.lock_unavailable": "a declared lock file could not be read for the release check",
@@ -409,6 +410,7 @@ CODE_DOCS: dict[str, str] = {
 
     # R-53 exchange.valid
     "R-53.bad_transition": "an exchange item's ledger records a disallowed state transition",
+    "R-53.controlled_access": "an outgoing exchange item includes a controlled-access accession",
     "R-53.deferred_stale": "a deferred inbox item's target version has already been released",
     "R-53.duplicate_id": "two exchange items or aliases claim the same exchange ID",
     "R-53.ledger_broken": "exchange/log.jsonl failed hash-chain verification or has a torn tail",
@@ -769,6 +771,7 @@ CODE_DOCS: dict[str, str] = {
     "R-90.record_removed": "a committed validation record was deleted instead of superseded",
     "R-90.study_missing": "the study record a validation names does not exist",
     "R-90.superseded_twice": "two records supersede the same validation record",
+    "R-90.supersedes_claim_mismatch": "a validation record names a superseded record for a different claim",
     "R-90.supersedes_loop": "a chain of supersedes fields returns to a record already in it",
     "R-90.supersedes_unknown": "a validation record supersedes a record that does not exist",
 }

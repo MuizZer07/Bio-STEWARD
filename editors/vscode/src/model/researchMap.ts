@@ -1,3 +1,4 @@
+import { scriptFreeStyle } from './webviewStyle';
 import Ajv from 'ajv';
 import { parseJson } from '../cli/output';
 import { decodeSvgText, escapeHtml, parseSchedule } from './events';
@@ -137,7 +138,7 @@ export function chartHtml(image: ChartImage, title: string): string {
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; base-uri 'none'; form-action 'none'">
+${scriptFreeStyle(true)}
 <title>${escapeHtml(title)}</title>
 </head>
 <body>
@@ -151,7 +152,6 @@ ${description}
 interface ProjectInput<T> {
   readonly root: string;
   readonly name: string;
-  readonly supported: boolean;
   readonly read?: FullRead<T>;
 }
 
@@ -160,12 +160,10 @@ interface MapInput extends ProjectInput<ResearchMapDocument> {
 }
 
 export function researchMapNodes(inputs: readonly MapInput[]): ViewNode[] {
-  return inputs.flatMap(({ root, name, supported, read, image }) => {
+  return inputs.flatMap(({ root, name, read, image }) => {
     const note = (label: string): ViewNode => ({ id: `${root}/research-map/note`, kind: 'research-map-note', root, label });
     const children: ViewNode[] = [];
-    if (!supported) {
-      children.push(note('Research map needs a CLI that offers steward research map (0.26 or newer).'));
-    } else {
+    {
       children.push({
         id: `${root}/research-map/image`, kind: 'research-map-image', root, label: 'Open Research Map',
         icon: { codicon: 'graph' },
@@ -200,11 +198,10 @@ export function researchMapNodes(inputs: readonly MapInput[]): ViewNode[] {
 }
 
 export function chartNodes(inputs: readonly ProjectInput<ChartsDocument>[]): ViewNode[] {
-  return inputs.flatMap(({ root, name, supported, read }) => {
+  return inputs.flatMap(({ root, name, read }) => {
     const note = (label: string): ViewNode => ({ id: `${root}/charts/note`, kind: 'charts-note', root, label });
     let children: ViewNode[];
-    if (!supported) children = [note('Charts needs a CLI that offers steward charts (0.26 or newer).')];
-    else if (read?.kind !== 'ready') children = [note(fullProblem(read?.kind ?? 'none', CHARTS_SOURCE))];
+    if (read?.kind !== 'ready') children = [note(fullProblem(read?.kind ?? 'none', CHARTS_SOURCE))];
     else {
       // The CLI index is ordered newest first by the release that introduced each chart.
       children = read.doc.charts.map((chart) => ({

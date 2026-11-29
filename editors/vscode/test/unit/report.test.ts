@@ -3,6 +3,7 @@
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { resultCode } from '../../src/model/findings';
 import {
   reportValidator, STATUSES, type Counts, type Coverage, type Envelope, type EvidenceItem, type Gate, type GateRef,
   type Report, type ResultItem, type Scope, type Verdict, type WaivedGateRef,
@@ -33,7 +34,7 @@ const shapes: Record<string, { keys: string[]; required: string[] }> = {
   Summary: shape<Summary>()(['counts', 'worst'], ['counts', 'worst']),
   Counts: shape<Counts>()(['PASS', 'FAIL', 'INCOMPLETE', 'UNKNOWN', 'NOT_APPLICABLE'],
     ['PASS', 'FAIL', 'INCOMPLETE', 'UNKNOWN', 'NOT_APPLICABLE']),
-  Gate: shape<Gate>()(
+  Gate: shape<Omit<Gate, 'results'>>()(
     ['name', 'evaluated', 'eligible', 'reason', 'required_count', 'evaluated_count', 'pass_count',
       'not_applicable_count', 'blocking', 'waived'],
     ['name', 'evaluated', 'eligible', 'reason', 'required_count', 'evaluated_count', 'blocking', 'waived']),
@@ -80,4 +81,25 @@ describe('report model', () => {
     assert.equal(reportValidator()({ ...report, schema: 'steward.report/0.2' }), false);
     assert.equal(reportValidator()({ ...report, verdict: { ...report.verdict, gates: [{ name: 'default' }] } }), false);
   });
+});
+
+it('test_AH19_reads_longer_rule_ids_in_reports_and_diagnostics', () => {
+  const root = join(__dirname, '..', '..', '..');
+  const report = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'reports', 'geo.json'), 'utf8')) as Report;
+  assert.ok(reportValidator()(report));
+  report.verdict.results[0].rule = 'R-100';
+  assert.ok(reportValidator()(report), JSON.stringify(reportValidator().errors));
+  assert.equal(resultCode('R-100', 'R-100.detail'), 'R-100.detail');
+  report.verdict.results[0].rule = 'R-1';
+  assert.equal(reportValidator()(report), false);
+});
+
+it('test_AH9_accepts_gate_evidence_and_other_optional_fields', () => {
+  const report = JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'test', 'fixtures', 'reports', 'geo.json'), 'utf8'));
+  const result = { ...report.verdict.results[0], future_detail: 'ignored' };
+  report.verdict.gates[0].results = [result];
+  report.verdict.gates[0].future_gate_field = true;
+  assert.ok(reportValidator()(report), JSON.stringify(reportValidator().errors));
+  result.reason = 3;
+  assert.equal(reportValidator()(report), false);
 });

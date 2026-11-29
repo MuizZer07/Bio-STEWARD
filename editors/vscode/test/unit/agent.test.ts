@@ -1,3 +1,5 @@
+import { taskAgentOptions } from '../../src/model/taskAgents';
+
 // T08: Copy for agent (S5, TOK-2), the scoped re-check builders (S8) and the skills install builders (S7).
 import { strict as assert } from 'node:assert';
 import { CHECK_AREAS, commands, isAllowed, isArea, skillsInstallCommands } from '../../src/cli/commands';
@@ -70,11 +72,11 @@ describe('Install Agent Skills builders (S7)', () => {
 
 describe('E02 CLI briefs', () => {
   it('builds read-only invocations for task and next-step briefs', () => {
-    const task = commands.taskBrief('development/tasks/task.md');
+    const task = commands.taskBrief('development/tasks/task.md', 'codex');
     assert.deepEqual(task.args, ['task', 'brief', 'development/tasks/task.md', '--for', 'codex']);
     assert.deepEqual(task.paths, [{ index: 2, use: 'projectInput' }]);
     assert.equal(task.confirmation, false);
-    assert.throws(() => commands.taskBrief('--output'), /Invalid CLI argument/);
+    assert.throws(() => commands.taskBrief('--output', 'codex'), /Invalid CLI argument/);
     const next = commands.nextBrief();
     assert.deepEqual(next.args, ['next', '--brief']);
     assert.equal(next.confirmation, false);
@@ -88,4 +90,19 @@ describe('E02 CLI briefs', () => {
     assert.doesNotMatch(cutoff, /\uFFFD/);
     assert.match(cutoff, /Brief truncated by Bio-STEWARD/);
   });
+});
+
+it('test_AH26_offers_supported_agents_with_the_first_delegated_worker_first', () => {
+  const configured = (workers: string[], master = 'claude-code') =>
+    JSON.stringify({ schema: 'steward.agents_status/0.1', configured: true, workers, master });
+  assert.deepEqual(commands.agentsStatus().args, ['agents', 'status', '--format', 'json']);
+  const brief = taskAgentOptions('brief', configured(['antigravity', 'codex']));
+  assert.deepEqual(brief.map(({ agent }) => agent), ['gemini', 'generic', 'codex', 'claude']);
+  assert.deepEqual(commands.taskBrief('development/tasks/task.md', 'gemini').args.slice(-2), ['--for', 'gemini']);
+  assert.deepEqual(taskAgentOptions('dispatch', configured(['antigravity', 'codex'])).map(({ agent }) => agent),
+    ['antigravity', 'auto', 'codex']);
+  assert.deepEqual(taskAgentOptions('dispatch', configured(['claude-code'], 'codex')).map(({ agent }) => agent),
+    ['codex', 'auto', 'antigravity']);
+  assert.equal(taskAgentOptions('brief', configured([]))[0].agent, 'claude');
+  assert.equal(taskAgentOptions('dispatch', 'unreadable')[0].agent, 'auto');
 });

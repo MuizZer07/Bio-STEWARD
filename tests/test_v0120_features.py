@@ -382,7 +382,9 @@ def test_FB_015_the_commented_term_and_exchange_blocks_are_valid_when_uncommente
     with open(tmp_path / "steward.toml", "a") as f:
         f.write("\n" + "\n".join(lines) + "\n")
     code, out, err = cli("check", "--repo", tmp_path, "config", "--summary")
-    assert "PASS 1 · FAIL 0" in out and "governance" in out.split("not configured")[0], out + err
+    assert code == 0 and "PASS 1 · FAIL 0" in out and "Checked in scope: config" in out, out + err
+    _, rep = cli.check(tmp_path, "config")
+    assert "governance" in rep["verdict"]["coverage"]["areas"]["configured"]
 
 
 # ---------------------------------------------------------------- REQ-010: manifest --output and locks in --dist

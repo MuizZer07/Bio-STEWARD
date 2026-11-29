@@ -5,7 +5,6 @@ import { parseJson } from '../cli/output';
 import { formatArgv } from '../cli/upgrade';
 
 export const UPGRADE_SCHEMA = 'steward.upgrade/0.1';
-export const UPGRADE_MIN_CLI = '0.21.0';
 export const UPGRADE_BUTTON = 'Upgrade in a Terminal';
 
 export type InstallMethod = 'uv-tool' | 'pipx' | 'pip' | 'channel' | 'unknown';
@@ -26,7 +25,6 @@ export type UpgradeState =
   | { readonly kind: 'none' }
   | { readonly kind: 'loading' }
   | { readonly kind: 'ready'; readonly check: UpgradeCheck }
-  | { readonly kind: 'unsupported'; readonly minimum: string }
   | { readonly kind: 'not-configured' | 'unreadable' | 'failed' };
 
 const ajv = new Ajv({ ownProperties: true });
@@ -57,6 +55,11 @@ const validateUpgrade = ajv.compile<UpgradeCheck>({
 export function parseUpgradeCheck(stdout: string): UpgradeCheck | undefined {
   const parsed = parseJson(stdout, validateUpgrade);
   return parsed.kind === 'valid' ? parsed.value : undefined;
+}
+
+export function localReleaseMessage(check: UpgradeCheck): string {
+  if (check.latest_version === null) return `Bio-STEWARD: No local release notice (installed steward ${check.installed_version}).`;
+  return `Bio-STEWARD: steward ${check.installed_version} is up to date with the newest locally known version (${check.latest_version}).`;
 }
 
 export interface UpgradeDialogDetails {

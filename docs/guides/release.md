@@ -44,8 +44,8 @@ Advisory: this signs nothing, tags nothing and writes nothing.
 
 ## Building and recording a release
 
-- **Python packages:** build, then `steward release audit` (no development files, secrets or private terms in the
-  distributions) and `steward release manifest --version X.Y.Z` (hashes of what ships). R-42 checks them;
+- **Python packages:** build, then `steward release audit` to check distributions for development files, secrets, private terms and
+  controlled-access accessions in artifact names, member names and readable member text and `steward release manifest --version X.Y.Z` (hashes of what ships). R-42 checks them;
   `steward check --final` requires them.
 - **Asset bundles:** `steward release bundle NAME --paths …` writes a byte-identical zip, recorded by the manifest.
 - **Containers:** follow the `container-release` skill: audit build contexts and compose files (R-64, R-65), build

@@ -4,10 +4,11 @@
 // CLI 0.20.6 has no skills inventory (C8), so the folders are listed from disk: only the folders R-60 names and the
 // known harness folders (PERF-7), each confined to the project (T5). Nothing here edits a file; installing is the
 // CLI's `init`, which never overwrites and never edits steward.toml.
+import { scriptFreeStyle } from '../model/webviewStyle';
 import { lstat, realpath } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import * as vscode from 'vscode';
-import { skillsInstallCommands, type SkillsInstallOptions } from '../cli/commands';
+import { skillsInstallCommands, SKILL_KITS, type SkillsInstallOptions } from '../cli/commands';
 import {
   normalisePath, planLines, printedSkillsTable, skillFolders, skillsNodes, skillsResult, type FolderListing,
 } from '../model/skills';
@@ -24,7 +25,6 @@ export const APPLY_SKILLS_COMMAND = 'bioSteward.applySkillsInstall';
 export const CHECK_SKILLS_COMMAND = 'bioSteward.checkSkills';
 export const REFRESH_SKILLS_COMMAND = 'bioSteward.refreshSkills';
 
-const KITS = ['core', 'paper', 'talk'] as const;
 
 export class SkillsView implements vscode.Disposable {
   readonly tree = new NodeTree();
@@ -134,7 +134,7 @@ export async function pickSkillsInstall(project: Project): Promise<SkillsInstall
     skills.splice(skills.indexOf(primary.label), 1);
     skills.unshift(primary.label);
   }
-  const kits = await vscode.window.showQuickPick(KITS.map((label) => ({ label })), {
+  const kits = await vscode.window.showQuickPick(SKILL_KITS.map((label) => ({ label })), {
     title: 'Bio-STEWARD: Skill kits', canPickMany: true, placeHolder: 'Select kits, or continue with the CLI default (core)',
   });
   if (!kits) return;
@@ -156,7 +156,7 @@ export function skillsPreviewHtml(stdout: string, blocked: string | undefined): 
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'">
+${scriptFreeStyle()}
 <title>Bio-STEWARD Skills Preview</title>
 </head>
 <body>

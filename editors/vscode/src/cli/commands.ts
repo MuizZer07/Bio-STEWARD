@@ -2,9 +2,14 @@ export const CHECK_AREAS = Object.freeze([
   'agents', 'benchmark', 'boundary', 'branches', 'changelog', 'compare', 'config', 'containers',
   'contract', 'data', 'dependencies', 'docs', 'evidence', 'files', 'frozen', 'governance',
   'integrity', 'licence', 'milestones', 'models', 'paper', 'pins', 'policy', 'prior-work',
-  'privacy', 'release', 'repro', 'research', 'run', 'session', 'skills', 'spend', 'sprints',
-  'stages', 'storage', 'studies', 'talk', 'tasks',
+  'privacy', 'release', 'repro', 'research', 'review', 'run', 'session', 'skills', 'spend', 'sprints',
+  'stages', 'storage', 'studies', 'talk', 'tasks', 'tidy', 'validation',
 ] as const);
+
+export const SKILL_KITS = Object.freeze(['core', 'paper', 'talk', 'manage', 'research', 'licence'] as const);
+
+export const TASK_BRIEF_AGENTS = ['generic', 'codex', 'gemini', 'claude'] as const;
+export type TaskBriefAgent = typeof TASK_BRIEF_AGENTS[number];
 
 export type Area = typeof CHECK_AREAS[number];
 export type Rule = `R-${number}`;
@@ -66,7 +71,7 @@ function choice<T extends string>(value: T, choices: readonly T[]): T {
 }
 
 export function isRuleId(value: unknown): value is Rule {
-  return typeof value === 'string' && /^R-\d{2}$/.test(value);
+  return typeof value === 'string' && /^R-\d{2,}$/.test(value);
 }
 
 function ruleId(value: Rule): Rule {
@@ -86,12 +91,28 @@ function sprintId(value: string): string {
   return value;
 }
 
+// A commit ID as `steward.handoffs/0.1` gives it (and as `session history --show` takes it): hexadecimal digits only.
+function commitId(value: string): string {
+  if (typeof value !== 'string' || !/^[0-9a-f]{7,64}$/.test(value)) throw new Error('Invalid commit ID');
+  return value;
+}
+
 export interface TokenLogs {
   claude?: readonly string[];
   codex?: readonly string[];
   gemini?: readonly string[];
   // Per file: the file or folder its setting named (src/tokenLogs.ts), kept to the moment the CLI starts.
   boundaries?: Readonly<Record<string, string>>;
+}
+
+// `--claude FILE`, `--codex FILE`, `--gemini FILE` for each log the settings gave, each checked by the runner again.
+function logOptions(spec: ReturnType<typeof command>, logs: TokenLogs): void {
+  for (const agent of ['claude', 'codex', 'gemini'] as const) {
+    for (const file of logs[agent] ?? []) {
+      spec.args.push(`--${agent}`);
+      spec.path(file, 'log', logs.boundaries?.[file]);
+    }
+  }
 }
 
 function name(value: string): string {
@@ -103,14 +124,14 @@ type CheckOptions = {
   areas?: readonly Area[];
   rule?: Rule;
   gate?: string;
-} & ({ mode: 'report'; output: string } | { mode: 'summary' } | { mode: 'digest' });
+} & ({ mode: 'report'; output: string } | { mode: 'summary' } | { mode: 'digest' } | { mode: 'json' });
 
 interface InitOptions {
   profile?: 'exploratory' | 'confirmatory';
   goals?: readonly ('agents' | 'benchmark' | 'licence' | 'paper' | 'reanalysis')[];
   agentsMd?: boolean;
   skills?: readonly string[];
-  kits?: readonly ('core' | 'paper' | 'talk')[];
+  kits?: readonly (typeof SKILL_KITS[number])[];
   paper?: true | string;
   talk?: string;
   project?: string;
@@ -170,6 +191,9 @@ export const commands = Object.freeze({
         spec.args.push('--format', 'json', '--output');
         spec.path(options.output, 'output');
         break;
+      case 'json':
+        spec.args.push('--format', 'json');
+        break;
       case 'summary':
         spec.args.push('--summary');
         break;
@@ -197,10 +221,10 @@ export const commands = Object.freeze({
     spec.path(file, 'input');
     return spec.finish();
   },
-  timeline: () => legacyJsonCommand(['timeline']),
+  timeline: () => jsonCommand(['timeline']),
   skillsList: () => jsonCommand(['skills', 'list']),
-  auditProgress: () => legacyJsonCommand(['audit', 'progress']),
-  exchangeStatus: () => legacyJsonCommand(['exchange', 'status']),
+  auditProgress: () => jsonCommand(['audit', 'progress']),
+  exchangeStatus: () => jsonCommand(['exchange', 'status']),
   // E03: one feed of notifications (steward.notifications/0.1), read-only.
   notifications: () => jsonCommand(['notifications']),
   // E03: local upgrade check (steward.upgrade/0.1), read-only; never passes --online (no network call).
@@ -215,17 +239,11 @@ export const commands = Object.freeze({
     spec.args.push('--brief');
     return spec.finish();
   },
-  taskBrief(file: string): Invocation {
+  agentsStatus: () => jsonCommand(['agents', 'status']),
+  taskBrief(file: string, agent: TaskBriefAgent): Invocation {
     const spec = command(['task', 'brief']);
     spec.path(file, 'projectInput');
-    spec.args.push('--for', 'codex');
-    return spec.finish();
-  },
-  // P5: the queue of payloads waiting for a signature, here and in the declared peers. Read-only (CLI
-  // 0.20.6 prints text; it has no JSON form). Signing is never built here: see src/cli/signing.ts.
-  authorizePending(): Invocation {
-    const spec = command(['authorize', 'pending']);
-    spec.args.push('--all-projects');
+    spec.args.push('--for', choice(agent, TASK_BRIEF_AGENTS));
     return spec.finish();
   },
   // E04, the full forms (CLI 0.21 and later, found through `steward interface`). Each is read-only.
@@ -233,7 +251,6 @@ export const commands = Object.freeze({
   taskBoard: () => jsonCommand(['task', 'board']),
   decisions: () => jsonCommand(['decisions']),
   // The timeline as a versioned document: the milestones and the drift fields.
-  timelineFull: () => jsonCommand(['timeline']),
   // V01 (CLI 0.24 and later): every dated record on one time axis, as JSON for the Timeline panel or as the SVG of
   // the Schedule page; with `allProjects`, also the projects the exchange names that are on disk. Read-only.
   timelineEvents(options: { format: 'json' | 'svg'; allProjects?: boolean }): Invocation {
@@ -248,10 +265,18 @@ export const commands = Object.freeze({
   charts: () => jsonCommand(['charts']),
   // B01 (CLI 0.27 and later), the Agents group. Each is read-only.
   sessionHistory: () => jsonCommand(['session', 'history']),
+  // E02 (CLI 1.0): one handoff as committed at COMMIT, printed as text; read-only (the CLI reads Git objects only).
+  sessionHistoryShow(commit: string): Invocation {
+    const spec = command(['session', 'history']);
+    spec.args.push('--show', commitId(commit));
+    return spec.finish();
+  },
   sprintList: () => jsonCommand(['sprint', 'list']),
-  tokensTrend(by: 'sprint' | 'agent' | 'day', format: 'json' | 'svg'): Invocation {
+  // E02 (CLI 1.0): with the machine's log settings, as `tokens report` takes them (they replace steward.toml [tokens]).
+  tokensTrend(by: 'sprint' | 'agent' | 'day', format: 'json' | 'svg', logs: TokenLogs = {}): Invocation {
     const spec = command(['tokens', 'trend']);
     spec.args.push('--by', choice(by, ['sprint', 'agent', 'day']), '--format', choice(format, ['json', 'svg']));
+    logOptions(spec, logs);
     return spec.finish();
   },
   researchList: () => jsonCommand(['research', 'list']),
@@ -294,17 +319,11 @@ export const commands = Object.freeze({
     spec.args.push(sprintId(id), '--format', 'json');
     return spec.finish();
   },
-  // P4: read-only; the CLI reads the log files given and prints counts. With `versioned` (CLI 0.21 and later), the
-  // versioned document, which names each task's windows and the record each came from (E04).
-  tokensReport(logs: TokenLogs = {}, versioned = false): Invocation {
+  // The CLI reads the supplied logs and reports counts, task windows and their sources.
+  tokensReport(logs: TokenLogs = {}): Invocation {
     const spec = command(['tokens', 'report']);
-    spec.args.push(...(versioned ? ['--format', 'json'] : ['--json']));
-    for (const agent of ['claude', 'codex', 'gemini'] as const) {
-      for (const file of logs[agent] ?? []) {
-        spec.args.push(`--${agent}`);
-        spec.path(file, 'log', logs.boundaries?.[file]);
-      }
-    }
+    spec.args.push('--format', 'json');
+    logOptions(spec, logs);
     return spec.finish();
   },
   // P4: open or close a task window in `.steward/task-tokens.jsonl`; each is a write, so each needs confirmation.
@@ -332,7 +351,7 @@ export const commands = Object.freeze({
       spec.path(directory, 'projectDestination');
     }
     if (options.kits?.length) {
-      spec.args.push('--kits', options.kits.map((kit) => choice(kit, ['core', 'paper', 'talk'])).join(','));
+      spec.args.push('--kits', options.kits.map((kit) => choice(kit, SKILL_KITS)).join(','));
     }
     if (options.paper !== undefined) {
       spec.args.push('--paper');
@@ -373,14 +392,19 @@ export function chartInvocation(args: readonly string[]): Invocation | undefined
   return match && command(match).finish();
 }
 
+// E02: a handoff's `show_argv` (steward.handoffs/0.1, CLI 1.0) runs only in its one known form,
+// `steward session history --show COMMIT`, and only for the commit of the handoff it came with. Anything else (another
+// command, an extra flag, a range, a repository override) is refused.
+export function handoffShowInvocation(argv: readonly string[] | undefined, commit: string | null): Invocation | undefined {
+  if (!argv || commit === null || argv.length !== 5) return undefined;
+  const [program, ...args] = argv;
+  if (program !== 'steward' || args[0] !== 'session' || args[1] !== 'history' || args[2] !== '--show') return undefined;
+  if (args[3] !== commit || !/^[0-9a-f]{7,64}$/.test(commit)) return undefined;
+  return commands.sessionHistoryShow(commit);
+}
+
 function jsonCommand(prefix: readonly string[], repo = true): Invocation {
   const spec = command(prefix, repo);
   spec.args.push('--format', 'json');
-  return spec.finish();
-}
-
-function legacyJsonCommand(prefix: readonly string[]): Invocation {
-  const spec = command(prefix);
-  spec.args.push('--json');
   return spec.finish();
 }

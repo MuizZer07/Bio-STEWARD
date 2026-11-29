@@ -14,7 +14,7 @@ const read = (name: string): PlansDocument => {
   assert.ok(doc, `${name} parses`);
   return doc;
 };
-const nodes = (name: string) => plansNodes([{ root: '/w', name, supported: true, plans: { kind: 'ready', doc: read(name) } }]);
+const nodes = (name: string) => plansNodes([{ root: '/w', name, plans: { kind: 'ready', doc: read(name) } }]);
 
 describe('V04 Plans on the CLI 0.24.0 fixtures', () => {
   for (const name of ['geo', 'toy', 'geo-cockpit', 'geo-sprint']) {

@@ -1,3 +1,4 @@
+import { waitForDetection } from './detection';
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -17,13 +18,8 @@ describe('Plans panel (V02)', () => {
     const activated = await vscode.extensions.getExtension<TestApi>('MuizZer07.bio-steward')?.activate();
     assert.ok(activated);
     api = activated;
-    const deadline = Date.now() + 30000;
-    while (!api.projects.length || api.projects.some((p) => p.state.plans?.kind !== 'ready')) {
-      if (Date.now() >= deadline) {
-        throw new Error(`Plans startup did not complete: ${api.projects.map((p) => p.state.plans?.kind).join(', ')}`);
-      }
-      await new Promise((done) => setTimeout(done, 50));
-    }
+    await waitForDetection(api);
+    await vscode.commands.executeCommand('bioSteward.plans.refresh');
   });
 
   afterEach(async () => {

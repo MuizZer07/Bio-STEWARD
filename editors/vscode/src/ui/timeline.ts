@@ -21,7 +21,7 @@ export class TimelineView implements vscode.Disposable {
   #generation = 0;
 
   constructor() {
-    this.#view = vscode.window.createTreeView(TIMELINE_VIEW, { treeDataProvider: this.tree, showCollapseAll: true });
+    this.#view = this.tree.createView(TIMELINE_VIEW, { showCollapseAll: true });
   }
 
   // Every project in one timeline, in the order the projects are open. Resolves when the tree is set.
@@ -36,7 +36,6 @@ export class TimelineView implements vscode.Disposable {
     const open = projects.filter((project) => project.state.trusted);
     const inputs: EventsInput[] = open.map((project) => ({
       root: project.root, name: project.name, read: project.state.events,
-      supported: project.state.cli.kind !== 'ready' || project.capabilities.timelineEvents,
     }));
     const canonical = await canonicalFolders(inputs);
     if (generation !== this.#generation) return;
@@ -96,11 +95,6 @@ export class SchedulePages implements vscode.Disposable {
     if (!vscode.workspace.isTrusted) return undefined;
     const project = await chooseProject(projects.filter((candidate) => candidate.state.trusted), input);
     if (!project) return undefined;
-    if (project.state.cli.kind === 'ready' && !project.capabilities.timelineEvents) {
-      void vscode.window.showInformationMessage('Bio-STEWARD: The schedule needs steward 0.24 or newer (`steward timeline --events ' +
-        '--format svg`). Upgrade CLI, then show it again.');
-      return undefined;
-    }
     const command = `steward timeline --events --format svg${project.allProjects ? ' --all-projects' : ''}`;
     const read: FullRead<Schedule> | undefined = await project.readSchedule();
     if (!read) return undefined;

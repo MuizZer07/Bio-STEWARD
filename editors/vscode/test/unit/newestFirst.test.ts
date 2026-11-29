@@ -5,14 +5,12 @@
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { approvalsHtml, parsePendingText, type ApprovalsState } from '../../src/model/approvals';
 import { decisionsNodes, type DecisionsState } from '../../src/model/decisions';
 import { driftNodes, milestonesLatestFirst } from '../../src/model/drift';
 import { compareIds, highestFirst, newestFirst, whenMs } from '../../src/model/order';
 import { snapshotOf, sprintNodes, sprintsNewestFirst, tasksNewestFirst } from '../../src/model/sprint';
-import { orderTasks, tasksNodes, type TaskFile, type TaskSettings } from '../../src/model/tasks';
 import { countdownView, parseTimeline, type MilestoneRow } from '../../src/model/timeline';
-import { parseAuditProgress, pendingLists, sinceNewestFirst, todayNodes } from '../../src/model/today';
+import { sinceNewestFirst, todayNodes } from '../../src/model/today';
 import { markNotificationsRead, parseNotifications } from '../../src/model/notifications';
 import { parseTokensReport, tokensNodes, type TokenTask } from '../../src/model/tokens';
 
@@ -45,28 +43,6 @@ describe('newest first (E01)', () => {
   });
 
   describe('Now · Today', () => {
-    it('lists items with IDs highest first, milestones latest due first, and signatures as the CLI gives them', () => {
-      const audit = parseAuditProgress(JSON.stringify({
-        schema: 'steward.progress_audit/0.1',
-        pending: {
-          signatures_waiting: ['spend (bbbbbbbbbbbb)', 'spend (aaaaaaaaaaaa)', 'unseal (cccccccccccc)'],
-          exchange_open: ['PEER-REQ-2', 'PEER-REQ-10', 'PEER-FB-3'], own_open: ['GEO-Q-1', 'GEO-Q-12'],
-          sprints: [{ sprint: '2026-11-27-s1', open: ['T2', 'T10', 'T1'] }, { sprint: '2026-11-28-s1', open: [] }],
-          milestones: [{ id: 'soon', state: 'on track', days_left: 3 }, { id: 'late', state: 'late', days_left: -2 },
-            { id: 'later', state: 'on track', days_left: 30 }],
-        },
-      }));
-      assert.ok(audit);
-      const lists = new Map(pendingLists(audit).map((list) => [list.key, list.items]));
-      assert.deepEqual(lists.get('signatures')?.map((i) => i.label), ['spend (bbbbbbbbbbbb)', 'spend (aaaaaaaaaaaa)', 'unseal (cccccccccccc)']);
-      assert.deepEqual(lists.get('exchange')?.map((i) => i.label), ['PEER-REQ-10', 'PEER-REQ-2', 'PEER-FB-3']);
-      assert.deepEqual(lists.get('own')?.map((i) => i.label), ['GEO-Q-12', 'GEO-Q-1']);
-      assert.deepEqual(lists.get('sprints')?.map((i) => [i.label, i.description]), [['2026-11-28-s1', ''], ['2026-11-27-s1', 'T10, T2, T1']]);
-      assert.deepEqual(lists.get('milestones')?.map((i) => i.label), ['later', 'soon', 'late']);
-      // The tree shows the lists in that order.
-      const nodes = todayNodes([{ root: '/p', name: 'p', trusted: true, audit: { kind: 'ready', audit } }]);
-      assert.deepEqual(nodes.find((n) => n.id.endsWith('/exchange'))?.children?.map((n) => n.label), ['PEER-REQ-10', 'PEER-REQ-2', 'PEER-FB-3']);
-    });
 
     it('lists Notifications at the top of Today: unread newest first, then read dimmed newest first (E03)', () => {
       const document = parseNotifications(JSON.stringify({
@@ -113,34 +89,6 @@ describe('newest first (E01)', () => {
         { kind: 'decision', id: 'development/DECISIONS.md:5', title: 'undated', source: 'development/DECISIONS.md', line: 5, time: null },
       ]);
       assert.deepEqual(ordered.map((e) => e.id), ['v0.24.0', 's3/T10', 's3/T2', 'aaa1', 'development/DECISIONS.md:5']);
-    });
-  });
-
-  describe('Now · Approvals', () => {
-    it('keeps the CLI\'s line order, which CLI 0.22.0 prints newest prepared first', () => {
-      const state = parsePendingText(cockpit('authorize-pending/geo-cockpit-all-projects.txt'));
-      assert.equal(state.kind, 'ready');
-      const page = approvalsHtml({ kind: 'ready', blocks: [{ root: '/p', name: 'geo-cockpit', index: 0, approvals: state as ApprovalsState, payloads: new Map() }] });
-      const shown = [...page.matchAll(/As printed: <code>([^<]*)<\/code>/g)].map((m) => m[1]);
-      const printed = (state.kind === 'ready' ? state.lines : []).filter((l) => l.kind === 'payload').map((l) => l.text);
-      assert.deepEqual(shown, printed);
-      // The fixture queues the waiting payload, then the expired one: the later-prepared (expired) one is printed first.
-      assert.match(shown[0], /06e95f82fc4a {2}expired/);
-    });
-  });
-
-  describe('Work · Tasks', () => {
-    const settings: TaskSettings = { configured: true, specs: ['t/*.md'], archive: [], statuses: ['in progress', 'done'], closed: ['done'] };
-    const file = (id: string, changed?: string, value = 'in progress'): TaskFile => ({ path: `t/${id}.md`, id, changed, value, status: `- **Status:** ${value}` });
-
-    it('orders open and closed tasks each by the latest change, then the highest ID', () => {
-      const { open, closed } = orderTasks([file('T9', '2026-11-20T00:00:00Z'), file('T10', '2026-11-20T00:00:00Z'),
-        file('T2', '2026-11-27T00:00:00Z'), file('T1'), file('T3', '2026-11-25T00:00:00Z', 'done'), file('T4', '2026-11-26T00:00:00Z', 'done')],
-      settings);
-      assert.deepEqual(open.map((f) => f.id), ['T2', 'T10', 'T9', 'T1']);
-      assert.deepEqual(closed.map((f) => f.id), ['T4', 'T3']);
-      const nodes = tasksNodes([{ root: '/p', name: 'p', tasks: { kind: 'ready', settings, files: [...open, ...closed].reverse(), more: 0 } }]);
-      assert.deepEqual(nodes.filter((n) => n.kind === 'task-file').map((n) => n.label), ['T2.md', 'T10.md', 'T9.md', 'T1.md']);
     });
   });
 

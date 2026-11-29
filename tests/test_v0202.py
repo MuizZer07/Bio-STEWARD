@@ -86,7 +86,7 @@ def test_a_changed_input_can_be_accepted_on_purpose(cli, xproj):
     cli("study", "add-input", "s1", "--source", "GEO", "--accession", "GSE1", "--file", "data/m.txt")
     (xproj / "data/m.txt").write_text("b\n")
     _, out, _ = cli("check", "studies", "--summary")
-    assert "--accept PATH" in out
+    assert "steward study fingerprint s1 --accept data/m.txt" in out
     code, out, err = cli("study", "fingerprint", "s1", "--accept", "data/m.txt")
     assert code == 0 and "accepted" in out, err
     _, rep = cli.check(xproj, "studies")
@@ -103,7 +103,8 @@ def test_a_template_is_written_in_place_and_a_brief_warns_of_placeholders(cli, t
                          "--output", d / "brief.md")
     assert code == 0 and "placeholders" in err
     text = (d / "brief.md").read_text()
-    assert f"$(cat {d / 'brief.md'})" in text and "none yet" in text  # AQ9: the path as given
+    assert "How to run:" not in text and "none yet" in text
+    assert f"$(cat {d / 'brief.md'})" in err  # AH18: launch line on stderr only with --output
 
 
 def _contract_table(x, rows):

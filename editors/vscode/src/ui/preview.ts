@@ -39,18 +39,24 @@ export class DetailsView implements vscode.TextDocumentContentProvider, vscode.D
     return this.#preview(title, markdown);
   }
 
+  // E02: a project file as committed (an older handoff, from `steward session history --show COMMIT`), shown as
+  // the file itself in a read-only document: Markdown in preview, or as text.
+  showCommitted(title: string, text: string, asText = false): Promise<vscode.Uri> {
+    return this.#preview(title, text, asText);
+  }
+
   showReviewLetter(round: string, letter: string): Promise<vscode.Uri> {
     return this.#preview(`Response letter ${round}`, `# Response letter\n\n${literalBlock(letter)}\n`);
   }
 
-  #preview(title: string, markdown: string): Promise<vscode.Uri> {
+  #preview(title: string, markdown: string, asText = false): Promise<vscode.Uri> {
     const key = createHash('sha256').update(markdown).digest('hex');
     const name = title.replace(/[^\p{L}\p{N} ._-]/gu, ' ').trim().slice(0, 80) || 'Details';
     const uri = vscode.Uri.from({ scheme: DETAILS_SCHEME, path: `/${name}.md`, query: key });
     this.#texts.delete(uri.toString());
     this.#texts.set(uri.toString(), markdown);
     if (this.#texts.size > 64) this.#texts.delete(this.#texts.keys().next().value!);
-    return openFile(uri);
+    return openFile(uri, asText);
   }
 
   dispose(): void {

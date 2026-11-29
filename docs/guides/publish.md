@@ -33,12 +33,38 @@ steward release status                      # the last public release; what is n
 What publishing does:
 - exports the **tag** (never the working tree), keeping `[publish] include` minus `exclude`; `development/`,
   `exchange/` and `.steward/` are never published;
-- removes private item IDs (`ABC-REQ-012`) from the published changelog;
-- refuses on any term-list hit, local path with a user name, or open licence finding (R-79 – R-81);
+- removes private item IDs from the published changelog;
+- refuses on configured term-list hits, local user paths, controlled-access accessions or open licence findings (R-79 – R-81);
 - commits as the declared public author, so your private address never appears.
 
 The public history reads one commit per release; the changelog is its timeline. Outside pull requests on the public
 repository are carried back to the private one by hand.
+
+## Confirm a release or authorize it for CI
+
+`release publish --push` and `release go-public --apply` show the release tag, the SHA-256 digest of the
+scanned public tree, the destination remote and the branch. With both standard input and standard output attached
+to a terminal, answer the `[y/N]` prompt to proceed. Enter, EOF or a negative answer cancels the operation.
+
+For CI, configure `[policy]` and pin the maintainer's trust root outside the repository. Set
+`STEWARD_TRUST_BASELINE` to the trusted policy commit and `STEWARD_TRUST_SIGNERS` to the maintainer's SSH allowed-signers
+content or the path to that file. Use the same trust root in the maintainer's checkout when preparing and
+reviewing the authorization. Keep the signing key with the maintainer.
+
+1. Run the intended release command without a terminal and without `--authorization`. It prints the plan and the
+   exact `steward authorize prepare` command, including the plan hash, scope and expiry, then exits 65 before using
+   the remote. Run that prepare command in the release checkout.
+2. Review the scope and the payload hash from `steward authorize pending --format json`. The maintainer runs
+   `steward authorize sign NONCE --expect-sha256 HASH` in their own terminal. Make the signed
+   `steward/auth/NONCE` tag available to the release checkout.
+3. Run the intended release command again with `--authorization steward/auth/NONCE`. The authorization is checked
+   against the freshly scanned export. For `go-public`, it also binds the owner, the public and development names,
+   and the requested visibility.
+
+Steward records consumption in the pinned baseline's authorization ledger before starting the operation. Use one
+persistent release checkout or persist that ledger between CI jobs and serialize them against the same ledger.
+Obtain a fresh authorization after a failed attempt that recorded consumption. For the signing key's confirmation
+policy, see [Sign ahead, or sign later](signing-ahead.md).
 
 ## Use the stable or the development version
 A project that uses another of your tools declares both sources once:
@@ -83,12 +109,12 @@ steward release go-public --owner OWNER --name NAME --apply    # run it
 ```
 
 1. **Readiness.** The latest `v*` tag (or `--tag`) is exported and scanned exactly as `release publish` would: private
-   item IDs and terms, local paths, binary files, and the licence gate at public strictness. Each kind of finding
+   item IDs and terms, local paths, controlled-access accessions, binary files, and the licence gate at public strictness. Each kind of finding
    comes with its fix. `--apply` refuses while any remains.
 2. **The plan**, in order: rename the development repository to `NAME-dev` (it stays private; GitHub redirects the
    old address until the public repository takes the name), point `origin` at it, create the public repository
    `NAME` **private**, record `[publish] remote` if missing, and publish the tag.
-3. **`--apply`** runs the steps with `gh` and `git`, stops at the first failure and says what was done. It refuses
+3. **`--apply`** obtains release confirmation first, then runs the steps with `gh` and `git`. It stops at the first failure and says what was done. It refuses
    when the public repository exists already.
 4. **Look, then make it public.** The release repository is created private, so you can check what strangers will see
    (the README, the files, the one release commit, the tag) before anyone can; the command prints the last step:

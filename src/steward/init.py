@@ -188,9 +188,6 @@ def plan(root: Path, profile: str, agents_md: bool, skills: list[Path] | Path | 
             acts.append(Action("print", "steward.toml", "exists; steward.toml is never edited. Add this table",
                                skills_block(root, skills)))
         acts.append(Action("skip", "steward.toml", "exists; repo_id and profile kept"))
-        if talk is not None and f"[talk.{talk}]" not in cfg.read_text(encoding="utf-8"):
-            acts.append(Action("print", "steward.toml", "exists; steward.toml is never edited. Add this table (and set "
-                               'schema = "steward.toml/0.2")', talk_block(talk, None)))
     else:
         text = Template(template("steward.toml.tmpl")).substitute(
             repo_id=str(uuid.uuid4()), project=json.dumps(project or project_name(root)), profile=profile,

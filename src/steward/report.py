@@ -6,6 +6,8 @@ against declared rules, never the truth of a claim.
 
 from __future__ import annotations
 
+import re
+import shlex
 from pathlib import Path
 from typing import Any, Literal, Union
 
@@ -70,6 +72,7 @@ class Gate(_M):
     not_applicable_count: int = 0
     blocking: list[GateRef]
     waived: list[WaivedGateRef]
+    results: list[ResultItem] = Field(default_factory=list)
 
 
 class NotEvaluated(_M):
@@ -239,9 +242,14 @@ def kits(results: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
     return active, inactive
 
 
-def kits_line(results: list[dict[str, Any]], areas: dict[str, Any] | None = None, brief: bool = False) -> str:
+def kits_line(results: list[dict[str, Any]], areas: dict[str, Any] | None = None, brief: bool = False,
+              scope: dict[str, Any] | None = None) -> str:
     """FB-4 / FB-9: which areas are configured (from the configuration, not only from results). `brief` (the
     summary, 0.19.0) counts the areas not configured instead of naming them."""
+    if scope and not scope.get("full", True):
+        active, inactive = kits(results)
+        return (f"Checked in scope: {', '.join(active) or 'none'}"
+                + (f" · not configured: {', '.join(inactive)}" if inactive else ""))
     if areas:
         conf, empty, missing = areas.get("configured", []), areas.get("nothing_recorded", []), areas.get("not_configured", [])
         total = len(conf) + len(missing)
@@ -268,24 +276,64 @@ LATE = {"R-75.file_changed", "R-75.stale_paper", "R-75.stale_dependency", "R-75.
 def _next(r: dict[str, Any]) -> str:
     if r["status"] not in ("FAIL", "INCOMPLETE", "UNKNOWN"):
         return ""
-    codes = [d.get("code") for d in _by_specificity(r["details"])]
+    ordered_details = _by_specificity(r["details"])
+    codes = [d.get("code") for d in ordered_details]
     hit = next((c for c in codes if c in CODE_NEXT), None)  # 0.20.2: the most specific case with its own hint
-    if hit:
-        return f"  next: {CODE_NEXT[hit]}"
-    return f"  next: {NEXT[r['rule']]}" if r["rule"] in NEXT else ""
+    hint = CODE_NEXT[hit] if hit else NEXT.get(r["rule"], "")
+    if not hint:
+        return ""
+    if r["rule"] == "R-75" and r["subject"].endswith(".toml"):
+        sid = Path(r["subject"]).stem
+        detail = next((d for d in ordered_details if (hit is None or d.get("code") == hit) and d.get("path")), None)
+        path = shlex.quote(str(detail["path"])) if detail and detail.get("path") else None
+        if hit == "R-75.file_missing" and path:
+            hint = f"restore {path}, or fetch it again (steward data fetch …)"
+        else:
+            repl = {"ID": sid, **({"PATH": path} if path else {})}
+            hint = re.sub(r"\b(?:ID|PATH)\b", lambda m: repl.get(m.group(0), m.group(0)), hint)
+    return f"  next: {hint}"
+
+
 def summary_line(counts: dict[str, int]) -> str:
     return " · ".join(f"{k} {counts[k]}" for k in ("PASS", "FAIL", "INCOMPLETE", "UNKNOWN", "NOT_APPLICABLE"))
 
 
-def gate_line(g: dict[str, Any]) -> str:
+def _fresh_project(v: dict[str, Any], config_broken: bool) -> bool:
+    full_scope = not (v.get("scope") and not v["scope"].get("full", True))
+    areas = v["coverage"].get("areas") or {}
+    configured = set(areas.get("configured") or [])
+    return not config_broken and full_scope and bool(areas) and not (configured - {"config", "governance", "files"})
+
+
+def _is_r01_dependent(r: dict[str, Any]) -> bool:
+    return (r["rule"] != "R-01" and r["status"] == "UNKNOWN"
+            and r["reason"] == "not evaluated: config is not valid (R-01)")
+
+
+def gate_line(g: dict[str, Any], basic_only: bool = False) -> str:
     if not g["evaluated"]:
         return f"Gate {g['name']}: not evaluated ({g['reason']}; only a full `steward check` evaluates gates)"
     waived = ", ".join(f"{w['rule']} {w['subject']} ({w['authorization']})" for w in g["waived"])
     suffix = f" · waived: {waived}" if waived else ""
     if g["eligible"]:  # AR-19: say how much the eligibility rests on
+        note = ""
+        if basic_only:
+            p = g.get("pass_count", 0)
+            note = f" — {p} basic {'check' if p == 1 else 'checks'} passed; nothing project-specific is checked yet"
         return (f"Gate {g['name']}: ELIGIBLE ({g['required_count']} required: {g.get('pass_count', '?')} passed, "
-                f"{g.get('not_applicable_count', '?')} not applicable)" + suffix)
+                f"{g.get('not_applicable_count', '?')} not applicable)" + suffix + note)
     return f"Gate {g['name']}: NOT ELIGIBLE ({g['reason']}; {len(g['blocking'])} blocking)" + suffix
+
+
+def _gate_lines(gates: list[dict[str, Any]], fresh: bool) -> list[str]:
+    out = []
+    noted = False
+    for g in gates:
+        basic = fresh and not noted and bool(g["evaluated"] and g["eligible"])
+        if basic:
+            noted = True
+        out.append(gate_line(g, basic_only=basic))
+    return out
 
 
 def _detail_text(d: dict[str, Any]) -> str:
@@ -312,9 +360,9 @@ def render_text(report: dict[str, Any]) -> str:
                 lines.append(f"{'':<13}{_next(r)}")
     lines.append("")
     lines.append("Summary: " + summary_line(v["summary"]["counts"]))
-    for g in v["gates"]:
-        lines.append(gate_line(g))
-    lines.append(kits_line(v["results"], v["coverage"].get("areas")))
+    config_broken = any(r["rule"] == "R-01" and r["status"] == "FAIL" for r in v["results"])
+    lines += _gate_lines(v["gates"], _fresh_project(v, config_broken))
+    lines.append(kits_line(v["results"], v["coverage"].get("areas"), scope=v.get("scope")))
     lines += recommendations(v["results"])
     for n in v["coverage"]["not_evaluated"]:
         lines.append(f"Not evaluated: {n['path']} ({n['reason']})")
@@ -336,7 +384,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         out.append(f"- {gate_line(g)}")
         for b in g["blocking"]:
             out.append(f"  - {b['status']}: {b['rule']} `{b['subject']}`" + (f" ({NEXT[b['rule']]})" if b["rule"] in NEXT else ""))
-    out += ["", kits_line(v["results"], v["coverage"].get("areas"))] + [f"- {r}" for r in recommendations(v["results"])]
+    out += ["", kits_line(v["results"], v["coverage"].get("areas"), scope=v.get("scope"))] + [f"- {r}" for r in recommendations(v["results"])]
     out += ["", "## Results", "", "| Status | Rule | Subject | Reason | Details |", "|---|---|---|---|---|"]
     for r in _ordered(v["results"]):
         details = "<br>".join(_md_cell(_detail_text(d)) for d in r["details"]) if r["status"] != "PASS" else ""
@@ -359,35 +407,41 @@ def render_summary(report: dict[str, Any], report_path: str | None = None, all_l
     """Compact output for agents (DESIGN_v0.5 §3.2): counts, gates, EVERY non-PASS result (never truncated),
     a short coverage line and where the full evidence is. Statuses, counts and exit codes are those of the full run."""
     v = report["verdict"]
+    config_broken = any(r["rule"] == "R-01" and r["status"] == "FAIL" for r in v["results"])
+    fresh = _fresh_project(v, config_broken)
     lines = ["Summary: " + summary_line(v["summary"]["counts"])]
-    lines += [gate_line(g) for g in v["gates"]]
+    lines += _gate_lines(v["gates"], fresh)
     na = sorted({r["rule"] for r in v["results"] if r["status"] == "NOT_APPLICABLE"}
                 - {r["rule"] for r in v["results"] if r["status"] not in ("NOT_APPLICABLE",)})
+    dep = [r for r in v["results"] if _is_r01_dependent(r)] if config_broken else []
     # 0.19.0 (STW-006, STW-009): what needs action comes first; a broken configuration is reported once; the rules it
     # left unevaluated, and the rules not configured, are counted (every one is listed with --all)
-    config_broken = any(r["rule"] == "R-01" and r["status"] == "FAIL" for r in v["results"])
-    if config_broken:  # every result stays listed (A2); the cause is said once, first
+    if config_broken:
         lines.append("Start here: steward.toml is not valid (R-01), so the other rules cannot be evaluated; fix it "
                      "first (steward check config), then check again")
     for r in _ordered(v["results"]):
-        if r["status"] == "PASS" or (r["status"] == "NOT_APPLICABLE" and r["rule"] in na and not all_lines):
+        if (r["status"] == "PASS"
+                or (r["status"] == "NOT_APPLICABLE" and r["rule"] in na and not all_lines)
+                or (config_broken and not all_lines and _is_r01_dependent(r))):
             continue
         n = len(r["details"])
-        lines.append(f"{r['status']} {r['rule']} {r['name']} {r['subject']} — {r['reason']}" + (f" ({n} details)" if n else ""))
+        lines.append(f"{r['status']} {r['rule']} {r['name']} {r['subject']} — {r['reason']}"
+                     + (f" ({n} {'detail' if n == 1 else 'details'})" if n else ""))
         lines += [detail_line(d) for d in _shown(_by_specificity(r["details"]))[:2]]  # 0.20.1: what failed, where
         shown_n = len(_shown(r["details"]))
         if shown_n > 2:
             lines.append(f"  … {shown_n - 2} more: steward check --rule {r['rule']}")
         if _next(r):
             lines.append(_next(r))
-    configured = set(((v["coverage"].get("areas") or {}).get("configured")) or [])
-    if not config_broken and v["coverage"].get("areas") and not (configured - {"config", "governance", "files"}):
+    if dep and not all_lines:
+        lines.append(f"UNKNOWN ({len(dep)}): not evaluated until R-01 passes")
+    if fresh:
         passed = sorted({r["rule"] for r in v["results"] if r["status"] == "PASS"})
         lines.append("Start here: nothing project-specific is checked yet"
                      + (f" (passing: {', '.join(passed)}: the configuration and the repository itself)" if passed else "")
                      + "; an eligible gate here means nothing is broken, not that anything is verified. Pick a goal: "
                      "steward init --for benchmark | reanalysis | paper | agents | licence (docs: Recipes)")
-    lines.append(kits_line(v["results"], v["coverage"].get("areas"), brief=not all_lines))
+    lines.append(kits_line(v["results"], v["coverage"].get("areas"), brief=not all_lines, scope=v.get("scope")))
     lines += recommendations(v["results"])
     if na and not all_lines:  # 0.10.0 U2: every rule still named, on one line; --all gives one line each
         lines.append(f"NOT_APPLICABLE ({len(na)}): {' '.join(na)} (not configured; steward check --summary --all, "

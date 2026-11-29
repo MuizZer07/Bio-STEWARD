@@ -1,7 +1,8 @@
+import { scriptFreeStyle } from '../model/webviewStyle';
 import { lstat, realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import * as vscode from 'vscode';
-import { guidedInitCommands, type GuidedInitOptions } from '../cli/commands';
+import { guidedInitCommands, SKILL_KITS, type GuidedInitOptions } from '../cli/commands';
 import { confinedPath } from '../cli/paths';
 import { HARNESS_FOLDERS } from '../model/skills';
 import type { Project } from '../project';
@@ -18,7 +19,6 @@ const profiles = [
   { label: 'confirmatory', description: 'For work with a predeclared plan and verification requirements.' },
 ] as const;
 const harnesses = HARNESS_FOLDERS;
-const kits = ['core', 'paper', 'talk'] as const;
 
 export async function pickInitOptions(root: string): Promise<GuidedInitOptions | undefined> {
   const selectedGoals = await vscode.window.showQuickPick(goals.map((label) => ({ label })), {
@@ -46,7 +46,7 @@ export async function pickInitOptions(root: string): Promise<GuidedInitOptions |
     skills.unshift(primary.label);
   }
 
-  const selectedKits = skills.length ? await vscode.window.showQuickPick(kits.map((label) => ({ label })), {
+  const selectedKits = skills.length ? await vscode.window.showQuickPick(SKILL_KITS.map((label) => ({ label })), {
     title: 'Bio-STEWARD: Skill kits', canPickMany: true, placeHolder: 'Select kits, or continue with the CLI defaults',
   }) : [];
   if (!selectedKits) return;
@@ -88,7 +88,7 @@ export function previewHtml(stdout: string, blocked: string | undefined): string
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'">
+${scriptFreeStyle()}
 <title>Bio-STEWARD Init Preview</title>
 </head>
 <body>

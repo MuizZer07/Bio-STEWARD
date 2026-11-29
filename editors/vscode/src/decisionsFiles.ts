@@ -6,8 +6,8 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { unlinkedFile } from './cli/paths';
 import { decisionsSettings, expandLogs, isGlob, MAX_DECISION_LOGS, type DecisionLog, type DecisionsState } from './model/decisions';
-import { globBase, globMatch } from './model/tasks';
-import { MAX_WALKED, walk } from './taskFiles';
+import { globBase, globMatch } from './model/globs';
+import { MAX_WALKED, walk } from './projectFiles';
 
 const isRegularFile = async (root: string, path: string): Promise<boolean> => (await unlinkedFile(root, path)) !== undefined;
 

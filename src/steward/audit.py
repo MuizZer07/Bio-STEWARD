@@ -251,11 +251,14 @@ WITHHELD = "(withheld: a private term or a local path)"
 
 
 def _redact(v: Any, terms: list[Any]) -> Any:
-    """W3 (0.14.0): every string of the evidence passes the term lists and the local-path check."""
+    """W3 (0.14.0): screen every evidence string for terms, local paths and controlled-access accessions."""
     from . import privacy as pv
 
     if isinstance(v, str):
-        return WITHHELD if pv.scan_text(v, terms, True, honour_marker=False)[0] else v
+        hits, _ = pv.scan_text(v, terms, True, honour_marker=False, controlled_access=True)
+        if any(h["kind"] == "controlled_access" for h in hits):
+            return "(withheld: a controlled-access accession)"
+        return WITHHELD if hits else v
     if isinstance(v, list):
         return [_redact(x, terms) for x in v]
     if isinstance(v, dict):

@@ -50,6 +50,19 @@ export const COMMANDS: Readonly<Record<NonNullable<ViewNode['command']>, vscode.
 });
 
 export class NodeTree implements vscode.TreeDataProvider<ViewNode>, vscode.Disposable {
+  #view?: vscode.TreeView<ViewNode>;
+
+  get view(): vscode.TreeView<ViewNode> | undefined {
+    return this.#view;
+  }
+
+  createView(id: string, options: Omit<vscode.TreeViewOptions<ViewNode>, 'treeDataProvider'> = {}): vscode.TreeView<ViewNode> {
+    return this.#view = vscode.window.createTreeView(id, { ...options, treeDataProvider: this });
+  }
+
+  #normalNodes: readonly ViewNode[] = [];
+  #normalRoot?: string;
+  #override?: ViewNode;
   #nodes: readonly ViewNode[] = [];
   readonly #roots = new Map<ViewNode, string | undefined>();
   readonly #parents = new Map<string, ViewNode>();
@@ -69,6 +82,19 @@ export class NodeTree implements vscode.TreeDataProvider<ViewNode>, vscode.Dispo
   }
 
   set(nodes: readonly ViewNode[], root?: string): void {
+    this.#normalNodes = nodes;
+    this.#normalRoot = root;
+    if (!this.#override) this.#render(nodes, root);
+  }
+
+  setOverride(node?: ViewNode): void {
+    if (this.#override?.id === node?.id) return;
+    this.#override = node;
+    if (node) this.#render([node], node.root);
+    else this.#render(this.#normalNodes, this.#normalRoot);
+  }
+
+  #render(nodes: readonly ViewNode[], root?: string): void {
     this.#nodes = nodes;
     this.#parents.clear();
     this.#roots.clear();
@@ -122,8 +148,8 @@ export class NodeTree implements vscode.TreeDataProvider<ViewNode>, vscode.Dispo
     if ((node.kind === 'plan' || node.kind === 'paper' || node.kind === 'talk') && node.anchor?.path) {
       item.contextValue += isMarkdown(node.anchor.path) ? ' markdown-file' : ' editor-file';
     }
-    item.command = { command: OPEN_ROW_COMMAND, title: 'Open', arguments: [node] };
-    item.accessibilityInformation = { label: treeAccessibilityLabel(node.label, node.description) };
+    item.command = { command: OPEN_ROW_COMMAND, title: node.rerunGate ? `Rerun gate ${node.gate}` : 'Open', arguments: [node] };
+    item.accessibilityInformation = { label: node.accessibilityLabel ?? treeAccessibilityLabel(node.label, node.description) };
     return item;
   }
 

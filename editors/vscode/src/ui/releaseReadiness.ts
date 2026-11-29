@@ -31,20 +31,21 @@ async function missingChangelog(root: string, path: string): Promise<boolean> {
 export class ReleaseReadinessView implements vscode.Disposable {
   readonly tree = new NodeTree();
   #displayed: readonly ReadinessProject[] = [];
-  readonly #view = vscode.window.createTreeView(PANELS.releaseReadiness.view, { treeDataProvider: this.tree });
+  // Through the tree, so `tree.view` is the panel's view: the reveal-driven read (AH5) listens on it.
+  readonly #view = this.tree.createView(PANELS.releaseReadiness.view);
 
   update(projects: readonly Project[], trusted: boolean): void {
     const empty = !trusted ? 'untrusted' : projects.length ? '' : 'none';
     void vscode.commands.executeCommand('setContext', 'bioSteward.releaseReadinessEmpty', empty);
     const ordered = trusted ? orderProjects(projects.filter((p) => p.state.trusted), (p) => p.state.audit, (p) => p.state.next) : [];
     const inputs = ordered.map((project) => ({
-      root: project.root, name: project.name, supported: project.capabilities.releaseReadiness,
+      root: project.root, name: project.name,
       read: project.state.releaseReadiness,
     }));
     if (inputs.length === this.#displayed.length && inputs.every((input, index) => {
       const shown = this.#displayed[index];
       return input.root === shown.root && input.name === shown.name &&
-        input.supported === shown.supported && input.read === shown.read;
+        input.read === shown.read;
     })) return;
     this.#displayed = inputs;
     this.tree.set(releaseReadinessNodes(inputs));

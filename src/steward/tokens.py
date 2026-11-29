@@ -542,7 +542,10 @@ def _redact(root: Path, rows: list[dict], sources: dict) -> tuple[list[dict], di
         terms = []
 
     def safe(v: str) -> str:
-        return "(withheld: a private term)" if terms and pv.scan_text(v, terms, False, honour_marker=False)[0] else v
+        hits, _ = pv.scan_text(v, terms, False, honour_marker=False, controlled_access=True)
+        if any(h["kind"] == "controlled_access" for h in hits):
+            return "(withheld: a controlled-access accession)"
+        return "(withheld: a private term)" if hits else v
 
     def where(p: str) -> str:
         try:

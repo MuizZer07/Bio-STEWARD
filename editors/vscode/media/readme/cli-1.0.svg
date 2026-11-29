@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="530" viewBox="0 0 1140 530" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+<rect width="1140" height="530" rx="10" fill="#1f1f1f"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#75beff"/></marker></defs>
+<text x="8" y="20" fill="#89d185" font-weight="700" font-size="13">steward 1.0.0 or newer: every panel reads the CLI</text>
+<text x="608" y="20" fill="#cca700" font-weight="700" font-size="13">an older steward (here 0.27.0): one state everywhere</text>
+<rect x="0" y="32" width="540" height="166" fill="#181818"/>
+<text x="8" y="49" fill="#bbbbbb" font-size="11" font-weight="700">⌄  QUALITY · OVERVIEW</text>
+<text x="528" y="49" fill="#9d9d9d" font-size="12" text-anchor="end">⛁  ↺  ⟳  ?</text>
+<text x="23" y="73.5" fill="#9d9d9d" font-weight="700" font-size="12.5">i</text><text x="40" y="73" fill="#cccccc">steward 1.0.0<tspan dx="7" fill="#9d9d9d">full mode</tspan></text>
+<text x="23" y="95.5" fill="#9d9d9d" font-weight="700" font-size="12.5">▫</text><text x="40" y="95" fill="#cccccc">Report<tspan dx="7" fill="#9d9d9d">fresh · biology-geo · profile exploratory · 2000-01-01T00:00:0…</tspan></text>
+<text x="8" y="117" fill="#9d9d9d" font-size="12">›</text><text x="23" y="117.5" fill="#89d185" font-weight="700" font-size="12.5">✓</text><text x="40" y="117" fill="#cccccc">Gate default<tspan dx="7" fill="#9d9d9d">✓ ELIGIBLE · 0 blocking of 71 required</tspan></text>
+<text x="22" y="139" fill="#cccccc">Counts<tspan dx="7" fill="#9d9d9d">13 pass · 0 fail · 0 inc · 0 unk · 74 n/a</tspan></text>
+<text x="23" y="161.5" fill="#89d185" font-weight="700" font-size="12.5">✓</text><text x="40" y="161" fill="#cccccc">Worst status<tspan dx="7" fill="#9d9d9d">✓ PASS</tspan></text>
+<text x="8" y="183" fill="#9d9d9d" font-size="12">›</text><text x="23" y="183.5" fill="#9d9d9d" font-weight="700" font-size="12.5">i</text><text x="40" y="183" fill="#cccccc">Coverage<tspan dx="7" fill="#9d9d9d">7 of 41 areas configured · 0 nothing recorded · 0 not evalua…</tspan></text>
+<rect x="0" y="198" width="540" height="22" fill="#181818" stroke="#2b2b2b"/>
+<rect x="0" y="198" width="205" height="22" fill="none"/>
+<text x="10" y="213" fill="#ffffff" font-size="12">⛉ default ✓ ELIGIBLE · fresh</text>
+<rect x="600" y="32" width="540" height="56" fill="#181818"/>
+<text x="608" y="49" fill="#bbbbbb" font-size="11" font-weight="700">⌄  QUALITY · OVERVIEW</text>
+<text x="1128" y="49" fill="#9d9d9d" font-size="12" text-anchor="end">⟳  ?</text>
+<text x="623" y="73.5" fill="#cca700" font-weight="700" font-size="12.5">◐</text><text x="640" y="73" fill="#cccccc">Bio-STEWARD for VS Code 1.0 needs steward 1.0.0 or newer<tspan dx="7" fill="#9d9d9d">Upgrade CLI</tspan></text>
+<rect x="600" y="94" width="540" height="56" fill="#181818"/>
+<text x="608" y="111" fill="#bbbbbb" font-size="11" font-weight="700">⌄  WORK · TASKS</text>
+<text x="1128" y="111" fill="#9d9d9d" font-size="12" text-anchor="end">⟳  ?</text>
+<text x="623" y="135.5" fill="#cca700" font-weight="700" font-size="12.5">◐</text><text x="640" y="135" fill="#cccccc">Bio-STEWARD for VS Code 1.0 needs steward 1.0.0 or newer<tspan dx="7" fill="#9d9d9d">Upgrade CLI</tspan></text>
+<rect x="600" y="156" width="540" height="56" fill="#181818"/>
+<text x="608" y="173" fill="#bbbbbb" font-size="11" font-weight="700">⌄  AGENTS · HANDOFFS</text>
+<text x="1128" y="173" fill="#9d9d9d" font-size="12" text-anchor="end">⟳  ?</text>
+<text x="623" y="197.5" fill="#cca700" font-weight="700" font-size="12.5">◐</text><text x="640" y="197" fill="#cccccc">Bio-STEWARD for VS Code 1.0 needs steward 1.0.0 or newer<tspan dx="7" fill="#9d9d9d">Upgrade CLI</tspan></text>
+<rect x="600" y="218" width="540" height="56" fill="#181818"/>
+<text x="608" y="235" fill="#bbbbbb" font-size="11" font-weight="700">⌄  NOW · APPROVALS</text>
+<text x="1128" y="235" fill="#9d9d9d" font-size="12" text-anchor="end">⟳  ?</text>
+<text x="623" y="259.5" fill="#cca700" font-weight="700" font-size="12.5">◐</text><text x="640" y="259" fill="#cccccc">Bio-STEWARD for VS Code 1.0 needs steward 1.0.0 or newer<tspan dx="7" fill="#9d9d9d">Upgrade CLI</tspan></text>
+<rect x="600" y="280" width="540" height="22" fill="#181818" stroke="#2b2b2b"/>
+<rect x="600" y="280" width="192" height="22" fill="none"/>
+<text x="610" y="295" fill="#ffffff" font-size="12">⛉ Bio-STEWARD: Upgrade CLI</text>
+<text x="608" y="322" fill="#9d9d9d" font-size="12">Upgrade CLI shows the upgrade steps; then Re-detect CLI.</text>
+<text x="8" y="348" fill="#75beff" font-weight="700" font-size="13">What the extension reads: the CLI's 1.0 contract, kept until 2.0</text>
+<rect x="16" y="356" width="358.6666666666667" height="100" rx="8" fill="#252526" stroke="#0078d4" stroke-width="1.5"/>
+<text x="30" y="380" fill="#ffffff" font-weight="700" font-size="14">Commands</text>
+<text x="30" y="402" fill="#9d9d9d" font-size="12.5">each command and option</text>
+<text x="30" y="420" fill="#9d9d9d" font-size="12.5">steward interface lists keeps</text>
+<text x="30" y="438" fill="#9d9d9d" font-size="12.5">its name and meaning</text>
+<rect x="390.6666666666667" y="356" width="358.6666666666667" height="100" rx="8" fill="#252526" stroke="#0078d4" stroke-width="1.5"/>
+<text x="404.6666666666667" y="380" fill="#ffffff" font-weight="700" font-size="14">JSON</text>
+<text x="404.6666666666667" y="402" fill="#9d9d9d" font-size="12.5">every steward.&lt;name&gt;/0.1 document</text>
+<text x="404.6666666666667" y="420" fill="#9d9d9d" font-size="12.5">keeps its fields and their types;</text>
+<text x="404.6666666666667" y="438" fill="#9d9d9d" font-size="12.5">a change adds optional fields</text>
+<rect x="765.3333333333334" y="356" width="358.6666666666667" height="100" rx="8" fill="#252526" stroke="#0078d4" stroke-width="1.5"/>
+<text x="779.3333333333334" y="380" fill="#ffffff" font-weight="700" font-size="14">Exit codes</text>
+<text x="779.3333333333334" y="402" fill="#9d9d9d" font-size="12.5">all 13 published codes</text>
+<text x="779.3333333333334" y="420" fill="#9d9d9d" font-size="12.5">(0 – 3, 64, 65, 70 … 130) keep</text>
+<text x="779.3333333333334" y="438" fill="#9d9d9d" font-size="12.5">the meanings panels read</text>
+<text x="16" y="486" font-size="11.5" fill="#8b949e">Drawing of what Bio-STEWARD for VS Code 1.0 needs, rendered by the extension's view model (not a screenshot). Left: the Overview and the status bar with steward 1.0.0, from the</text>
+<text x="16" y="502" font-size="11.5" fill="#8b949e">GEO example's fixture report. Right: on an older steward every panel and the status bar show the same requirement, with Upgrade CLI. Below: the parts of the CLI's 1.0 contract</text>
+<text x="16" y="518" font-size="11.5" fill="#8b949e">the extension reads; a CLI newer than 1.0.0 adds to them and the Overview marks it &quot;CLI newer than tested&quot;.</text>
+</svg>

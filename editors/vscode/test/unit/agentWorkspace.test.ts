@@ -1,13 +1,14 @@
+import { cliVersions } from './cliVersions';
 // B01 (RELEASE_v0.27.0_SPEC): the Agents group's Handoffs, Sprint History and Token Trends, on the pinned CLI's
 // fixture outputs (scripts/fixtures.mjs: the geo-agents workspace, the GEO example as published, geo-cockpit).
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { chartInvocation, commands, isAllowed } from '../../src/cli/commands';
+import { chartInvocation, commands, handoffShowInvocation, isAllowed } from '../../src/cli/commands';
 import { FeatureDetector } from '../../src/cli/features';
 import {
-  countLines, elapsed, handoffNodes, handoffShowCommand, handoffsNewestFirst, parseHandoffs, parseSprints, parseTokensTrend,
-  sprintHistoryNodes, trendNodes, type HandoffsDocument, type SprintsDocument, type TokensTrendDocument,
+  closedLine, countLines, elapsed, handoffNodes, handoffShowCommand, handoffsNewestFirst, parseHandoffs, parseSprints,
+  parseTokensTrend, sprintHistoryNodes, sprintSummary, trendLogsLine, trendNodes, type HandoffsDocument, type SprintsDocument, type TokensTrendDocument,
 } from '../../src/model/agentWorkspace';
 import { PANELS } from '../../src/model/panels';
 import { chartHtml, parseChartImage } from '../../src/model/researchMap';
@@ -36,7 +37,7 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
   });
 
   it('detects the three reads from the pinned CLI\'s interface, and builds fixed read-only invocations', async () => {
-    const versions = { minimumCli: '0.20.6', testedWithCli: pinnedCli };
+    const versions = { ...cliVersions };
     const detected = await new FeatureDetector(versions).detect({
       cliPath: '/steward',
       async run({ args }) {
@@ -82,19 +83,56 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
   });
 
   describe('Handoffs', () => {
-    it('lists the committed handoffs newest first; the newest opens the current file, an older one its details', () => {
-      const nodes = handoffNodes([{ ...one, read: { kind: 'ready', doc: handoffs() } }]);
+    it('lists the committed handoffs newest first; the newest opens the current file, an older one as committed', () => {
+      const doc = handoffs();
+      const nodes = handoffNodes([{ ...one, read: { kind: 'ready', doc } }]);
       const rows = nodes.filter((n) => n.kind === 'handoff');
       assert.deepEqual(rows.map((n) => n.label), ['2026-11-28', '2026-11-26', '2026-11-25']);
       assert.equal(rows[0].command, 'openFile');
       assert.equal(rows[0].path, 'development/HANDOFF.md');
       assert.match(rows[0].description ?? '', /Third session · current/);
-      for (const older of rows.slice(1)) {
+      for (const [index, older] of rows.slice(1).entries()) {
+        const handoff = handoffsNewestFirst(doc)[index + 1];
         assert.equal(older.command, undefined);
         assert.equal(older.path, undefined);
-        assert.match(older.next ?? '', /git show [0-9a-f]{40}:development\/HANDOFF\.md/);
+        // E02: the row's code is the commit its click reads through the handoff's show_argv.
+        assert.equal(older.code, handoff.commit);
+        assert.deepEqual(handoff.show_argv, ['steward', 'session', 'history', '--show', handoff.commit]);
+        assert.match(older.next ?? '', /read-only\): steward session history --show [0-9a-f]{40}$/);
+        assert.doesNotMatch(older.next ?? '', /git show/);
         assert.match(older.details ?? '', /Next steps:\n- /);
       }
+    });
+
+    it('runs a handoff\'s show_argv in its one allowed form, for its own commit only (E02)', () => {
+      const [, older] = handoffsNewestFirst(handoffs());
+      const commit = older.commit as string;
+      const invocation = handoffShowInvocation(older.show_argv, commit);
+      assert.ok(invocation && isAllowed(invocation));
+      assert.deepEqual(invocation.args, ['session', 'history', '--show', commit]);
+      assert.equal(invocation.repoIndex, 2);
+      assert.equal(invocation.confirmation, false);
+      assert.deepEqual(invocation.paths, []);
+      assert.equal(handoffShowCommand(older), `steward session history --show ${commit}`);
+      const refused: (readonly string[] | undefined)[] = [
+        undefined, [], ['git', 'show', commit], ['steward', 'session', 'history', '--show', 'b'.repeat(40)],
+        ['steward', 'session', 'history', '--show', commit, '--repo', '/elsewhere'],
+        ['steward', 'session', 'history', '--format', commit], ['steward', 'session', 'show', '--show', commit],
+        ['/bin/sh', 'session', 'history', '--show', commit], ['steward', 'session', 'history', '--show', `${commit}..HEAD`],
+      ];
+      for (const argv of refused) assert.equal(handoffShowInvocation(argv, commit), undefined, JSON.stringify(argv));
+      assert.equal(handoffShowInvocation(older.show_argv, null), undefined);
+      assert.equal(handoffShowInvocation(['steward', 'session', 'history', '--show', '--all'], '--all'), undefined);
+      assert.throws(() => commands.sessionHistoryShow('HEAD'));
+      assert.throws(() => commands.sessionHistoryShow('-p'));
+    });
+
+    it('opens an older handoff\'s details page when the CLI gave no show_argv', () => {
+      const doc = handoffs();
+      const stripped = { ...doc, handoffs: doc.handoffs.map((handoff) => ({ ...handoff, show_argv: undefined })) };
+      const rows = handoffNodes([{ ...one, read: { kind: 'ready', doc: stripped } }]).filter((n) => n.kind === 'handoff');
+      assert.equal(rows[1].code, undefined);
+      assert.equal(rows[1].next, 'This handoff has no commit to read it from.');
     });
 
     it('shows next steps, open decisions and what was added since the handoff before, as the CLI counted it', () => {
@@ -113,9 +151,6 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
     it('shows the CLI\'s note when nothing was committed, and what the CLI needs when it is older', () => {
       const none = handoffNodes([{ ...one, read: { kind: 'ready', doc: handoffs('session-history/geo.json') } }]);
       assert.deepEqual(none.map((n) => n.label), ['No committed handoffs and no current handoff file.']);
-      const old = handoffNodes([{ ...one, supported: false }]);
-      assert.match(old[0].label, /steward 0\.27 or newer.*Upgrade CLI/);
-      assert.doesNotMatch(old[0].label, /reduced/i);
       const failed = handoffNodes([{ ...one, read: { kind: 'failed' } }]);
       assert.match(failed[0].label, /steward session history --format json did not finish/);
     });
@@ -127,7 +162,7 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
         { ...base, date: '2026-11-21', commit: 'b'.repeat(40) }, { ...base, date: '2026-11-21', commit: 'c'.repeat(40) },
       ] };
       assert.deepEqual(handoffsNewestFirst(doc).map((h) => h.commit?.[0] ?? null), ['b', 'c', 'a', null]);
-      assert.equal(handoffShowCommand(doc.handoffs[0]), undefined);
+      assert.equal(handoffShowCommand({ ...doc.handoffs[0], show_argv: undefined }), undefined);
     });
   });
 
@@ -163,6 +198,25 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
       assert.deepEqual(none.map((n) => n.label), ['No sprints recorded.']);
     });
 
+    it('shows a closed sprint as closed, with when and how the CLI recorded it (E02)', () => {
+      const base = sprints().sprints[0];
+      assert.equal(base.closed, undefined);
+      const open = sprintHistoryNodes([{ ...one, read: { kind: 'ready', doc: sprints() } }])[0];
+      assert.doesNotMatch(open.description ?? '', /closed/);
+      assert.equal(open.children?.some((c) => c.label === 'Closed'), false);
+      const closed = { ...base, closed: { time: '2026-11-28T10:00:00Z', via: 'close' as const } };
+      const doc = parseSprints(JSON.stringify({ schema: 'steward.sprints/0.1', sprints: [closed] }));
+      assert.ok(doc);
+      const [row] = sprintHistoryNodes([{ ...one, read: { kind: 'ready', doc } }]);
+      assert.match(row.description ?? '', /^closed · 12 tasks · /);
+      assert.equal(row.icon?.codicon, 'lock');
+      assert.equal(row.children?.find((c) => c.label === 'Closed')?.description, '2026-11-28T10:00:00Z · by steward sprint close');
+      assert.match(sprintSummary(doc.sprints[0]), /\nClosed: 2026-11-28T10:00:00Z · by steward sprint close$/);
+      assert.equal(closedLine({ time: null, via: 'stop' }), 'time not recorded · stopped with every task done or skipped');
+      // A `closed` that is not the CLI's shape is refused, not guessed.
+      assert.equal(parseSprints(JSON.stringify({ schema: 'steward.sprints/0.1', sprints: [{ ...base, closed: { via: 'later' } }] })), undefined);
+    });
+
     it('lists sprints newest first by window start, then ID highest first', () => {
       const base = sprints().sprints[0];
       const at = (id: string, start: string) => ({ ...base, id, window: { start, end: start } });
@@ -195,6 +249,26 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
       const without = nodes.find((n) => n.label === 'Tasks without usage');
       assert.equal(without?.description, '5');
       assert.deepEqual(without?.children?.map((c) => c.label), doc.tasks_without_usage.map((t) => t.task));
+    });
+
+    it('passes the machine\'s log settings as the log options, as Tokens does, and says where the logs came from (E02)', () => {
+      const logs = { claude: ['/logs/a.jsonl', '/logs/b.jsonl'], codex: ['/logs/c.jsonl'], gemini: [],
+        boundaries: { '/logs/a.jsonl': '/logs', '/logs/b.jsonl': '/logs', '/logs/c.jsonl': '/logs/c.jsonl' } };
+      for (const format of ['json', 'svg'] as const) {
+        const invocation = commands.tokensTrend('sprint', format, logs);
+        assert.ok(isAllowed(invocation));
+        assert.deepEqual(invocation.args, ['tokens', 'trend', '--by', 'sprint', '--format', format,
+          '--claude', '/logs/a.jsonl', '--claude', '/logs/b.jsonl', '--codex', '/logs/c.jsonl']);
+        assert.deepEqual(invocation.paths, [{ index: 7, use: 'log', boundary: '/logs' }, { index: 9, use: 'log', boundary: '/logs' },
+          { index: 11, use: 'log', boundary: '/logs/c.jsonl' }]);
+        // The same options as tokens report.
+        assert.deepEqual(invocation.args.slice(6), commands.tokensReport(logs).args.slice(4));
+      }
+      assert.throws(() => commands.tokensTrend('sprint', 'json', { claude: ['--codex'] }));
+      const nodes = trendNodes([{ ...one, by: 'sprint', read: { kind: 'ready', doc: trend('sprint') }, logs: 3 }]);
+      assert.equal(nodes[1].label, 'Agent logs: 3 files from the machine settings (bioSteward.tokens.*Logs)');
+      assert.equal(trendLogsLine(undefined), 'Agent logs: as steward.toml [tokens] names them (no machine setting is set)');
+      assert.equal(trendLogsLine(1), 'Agent logs: 1 file from the machine settings (bioSteward.tokens.*Logs)');
     });
 
     it('reads the same totals by sprint, agent and day', () => {
@@ -236,7 +310,6 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
     });
 
     it('says what is missing when the CLI is older, and when the chart could not be read', () => {
-      assert.match(trendNodes([{ ...one, by: 'sprint', supported: false }])[0].label, /Token Trends needs steward 0\.27 or newer/);
       const nodes = trendNodes([{ ...one, by: 'day', read: { kind: 'ready', doc: trend('day') }, image: { kind: 'unreadable' } }]);
       assert.match(nodes[0].description ?? '', /steward tokens trend --by day --format svg gave no readable answer/);
     });

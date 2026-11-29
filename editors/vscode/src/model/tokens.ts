@@ -1,4 +1,4 @@
-// P4 Tokens (RELEASE_vscode_0.2.0_SPEC §3; design v0.6 §3): `steward tokens report --json` of CLI 0.20.6, per task
+// P4 Tokens (RELEASE_vscode_0.2.0_SPEC §3; design v0.6 §3): `steward tokens report --format json` per task
 // window and model, with the totals over the rows the CLI printed.
 //
 // The CLI reads only the agent logs it is given (`--claude FILE`, `--codex FILE`, `--gemini FILE`); it keeps no list
@@ -32,7 +32,7 @@ export const LOG_HINTS: Readonly<Record<TokenAgent, string>> = Object.freeze({
 
 export const SOURCE = 'steward tokens report';
 
-// ── steward tokens report --json ─────────────────────────────────────────────────────────────────────────────
+// ── steward tokens report --format json ─────────────────────────────────────────────────────────────────────────────
 
 export interface TokenModel {
   readonly agent: string;
@@ -64,7 +64,7 @@ export interface TokenTask {
   readonly models: readonly TokenModel[];
   readonly agents: readonly { readonly agent: string; readonly tokens: number }[];
   readonly files_read: readonly { readonly path: string; readonly reads: number }[];
-  // With the versioned document only (CLI 0.21 and later); oldest first.
+  // Oldest first.
   readonly windows?: readonly TokenWindow[];
 }
 
@@ -89,8 +89,9 @@ const nullableNumber = { type: ['number', 'null'] } as const;
 const ajv = new Ajv({ ownProperties: true });
 const validateReport = ajv.compile<TokensReport>({
   type: 'object',
-  required: ['tasks', 'sources', 'issues', 'currency'],
+  required: ['schema', 'tasks', 'sources', 'issues', 'currency'],
   properties: {
+    schema: { const: 'steward.tokens_report/0.1' },
     tasks: {
       type: 'array', maxItems: 10000,
       items: {
