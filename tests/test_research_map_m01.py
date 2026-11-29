@@ -158,3 +158,43 @@ def test_large_svg_counts_omitted_nodes_and_keeps_full_description():
     desc = _svg(svg).findtext("svg:desc", namespaces=NS)
     assert "2 nodes omitted from the drawing to keep columns readable" in svg
     assert all(node["id"] in desc for node in nodes)
+
+
+@pytest.mark.parametrize("name", ["biology-geo", "toy-expression-benchmark"])
+def test_benchmark_contract_record_edges(cli, name, tmp_path):
+    import shutil
+
+    from test_interface_w02 import _check_golden, _valid
+
+    root = tmp_path / name
+    toy = REPO / "examples" / "toy-expression-benchmark"
+    shutil.copytree(REPO / "examples" / name, root)
+    contract = root / "benchmarks/expr-clf.contract.toml"
+    prior = root / "development/prior_work/expr-clf.prior.toml"
+    if name == "biology-geo":
+        for relative in (contract.relative_to(root), prior.relative_to(root)):
+            (root / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(toy / relative, root / relative)
+        study_id = "pd-substantia-nigra"
+    else:
+        study_id = "example-study"
+        study = root / f"development/studies/{study_id}.toml"
+        study.parent.mkdir(parents=True, exist_ok=True)
+        study.write_text(f'schema = "steward.study/1"\nid = "{study_id}"\ntitle = "Example study"\n')
+        with (root / "steward.toml").open("a", encoding="utf-8") as config:
+            config.write("\n[studies]\n")
+
+    original = contract.read_text()
+    line_end = original.index("\n", original.index("schema"))
+    contract.write_text(original[:line_end] + f'\nstudy = "{study_id}"\nprior_work = "expr-clf"'
+                        + original[line_end:])
+    code, out, err = cli("research", "map", "--repo", root, "--format", "json")
+    assert code == 0 and not err
+    doc = _valid(json.loads(out))
+    edges = [edge for edge in doc["edges"] if edge["from"] == "benchmark:expr-clf"
+             and edge["relation"] in ("study", "prior work")]
+    assert {edge["to"] for edge in edges} == {f"study:{study_id}", "prior work:expr-clf"}
+    _check_golden(f"{name}.c03-benchmark-edges.json", edges)
+    _, svg, _ = cli("research", "map", "--repo", root, "--format", "svg")
+    desc = _svg(svg).findtext("svg:desc", namespaces=NS)
+    assert all(f"{edge['from']} → {edge['to']} ({edge['relation']})" in desc for edge in edges)

@@ -1,0 +1,97 @@
+{
+  "schema": "steward.sprints/0.1",
+  "sprints": [
+    {
+      "accepted": 0,
+      "agents": [
+        {
+          "agent": "shell",
+          "tasks": 2
+        }
+      ],
+      "closed": {
+        "time": "2026-11-28T14:00:00Z",
+        "via": "close"
+      },
+      "dispatch": "auto",
+      "elapsed_seconds": 0.0,
+      "finished": "2026-11-28T14:00:00Z",
+      "id": "a-closed",
+      "max_parallel": 2,
+      "merged": 0,
+      "path": "development/sprints/a-closed.toml",
+      "report": "development/sprints/a-closed-report.md",
+      "reworked": 0,
+      "started": "2026-11-28T14:00:00Z",
+      "state_counts": {
+        "done": 1,
+        "failed": 1
+      },
+      "task_count": 2,
+      "window": {
+        "end": "2026-11-27T17:00:00Z",
+        "start": "2026-11-27T09:00:00Z"
+      }
+    },
+    {
+      "accepted": 0,
+      "agents": [
+        {
+          "agent": "shell",
+          "tasks": 1
+        }
+      ],
+      "closed": {
+        "time": "2026-11-28T14:00:00Z",
+        "via": "stop"
+      },
+      "dispatch": "auto",
+      "elapsed_seconds": 0.0,
+      "finished": "2026-11-28T14:00:00Z",
+      "id": "b-stopped",
+      "max_parallel": 2,
+      "merged": 0,
+      "path": "development/sprints/b-stopped.toml",
+      "report": null,
+      "reworked": 0,
+      "started": "2026-11-28T14:00:00Z",
+      "state_counts": {
+        "done": 1,
+        "skipped": 1
+      },
+      "task_count": 2,
+      "window": {
+        "end": "2026-11-26T17:00:00Z",
+        "start": "2026-11-26T09:00:00Z"
+      }
+    },
+    {
+      "accepted": 0,
+      "agents": [
+        {
+          "agent": "shell",
+          "tasks": 1
+        }
+      ],
+      "dispatch": "auto",
+      "elapsed_seconds": 0.0,
+      "finished": "2026-11-28T14:00:00Z",
+      "id": "c-open",
+      "max_parallel": 2,
+      "merged": 0,
+      "path": "development/sprints/c-open.toml",
+      "report": null,
+      "reworked": 0,
+      "started": "2026-11-28T14:00:00Z",
+      "state_counts": {
+        "done": 1,
+        "ready": 1
+      },
+      "task_count": 2,
+      "window": {
+        "end": "2026-11-25T17:00:00Z",
+        "start": "2026-11-25T09:00:00Z"
+      }
+    }
+  ]
+}

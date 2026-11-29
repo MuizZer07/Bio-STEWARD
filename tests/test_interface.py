@@ -136,9 +136,11 @@ def _golden_bytes(doc):
     return json.dumps(doc, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
 
 
-def test_legacy_json_goldens(cli, machine_example):
+def test_legacy_json_goldens(cli, machine_example, monkeypatch):
     from steward import __version__
+    from steward.interface import TAGGED_COMMANDS
 
+    monkeypatch.delenv("STEWARD_NO_DEPRECATION_NOTICE", raising=False)
     name, root = machine_example
     expected = json.loads((GOLDEN / f"{name}.legacy.json").read_text(encoding="utf-8"))
     expected["audit progress"]["stdout"]["where"]["toolkit_version"] = __version__
@@ -147,6 +149,22 @@ def test_legacy_json_goldens(cli, machine_example):
         code, out, err = cli(*command.split(), *arguments, "--repo", root, "--json")
         assert code == expected[command]["exit"], (command, err)
         assert out == _golden_bytes(expected[command]["stdout"]), command
+        notice = ("steward: --json is deprecated and will be removed in 2.0; "
+                  f"use --format json ({TAGGED_COMMANDS[command]})")
+        assert err.splitlines().count(notice) == 1, (command, err)
+
+
+@pytest.mark.parametrize("setting", ["1", "0"])
+def test_deprecation_notice_opt_out(cli, machine_example, monkeypatch, setting):
+    _, root = machine_example
+    monkeypatch.setenv("STEWARD_NO_DEPRECATION_NOTICE", setting)
+    code, out, err = cli("study", "list", "--repo", root, "--json", "--json")
+    assert code == 0 and json.loads(out)
+    notice = ("steward: --json is deprecated and will be removed in 2.0; "
+              "use --format json (steward.study_list/0.1)\n")
+    assert err == ("" if setting == "1" else notice)
+    code, out, err = cli("study", "list", "--repo", root, "--format", "json")
+    assert (code, json.loads(out)["schema"], err) == (0, "steward.study_list/0.1", "")
 
 
 def test_tagged_json_goldens(cli, machine_example):

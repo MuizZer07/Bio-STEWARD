@@ -132,9 +132,12 @@ def versions(root: Path, version: str) -> dict[str, Any]:
 
 def changelog(root: Path, version: str) -> dict[str, Any]:
     title = "The CHANGELOG has an entry for this version on top"
-    rel = next((n for n in ("CHANGELOG.md", "CHANGELOG", "CHANGES.md") if (root / n).is_file()), None)
-    if rel is None or (root / rel).is_symlink():
-        return _item("changelog", title, FAIL, "no CHANGELOG.md", "CHANGELOG.md")
+    names = ("CHANGELOG.md", "CHANGELOG", "CHANGES.md")
+    rel = next((n for n in names if (root / n).is_file() or (root / n).is_symlink()), None)
+    if rel is None:  # S7 (C04): a project that keeps no CHANGELOG at all; it fails only when the file lacks the entry
+        return _item("changelog", title, NA, "no CHANGELOG.md")
+    if (root / rel).is_symlink():
+        return _item("changelog", title, FAIL, f"{rel} is a link; not read", rel)
     top = next((ln for ln in (root / rel).read_text(encoding="utf-8", errors="replace").splitlines()
                 if ln.startswith("## ")), None)
     if top is None:
@@ -198,15 +201,21 @@ def sprints(root: Path, now: dt.datetime) -> dict[str, Any]:
     read = [sf for sf, _ in map(sp.validate_file, files) if sf is not None]  # an invalid file is not a sprint here
     read.sort(key=lambda sf: (sf.sprint.window.start, sf.sprint.id), reverse=True)  # newest window first
     open_ids, busy, unread = [], [], []
+    closed_ids = []
     for sf in read:
         if sp.window_state(sf, now) != "open":
             continue
-        open_ids.append(sf.sprint.id)
         try:
-            st = sp.states(sf, sp.events(root, sf.sprint.id))
+            evs = sp.events(root, sf.sprint.id)
+            st = sp.states(sf, evs)
         except ValueError:
+            open_ids.append(sf.sprint.id)
             unread.append(sf.sprint.id)
             continue
+        if sp.closed(evs, st) is not None:  # S7 (C04): a closed sprint is not open, whatever its window says
+            closed_ids.append(sf.sprint.id)
+            continue
+        open_ids.append(sf.sprint.id)
         busy += [(sf.sprint.id, tid, s["state"]) for tid, s in st.items() if s["state"] in ("running", "checking", "failed")]
     if busy:
         sid = busy[0][0]
@@ -215,10 +224,11 @@ def sprints(root: Path, now: dt.datetime) -> dict[str, Any]:
     if unread:
         return _item("sprints", title, UNKNOWN, f"the ledger of {', '.join(unread)} is not intact",
                      f"steward sprint status {unread[0]}")
+    also = f"; {len(closed_ids)} closed" if closed_ids else ""
     if not open_ids:
-        return _item("sprints", title, PASS, "no sprint window is open")
+        return _item("sprints", title, PASS, "no sprint window is open" + also)
     shown = ", ".join(open_ids[:3]) + (f" and {len(open_ids) - 3} older" if len(open_ids) > 3 else "")
-    return _item("sprints", title, PASS, f"{len(open_ids)} open ({shown}); no task running or failed")
+    return _item("sprints", title, PASS, f"{len(open_ids)} open ({shown}){also}; no task running or failed")
 
 
 def findings(root: Path, cfg: Any) -> dict[str, Any]:

@@ -218,6 +218,8 @@ def _benchmarks(graph, cfg):
         if contract is None:
             continue
         node = graph.add("benchmark", contract.id, contract.title, path, contract.analysis)
+        graph.ref(node, contract.study, "study", "study")
+        graph.ref(node, contract.prior_work, "prior work", "prior work")
         baselines.extend((node, baseline.reference) for baseline in contract.baselines
                          if identifier_ok(baseline.reference))
         if contract.results:

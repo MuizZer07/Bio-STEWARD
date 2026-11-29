@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 390" width="100%" role="img" aria-labelledby="sser-title sser-desc">
+  <title id="sser-title">Which lock steward sprint serial takes</title>
+  <desc id="sser-desc">Inside a sprint, an agent's own test run through steward sprint serial and the dispatcher's
+  serial done commands and sprint recheck take the same lock, .steward/sprints/&lt;id&gt;/serial.lock in the main
+  checkout, also from a task's worktree. The sprint comes from STEWARD_SPRINT_ID, else from the branch
+  sprint/&lt;id&gt;/&lt;task&gt;. Outside a sprint it takes the repository's lock, .steward/serial.lock. A serial done
+  command that already holds the lock, named by STEWARD_SERIAL_LOCK, runs at once. In every case the command exits
+  with CMD's exit code, 127 when the command is missing and 64 when none is given.</desc>
+  <style>
+    .bg { fill: #f6f8fb; } .ink { fill: #1d2330; } .muted { fill: #5b6475; }
+    .who { fill: #ffffff; stroke: #8792a6; stroke-width: 1.4; } .lock { fill: #e6eefb; stroke: #4a72c4; stroke-width: 1.6; }
+    .ok { fill: #e3f4e8; stroke: #3d9a5b; stroke-width: 1.4; } .lane { fill: none; stroke: #c7cfdc; stroke-width: 1; stroke-dasharray: 3 4; }
+    .arrow { stroke: #5b6475; stroke-width: 1.6; fill: none; } .head { fill: #5b6475; } .lockink { fill: #3a5fae; } .okink { fill: #2f7d49; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f1219; } .ink { fill: #e6e9ef; } .muted { fill: #9aa3b5; }
+      .who { fill: #171b24; stroke: #6b768b; } .lock { fill: #172440; stroke: #5b86d6; } .ok { fill: #13301d; stroke: #4caf6e; }
+      .lane { stroke: #3a4254; } .arrow { stroke: #9aa3b5; } .head { fill: #9aa3b5; } .lockink { fill: #8fb0ee; } .okink { fill: #6fcf8e; }
+    }
+    text { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
+    .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; } .small { font-size: 12px; }
+  </style>
+  <defs>
+    <marker id="sser-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="head" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="960" height="390" rx="14"/>
+  <text class="ink" x="24" y="32" font-weight="600" font-size="17">One display host at a time: steward sprint serial -- CMD…</text>
+  <text class="muted small" x="24" y="52">It waits for the lock, runs CMD with the terminal's streams and exits with CMD's exit code.</text>
+
+  <text class="muted small" x="24" y="76" font-weight="600">INSIDE A SPRINT</text>
+  <rect class="who" x="24" y="84" width="300" height="56" rx="8"/>
+  <text class="ink" x="40" y="106">an agent's own test run</text>
+  <text class="muted mono" x="40" y="126">sprint serial -- npm run test:host</text>
+  <rect class="lock" x="356" y="84" width="248" height="56" rx="8"/>
+  <text class="lockink" x="480" y="106" text-anchor="middle" font-weight="600">the sprint's lock</text>
+  <text class="ink mono" x="480" y="126" text-anchor="middle">.steward/sprints/&lt;id&gt;/serial.lock</text>
+  <rect class="who" x="636" y="84" width="300" height="56" rx="8"/>
+  <text class="ink" x="652" y="106">the dispatcher</text>
+  <text class="muted small" x="652" y="126">serial done commands · sprint recheck</text>
+  <path class="arrow" d="M324,112 L354,112" marker-end="url(#sser-arr)"/>
+  <path class="arrow" d="M636,112 L606,112" marker-end="url(#sser-arr)"/>
+  <text class="muted small" x="24" y="162">The sprint: <tspan class="mono">STEWARD_SPRINT_ID</tspan>, else the branch <tspan class="mono">sprint/&lt;id&gt;/&lt;task&gt;</tspan>. The lock is in the main checkout, also from a task's worktree.</text>
+
+  <line class="lane" x1="24" y1="180" x2="936" y2="180"/>
+  <text class="muted small" x="24" y="202" font-weight="600">OUTSIDE A SPRINT</text>
+  <rect class="who" x="24" y="210" width="300" height="56" rx="8"/>
+  <text class="ink" x="40" y="232">any terminal, CI job or agent</text>
+  <text class="muted mono" x="40" y="252">sprint serial -- CMD…</text>
+  <rect class="lock" x="356" y="210" width="248" height="56" rx="8"/>
+  <text class="lockink" x="480" y="232" text-anchor="middle" font-weight="600">the repository's lock</text>
+  <text class="ink mono" x="480" y="252" text-anchor="middle">.steward/serial.lock</text>
+  <path class="arrow" d="M324,238 L354,238" marker-end="url(#sser-arr)"/>
+  <text class="muted small" x="636" y="234">one at a time in this repository;</text>
+  <text class="muted small" x="636" y="252">the lock file is never opened through a link</text>
+
+  <line class="lane" x1="24" y1="284" x2="936" y2="284"/>
+  <text class="muted small" x="24" y="306" font-weight="600">UNDER THE HELD LOCK</text>
+  <rect class="who" x="24" y="314" width="300" height="56" rx="8"/>
+  <text class="ink" x="40" y="336">a serial done command</text>
+  <text class="muted mono" x="40" y="356">STEWARD_SERIAL_LOCK is set</text>
+  <rect class="ok" x="356" y="314" width="248" height="56" rx="8"/>
+  <text class="okink" x="480" y="336" text-anchor="middle" font-weight="600">runs at once</text>
+  <text class="muted small" x="480" y="356" text-anchor="middle">it does not wait for itself</text>
+  <path class="arrow" d="M324,342 L354,342" marker-end="url(#sser-arr)"/>
+  <text class="muted small" x="636" y="338">exit codes: CMD's own · 127 command</text>
+  <text class="muted small" x="636" y="356">missing · 64 no command given</text>
+</svg>

@@ -186,8 +186,15 @@ are newest first, by their last usage record. The SVG draws the columns oldest o
 right; its text alternative lists the groups newest first. A group with no usable count is drawn as an empty dashed
 column marked n/a.
 
-The trend reads the logs `[tokens]` names; it takes no `--claude`, `--codex` or `--gemini` flags. It reads only local
-files and makes no network call. `steward charts` lists it as `tokens-trend`.
+The trend reads the logs `[tokens]` names. Like `tokens report`, it also takes `--claude FILE`, `--codex FILE` and
+`--gemini FILE` (each may be repeated): logs named on the command line replace those of `[tokens]`, so a machine's own
+log paths need not be written into `steward.toml`. `--by sprint` stays the default:
+
+```bash
+steward tokens trend --claude ~/.claude/projects/demo/session.jsonl --codex ~/.codex/sessions/rollout.jsonl
+```
+
+It reads only local files and makes no network call. `steward charts` lists it as `tokens-trend`.
 
 [Claude token accounting](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) · [Codex usage event definitions](https://github.com/openai/codex/blob/main/codex-rs/protocol/src/protocol.rs) · [Gemini CLI session record definitions](https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/services/chatRecordingTypes.ts)
 

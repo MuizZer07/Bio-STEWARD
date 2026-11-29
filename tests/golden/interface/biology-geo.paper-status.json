@@ -168,6 +168,23 @@
           "worst": "PASS"
         }
       },
+      "since_submission": {
+        "changes": [
+          {
+            "path": "paper/figures/c03-added.txt",
+            "state": "added"
+          },
+          {
+            "path": "paper/figures/c03-changed.txt",
+            "state": "changed"
+          },
+          {
+            "path": "paper/figures/c03-removed.txt",
+            "state": "removed"
+          }
+        ],
+        "manifest": "paper/manifest-submitted.json"
+      },
       "spec": {
         "path": "paper/spec.toml",
         "record": {

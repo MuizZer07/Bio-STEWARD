@@ -38,7 +38,8 @@ describe('a refresh button on every panel (E01)', () => {
   async function refresh(panel: PanelId): Promise<{ runs: string[]; ms: number }> {
     assert.ok(api);
     const project = api.projects[0];
-    const since = project.recentRuns.length;
+    // The project keeps its last 200 runs, so new runs are found by identity, not by index.
+    const before = new Set(project.recentRuns);
     const records = api.refreshes.length;
     const started = Date.now();
     await vscode.commands.executeCommand(PANELS[panel].refresh);
@@ -48,7 +49,7 @@ describe('a refresh button on every panel (E01)', () => {
     assert.equal(record.panel, panel);
     assert.ok(record.ended !== undefined && record.ended >= record.started, `${panel}: the progress ended when the refresh did`);
     assert.equal(api.refreshes.length, records + 1, `${panel}: one refresh`);
-    return { runs: project.recentRuns.slice(since).map((r) => r.args), ms };
+    return { runs: project.recentRuns.filter((r) => !before.has(r)).map((r) => r.args), ms };
   }
   const ran = (runs: string[], prefix: string) => runs.some((args) => args.startsWith(prefix));
 
@@ -210,6 +211,37 @@ describe('a refresh button on every panel (E01)', () => {
       assert.equal(api.projects[0].state.recordPaths?.kind, 'ready');
     });
   }
+
+  // B01: the Agents group's history panels, each read again at once.
+  it('Quality · Release Readiness runs steward release readiness', async function () {
+    this.timeout(120000);
+    const { runs } = await refresh('releaseReadiness');
+    assert.deepEqual(runs, ['release readiness --format json']);
+    // A worked example names no release version, so the CLI's answer may be that readiness is not configured there.
+    assert.ok(['ready', 'not-configured'].includes(api?.project.state.releaseReadiness?.kind ?? ''), api?.project.state.releaseReadiness?.kind);
+  });
+
+  it('Agents · Handoffs runs steward session history', async function () {
+    this.timeout(60000);
+    const { runs } = await refresh('handoffs');
+    assert.deepEqual(runs, ['session history --format json']);
+    assert.equal(api?.project.state.handoffs?.kind, 'ready');
+  });
+
+  it('Agents · Sprint History runs steward sprint list', async function () {
+    this.timeout(60000);
+    const { runs } = await refresh('sprintHistory');
+    assert.deepEqual(runs, ['sprint list --format json']);
+    assert.equal(api?.project.state.sprintHistory?.kind, 'ready');
+  });
+
+  it('Agents · Token Trends runs steward tokens trend for its list and its chart', async function () {
+    this.timeout(60000);
+    const { runs } = await refresh('tokenTrends');
+    assert.deepEqual(runs, ['tokens trend --by sprint --format json', 'tokens trend --by sprint --format svg']);
+    assert.equal(api?.project.state.tokensTrend?.kind, 'ready');
+    assert.equal(api?.project.state.tokensTrendImage?.kind, 'ready');
+  });
 
   it('Agents · Agent Skills lists the skill folders again', async function () {
     this.timeout(60000);

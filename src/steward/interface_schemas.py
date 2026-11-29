@@ -39,6 +39,7 @@ class Command(TypedDict):
     argv: list[str]
     schema: str | None
     legacy_argv: NotRequired[list[str]]
+    deprecated: NotRequired[str]
 
 
 class Problem(TypedDict):
@@ -388,7 +389,8 @@ def _document(name, tag, **fields):
         name,
         __config__=ConfigDict(extra="forbid"),
         schema_=(Literal[tag], Field(alias="schema")),
-        **{key: (annotation, ...) for key, annotation in fields.items()},
+        # A (annotation, default) pair is an optional field (S7: 1.0 adds optional fields only).
+        **{key: annotation if isinstance(annotation, tuple) else (annotation, ...) for key, annotation in fields.items()},
     )
 
 
@@ -543,12 +545,24 @@ class PaperReadiness(TypedDict):
     submission_manifest: ManifestState
 
 
+class SubmissionChange(TypedDict):
+    path: str
+    state: Literal["added", "changed", "removed"]
+
+
+class SinceSubmission(TypedDict):
+    manifest: str
+    changes: list[SubmissionChange]
+    error: NotRequired[str]
+
+
 class PaperStatus(TypedDict):
     name: str
     spec: PaperSpecRef
     venue: VenueRef
     build: PaperBuild
     readiness: PaperReadiness
+    since_submission: NotRequired[SinceSubmission]
 
 
 class TalkPlanRef(TypedDict):
@@ -1074,6 +1088,8 @@ class HandoffRevision(TypedDict):
     read_first: list[str]
     signature: str | None
     since_previous: SinceHandoff | None
+    show_argv: NotRequired[Annotated[list[str], Field(
+        description="S7 (C04): the argv that prints this handoff as committed (read-only); with a commit only.")]]
 
 
 _add_tag(OTHER_SCHEMAS["session history"], "HandoffHistory", path=str, note=str | None,
@@ -1140,6 +1156,12 @@ class TalkSuggestion(TypedDict):
     preferences: dict[str, Preference]
 
 
+class SprintClosed(TypedDict):
+    time: str | None
+    via: Annotated[Literal["close", "stop"], Field(
+        description="close: recorded by `sprint close`; stop: stopped with every task done or skipped.")]
+
+
 class SprintAgentCount(TypedDict):
     agent: str
     tasks: int
@@ -1161,6 +1183,7 @@ class SprintSummary(TypedDict):
     started: str | None
     finished: str | None
     elapsed_seconds: float | None
+    closed: NotRequired[SprintClosed]  # S7 (C04): only for a closed sprint
 
 
 _add_tag(OTHER_SCHEMAS["sprint list"], "Sprints", sprints=list[SprintSummary])
@@ -1172,7 +1195,8 @@ _add_tag(READ_COMMANDS["authorize pending"], "AuthorizePending", items=list[Pend
 _add_tag(READ_COMMANDS["authorize list"], "AuthorizeList", items=list[VerifiedAuthorization | UnverifiedAuthorization])
 _add_tag(READ_COMMANDS["authorize keys"], "AuthorizeKeys", baseline=str, keys=list[SignerKey])
 _add_tag(READ_COMMANDS["sprint status"], "SprintStatus", id=str, path=str, window=Window,
-         window_state=Literal["not open", "open", "ended"], dispatch=Literal["order", "auto"], tasks=list[SprintTask])
+         window_state=Literal["not open", "open", "ended"], dispatch=Literal["order", "auto"], tasks=list[SprintTask],
+         closed=(SprintClosed | None, Field(None, description="S7 (C04): present only for a closed sprint.")))
 _add_tag(READ_COMMANDS["session start"], "SessionStart", constitution=str | None, handoff=Handoff)
 _add_tag(READ_COMMANDS["study show"], "StudyShow", path=str, check=str | None, study=StudyRecord)
 _add_tag(READ_COMMANDS["integrity status"], "IntegrityStatus", frozen=list[FrozenStatus], datasets=list[DatasetStatus])
@@ -1554,7 +1578,9 @@ ORDER = {
             "and rule results are newest first by file modification time, with natural ID as a fallback.",
     "paper_status": "Order: papers by spec modification time, newest first, then by natural name, highest first. "
                     "Missing specs come last. Missing manifest paths use descending natural order. "
-                    "Check results and record contents retain their source order.",
+                    "Changes since submission are newest first by file modification time, with removed paths "
+                    "last and ties by descending natural path. Check results and record contents retain their "
+                    "source order.",
     "talk_status": "Order: talks by plan modification time, newest first, then by natural name, highest first. "
                    "Missing plans come last. Check results and record contents retain their source order.",
     "authorize_keys": "Order: keys as the allowed-signers file lists them.",

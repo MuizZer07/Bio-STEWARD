@@ -242,9 +242,18 @@ export const commands = Object.freeze({
     if (options.allProjects === true) spec.args.push('--all-projects');
     return spec.finish();
   },
+  releaseReadiness: () => jsonCommand(['release', 'readiness']),
   plans: () => jsonCommand(['plans']),
   researchMap: () => jsonCommand(['research', 'map']),
   charts: () => jsonCommand(['charts']),
+  // B01 (CLI 0.27 and later), the Agents group. Each is read-only.
+  sessionHistory: () => jsonCommand(['session', 'history']),
+  sprintList: () => jsonCommand(['sprint', 'list']),
+  tokensTrend(by: 'sprint' | 'agent' | 'day', format: 'json' | 'svg'): Invocation {
+    const spec = command(['tokens', 'trend']);
+    spec.args.push('--by', choice(by, ['sprint', 'agent', 'day']), '--format', choice(format, ['json', 'svg']));
+    return spec.finish();
+  },
   researchList: () => jsonCommand(['research', 'list']),
   studyList: () => jsonCommand(['study', 'list']),
   recordPaths: () => jsonCommand(['research', 'map']),
@@ -350,6 +359,8 @@ const chartCommands: readonly (readonly string[])[] = [
   ['research', 'map', '--format', 'svg'],
   ['timeline', '--events', '--format', 'svg'],
   ['tokens', 'report', '--svg'],
+  // CLI 0.27: the chart index's `tokens-trend` entry.
+  ['tokens', 'trend', '--format', 'svg'],
   ['diff', 'runs', '--metric', 'memory', '--svg', '-'],
   ['diff', 'runs', '--metric', 'duration', '--svg', '-'],
 ];

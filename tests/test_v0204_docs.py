@@ -23,7 +23,7 @@ def test_the_readme_badges_state_the_current_facts():
     from steward.rules import RULES
     text = (REPO / "README.md").read_text()
     skills = len(list((REPO / "skills").glob("*/SKILL.md")))
-    assert f"badge/version-{__version__}%20beta" in text and f"Agent%20Skills-{skills}-" in text
+    assert f"badge/version-{__version__}%20stable" in text and f"Agent%20Skills-{skills}-" in text
     assert f"deterministic%20rules-{len(RULES)}-" in text and f"latest release `v{__version__}`" in text
 
 

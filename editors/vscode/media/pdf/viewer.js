@@ -3,7 +3,8 @@
 // - The extension host reads the file and sends its bytes ({ type: 'open' }); this page has no file-system access and
 //   loads nothing from the network (the page's Content Security Policy forbids it).
 // - pdf.js (pdfjs/, copied in by the build) is imported only when the first file arrives; its worker runs off the
-//   page's thread, started from the source text the extension host sends with the file.
+//   page's thread, started once from the source text the extension host sends with the first file after this
+//   page's ready (later files come without it and reuse the worker).
 // - Pages are drawn to a canvas as they come near the view and released when they leave it, so only a few canvases
 //   exist at a time. Nothing runs while the reader is idle: no timers, only scroll, resize and key events.
 // - No annotation layer, text layer, links or forms: a page is pixels only.
@@ -30,6 +31,9 @@ const buttons = {
 
 let pdfjs;
 let worker;
+// The worker's source text, kept from the first file that brings it: until it has arrived, a file without it waits
+// for the one that answers this page's ready, which carries it.
+let workerSource;
 let loadingTask;
 let doc;
 let sizes = [];
@@ -71,14 +75,16 @@ async function close() {
 }
 
 // pdf.js's worker, started once per page from the worker's source text, which the extension host read from
-// media/pdf/pdfjs/ and sent with the file. (A worker that imports the file itself never starts in a webview: the
-// webview's resources are on another origin.) Without a worker, pdf.js parses on this page's thread instead.
+// media/pdf/pdfjs/ and sent with the first file after this page's ready. (A worker that imports the file itself
+// never starts in a webview: the webview's resources are on another origin.) Without a worker, pdf.js parses on this
+// page's thread instead. The text is let go once the worker runs.
 function startWorker(source) {
   if (worker || typeof source !== 'string' || typeof Worker !== 'function') return;
   const url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
   try {
     worker = new Worker(url, { type: 'module' });
     pdfjs.GlobalWorkerOptions.workerPort = worker;
+    workerSource = '';
   } catch {
     worker = undefined;
   } finally {
@@ -92,7 +98,7 @@ async function open(file) {
   statusEl.textContent = 'Opening…';
   try {
     pdfjs ??= await import(PDFJS_CORE);
-    startWorker(file.worker);
+    startWorker(workerSource);
     // The options come from the extension (DOCUMENT_OPTIONS): no eval, no scripting, no forms, no fetch.
     const task = pdfjs.getDocument({ ...file.options, data: file.data });
     loadingTask = task;
@@ -262,6 +268,10 @@ window.addEventListener('unhandledrejection', (event) => {
 window.addEventListener('message', (event) => {
   const data = event.data;
   if (!data || data.type !== 'open' || data.version !== 1 || !(data.data instanceof Uint8Array)) return;
+  // A file sent before this page's ready was answered (a panel shown again while its page restarts): the answer to
+  // the ready brings the file again, with the worker text.
+  if (workerSource === undefined && typeof data.worker === 'string') workerSource = data.worker;
+  if (workerSource === undefined) return;
   void open(data);
 });
 vscode.postMessage({ type: 'ready' });

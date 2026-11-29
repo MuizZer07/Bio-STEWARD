@@ -11,6 +11,7 @@ import type { ResultItem } from '../model/report';
 import type { PanelId } from '../model/panels';
 import { planRowId, planSummary, planTasks, PLANS_SOURCE } from '../model/plans';
 import { CHARTS_SOURCE, RESEARCH_MAP_SOURCE } from '../model/researchMap';
+import { HANDOFFS_SOURCE, SPRINT_HISTORY_SOURCE, trendSource } from '../model/agentWorkspace';
 import {
   isPdf, PAPERS_SOURCE, paperRowId, paperSummary, TALKS_SOURCE, talkRowId, talkSummary,
 } from '../model/publication';
@@ -23,6 +24,7 @@ import type { Project } from '../project';
 import { copyForAgent } from './agent';
 import { copyText } from './clipboard';
 import { openDecisions } from './decisions';
+import { RELEASE_READINESS_SOURCE } from '../model/releaseReadiness';
 import { DetailsView, openFile } from './preview';
 import type { ResumeView } from './resume';
 import { copyBriefText } from './rowBrief';
@@ -35,6 +37,7 @@ type TreePanel = Exclude<PanelId, 'approvals'>;
 const SOURCES: Record<TreePanel, string> = {
   overview: 'steward check',
   results: 'steward check',
+  releaseReadiness: RELEASE_READINESS_SOURCE,
   today: 'steward audit progress',
   tasks: 'Task files named by steward.toml',
   tokens: 'steward tokens report',
@@ -44,6 +47,9 @@ const SOURCES: Record<TreePanel, string> = {
   plans: PLANS_SOURCE,
   researchMap: RESEARCH_MAP_SOURCE,
   charts: CHARTS_SOURCE,
+  handoffs: HANDOFFS_SOURCE,
+  sprintHistory: SPRINT_HISTORY_SOURCE,
+  tokenTrends: trendSource('sprint'),
   validation: VALIDATION_SOURCE,
   ...RECORD_SOURCES,
   path: PATH_SOURCE,

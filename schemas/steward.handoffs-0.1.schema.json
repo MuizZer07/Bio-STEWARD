@@ -80,6 +80,14 @@
           "title": "Read First",
           "type": "array"
         },
+        "show_argv": {
+          "description": "S7 (C04): the argv that prints this handoff as committed (read-only); with a commit only.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Show Argv",
+          "type": "array"
+        },
         "signature": {
           "anyOf": [
             {

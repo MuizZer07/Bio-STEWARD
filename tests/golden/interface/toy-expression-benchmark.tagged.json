@@ -207,6 +207,7 @@
             "--format",
             "json"
           ],
+          "deprecated": "2.0",
           "legacy_argv": [
             "--json"
           ],
@@ -246,6 +247,7 @@
             "--format",
             "json"
           ],
+          "deprecated": "2.0",
           "legacy_argv": [
             "--json"
           ],
@@ -256,6 +258,7 @@
             "--format",
             "json"
           ],
+          "deprecated": "2.0",
           "legacy_argv": [
             "--json"
           ],
@@ -311,6 +314,7 @@
             "--format",
             "json"
           ],
+          "deprecated": "2.0",
           "legacy_argv": [
             "--json"
           ],
@@ -321,6 +325,7 @@
             "--format",
             "json"
           ],
+          "deprecated": "2.0",
           "legacy_argv": [
             "--json"
           ],
@@ -331,6 +336,7 @@
             "--format",
             "json"
           ],
+          "deprecated": "2.0",
           "legacy_argv": [
             "--json"
           ],
@@ -341,6 +347,7 @@
             "--format",
             "json"
           ],
+          "deprecated": "2.0",
           "legacy_argv": [
             "--json"
           ],
@@ -407,6 +414,7 @@
             "--format",
             "json"
           ],
+          "deprecated": "2.0",
           "legacy_argv": [
             "--json"
           ],
@@ -477,6 +485,7 @@
             "--format",
             "json"
           ],
+          "deprecated": "2.0",
           "legacy_argv": [
             "--json"
           ],
@@ -509,6 +518,7 @@
             "--format",
             "json"
           ],
+          "deprecated": "2.0",
           "legacy_argv": [
             "--json"
           ],
@@ -592,6 +602,7 @@
             "--format",
             "json"
           ],
+          "deprecated": "2.0",
           "legacy_argv": [
             "--json"
           ],
@@ -602,6 +613,7 @@
             "--format",
             "json"
           ],
+          "deprecated": "2.0",
           "legacy_argv": [
             "--json"
           ],
@@ -612,6 +624,7 @@
             "--format",
             "json"
           ],
+          "deprecated": "2.0",
           "legacy_argv": [
             "--json"
           ],
@@ -630,6 +643,7 @@
             "--format",
             "json"
           ],
+          "deprecated": "2.0",
           "legacy_argv": [
             "--json"
           ],
@@ -689,6 +703,7 @@
             "--format",
             "json"
           ],
+          "deprecated": "2.0",
           "legacy_argv": [
             "--json"
           ],
@@ -713,6 +728,7 @@
             "--format",
             "json"
           ],
+          "deprecated": "2.0",
           "legacy_argv": [
             "--json"
           ],

@@ -87,7 +87,7 @@ Install only the kits you use: `steward init --skills DIR --kits core,paper`. Ea
 
 Every command: `steward COMMAND --help`; the full list: [the command reference](reference/commands.md).
 
-## Rules (84, by area)
+## Rules (85, by area)
 
 | Area | Rules |
 |---|---|
@@ -131,5 +131,6 @@ Every command: `steward COMMAND --help`; the full list: [the command reference](
 | models | R-86 `model.records` |
 | tidy | R-88 `tidy.stale` |
 | validation | R-90 `validation.records` |
+| review | R-91 `review.rounds` |
 
-Advisory (reported, not in the default gate): R-55, R-58, R-70, R-71, R-72, R-74, R-76, R-82, R-84, R-87, R-88, R-89, R-90. What each rule checks: `steward explain R-xx`, or [the rule reference](reference/rules.md).
+Advisory (reported, not in the default gate): R-91, R-55, R-58, R-70, R-71, R-72, R-74, R-76, R-82, R-84, R-87, R-88, R-89, R-90. What each rule checks: `steward explain R-xx`, or [the rule reference](reference/rules.md).

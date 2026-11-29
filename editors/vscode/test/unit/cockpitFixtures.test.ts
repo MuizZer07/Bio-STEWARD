@@ -39,9 +39,9 @@ interface Tokens {
 }
 
 describe('cockpit fixture corpus (U01)', () => {
-  it('names every output it holds, each run with exit 0 on a recorded workspace', () => {
+  it('names every output it holds with the expected CLI exit on a recorded workspace', () => {
     for (const [name, entry] of Object.entries(cockpit.outputs)) {
-      assert.equal(entry.exit_code, 0, name);
+      assert.equal(entry.exit_code, name === 'full/release-readiness/toy' ? 1 : 0, name);
       assert.ok(entry.workspace in manifest.workspaces, name);
       // `steward interface` describes the program, not a project: it takes no --repo.
       if (entry.argv[0] !== 'interface') assert.deepEqual(entry.argv.slice(-2), ['--repo', '<workspace>'], name);

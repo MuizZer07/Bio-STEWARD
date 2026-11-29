@@ -37,7 +37,6 @@ def test_publication_status_goldens(cli, tmp_path, monkeypatch, name):
     monkeypatch.setattr(socket.socket, "connect", no_network)
     paper = _status(cli, root, "paper")
     talks = _status(cli, root, "talk")
-    _check_golden(f"{name}.paper-status.json", paper)
     _check_golden(f"{name}.talk-status.json", talks)
 
     row, = paper["papers"]
@@ -67,6 +66,42 @@ def test_publication_status_goldens(cli, tmp_path, monkeypatch, name):
 
     _, out, _ = cli("paper", "status", "--repo", root)
     assert row["spec"]["path"] in out and "R-08" in out
+
+    assert "since_submission" not in row
+    from steward.models import load_config
+
+    config = load_config(root).paper[row["name"]]
+    manifest_rel = config.rel("manifest-submitted.json")
+    manifest = root / manifest_rel
+    files = [config.rel(f"figures/c03-{state}.txt") for state in ("added", "changed", "removed")]
+    for rel in files[1:]:
+        append(root, rel, "submitted\n")
+    assert cli("paper", "manifest", "--repo", root, "--output", manifest)[0] == 0
+    empty = _status(cli, root, "paper")["papers"][0]["since_submission"]
+    assert empty == {"manifest": manifest_rel, "changes": []}
+    added, changed, removed = files
+    append(root, added, "new\n")
+    append(root, changed, "revised\n")
+    (root / removed).unlink()
+    for rel, timestamp in ((added, 30), (changed, 20)):
+        os.utime(root / rel, (timestamp, timestamp))
+
+    updated = _status(cli, root, "paper")
+    since = updated["papers"][0]["since_submission"]
+    assert since == {"manifest": manifest_rel, "changes": [
+        {"path": rel, "state": state} for rel, state in zip(files, ("added", "changed", "removed"))
+    ]}
+    assert {k: v for k, v in updated["papers"][0].items() if k != "since_submission"} == row
+    _check_golden(f"{name}.paper-status.json", updated)
+
+    _, out, _ = cli("paper", "status", "--repo", root)
+    assert [line.strip() for line in out.splitlines() if "c03-" in line] == [
+        f"{change['state']} {change['path']}" for change in since["changes"]
+    ]
+    manifest.write_text("{}")
+    assert _status(cli, root, "paper")["papers"][0]["since_submission"] == {
+        "manifest": manifest_rel, "changes": [], "error": "invalid submission manifest",
+    }
 
 
 def test_publication_status_orders_and_scopes_records(cli, example, monkeypatch):

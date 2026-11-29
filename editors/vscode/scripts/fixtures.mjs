@@ -428,6 +428,39 @@ function seedSprint(dir) {
   write(dir, `development/sprints/${RECORDED_SPRINT_ID}.toml`, moved);
 }
 
+// B01 (CLI 0.27), the Agents group: the recorded sprint of geo-sprint, the stand-in Claude Code log of its tasks named
+// in [tokens] (so `tokens trend`, which takes no log option, reads it), and three handoffs committed on three days,
+// with task files and dated decisions added between them (so each handoff's `since_previous` has counts and paths).
+const AGENT_LOG = 'logs/claude-sprint.jsonl';
+const agentsHandoff = (phase, next, decision) => [
+  '# Session handoff', '', '## State', `- ${phase}`, `- Tests (as reported): ${phase} checks passed.`, '',
+  '## Next', `1. ${next}`, '2. Record the outcome.', '', '## Open decisions', `- ${decision}`, '',
+  '## Read first', '- `development/INDEX.md`', '', '## Signature', `fixtures · ${phase} handoff`, '',
+].join('\n');
+const AGENTS_DECISIONS = [
+  '# Decisions', '', '## 2026-11-25 — Pin the annotation release', '- **Decision:** use the 2000 release.', '',
+].join('\n');
+
+function seedAgents(dir) {
+  seedSprint(dir);
+  write(dir, AGENT_LOG, COCKPIT_INPUTS['claude-sprint.jsonl']);
+  append(dir, 'steward.toml', `\n[tokens]\nclaude = ["${AGENT_LOG}"]\n`);
+  write(dir, 'development/HANDOFF.md', agentsHandoff('First session', 'Load the series.', 'Which annotation release to pin?'));
+  commitAll(dir, 'fixtures: the recorded sprint, its agent log and the first handoff', '2026-11-25T12:00:00Z');
+  write(dir, 'development/DECISIONS.md', AGENTS_DECISIONS);
+  write(dir, 'development/tasks/GEO-001-load-series.md', taskFile(TASK_FILES[0]));
+  write(dir, 'development/HANDOFF.md', agentsHandoff('Second session', 'Normalise the arrays.', 'none'));
+  commitAll(dir, 'fixtures: a decision, a task and the second handoff', '2026-11-26T12:00:00Z');
+  write(dir, 'development/tasks/GEO-002-normalise.md', taskFile(TASK_FILES[1]));
+  commitAll(dir, 'fixtures: another task', '2026-11-27T09:00:00Z');
+  write(dir, 'development/HANDOFF.md', agentsHandoff('Third session', 'Draw the figures.', 'Which figure style?'));
+}
+
+// B01: each handoff's commit (the example's first commit differs from run to run, so every later one does), replaced
+// by a fixed value per position, so the three stay distinct.
+const volatileHandoffs = (doc) => doc.handoffs.filter((handoff) => handoff.commit !== null)
+  .map((handoff, index) => ['commit', handoff.commit, String(index + 1).repeat(40)]);
+
 // Files that hold the day or the time the CLI ran (the exchange ledger and item dates), or a commit made after
 // such a file (a payload's baseline): their names are recorded, their bytes are not compared.
 const VOLATILE = (rel) => /^exchange\/(log\.jsonl|(inbox|outbox|oneway|responses)\/[^/]+\.md)$/.test(rel) ||
@@ -436,6 +469,14 @@ const VOLATILE_MARK = 'not compared: written with the date or time of the run';
 
 // Each workspace: a base example and the seeded change, applied and committed like a real mistake would be.
 const WORKSPACES = {
+  'toy-readiness': {
+    base: 'toy',
+    about: 'Release Readiness with a project version and an out-of-date changelog',
+    seed: (dir) => {
+      write(dir, 'pyproject.toml', '[project]\nname = "fixture-project"\nversion = "1.0.0"\n');
+      write(dir, 'CHANGELOG.md', '# Changelog\n\n## 0.9.0\n');
+    },
+  },
   'geo': { base: 'geo', about: '`steward example biology`, unchanged' },
   'toy': { base: 'toy', about: 'examples/toy-expression-benchmark from the release tag, unchanged' },
   'geo-records': {
@@ -519,6 +560,15 @@ const WORKSPACES = {
       'the repo_id it ran under, the window end moved to 2099, and a price for the stand-in model claude-fixture',
     seed: seedSprint,
     commit: 'fixtures: the recorded sprint',
+  },
+  // B01
+  'geo-agents': {
+    base: 'geo',
+    about: 'the Agents group\'s workspace: the recorded sprint of geo-sprint, its stand-in Claude Code log named in ' +
+      '[tokens], and three handoffs committed on three days with task files and a decision added between them',
+    seed: seedAgents,
+    commit: 'fixtures: the third handoff',
+    commitDate: '2026-11-28T12:00:00Z',
   },
 };
 
@@ -757,6 +807,8 @@ const COCKPIT = {
     about: 'Chart index for the biology example' },
   'full/charts/toy': { workspace: 'toy', format: 'json', argv: ['charts', '--format', 'json'],
     about: 'Chart index for the toy benchmark example' },
+  'full/release-readiness/toy': { workspace: 'toy-readiness', format: 'json', exitCode: 1,
+    argv: ['release', 'readiness', '--format', 'json'], about: 'Release Readiness: checklist with a failing changelog' },
   'full/plans/geo': { workspace: 'geo', format: 'json', volatile: volatilePlans, argv: ['plans', '--format', 'json'],
     about: 'Plans: the GEO example as published' },
   'full/plans/toy': { workspace: 'toy', format: 'json', volatile: volatilePlans, argv: ['plans', '--format', 'json'],
@@ -796,6 +848,31 @@ const COCKPIT = {
     about: 'Validation: the GEO example as published' },
   'full/validation-list/toy': { workspace: 'toy', format: 'json', argv: ['validation', 'list', '--format', 'json'],
     about: 'Validation: the toy benchmark example as published' },
+  // B01 (CLI 0.27): the Agents group's documents: Handoffs, Sprint History and Token Trends.
+  'full/session-history/geo-agents': { workspace: 'geo-agents', format: 'json', volatile: volatileHandoffs,
+    argv: ['session', 'history', '--format', 'json'],
+    about: 'Handoffs: three committed handoffs, each with what was added since the one before' },
+  'full/session-history/geo': { workspace: 'geo', format: 'json', volatile: volatileHandoffs,
+    argv: ['session', 'history', '--format', 'json'], about: 'Handoffs: the GEO example as published' },
+  'full/sprint-list/geo-agents': { workspace: 'geo-agents', format: 'json', argv: ['sprint', 'list', '--format', 'json'],
+    about: 'Sprint History: the recorded sprint (done, failed, retried)' },
+  'full/sprint-list/geo-cockpit': { workspace: 'geo-cockpit', format: 'json', argv: ['sprint', 'list', '--format', 'json'],
+    about: 'Sprint History: a planned sprint with no ledger yet' },
+  'full/sprint-list/geo': { workspace: 'geo', format: 'json', argv: ['sprint', 'list', '--format', 'json'],
+    about: 'Sprint History: the GEO example as published' },
+  'full/tokens-trend/geo-agents-sprint': { workspace: 'geo-agents', format: 'json',
+    argv: ['tokens', 'trend', '--by', 'sprint', '--format', 'json'], about: 'Token Trends by sprint' },
+  'full/tokens-trend/geo-agents-agent': { workspace: 'geo-agents', format: 'json',
+    argv: ['tokens', 'trend', '--by', 'agent', '--format', 'json'], about: 'Token Trends by agent' },
+  'full/tokens-trend/geo-agents-day': { workspace: 'geo-agents', format: 'json',
+    argv: ['tokens', 'trend', '--by', 'day', '--format', 'json'], about: 'Token Trends by day' },
+  'full/tokens-trend-svg/geo-agents-sprint': { workspace: 'geo-agents', format: 'svg',
+    argv: ['tokens', 'trend', '--by', 'sprint', '--format', 'svg'], about: 'Token Trends: the chart by sprint' },
+  'full/tokens-trend/geo': { workspace: 'geo', format: 'json',
+    argv: ['tokens', 'trend', '--by', 'sprint', '--format', 'json'],
+    about: 'Token Trends with no agent log named in [tokens]: no groups, and the reason' },
+  'full/tokens-trend-svg/geo': { workspace: 'geo', format: 'svg',
+    argv: ['tokens', 'trend', '--by', 'sprint', '--format', 'svg'], about: 'Token Trends: the chart that names the reason' },
 };
 
 const roundDays = (due) => Math.round(((Date.parse(due) - Date.parse(COCKPIT_NOW)) / 86400000) * 10) / 10;
@@ -829,7 +906,7 @@ function runCockpit(root, inputsDir, name, dues) {
       ...(repo.length ? ['<workspace>'] : [])],
     exit_code: result.status, format: spec.format, about: spec.about,
   };
-  if (result.status !== 0) fail(`${name}: steward ${entry.argv.join(' ')} exited ${result.status}: ${result.stderr}`);
+  if (result.status !== (spec.exitCode ?? 0)) fail(`${name}: steward ${entry.argv.join(' ')} exited ${result.status}: ${result.stderr}`);
   if (result.stderr) entry.stderr = result.stderr;
   let text = result.stdout;
   for (const scratch of [root, inputsDir, configHome()]) {

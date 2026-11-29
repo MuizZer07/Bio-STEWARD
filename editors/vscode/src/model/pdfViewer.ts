@@ -7,8 +7,10 @@
 //                                                                     whether its worker runs in a Web Worker
 //                 { type: 'view', page, pages, zoom, scale, drawn }   what the reader sees now (sent on a change only)
 //                 { type: 'error', message }                          the file could not be shown
-//   host → page   { type: 'open', version, name, data, options,       the file's bytes, and pdf.js's worker as text,
-//                   worker }                                          both read by the extension host
+//   host → page   { type: 'open', version, name, data, options,       the file's bytes, read by the extension host,
+//                   worker? }                                         and pdf.js's worker as text: only in the first
+//                                                                     open after the page's ready (B03), since a page
+//                                                                     starts its worker once and keeps it
 // Anything else from the page is ignored.
 
 export const PDF_VIEWER_TYPE = 'bioSteward.pdfViewer';
@@ -54,11 +56,34 @@ export type ToPage = {
   readonly options: typeof DOCUMENT_OPTIONS;
   // The text of media/pdf/pdfjs/pdf.worker.min.mjs, read by the extension host: the page starts pdf.js's worker from
   // it (a worker that loads the file itself never starts in a webview, whose resources are on another origin).
-  readonly worker: string;
+  // Present in the first open after a page's ready only; later opens of the same page reuse its worker.
+  readonly worker?: string;
 };
 
-export const openMessage = (name: string, data: Uint8Array, worker: string): ToPage =>
-  ({ type: 'open', version: PDF_PROTOCOL_VERSION, name, data, options: DOCUMENT_OPTIONS, worker });
+export const openMessage = (name: string, data: Uint8Array, worker?: string): ToPage =>
+  (worker === undefined
+    ? { type: 'open', version: PDF_PROTOCOL_VERSION, name, data, options: DOCUMENT_OPTIONS }
+    : { type: 'open', version: PDF_PROTOCOL_VERSION, name, data, options: DOCUMENT_OPTIONS, worker });
+
+// B03: whether the next open message carries the worker text (about 1.3 MB). A page asks with its ready, which it
+// sends once each time it starts (a new panel, or a hidden panel shown again, since no page is kept while hidden).
+// The first open after that ready carries the worker; every other open (the same file sent again to a live page)
+// does not. The host sends one open at a time per panel, so the worker cannot be overtaken by a later open.
+export class WorkerHandOff {
+  #due = false;
+
+  // The page started and has no worker yet.
+  ready(): void {
+    this.#due = true;
+  }
+
+  // For the open being sent now: true once after each ready, then false.
+  take(): boolean {
+    const due = this.#due;
+    this.#due = false;
+    return due;
+  }
+}
 
 const count = (value: unknown, min = 0): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= min && value <= 1_000_000;

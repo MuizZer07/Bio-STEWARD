@@ -749,6 +749,12 @@ CODE_DOCS: dict[str, str] = {
     # R-89 delegation.installed
     "R-89.missing": "an agent configured under [delegation] is not installed on PATH or in its install folder",
 
+    # R-91 review.rounds
+    "R-91.comment_incomplete": "a review comment needs a disposition, a reason for declining, or a response, "
+                               "or the round has no readable comments",
+    "R-91.unexplained_change": "no review comment links the changed file or number",
+    "R-91.unreadable": "a review round or its submission manifest could not be checked",
+
     # R-90 validation.records
     "R-90.claim_map_unreadable": "the claim map a validation record names is missing or invalid",
     "R-90.claim_missing": "the claim a validation record names is not in the claim map, values registry or paper",

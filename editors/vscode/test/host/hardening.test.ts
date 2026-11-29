@@ -84,6 +84,14 @@ if (example === 'restricted') {
       assert.equal(api.project.state.researchMap, undefined);
       assert.equal(api.project.state.researchMapImage, undefined);
       assert.equal(api.project.state.charts, undefined);
+      // B01: the Agents group's history panels show and read nothing in Restricted Mode.
+      assert.deepEqual(api.agentWorkspace.handoffsTree.nodes, []);
+      assert.deepEqual(api.agentWorkspace.sprintHistoryTree.nodes, []);
+      assert.deepEqual(api.agentWorkspace.trendsTree.nodes, []);
+      assert.equal(api.project.state.handoffs, undefined);
+      assert.equal(api.project.state.sprintHistory, undefined);
+      assert.equal(api.project.state.tokensTrend, undefined);
+      assert.equal(api.project.state.tokensTrendImage, undefined);
       assert.equal(api.project.state.plans, undefined);
       // W01: Papers and Talks show and read nothing, and no pin is kept, in Restricted Mode.
       assert.deepEqual(api.papers.view.tree.nodes, []);
@@ -214,6 +222,14 @@ if (example?.startsWith('offline-')) {
         assert.equal(api.project.state.researchMap?.kind, 'ready');
         assert.equal(api.project.state.researchMapImage?.kind, 'ready');
         assert.equal(api.project.state.charts?.kind, 'ready');
+        // B01: the Agents group's reads make no connection either.
+        await vscode.commands.executeCommand('bioSteward.handoffs.refresh');
+        await vscode.commands.executeCommand('bioSteward.sprintHistory.refresh');
+        await vscode.commands.executeCommand('bioSteward.tokenTrends.groupBy', 'day');
+        assert.equal(api.project.state.handoffs?.kind, 'ready');
+        assert.equal(api.project.state.sprintHistory?.kind, 'ready');
+        assert.equal(api.project.state.tokensTrend?.kind, 'ready');
+        assert.equal(api.project.state.tokensTrendImage?.kind, 'ready');
         assert.equal(api.project.state.publicationPath?.kind, 'ready');
         assert.equal(api.project.state.reviews?.kind, 'ready');
         const calls = process.env.BIO_STEWARD_TEST_CLI_CALLS;

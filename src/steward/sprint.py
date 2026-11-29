@@ -539,6 +539,70 @@ def stopped(evs: list[dict[str, Any]]) -> dict[str, Any] | None:
     return next((e for e in reversed(evs) if e.get("kind") == "stop"), None)
 
 
+BUSY = ("running", "checking")  # S7 (C04): the states `sprint close` refuses
+
+
+def closed(evs: list[dict[str, Any]], st: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
+    """S7 (C04): whether the sprint is closed, as {time, via}; None while it is not.
+
+    - `via = "close"`: `steward sprint close` recorded it (a `closed` event in the ledger).
+    - `via = "stop"`: a stop is recorded and every task of the sprint's plan is done or skipped (a sprint stopped
+      before `sprint close` existed counts as closed when its work is finished).
+    """
+    rec = next((e for e in reversed(evs) if e.get("kind") == "closed"), None)
+    if rec is not None:
+        return {"time": rec.get("time"), "via": "close"}
+    stop = stopped(evs)
+    planned = [s for s in st.values() if s["state"] != "proposed"]
+    if stop is not None and planned and all(s["state"] in ("done", "skipped") for s in planned):
+        return {"time": stop.get("time"), "via": "stop"}
+    return None
+
+
+def close(root: Path, cfg: Any, sf: SprintFile, out=print) -> int:
+    """S7 (C04): `steward sprint close ID`: record a stop (when none is recorded), write the report, record `closed`.
+    Refused while a task runs or checks, so a running agent's work is never cut short by a close. Returns an exit
+    code: 0 closed (or closed already), 65 refused."""
+    from .fsutil import open_dir_beneath
+    from .release import write_in_dir
+
+    sid = sf.sprint.id
+    evs = events(root, sid)
+    st = states(sf, evs)
+    if (was := closed(evs, st)) is not None:
+        how = "by sprint close" if was["via"] == "close" else "stopped, every task done or skipped"
+        out(f"{sid}: closed already ({how}" + (f", {was['time']}" if was.get("time") else "") + "); nothing recorded")
+        return 0
+    if busy := [tid for tid in order(sf) if st[tid]["state"] in BUSY]:
+        running = ", ".join(f"{tid} {st[tid]['state']}" for tid in busy)
+        out(f"steward: sprint {sid} has a task that runs ({running}); wait for it to end, or "
+            f"`steward sprint stop {sid} --now`, then close")
+        return 65
+    lg = led(root, sid, cfg.steward.repo_id)
+    if stopped(evs) is None:
+        lg.append("stop", {"now": False, "by": "human", "close": True})
+    evs = events(root, sid)
+    st = states(sf, evs)
+    if busy := [tid for tid in order(sf) if st[tid]["state"] in BUSY]:  # a task the dispatcher started meanwhile
+        out(f"steward: {', '.join(busy)} started while the sprint was being closed; the stop is recorded, the sprint "
+            f"is not closed; close it again when the task ends")
+        return 65
+    text = report(root, sf)
+    dfd = open_dir_beneath(root, tuple(Path(DIR).parts))  # never written through a link
+    try:
+        write_in_dir(dfd, f"{sid}-report.md", text.encode("utf-8"))
+    finally:
+        os.close(dfd)
+    rel = f"{DIR}/{sid}-report.md"
+    counts: dict[str, int] = {}
+    for tid in order(sf):
+        counts[st[tid]["state"]] = counts.get(st[tid]["state"], 0) + 1
+    lg.append("closed", {"by": "human", "report": rel, "states": counts})
+    out(f"{sid}: closed; stop recorded, report written to {rel} ("
+        + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())) + ")")
+    return 0
+
+
 # ---------------------------------------------------------------- adapters (SP3; STW-051)
 def permission_summary(t: Task) -> str:
     """One line for the sprint brief: what a task's agent may do."""
@@ -587,6 +651,9 @@ def agent_prompt(t: Task, sf: SprintFile) -> str:
                      "this worktree to its branch.")
     else:
         lines.append("Commit your work on this branch.")
+    if "display" in t.requires:  # S7 (C04): one display host at a time across the sprint
+        lines.append("Run anything that opens a display (an editor's test host, for example) through "
+                     "`steward sprint serial -- CMD…`, so such commands run one at a time across the sprint.")
     lines.append("Never merge, push, sign an approval or edit the sprint file.")
     return "\n".join(lines)
 
@@ -903,6 +970,108 @@ def serial_lock_rel(sid: str) -> str:
     return f"{WORK}/{sid}/{SERIAL_LOCK}"
 
 
+SERIAL_ENV = "STEWARD_SERIAL_LOCK"  # S7 (C04): set, to the lock's path, in a command that runs under a serial lock
+REPO_SERIAL_LOCK = ".steward/serial.lock"  # S7 (C04): the repository-wide lock, outside a sprint
+SPRINT_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
+
+
+def _lock(dfd: int, name: str) -> int:
+    from .fsutil import open_at
+
+    try:  # open_at: a concurrent O_CREAT of one name can fail spuriously on macOS, so it is retried there
+        return open_at(name, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0),
+                       0o600, dfd)
+    finally:
+        os.close(dfd)
+
+
+def serial_scope(root: Path, env: dict[str, str] | None = None) -> tuple[Path, str | None]:
+    """S7 (C04): where `steward sprint serial` takes its lock: (the main checkout, the sprint id or None).
+
+    The sprint is the one the command runs in: `STEWARD_SPRINT_ID` (set for a sprint task's agent and its done
+    commands), else a task branch `sprint/<id>/<task>`. The lock lives in the main checkout, where the dispatcher
+    takes it, also when the command runs in a task's worktree. Outside a sprint the sprint id is None and the lock is
+    repository-wide."""
+    from .fsutil import git_run
+
+    env = os.environ if env is None else env
+    main = root
+    sid: str | None = None
+    try:
+        dirs = git_run(root, "rev-parse", "--absolute-git-dir", "--git-common-dir", text=True, timeout=30)
+        branch = git_run(root, "symbolic-ref", "--short", "-q", "HEAD", text=True, timeout=30)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        dirs = branch = None
+    if dirs is not None and dirs.returncode == 0:
+        lines = dirs.stdout.strip().splitlines()
+        if len(lines) == 2:
+            git_dir, common = Path(lines[0]).resolve(), (root / lines[1]).resolve()
+            if git_dir != common and common.name == ".git":
+                main = common.parent  # a linked worktree: the main checkout holds the locks
+    given = env.get("STEWARD_SPRINT_ID", "")
+    if SPRINT_ID.match(given):
+        sid = given
+    elif branch is not None and branch.returncode == 0:
+        parts = branch.stdout.strip().split("/")
+        if len(parts) == 3 and parts[0] == "sprint" and SPRINT_ID.match(parts[1]):
+            sid = parts[1]
+    return main, sid
+
+
+def serial_rel(sid: str | None) -> str:
+    return serial_lock_rel(sid) if sid else REPO_SERIAL_LOCK
+
+
+def take_lock(main: Path, sid: str | None) -> int:
+    """S7 (C04): open the serial lock of `sid` (or the repository-wide one) beneath `main`, without following a
+    link, and return its descriptor (not yet locked)."""
+    from .fsutil import open_dir_beneath
+
+    parts = (*Path(WORK).parts, sid) if sid else (Path(WORK).parts[0],)
+    return _lock(open_dir_beneath(main, parts, create=True), SERIAL_LOCK)
+
+
+def serial(root: Path, argv: list[str], out=print, poll: float = 0.1) -> int:
+    """S7 (C04): `steward sprint serial -- CMD…`: run CMD under the serial lock the dispatcher takes for serial done
+    commands (the sprint-wide one inside a sprint, a repository-wide one outside), so such commands run one at a time.
+    Waits for the lock, runs CMD with the terminal's standard streams, and returns CMD's exit code. A command already
+    under that lock (`STEWARD_SERIAL_LOCK` names it) runs at once, so a serial done command can call it."""
+    import fcntl
+
+    main, sid = serial_scope(root)
+    rel = serial_rel(sid)
+    env = {**os.environ, SERIAL_ENV: rel}
+    if os.environ.get(SERIAL_ENV) == rel:
+        return _run(argv, env, out)
+    fd = take_lock(main, sid)
+    try:
+        said = False
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if not said:
+                    out(f"steward: waiting for the serial lock ({rel}"
+                        + (f", sprint {sid})" if sid else ", repository-wide)"))
+                    said = True
+                time.sleep(poll)
+        return _run(argv, env, out)
+    finally:
+        os.close(fd)  # closing the descriptor releases the flock
+
+
+def _run(argv: list[str], env: dict[str, str], out) -> int:
+    try:
+        return subprocess.run(argv, env=env).returncode  # noqa: PLW1510 - the command's own exit code is the answer
+    except FileNotFoundError:
+        out(f"steward: {argv[0]}: command not found")
+        return 127
+    except PermissionError:
+        out(f"steward: {argv[0]}: not executable")
+        return 126
+
+
 def take_serial(root: Path, sid: str, cancelled, deadline: dt.datetime, poll: float = 0.1) -> int | None:
     """Q06: wait for the sprint's serial lock (an exclusive flock on `.steward/sprints/<sprint>/serial.lock`, opened
     beneath the repository without following a link) and return its descriptor; None when a stop or the end of the
@@ -910,14 +1079,7 @@ def take_serial(root: Path, sid: str, cancelled, deadline: dt.datetime, poll: fl
     checks run one at a time. Raises OSError when the lock file cannot be opened safely."""
     import fcntl
 
-    from .fsutil import open_at, open_dir_beneath
-
-    dfd = open_dir_beneath(root, (*Path(WORK).parts, sid), create=True)
-    try:  # open_at: a concurrent O_CREAT of one name can fail spuriously on macOS, so it is retried there
-        fd = open_at(SERIAL_LOCK, os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0),
-                     0o600, dfd)
-    finally:
-        os.close(dfd)
+    fd = take_lock(root, sid)
     while True:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -956,8 +1118,10 @@ def _checks(cwd: Path, t: Task, cancelled, deadline: dt.datetime, env: dict[str,
                 res.append({"command": c, "exit": None, **mark,
                             "note": "not run: stopped or the window ended while it waited for the serial lock"})
                 continue
-        try:
-            res.append(_one_check(cwd, c, cancelled, deadline, env, capture))
+        try:  # S7 (C04): a `steward sprint serial` inside the command sees that the lock is held for it
+            res.append(_one_check(cwd, c, cancelled, deadline,
+                                  {**(env or {}), SERIAL_ENV: serial_lock_rel(lock[1])} if held is not None and lock
+                                  else env, capture))
         finally:
             if held is not None:
                 os.close(held)  # closing the descriptor releases the flock
@@ -1769,9 +1933,12 @@ def status_doc(root: Path, sf: SprintFile, now: dt.datetime | None = None) -> di
             rows[-1]["delegation"] = {  # D02: only for a delegated task, so other tasks' rows are as before
                 "role": s.get("role"), "agent": s.get("agent"), "until": s.get("until"), "review": s.get("review"),
                 "attempts": attempts(evs, tid)}
-    return {"id": sf.sprint.id, "path": path(root, sf.sprint.id).relative_to(root).as_posix(),
-            "window": sf.sprint.window.model_dump(mode="json"), "window_state": window_state(sf, now),
-            "dispatch": sf.sprint.dispatch, "tasks": rows}
+    doc = {"id": sf.sprint.id, "path": path(root, sf.sprint.id).relative_to(root).as_posix(),
+           "window": sf.sprint.window.model_dump(mode="json"), "window_state": window_state(sf, now),
+           "dispatch": sf.sprint.dispatch, "tasks": rows}
+    if (c := closed(evs, st)) is not None:  # S7 (C04): optional, only for a closed sprint
+        doc["closed"] = c
+    return doc
 
 
 def _event_line(e: dict[str, Any]) -> str | None:
@@ -1787,6 +1954,8 @@ def _event_line(e: dict[str, Any]) -> str | None:
         return f"{when} {t} added to the sprint"
     if k == "stop":
         return f"{when} stop" + (" now" if e.get("now") else "")
+    if k == "closed":  # S7 (C04)
+        return f"{when} sprint closed; report {e.get('report') or '-'}"
     if k == "reloaded":
         if e.get("held"):
             return f"{when} the sprint file changed while a task ran (not used until a reload order)"
@@ -1920,7 +2089,7 @@ def report(root: Path, sf: SprintFile) -> str:
     waiting = [t for t in order(sf) if st[t]["state"] == "done" and merged[t][0] != "merged"]
     lines += ["", "Done is decided by each task's commands, never by the agent. "
               + (f"Branches waiting for your merge (merge the checked commit): "
-                 f"{', '.join(st[t]['branch'] + ' @ ' + (st[t].get('commit') or '?')[:12] for t in waiting)}." if waiting
+                 f"{', '.join((st[t].get('branch') or '?') + ' @ ' + (st[t].get('commit') or '?')[:12] for t in waiting)}." if waiting
                  else "")]
     return "\n".join(lines) + "\n"
 

@@ -18,6 +18,13 @@
         "development/INDEX.md",
         "development/PROCEDURES.md"
       ],
+      "show_argv": [
+        "steward",
+        "session",
+        "history",
+        "--show",
+        "ededf24d9e30a501705471e745a1aa1c58685e97"
+      ],
       "signature": "Fixture · Third handoff",
       "since_previous": {
         "commits": 1,
@@ -55,6 +62,13 @@
       "read_first": [
         "development/INDEX.md",
         "development/PROCEDURES.md"
+      ],
+      "show_argv": [
+        "steward",
+        "session",
+        "history",
+        "--show",
+        "b68a92d55fb272b9c7edefdf4f87791f26688035"
       ],
       "signature": "Fixture · Second handoff",
       "since_previous": {
@@ -98,6 +112,13 @@
       "read_first": [
         "development/INDEX.md",
         "development/PROCEDURES.md"
+      ],
+      "show_argv": [
+        "steward",
+        "session",
+        "history",
+        "--show",
+        "1eff8e42f513d0234ed988861eeaab666fd8f432"
       ],
       "signature": "Fixture · First handoff",
       "since_previous": null,

@@ -1,0 +1,47 @@
+{
+  "result": {
+    "area": "review",
+    "details": [
+      {
+        "code": "R-91.unexplained_change",
+        "message": "no review comment links this change",
+        "path": "paper/figures/c03-note.txt",
+        "value": "file:paper/figures/c03-note.txt"
+      }
+    ],
+    "evidence": [
+      {
+        "path": "development/reviews/r1/round.toml",
+        "sha256": "1452b9bac953786a2a9376716dd2d2c364e7eb038fe5823bda918fc5d914970a"
+      }
+    ],
+    "name": "review.rounds",
+    "reason": "review round has unanswered comments, unexplained changes or unreadable records",
+    "rule": "R-91",
+    "rule_version": 1,
+    "status": "INCOMPLETE",
+    "subject": "development/reviews/r1/round.toml"
+  },
+  "stage": {
+    "areas": [
+      "review"
+    ],
+    "contradictions": [],
+    "id": "review",
+    "label": "Review",
+    "next": "Check responses with steward review status and changes with steward review impact.",
+    "records": [
+      "development/reviews/r1/round.toml"
+    ],
+    "rules": [
+      {
+        "id": "R-91",
+        "path": "development/reviews/r1/round.toml",
+        "state": "INCOMPLETE",
+        "summary": "review round has unanswered comments, unexplained changes or unreadable records"
+      }
+    ],
+    "state": "INCOMPLETE",
+    "summary": "review round has unanswered comments, unexplained changes or unreadable records"
+  }
+}

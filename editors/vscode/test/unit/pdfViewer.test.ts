@@ -5,7 +5,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
 import {
-  DOCUMENT_OPTIONS, openMessage, parseFromPage, PDF_PROTOCOL_VERSION, pdfViewerSetting, viewerCsp, viewerHtml,
+  DOCUMENT_OPTIONS, openMessage, parseFromPage, PDF_PROTOCOL_VERSION, pdfViewerSetting, viewerCsp, viewerHtml, WorkerHandOff,
 } from '../../src/model/pdfViewer';
 
 const root = join(__dirname, '..', '..', '..');
@@ -69,6 +69,28 @@ describe('PDF viewer: the message protocol (N03)', () => {
     for (const key of Object.keys(DOCUMENT_OPTIONS)) assert.doesNotMatch(key, /url|src/i, `no location given to pdf.js: ${key}`);
   });
 
+  it('sends the worker text only when given, and no worker key otherwise (B03)', () => {
+    const data = new Uint8Array([37, 80, 68, 70]);
+    const again = openMessage('main.pdf', data);
+    assert.deepEqual(Object.keys(again).sort(), ['data', 'name', 'options', 'type', 'version']);
+    assert.equal('worker' in again, false, 'a later open carries the bytes alone');
+    assert.equal(again.data, data);
+    assert.equal(again.options, DOCUMENT_OPTIONS);
+  });
+
+  it('hands the worker over once after each ready of a page, never with a later open (B03)', () => {
+    const handOff = new WorkerHandOff();
+    assert.equal(handOff.take(), false, 'no page has asked yet');
+    handOff.ready();
+    assert.equal(handOff.take(), true, 'the first open after the ready carries the worker');
+    for (let reopen = 0; reopen < 5; reopen += 1) assert.equal(handOff.take(), false, `reopen ${reopen + 1}: bytes only`);
+    // A hidden panel shown again starts a new page, which sends ready again and needs the worker again.
+    handOff.ready();
+    handOff.ready();
+    assert.equal(handOff.take(), true);
+    assert.equal(handOff.take(), false, 'two readies before one open still send the worker once');
+  });
+
   it('reads the setting as builtin unless it says vscode', () => {
     assert.equal(pdfViewerSetting('vscode'), 'vscode');
     for (const value of ['builtin', undefined, '', 'VSCODE', 3]) assert.equal(pdfViewerSetting(value), 'builtin');
@@ -128,6 +150,15 @@ describe('PDF viewer: the page script (N03)', () => {
     assert.ok(code.includes("URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))"));
     assert.ok(code.includes('pdfjs.GlobalWorkerOptions.workerPort = worker'));
     assert.doesNotMatch(code, /workerSrc/);
+  });
+
+  it('keeps the worker text from the first file that brings it, and waits for it before opening (B03)', () => {
+    assert.ok(code.includes("if (workerSource === undefined && typeof data.worker === 'string') workerSource = data.worker;"));
+    assert.match(code, /if \(workerSource === undefined\) return;\s*void open\(data\);/, 'a file before the worker text waits for the answer to ready');
+    assert.ok(code.includes('startWorker(workerSource)'));
+    assert.match(code, /function startWorker\(source\) \{\s*if \(worker \|\|/, 'the worker starts once per page');
+    assert.match(code, /workerPort = worker;\s*workerSource = '';/, 'the text is let go once the worker runs');
+    assert.equal(code.match(/postMessage\(\{ type: 'ready' \}\)/g)?.length, 1, 'one ready per page start');
   });
 
   it('draws pixels only: no annotation, text or form layer, no links, and no timers', () => {

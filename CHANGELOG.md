@@ -1,6 +1,95 @@
 # Changelog
 
-Pre-release. Not published on PyPI. Versions follow semantic versioning once released.
+Stable from 1.0.0: what 1.0 keeps fixed until 2.0 is on [the stability page](docs/stability.md). Not yet published on
+PyPI. Versions follow semantic versioning.
+
+## 1.0.0 (2026-11-28): the stable release
+Per development/design/RELEASE_v1.0.0_SPEC.md (sprint `2026-11-28-s7`, C01 – C04, then C05). From 1.0.0 to 2.0,
+every command, subcommand and option that `steward interface` lists keeps its name and meaning; every
+`steward.<name>/0.1` document keeps its fields and their types; the exit codes 0, 1, 2, 3 and 64 keep their meanings;
+every `steward.toml` key keeps its meaning; and a rule ID is never reused nor its default severity raised. Two forms
+are deprecated and removed in 2.0: the legacy `--json` option and `[validation] require_validated`. Each prints one
+notice on standard error; standard output stays byte-identical. Upgrading from 0.20 or later:
+[docs/upgrading-to-1.0.md](docs/upgrading-to-1.0.md). Every schema stays `/0.1`; the new fields are optional. The
+check report gains one advisory rule, R-91. No command opens a network connection unless asked.
+
+### Added
+- **`steward sprint serial -- CMD…`** (C04): runs CMD under the serial lock, so one display host runs at a time.
+ Inside a sprint (from `STEWARD_SPRINT_ID`, or a task branch `sprint/<id>/<task>`) it takes the sprint's own lock in
+ the main checkout, where the dispatcher takes it; outside a sprint it takes a repository-wide lock,
+ `.steward/serial.lock`. It exits with CMD's exit code (127 when the command is missing, 64 when none is given). A
+ serial done command the dispatcher runs gets `STEWARD_SERIAL_LOCK`, so a `sprint serial` inside it runs at once.
+ The prompt of a task with `requires = ["display"]` names it. See [Serial checks](docs/guides/sprint.md).
+- **`steward sprint close ID`** (C04): records a stop (unless one is recorded), writes the report as `sprint report`
+ does and records `closed` with the count of each task state. Refused (exit 65, nothing recorded) while a task is
+ running or checking; closing a closed sprint records nothing. `sprint list` and `sprint status` gain `closed:
+ {time, via}` on a closed sprint only (`via` is `close`, or `stop` for a stopped sprint whose tasks are all done or
+ skipped), and `sprint watch` prints the event. See [Close a sprint](docs/guides/sprint.md#close-a-sprint).
+- **`steward session history --show COMMIT`** (C04): prints the handoff file as committed at COMMIT, read from the
+ Git objects; nothing in the working tree or the index is touched. COMMIT is 4 to 64 hexadecimal digits. Each
+ committed handoff in `steward.handoffs/0.1` gains `show_argv`. See
+ [Read session handoff history](docs/guides/single-project.md#read-session-handoff-history).
+- **`steward tokens trend --claude|--codex|--gemini FILE`** (C04, repeatable), as `tokens report` has them. Logs
+ named on the command line replace those of `[tokens]`; `--by sprint` stays the default. See
+ [See the trend](docs/guides/tokens.md#see-the-trend-0270).
+- **R-91, review rounds** (C03, advisory, the new area `review`): a round with a comment that lacks a disposition or
+ a response, or a change no comment explains, is INCOMPLETE. The default gate does not require it; a named gate
+ may. `steward path`'s review stage shows it.
+- **`[gates.<name>] require_validated = true`** (C03): the gate includes R-90 and requires every claim in the claim
+ map to have a current validation past planned. It replaces `[validation] require_validated` (deprecated, below).
+- **`paper status` and the saved submission manifest** (C03): with a `manifest-submitted.json`, each paper lists the
+ inputs added, changed and removed since it was saved, in the text and in the optional `since_submission` field of
+ `steward.paper_status/0.1` (changes newest first by modification time, removals last).
+- **The benchmark contract's `study` and `prior_work`** (C03): optional record IDs, which `steward research map`
+ draws as edges in its text, JSON and SVG views.
+- **The stability page and the upgrade guide** (C02, C01): [docs/stability.md](docs/stability.md), the 1.0 contract;
+ [docs/upgrading-to-1.0.md](docs/upgrading-to-1.0.md), from 0.20 or later, with each deprecated form and its
+ replacement. The README says what 1.0 promises.
+- **The 1.0 contract test** (C01): `tests/test_contract_v1.py` compares `steward interface` and `schemas/` with a
+ snapshot; a removed command, option, schema or required field, or a changed type, fails it.
+- Guides with figures: closing a sprint and the locks `sprint serial` takes (the sprint guide), R-91 on a review
+ round (the review guide), and which gates require validations (the validation guide and the upgrade guide); the
+ CI page's 1.0 section lists every optional field added, newest task first.
+
+### Deprecated (removed in 2.0)
+- **`--json`** (C01): keeps working, standard output byte-identical, and prints one line on standard error:
+ `steward: --json is deprecated and will be removed in 2.0; use --format json (steward.<name>/0.1)`, naming the
+ command's own schema. `steward interface` marks each `legacy_argv` with `"deprecated": "2.0"`.
+- **`[validation] require_validated`** (C03): keeps its meaning for every gate that requires R-90 and does not set
+ `require_validated` itself, and prints one notice per run on standard error.
+- `STEWARD_NO_DEPRECATION_NOTICE=1` silences both notices. C01's inventory of the other legacy forms is in its task
+ record; the release owner decides them, and none is deprecated in 1.0.0.
+
+### Changed
+- **The package classifier** is `Development Status:: 5 - Production/Stable` (C02).
+- **`release readiness`** (C04): with no CHANGELOG, item 2 is `not applicable`; it fails only when the file exists
+ without the entry on top, or is a link (not read). Item 5 leaves a closed sprint out of the open ones.
+- `steward sprint report` no longer fails on a done task with no branch in the ledger; it prints `?` (C04).
+- `steward interface` (`steward.interface/1`) gains the optional `deprecated` beside each `legacy_argv`; the check
+ report gains the R-91 result, in the order of its area.
+
+### Upgrade notes (from 0.27.0)
+- **Nothing to migrate.** Every command, option, JSON document and `steward.toml` key of 0.27.0 works in 1.0.0.
+ Step by step: [docs/upgrading-to-1.0.md](docs/upgrading-to-1.0.md).
+- **`--json` now writes one line to standard error.** Standard output and the exit code are unchanged. A script that
+ treats any standard error as a failure, or captures both streams together, sees it: move to `--format json` (the
+ document then carries a `schema` field and an error is a `steward.error/0.1` document), or set
+ `STEWARD_NO_DEPRECATION_NOTICE=1`.
+- **`[validation] require_validated` prints a notice when the configuration is read.** Put `require_validated =
+ true` on each gate that should require validations (`[gates.<name>]`). A gate that sets it follows its own
+ setting; the old key applies only to the gates that require R-90 and set nothing.
+- **The check report has one more rule.** R-91 is advisory, so the default gate's verdict does not change; a
+ saved report or a verdict compared byte for byte sees one more result and the area `review`. A project with no
+ review rounds gets `NOT_APPLICABLE`.
+- **Optional fields appear only where they apply.** `closed` only on a closed sprint (a missing `closed` means not
+ closed); `since_submission` only on a paper with a `manifest-submitted.json`; `show_argv` only on a committed
+ handoff (the current-file fallback has none). Read fields by name.
+- **Earlier sprints read as closed.** A sprint with a recorded stop whose tasks are all done or skipped counts as
+ closed (`via: "stop"`), so `sprint list` marks the finished sprints of 0.27.0 closed and `release readiness` item 5
+ no longer counts them. `sprint close` also closes a sprint with failed or waiting tasks (it refuses only while a
+ task runs), and those then no longer count in item 5.
+- **Readiness on a project without a CHANGELOG** now says `not applicable` for item 2 where 0.27.0 failed it.
+- **`sprint serial` waits for the lock without a time limit**; Ctrl-C ends it (exit 130).
 
 ## 0.27.0 (2026-11-28): the agent workspace: handoff and sprint history, token trends, release readiness
 Per development/design/RELEASE_v0.27.0_SPEC.md (sprint `2026-11-28-s6`, A01 – A05 side by side, then A06).

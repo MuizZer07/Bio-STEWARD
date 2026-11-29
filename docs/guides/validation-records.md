@@ -112,16 +112,20 @@ assay does not reproduce this (validation VAL-002)").
 ## 5. Require a validation for each claim
 
 ```toml
-[validation]
-require_validated = true          # each claim in the claim map needs a current validation past planned
-
 [gates.submission]
-require = ["R-01", "R-07", "R-08", "R-09", "R-12", "R-90"]
+require_validated = true
+require = ["R-01", "R-07", "R-08", "R-09", "R-12"]
 ```
 
-With the option, a claim without one makes R-90 INCOMPLETE, so a gate that requires R-90 is not eligible until each
-claim has a validation that is `running`, `supports`, `contradicts` or `inconclusive`. Without it, those claims are
-listed only. `[validation] dir` moves the records (default `development/validation`).
+`steward check --gate submission` includes R-90 automatically. Each claim in the claim map needs a current
+validation that is `running`, `supports`, `contradicts` or `inconclusive`. The requirement applies to this gate.
+`[validation] dir` moves the records (default `development/validation`).
+
+![Four gates and the deprecated key: submission sets require_validated = true and requires a current validation for each claim; preprint sets it false and its own setting wins; internal lists R-90 and sets nothing, so the deprecated key applies; the default gate does not require R-90, so the key does not apply](../assets/require-validated-gates.svg)
+
+The deprecated `[validation] require_validated` alias still applies to gates that list R-90 and have no explicit
+`require_validated` setting. It prints a notice on standard error. Set `STEWARD_NO_DEPRECATION_NOTICE=1` to
+silence the notice.
 
 ## In CI and for agents
 

@@ -18,17 +18,19 @@ describe('manifest', () => {
   it('names the extension and the CLI it was tested with', () => {
     assert.equal(manifest.name, 'bio-steward');
     assert.equal(manifest.publisher, 'MuizZer07');
-    assert.deepEqual(manifest.bioSteward, { minimumCli: '0.20.6', testedWithCli: '0.26.0' });
+    // The pinned CLI is the one the fixtures were generated from (scripts/fixtures.mjs checks it reports that version).
+    const fixtures = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'manifest.json'), 'utf8'));
+    assert.deepEqual(manifest.bioSteward, { minimumCli: '0.20.6', testedWithCli: fixtures.cli.version });
   });
 
   // F5 numbered the builds before the first public release 0.0.x; the roadmap to v1.0 made 0.3.0 the MVP. Each
   // version is sideloaded, not published, until the Marketplace step after v1.0.
-  it('is version 0.6.0, research map, with a CHANGELOG entry for it on top (N04)', () => {
-    assert.equal(manifest.version, '0.6.0');
+  it('is version 0.7.0, agent workspace, with a CHANGELOG entry for it on top (B03)', () => {
+    assert.equal(manifest.version, '0.7.0');
     const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
     const entries = [...changelog.matchAll(/^## (\d+\.\d+\.\d+) \(/gm)].map((m) => m[1]);
-    assert.deepEqual(entries.slice(0, 4), ['0.6.0', '0.5.0', '0.4.0', '0.3.0'], 'the newest entry comes first');
-    assert.match(changelog, /^## 0\.6\.0 \(research map, /m);
+    assert.deepEqual(entries.slice(0, 5), ['0.7.0', '0.6.0', '0.5.0', '0.4.0', '0.3.0'], 'the newest entry comes first');
+    assert.match(changelog, /^## 0\.7\.0 \(agent workspace, /m);
     const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
     assert.equal(lock.version, manifest.version);
     assert.equal(lock.packages[''].version, manifest.version);
@@ -100,24 +102,25 @@ describe('manifest', () => {
 
   it('gives every panel a help button that opens the bundled plain-language help (0.0.3)', () => {
     const titles: { command: string; when: string }[] = manifest.contributes.menus['view/title'];
-    for (const panel of ['today', 'approvals', 'overview', 'results', 'skills', 'sprint', 'tasks', 'tokens', 'decisions', 'drift',
-      'timeline', 'validation', 'path', 'reviews', 'researchRecords', 'studies']) {
+    for (const panel of ['today', 'approvals', 'releaseReadiness', 'overview', 'results', 'skills', 'sprint', 'tasks', 'tokens', 'decisions', 'drift',
+      'timeline', 'validation', 'path', 'reviews', 'researchRecords', 'studies', 'handoffs', 'sprintHistory', 'tokenTrends']) {
       assert.ok(titles.some((m) => m.command === `bioSteward.help.${panel}` && m.when === `view == bioSteward.${panel}`), panel);
       assert.ok(manifest.contributes.commands.some((c: { command: string }) => c.command === `bioSteward.help.${panel}`), panel);
     }
     const help = readFileSync(join(root, 'media', 'help', 'panels.md'), 'utf8');
     for (const heading of ['### Today', '### Where am I?', '### Approvals', '### Tasks', '### Tokens', '### Decisions',
-      '### Milestones and Drift', '### Timeline', '### Validation', '### Overview', '### Results', '### Agent Skills', '### Sprint', '### Path', '### Review Rounds', '### Research Records', '### Studies']) {
+      '### Milestones and Drift', '### Timeline', '### Validation', '### Release Readiness', '### Overview', '### Results', '### Agent Skills', '### Sprint', '### Path', '### Review Rounds', '### Research Records', '### Studies',
+      '### Handoffs', '### Sprint History', '### Token Trends']) {
       assert.ok(help.includes(heading), heading);
     }
     assert.match(readFileSync(join(root, '.vscodeignore'), 'utf8'), /^!media\/help\/panels\.md$/m);
   });
 
-  it('shows the Research map group and the PDF viewer as figures in the bundled help, shipped in the .vsix (N04)', () => {
+  it('shows Release Readiness, the Research map and Agents groups and the PDF viewer as figures in the bundled help, shipped in the .vsix (N04, B03)', () => {
     const help = readFileSync(join(root, 'media', 'help', 'panels.md'), 'utf8');
     const ignore = readFileSync(join(root, '.vscodeignore'), 'utf8');
     const images = [...help.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)].map((m) => m[1]);
-    assert.deepEqual(images, ['../readme/pdf-viewer.svg', '../readme/research-map.svg']);
+    assert.deepEqual(images, ['../readme/release-readiness.svg', '../readme/pdf-viewer.svg', '../readme/research-map.svg', '../readme/agents.svg']);
     for (const image of images) {
       const shipped = join('media', 'help', image).split('\\').join('/');
       assert.ok(existsSync(join(root, shipped)), shipped);
@@ -125,7 +128,8 @@ describe('manifest', () => {
       const svg = readFileSync(join(root, shipped), 'utf8');
       assert.doesNotMatch(svg, /<script|\son\w+=|href=|https?:\/\/(?!www\.w3\.org\/2000\/svg)/i, `${shipped} loads and runs nothing`);
     }
-    for (const [heading, image] of [['### Papers\n', 'pdf-viewer.svg'], ['### Research map\n', 'research-map.svg']]) {
+    for (const [heading, image] of [['### Papers\n', 'pdf-viewer.svg'], ['### Research map\n', 'research-map.svg'],
+      ['### Handoffs\n', 'agents.svg'], ['### Release Readiness\n', 'release-readiness.svg']]) {
       const section = help.slice(help.indexOf(heading), help.indexOf('\n### ', help.indexOf(heading) + 1));
       assert.ok(section.includes(`(../readme/${image})`), `${heading.trim()} shows ${image}`);
     }

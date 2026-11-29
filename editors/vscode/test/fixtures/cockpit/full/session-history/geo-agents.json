@@ -1,0 +1,100 @@
+{
+  "handoffs": [
+    {
+      "commit": "1111111111111111111111111111111111111111",
+      "date": "2026-11-28",
+      "next_steps": [
+        "Draw the figures.",
+        "Record the outcome."
+      ],
+      "open_decisions": [
+        "Which figure style?"
+      ],
+      "open_items": [],
+      "path": "development/HANDOFF.md",
+      "read_first": [
+        "development/INDEX.md"
+      ],
+      "signature": "fixtures · Third session handoff",
+      "since_previous": {
+        "commits": 2,
+        "decisions": {
+          "count": 0,
+          "paths": []
+        },
+        "tasks": {
+          "count": 1,
+          "paths": [
+            "development/tasks/GEO-002-normalise.md"
+          ]
+        }
+      },
+      "state": [
+        "Third session"
+      ],
+      "tests": "Third session checks passed.",
+      "working_agreements": []
+    },
+    {
+      "commit": "2222222222222222222222222222222222222222",
+      "date": "2026-11-26",
+      "next_steps": [
+        "Normalise the arrays.",
+        "Record the outcome."
+      ],
+      "open_decisions": [],
+      "open_items": [],
+      "path": "development/HANDOFF.md",
+      "read_first": [
+        "development/INDEX.md"
+      ],
+      "signature": "fixtures · Second session handoff",
+      "since_previous": {
+        "commits": 1,
+        "decisions": {
+          "count": 1,
+          "paths": [
+            "development/DECISIONS.md"
+          ]
+        },
+        "tasks": {
+          "count": 1,
+          "paths": [
+            "development/tasks/GEO-001-load-series.md"
+          ]
+        }
+      },
+      "state": [
+        "Second session"
+      ],
+      "tests": "Second session checks passed.",
+      "working_agreements": []
+    },
+    {
+      "commit": "3333333333333333333333333333333333333333",
+      "date": "2026-11-25",
+      "next_steps": [
+        "Load the series.",
+        "Record the outcome."
+      ],
+      "open_decisions": [
+        "Which annotation release to pin?"
+      ],
+      "open_items": [],
+      "path": "development/HANDOFF.md",
+      "read_first": [
+        "development/INDEX.md"
+      ],
+      "signature": "fixtures · First session handoff",
+      "since_previous": null,
+      "state": [
+        "First session"
+      ],
+      "tests": "First session checks passed.",
+      "working_agreements": []
+    }
+  ],
+  "note": null,
+  "path": "development/HANDOFF.md",
+  "schema": "steward.handoffs/0.1"
+}

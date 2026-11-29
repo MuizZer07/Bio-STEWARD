@@ -1,0 +1,105 @@
+{
+  "closed": {
+    "time": "2026-11-28T14:00:00Z",
+    "via": "close"
+  },
+  "dispatch": "auto",
+  "id": "a-closed",
+  "path": "development/sprints/a-closed.toml",
+  "schema": "steward.sprint_status/0.1",
+  "tasks": [
+    {
+      "after": [],
+      "agent": "auto",
+      "branch": "sprint/x/T1",
+      "changed_files": [],
+      "checks": [
+        {
+          "command": "true",
+          "exit": 0
+        }
+      ],
+      "commit": null,
+      "commits": [],
+      "delegation": {
+        "agent": "shell",
+        "attempts": [
+          {
+            "agent": "shell",
+            "ended": "2026-11-28T14:00:00Z",
+            "model": null,
+            "outcome": "done",
+            "reason": null,
+            "reset": null,
+            "role": null,
+            "started": "2026-11-28T14:00:00Z"
+          }
+        ],
+        "review": null,
+        "role": null,
+        "until": null
+      },
+      "ended": "2026-11-28T14:00:00Z",
+      "held": false,
+      "id": "T1",
+      "last_commit_subject": null,
+      "last_step": null,
+      "limits": {
+        "idle_minutes": null,
+        "wall_minutes": 60.0
+      },
+      "log": null,
+      "model": null,
+      "note": null,
+      "ordered": false,
+      "permissions": "edit",
+      "run": null,
+      "run_log": null,
+      "started": "2026-11-28T14:00:00Z",
+      "state": "done",
+      "title": "Summarize the records",
+      "uncommitted": []
+    },
+    {
+      "after": [
+        "T1"
+      ],
+      "agent": "shell",
+      "branch": "sprint/x/T2",
+      "changed_files": [],
+      "checks": [
+        {
+          "command": "true",
+          "exit": 1
+        }
+      ],
+      "commit": null,
+      "commits": [],
+      "ended": "2026-11-28T14:00:00Z",
+      "held": false,
+      "id": "T2",
+      "last_commit_subject": null,
+      "last_step": null,
+      "limits": {
+        "idle_minutes": null,
+        "wall_minutes": 60.0
+      },
+      "log": null,
+      "model": null,
+      "note": null,
+      "ordered": false,
+      "permissions": null,
+      "run": null,
+      "run_log": null,
+      "started": "2026-11-28T14:00:00Z",
+      "state": "failed",
+      "title": "Check the summary",
+      "uncommitted": []
+    }
+  ],
+  "window": {
+    "end": "2026-11-27T17:00:00Z",
+    "start": "2026-11-27T09:00:00Z"
+  },
+  "window_state": "ended"
+}

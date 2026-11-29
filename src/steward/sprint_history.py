@@ -43,7 +43,7 @@ def _summary(root: Path, path: Path, sf: sprint.SprintFile) -> dict:
         if start is None or end is None:
             raise ValueError(f"{ledger_path.relative_to(root).as_posix()} has an invalid first or last event time")
         elapsed = (end - start).total_seconds()
-    return {
+    row = {
         "id": meta.id,
         "path": path.relative_to(root).as_posix(),
         "window": meta.window.model_dump(mode="json"),
@@ -60,6 +60,9 @@ def _summary(root: Path, path: Path, sf: sprint.SprintFile) -> dict:
         "finished": finished,
         "elapsed_seconds": elapsed,
     }
+    if (closed := sprint.closed(events, states)) is not None:  # S7 (C04): optional, only for a closed sprint
+        row["closed"] = closed
+    return row
 
 
 def history(root: Path) -> dict:
@@ -92,12 +95,16 @@ def show(document: dict, out=print) -> None:
         window = row["window"]
         counts = ", ".join(f"{name} {count}" for name, count in sorted(row["state_counts"].items()))
         agents = ", ".join(f"{agent['agent']} ({agent['tasks']})" for agent in row["agents"])
-        out(f"{row['id']}  {window['start']} – {window['end']}  ({row['path']})")
+        closed = row.get("closed")
+        out(f"{row['id']}  {window['start']} – {window['end']}  ({row['path']})" + ("  closed" if closed else ""))
         out(f"  dispatch {row['dispatch']}, max parallel {row['max_parallel']}, tasks {row['task_count']}"
             + (f" ({counts})" if counts else ""))
         out(f"  agents {agents or '—'}")
         out(f"  merged {row['merged']}, accepted {row['accepted']}, reworked {row['reworked']}")
         if row["started"] is not None:
             out(f"  started {row['started']}, finished {row['finished']}, elapsed {row['elapsed_seconds']:g}s")
+        if closed:
+            out(f"  closed {closed['time'] or '—'} ("
+                + ("sprint close" if closed["via"] == "close" else "stopped; every task done or skipped") + ")")
         if row["report"]:
             out(f"  report {row['report']}")

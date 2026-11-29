@@ -38,6 +38,8 @@ const plans = model('plans');
 const publication = model('publication');
 const pathReview = model('pathReview');
 const researchMap = model('researchMap');
+const agentWorkspace = model('agentWorkspace');
+const releaseReadiness = model('releaseReadiness');
 const records = model('records');
 const pdfModel = model('pdfViewer');
 const signing = require(join(here, 'out', 'src', 'cli', 'signing.js'));
@@ -80,6 +82,8 @@ const ICON = {
   'folder-opened': '▣', lightbulb: '✦', trash: '⌫', 'arrow-circle-up': '⇧', 'debug-pause': '‖', 'bell-dot': '!',
   // The Timeline of 0.4.0 (V01).
   tag: '⌂', eye: '◎', beaker: '⚗', 'circle-small-filled': '•',
+  // The Agents group of 0.7.0 (B01).
+  notebook: '▤',
 };
 // The Approvals cards' action icons (approvals.actionIcon) are colour emoji, which rsvg-convert cannot draw; the
 // drawing uses a plain stand-in for each.
@@ -534,6 +538,52 @@ function researchMapFigure() {
 // --format svg on the GEO example, byte for byte.
 const researchMapImage = () => cockpit('full/research-map-svg/geo.svg');
 
+// B01: the Agents group's history panels (Handoffs, Sprint History, Token Trends), drawn by their view models from
+// the fixture outputs of CLI 0.27.0 on the geo-agents workspace: three committed handoffs, the recorded sprint, and
+// its stand-in Claude Code log named in [tokens].
+function agentsFigure() {
+  const width = 1000;
+  const one = { root: ROOT.replace(/geo-cockpit$/, 'geo-agents'), name: 'geo-agents', supported: true };
+  const handoffs = agentWorkspace.handoffNodes([{ ...one,
+    read: { kind: 'ready', doc: agentWorkspace.parseHandoffs(cockpit('full/session-history/geo-agents.json')) } }]);
+  const sprints = agentWorkspace.sprintHistoryNodes([{ ...one,
+    read: { kind: 'ready', doc: agentWorkspace.parseSprints(cockpit('full/sprint-list/geo-agents.json')) } }]);
+  const trends = agentWorkspace.trendNodes([{ ...one, by: 'sprint',
+    read: { kind: 'ready', doc: agentWorkspace.parseTokensTrend(cockpit('full/tokens-trend/geo-agents-sprint.json')) },
+    image: { kind: 'ready', doc: researchMap.parseChartImage(cockpit('full/tokens-trend-svg/geo-agents-sprint.svg')) } }]);
+  const panels = [
+    ['AGENTS · HANDOFFS', handoffs, '⟳  ?', (node) => node.kind === 'agents-group' && node.label === 'Since then'],
+    ['AGENTS · SPRINT HISTORY', sprints, '⟳  ?', (node) => node.kind === 'sprint-history'],
+    ['AGENTS · TOKEN TRENDS', trends, '≔  ⟳  ?', (node) => node.kind === 'trend-group'],
+  ];
+  let y = 0;
+  const bodies = [];
+  for (const [title, nodes, actions, expand] of panels) {
+    const p = panel({ x: 0, y, width, title, nodes, actions, expand });
+    bodies.push(p.body);
+    y += p.height + 8;
+  }
+  const height = y - 8;
+  return svg(width, height, `<rect width="${width}" height="${height}" rx="10" fill="${C.side}"/>\n${bodies.join('\n')}`,
+    'Drawing of the Agents group\'s history panels on CLI 0.27, rendered by their view models (not a screenshot) from a copy of the GEO example with three committed handoffs, a recorded sprint and a stand-in Claude Code log named in [tokens]. Handoffs: newest first, the current one with its next steps and open decisions, each with what was added since the one before. Sprint History: each sprint with its task states, agents, outcome and time, opening its report or its sprint file. Token Trends: grouped by sprint (the list-tree button picks sprint, agent or day), the total, each group\'s counts with the unavailable ones named and the CLI\'s reason, the tasks with no usage, and Open Token Trend Chart on top.');
+}
+
+// B03: the Quality group's Release Readiness panel (B02), drawn by its view model from the fixture output of
+// steward release readiness --format json on a copy of the toy example whose CHANGELOG is one version behind.
+function releaseReadinessFigure() {
+  const width = 1000;
+  const one = { root: ROOT.replace(/geo-cockpit$/, 'toy'), name: 'toy', supported: true };
+  const nodes = releaseReadiness.releaseReadinessNodes([{ ...one,
+    read: { kind: 'ready', doc: releaseReadiness.parseReleaseReadiness(cockpit('full/release-readiness/toy.json')) } }]);
+  const p = panel({ x: 0, y: 0, width, title: 'QUALITY · RELEASE READINESS', nodes, actions: '⟳  ?' });
+  return svg(width, p.height, `<rect width="${width}" height="${p.height}" rx="10" fill="${C.side}"/>\n${p.body}`,
+    'Drawing of the Release Readiness panel on CLI 0.27, rendered by its view model (not a screenshot) from a copy of the toy example whose CHANGELOG is one version behind. The summary row names the target tag and the CLI\'s advisory state; then each checklist item in the CLI\'s fixed order with its state and, where there is one, its fix. A fix that is a file opens it (Open Fix File); one that is a command is shown in a confirmation and copied (Copy Fix Command). The panel runs no fix, never tags and never runs release publish.');
+}
+
+// B01: the Token Trends chart page's image is the CLI's own SVG; this is the fixture output of steward tokens trend
+// --by sprint --format svg on the geo-agents workspace, byte for byte.
+const tokenTrendImage = () => cockpit('full/tokens-trend-svg/geo-agents-sprint.svg');
+
 // N04: the PDF viewer's tab. The toolbar's labels are read from the page the extension builds (pdfViewer.viewerHtml);
 // the pages are drawn as grey boxes, since the figure renders no PDF.
 function pdfViewerFigure() {
@@ -792,6 +842,7 @@ const FIGURES = {
   panels: [panelsFigure], today: [todayFigure], cockpit: [cockpitFigure], approvals: [approvalsFigure], 'sign-flow': [signFlowFigure],
   timeline: [timelineFigure], schedule: [scheduleFigure], plans: [plansFigure], publication: [publicationFigure],
   'research-map': [researchMapFigure], 'research-map-image': [researchMapImage], 'pdf-viewer': [pdfViewerFigure],
+  agents: [agentsFigure], 'token-trend': [tokenTrendImage], 'release-readiness': [releaseReadinessFigure],
   icon: [icon, 'media/icon.svg', 'icon.png', 1],
 };
 

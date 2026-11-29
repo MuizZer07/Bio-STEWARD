@@ -4,8 +4,8 @@ The Bio-STEWARD extension for VS Code shows what `steward check` says about your
 code: the gate verdict in the status bar, every result in a tree, the files they name in **Problems**, and the rule
 behind each one a click away. It uses the `steward` program you installed; it decides nothing itself.
 
-!!! note "Version 0.6.0, sideloaded"
-    This development build is tested with CLI 0.26.0 and installed from a `.vsix` file. Marketplace and Open VSX
+!!! note "Version 0.7.0, sideloaded"
+    This development build is tested with CLI 0.27.0 and installed from a `.vsix` file. Marketplace and Open VSX
     publication follows v1.0, when both the CLI and the extension are stable.
 
 <p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/overview.png" alt="The Overview and the status bar for the GEO example with a seeded fault: gate default NOT ELIGIBLE, 2 blocking results" width="92%"></p>
@@ -17,6 +17,16 @@ behind each one a click away. It uses the `steward` program you installed; it de
 | 🛡️ **The CLI decides** | every status, count and gate is read off the report |
 | 🔒 **Restricted Mode runs nothing** | in an untrusted workspace no CLI command runs |
 | ✍️ **It never signs for you** | no command signs, approves, publishes or spends by itself. **✍ Sign** in the Approvals panel asks you first, then starts the CLI's own signing in a terminal, where the CLI asks again and your key completes it |
+
+**New in 0.7.0** (agent workspace, with CLI 0.27)
+
+| | |
+|---|---|
+| 🤝 **Handoffs** | every committed session handoff, newest first, with its next steps, open decisions and what was added since the one before ([Handoffs, Sprint History and Token Trends](#handoffs-sprint-history-and-token-trends)) |
+| 🏁 **Sprint History** | each sprint's task states, agents, outcome and time, newest first; opens its report or sprint file |
+| 📉 **Token Trends** | token use by sprint, agent or day, unavailable counts named with the CLI's reason; the chart the CLI draws, as an image |
+| ✅ **Release Readiness** | the next release's checklist in the Quality group, each item with its state and fix; it never tags and never runs `release publish` ([Release Readiness](#release-readiness)) |
+| 📄 **A lighter PDF viewer** | pdf.js's worker (about 1.3 MB) goes to a viewer page once, not with every open of a file ([The PDF viewer](#the-pdf-viewer)) |
 
 **New in 0.6.0** (research map, with CLI 0.26)
 
@@ -84,8 +94,8 @@ number on screen is a number in the report.
 
 | Step | Do |
 |---|---|
-| 1. The CLI | `uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.26.0"` (or `pipx install …` with the same address). The package is `bio-steward`; its `--version` must read 0.20.6 or newer (this extension is tested with 0.26.0) |
-| 2. The extension | in VS Code, **Extensions: Install from VSIX…** and pick `bio-steward-0.6.0.vsix` (about 0.7 MB, most of it the PDF viewer; built from `editors/vscode` with `npm run package`, and the same commit gives the same bytes) |
+| 1. The CLI | `uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.27.0"` (or `pipx install …` with the same address). The package is `bio-steward`; its `--version` must read 0.20.6 or newer (this extension is tested with 0.27.0) |
+| 2. The extension | in VS Code, **Extensions: Install from VSIX…** and pick `bio-steward-0.7.0.vsix` (about 0.74 MB, most of it the PDF viewer; built from `editors/vscode` with `npm run package`, and the same commit gives the same bytes) |
 | 3. A project | open a folder with a `steward.toml`. Without one, the **Set up a Bio-STEWARD project** walkthrough runs `steward init` for you, after showing the CLI's dry run |
 | 4. Trust | trust the workspace when VS Code asks. In Restricted Mode the extension runs nothing |
 
@@ -185,7 +195,7 @@ File changes only ever downgrade. Changes under `.steward/` and git's own bookke
 does. The word *current* is not used: this version of the extension cannot show that a report still matches the
 files.
 
-**The CLI version.** The extension is tested with CLI 0.26.0 and works from 0.20.6 on. It reads the interface a CLI
+**The CLI version.** The extension is tested with CLI 0.27.0 and works from 0.20.6 on. It reads the interface a CLI
 publishes (`steward interface`) to choose each panel's form, and says "CLI newer than tested" in the log for a newer
 one. When a newer release notice is on this machine, **Upgrade CLI** offers the upgrade (see
 [Today](#today-and-where-am-i)). Explain, Agent Skills,
@@ -211,12 +221,12 @@ header names its group (*Work · Tasks*, for example).
 | Group | Panels | The question it answers |
 |---|---|---|
 | **Now** | Today, Approvals | What needs me, and what changed since I looked? |
-| **Quality** | Overview, Results | Is this project's work checkable and eligible to move on? |
+| **Quality** | Release Readiness, Overview, Results | Is this project's work checkable and eligible to move on? |
 | **Work** | Tasks, Sprint, Tokens | What are my agents doing, what did it cost, and what's next? |
 | **Direction** | Plans, Milestones and Drift, Decisions, Timeline, Validation | Am I on plan, why did we decide what we did, and what happened when? |
 | **Publication** | Path, Papers, Review Rounds, Talks | Where is this work on its way to publication, is each paper or talk ready, and are reviewers answered? |
 | **Research map** | Research map, Charts, Research Records, Studies | How do the research records connect, which figures are available, which records need attention, and what are the study fingerprint verdicts? |
-| **Agents** | Agent Skills (with **Copy as Agent Brief**) | Do my agents work by this project's rules? |
+| **Agents** | Agent Skills (with **Copy as Agent Brief**), Handoffs, Sprint History, Token Trends | Do my agents work by this project's rules, where did the last session leave off, and how did past sprints and their token use go? |
 
 **Newest first.** Every list puts the newest entry on top: by its latest change, then by its ID, highest first
 (`T10` before `T9`). Milestones come with the latest due date first, while the status-bar countdown still names the
@@ -248,12 +258,33 @@ the panel uses the available output or tells you which CLI version to install.
 | **Charts** | which figures can this project draw? | `steward charts --format json` (steward 0.26 or newer), then the chart's own `steward` command for its SVG | a row says it needs steward 0.26 |
 | **Research Records** | which research records need attention? | `steward research list --format json` (steward 0.26 or newer), newest first, with paths from `steward research map --format json` | a row says it needs a CLI that offers `steward research list --format json` |
 | **Studies** | what is each study's fingerprint verdict? | `steward study list --format json` (steward 0.26 or newer), highest ID first, with paths from `steward research map --format json` | a row says it needs a CLI that offers `steward study list --format json` |
+| **Handoffs** | where did each session leave off, and what happened since? | `steward session history --format json` (steward 0.27 or newer): every committed handoff, newest first, with its next steps, open decisions and what was added since the one before | a row says it needs steward 0.27, with **Upgrade CLI** |
+| **Sprint History** | how did each past sprint go? | `steward sprint list --format json` (steward 0.27 or newer): each sprint's task states, agents, outcome and time, newest first | a row says it needs steward 0.27, with **Upgrade CLI** |
+| **Token Trends** | how did token use change over time? | `steward tokens trend --by sprint\|agent\|day --format json` (steward 0.27 or newer), and the chart `--format svg` draws | a row says it needs steward 0.27, with **Upgrade CLI** |
 
 With several projects open, every panel except Timeline shows one block per project and never mixes their rows.
 Timeline is one time axis, so it shows one timeline across the projects, each row naming its project. Projects come in
 the Today order: the most waiting on you first, then the most waiting on agents (from `steward next`; with an older
 CLI, more signatures waiting first, then open exchange items, your own open requests, then sprints with open
 tasks). That is a plain order of counts, not a judgement.
+
+### Release Readiness
+
+Open **Quality · Release Readiness** to see what you and your agents still need to address before the next
+release. The panel reads `steward release readiness --format json` (steward 0.27 or newer). It shows the
+target tag, the CLI's advisory readiness state, and each check's state and suggested fix in checklist order.
+Click a row for the check's detail. Each open project has its own checklist.
+
+<p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/release-readiness.png" alt="The Release Readiness panel on CLI 0.27 for a copy of the toy example whose CHANGELOG is one version behind: the target tag v1.0.0, not ready; the version check passes, the CHANGELOG check fails with CHANGELOG.md as its fix, the gate, working tree and tag checks pass, and the schemas, sprints, findings, last release and notices are not applicable" width="88%"></p>
+
+Use **Open Fix File** to preview a Markdown file or open another file in the editor. A missing
+`CHANGELOG.md` opens as an unsaved draft. For a command fix, **Copy Fix Command** shows the exact command
+and project folder in a confirmation dialog. After confirming, review the copied command before using it in
+that folder. Use **Refresh** to rerun the checklist after addressing fixes.
+
+Readiness is advisory. The panel runs no fix itself, never tags and never passes `--yes`. A fix that is
+`steward release publish`, even with `--dry-run`, is shown as text and not offered to copy; a fix the panel does not
+recognise is shown the same way.
 
 ### Today and Where am I?
 
@@ -500,7 +531,7 @@ Open PDF and Open Export show a PDF inside VS Code with no PDF extension install
 |---|---|
 | 📄 **One tab per file** | opening the same file again brings its tab forward and shows the file as it is now, so a rebuilt paper shows its new pages |
 | 🔎 **Toolbar** | *Page n of N*, then **Fit width** (the default), **Fit page**, **−** and **+** (also the `-` and `+` keys), from 25 % to 400 % |
-| 🪶 **Light** | pages are drawn as you scroll to them and released when they leave the view; a hidden tab keeps no pages; closing the tab frees everything. The viewer's code loads only when you first open a PDF |
+| 🪶 **Light** | pages are drawn as you scroll to them and released when they leave the view; a hidden tab keeps no pages; closing the tab frees everything. The viewer's code loads only when you first open a PDF, and pdf.js's worker (about 1.3 MB) goes to a viewer page once, when the page starts: opening the same file again sends its bytes alone |
 | 🔒 **Safe** | the extension reads the file and hands the page its bytes (the page has no file access); a strict Content Security Policy lets the page load only its own scripts from the extension and nothing from the network; pdf.js runs with eval, scripting and forms off, and the page draws pixels only, with no links |
 | ⚙️ **Your own viewer** | set `bioSteward.pdf.viewer` to `vscode` to hand PDFs to VS Code, which shows them with the PDF viewer extension you installed (as in 0.5.0) |
 
@@ -531,6 +562,30 @@ example:
 <p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/research-map-image.png" alt="The research map of the GEO example as the CLI draws it: a question, a study, three results and a paper in columns by kind, with the references between them" width="92%"></p>
  See the [research map guide](research-map.md) and
 [chart index guide](charts.md) for their CLI forms.
+
+### Handoffs, Sprint History and Token Trends
+
+Three panels of the **Agents** group show the agent workspace's history. Each reads one CLI document and shows it as
+it is: every count, state and reason is the CLI's (steward 0.27 or newer).
+
+<p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/agents.png" alt="The Agents group's history panels on CLI 0.27: Handoffs newest first, the current handoff expanded with its next steps, open decisions and the task record added since the one before; Sprint History with the recorded sprint's twelve tasks, their states, the agent, the outcome and two hours nine minutes; Token Trends by sprint with the total, the sprint's counts, reasoning unavailable with the CLI's reason, and five tasks without usage" width="88%"></p>
+
+| Panel | What a row shows | Click |
+|---|---|---|
+| **Handoffs** | each handoff `steward session history` found in the git history of the handoff file, newest first: its date and first state line; expand for **Next steps**, **Open decisions**, **Open items** and **Since then** (the commits, task records and decision records added since the handoff before, as the CLI counted them) | the newest opens the handoff file (Markdown in preview); an older one opens its details page with every parsed section and the `git show COMMIT:PATH` line that prints it as committed, for you to run in a terminal; a record under **Since then** opens its file |
+| **Sprint History** | each sprint `steward sprint list` found, newest first by window start: its task count and states, then **Agents** (tasks each ran), **Outcome** (merged, accepted, reworked) and **Ran** (first to last ledger entry, and the time between) | the sprint's report (Markdown in preview) when one was written, otherwise its sprint file |
+| **Token Trends** | `steward tokens trend`, by sprint, agent or day (**Group By** in the title bar; sprint by default): the **Total**, then each group newest first with tokens, input, output, cache read, cache write and reasoning; a count the logs do not record says **unavailable** with the CLI's reason, never zero; **Tasks without usage** | **Open Token Trend Chart** shows the chart `--format svg` draws, as an image in a page that runs no script |
+
+The running sprint stays in **Work · Sprint**, where you follow, order and hold its tasks; **Sprint History** is the
+record and offers no sprint action. **Token Trends** reads the agent logs `steward.toml` names in `[tokens]`; the
+Tokens panel's log settings are for `steward tokens report` and are not passed to the trend. Without a log named
+there, the panel shows the CLI's reason. Each panel has **Refresh** and a **?** help in its title bar, and groups its
+rows by project when several projects are open. This is the chart for the same workspace:
+
+<p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/token-trend.png" alt="The token trend chart the CLI draws by sprint: one column for the recorded sprint, split into input and output tokens, with a legend and a value grid" width="80%"></p>
+
+See the [single-project guide](single-project.md) (handoffs), the [sprint guide](sprint.md) and the
+[tokens guide](tokens.md) for the CLI forms.
 
 ## 5. Working with agents
 

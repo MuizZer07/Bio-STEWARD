@@ -11,7 +11,9 @@ const project = { root: '/project', name: 'Example', supported: true };
 
 describe('Records explorer (N02)', () => {
   it('detects the three JSON reads by capability and builds fixed read-only invocations', async () => {
-    const versions = { minimumCli: '0.20.6', testedWithCli: '0.26.0' };
+    // The pinned CLI, as package.json names it (the fixtures come from it).
+    const pinnedCli = JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'package.json'), 'utf8')).bioSteward.testedWithCli;
+    const versions = { minimumCli: '0.20.6', testedWithCli: pinnedCli };
     for (const version of [versions.testedWithCli, versions.minimumCli]) {
       const pinned = version === versions.testedWithCli;
       const detected = await new FeatureDetector(versions).detect({

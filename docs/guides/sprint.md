@@ -30,7 +30,8 @@ missing ledger times.
 
 The JSON document is tagged `steward.sprints/0.1`. Each entry in `sprints` carries `task_count` and
 `state_counts`, `agents` with an agent and its task count, `merged`, `accepted`, `reworked`, `report`,
-`started`, `finished`, and `elapsed_seconds` alongside the plan details. The command reads local files and Git
+`started`, `finished`, and `elapsed_seconds` alongside the plan details. A closed sprint (see [Close a sprint](#close-a-sprint))
+also carries `closed`, with the time and `via` (`close` or `stop`); the text marks its row `closed`. The command reads local files and Git
 and makes no network calls. An invalid plan or ledger produces a diagnostic and exits with status 65.
 
 ## 1. Plan
@@ -82,8 +83,29 @@ leaves it not run.
 
 ![Three tasks finish together: their plain commands run side by side, while their serial commands wait for the sprint's serial lock and run one after another, each holding the lock](../assets/serial-checks.svg)
 
-The lock covers the done commands the sprint runs (the dispatcher's and `sprint recheck`'s). It does not cover tests an
-agent starts by itself during its run, and it is per sprint: two sprints running at once do not share it.
+The lock covers the done commands the sprint runs (the dispatcher's and `sprint recheck`'s). Tests an agent starts by
+itself during its run take it through `steward sprint serial` (below). It is per sprint: two sprints running at once do
+not share it.
+
+**Run any command under the lock (S7).** `steward sprint serial -- CMD…` waits for the same serial lock, runs CMD with
+the terminal's standard streams, and exits with CMD's exit code:
+
+```bash
+steward sprint serial -- npm run test:host    # one display host at a time across the sprint
+```
+
+![Which lock steward sprint serial takes: inside a sprint, an agent's own test run and the dispatcher's serial checks share the sprint's lock in the main checkout; outside a sprint it takes the repository's lock, .steward/serial.lock; a serial done command that already holds the lock (STEWARD_SERIAL_LOCK) runs at once. It exits with CMD's exit code, 127 for a missing command and 64 for none](../assets/sprint-serial.svg)
+
+- **Inside a sprint** (`STEWARD_SPRINT_ID` is set, or the branch is `sprint/<sprint>/<task>`) it takes the sprint's
+  lock in the main checkout, also from a task's worktree, so an agent's own test run and the dispatcher's serial
+  checks never overlap.
+- **Outside a sprint** it takes a repository-wide lock, `.steward/serial.lock`.
+- A command already running under that lock (a serial done command; `STEWARD_SERIAL_LOCK` names the lock) runs at
+  once, so a done command may call `sprint serial` itself.
+- While it waits it says so once on standard error. A missing command exits 127.
+
+The prompt of a task with `requires = ["display"]` tells its agent to run display hosts through `sprint serial`; any
+other sprint prompt can say the same in its own words.
 
 `steward sprint check day1` validates it (no cycles, every task has `done` commands), prints the permissions each task
 runs with, and lists the signatures needed. Optional settings under `[sprint]`: `base = "main"` (the branch the work
@@ -171,6 +193,8 @@ steward sprint recheck day1 T2     # a failed task whose work is fixed on its br
 steward sprint add day1 T13        # a task written into the file after the sprint opened
 steward sprint reload day1         # use an edit of the sprint file made while a task ran
 steward sprint stop day1 [--now]   # --now also stops the running tasks (each run records its interruption)
+steward sprint close day1          # S7: stop, write the report, record closed (refused while a task runs)
+steward sprint serial -- CMD       # S7: run CMD under the sprint's serial lock (repository-wide outside a sprint)
 steward sprint accept day1 T1      # 0.23.0: a worker's task in review, verified by the master: done
 steward sprint rework day1 T1 --note "…"  # 0.23.0: send it back (to the same agent, or --to master)
 ```
@@ -237,6 +261,30 @@ T1 commit 3f2a1c9e0b4d Fix grouped splits
 ```
 
 Both read the ledger, git and the task logs; no model is called.
+
+## Close a sprint
+
+```bash
+steward sprint close day1
+```
+
+![steward sprint close ID: while a task is running or checking it is refused with exit 65 and nothing recorded; otherwise it records a stop unless one is recorded, writes the report and records closed with the count of each task state. A stopped sprint whose tasks are all done or skipped is also closed, with no new record. sprint list and sprint status show closed with its time and via; release readiness item 5 leaves it out](../assets/sprint-close.svg)
+
+`sprint close` ends a sprint for good, in three steps: it records a stop (unless one is recorded already), writes the
+report (`development/sprints/day1-report.md`, as `sprint report` does), and records `closed` in the sprint ledger
+with the report's path and the count of each task state. It is refused (exit 65, nothing recorded) while a task runs
+or checks: wait for the task to end, or `steward sprint stop day1 --now`, then close. Closing a closed sprint records
+nothing.
+
+A sprint is **closed** when:
+
+- `sprint close` recorded it (`via: "close"`), or
+- a stop is recorded and every task of its plan is done or skipped (`via: "stop"`). A sprint stopped this way before
+  `sprint close` existed counts as closed with no new record.
+
+`sprint list` and `sprint status` show it: the text says `closed` with its time, and `--format json` adds
+`closed: {time, via}` (the field is there only for a closed sprint). `steward release readiness` item 5 does not count
+a closed sprint as open, whatever its window says.
 
 ## When to commit the ledgers
 The sprint ledger (`development/sprints/<id>.jsonl`) and the run ledger are written in the main checkout while the

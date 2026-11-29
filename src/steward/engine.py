@@ -8,6 +8,7 @@ from __future__ import annotations
 import platform
 import subprocess
 import sys
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -169,18 +170,34 @@ def run_check(root: Path, areas: list[str] | None = None, gate: str = "default",
     # cannot leave R-33 out
     enforce = ctx.config is not None and az.pinned_trust_exists(ctx.config, root) is not None
     gates = []
+    # A named gate may change how R-90 treats missing validations. Keep the legacy result for other gates.
+    gate_results = {None: results}
+    if ctx.config is not None and "R-90" in selected:
+        legacy = bool(ctx.config.validation and ctx.config.validation.require_validated)
+        for override in {ctx.config.gate_validation_override(name) for name in gate_names} - {None}:
+            if override == legacy:
+                gate_results[override] = results
+            else:
+                rows = evaluate_rules(replace(ctx, require_validated=override), ["R-90"], on_fault=on_fault)
+                gate_results[override] = sorted([*(r for r in results if r.rule != "R-90"), *rows], key=sort_key)
     for name in gate_names:
         req = (ctx.config.gate_require(name) if ctx.config else list(RULES))
         if enforce and req is not None and "R-33" not in req:
             req = [*req, "R-33"]
-        g = evaluate_gate(name, req or [], results, partial=partial,
+        override = ctx.config.gate_validation_override(name) if ctx.config else None
+        scoped_results = gate_results.get(override, results)
+        g = evaluate_gate(name, req or [], scoped_results, partial=partial,
                           min_evaluated=ctx.config.gate_min(name) if ctx.config else 0)
         added = ctx.config.gate_added(name) if ctx.config else []
+        if override and "R-90" in added:
+            added = [r for r in added if r != "R-90"]
         if added:  # Q1: the overlay's rules must also pass, and never count toward the base minimum
-            g_all = evaluate_gate(name, [*(req or []), *added], results, partial=partial, min_evaluated=0)
+            g_all = evaluate_gate(name, [*(req or []), *added], scoped_results, partial=partial, min_evaluated=0)
             g = g_all if g["eligible"] else {**g, "required_count": g_all["required_count"], "waived": g_all["waived"]}
         gates.append(g)
 
+    if ctx.config is not None:
+        results = gate_results.get(ctx.config.gate_validation_override(gate), results)
     verdict = {
         "repo_id": ctx.config.steward.repo_id if ctx.config else "unknown",
         "project": ctx.config.steward.project if ctx.config else "unknown",

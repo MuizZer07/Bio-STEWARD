@@ -10,6 +10,7 @@ The panels are grouped by the job they help with, in one Bio-STEWARD container:
 |---|---|---|---|
 | **Now** | **Today** | what needs me, and what changed since I looked? | `steward notifications`, `steward next` (older CLI: `steward audit progress`, `steward timeline`, the session handoff) |
 | **Now** | **Approvals** | what waits for my signature? | `steward authorize pending --all-projects` (text, and `--format json` for the details) |
+| **Quality** | **Release Readiness** | what needs attention before the next release? | `steward release readiness --format json` |
 | **Quality** | **Overview**, **Results** | is this project's work checkable, and may it move on? | the report of **Run Check** |
 | **Work** | **Tasks** | which tasks are open, and what changed last? | `steward task board` (older CLI: the task files' `Status:` lines) |
 | **Work** | **Sprint** | what are the agents doing now? | the sprint file and its ledger, and `steward sprint status` |
@@ -212,6 +213,27 @@ prompt. On an older CLI, **✍ Sign** runs
 **Use it:** at the end of the day, to look at each request and sign what you mean to approve.
 
 ## Quality
+
+### Release Readiness
+
+Release Readiness shows what you and your agents still need to address before the next release.
+
+![The Release Readiness panel for a project whose CHANGELOG is one version behind: the target tag v1.0.0, not ready, then each checklist item in the CLI's order with its state, and CHANGELOG.md as the fix of the one that fails](../readme/release-readiness.svg)
+
+The summary shows the target tag and the CLI's advisory state. The items follow the CLI's fixed checklist order.
+Each row shows the check's state and its suggested fix, when available. Click a row for the detail.
+
+**Open Fix File** previews Markdown or opens another file in the editor. If the checklist names a missing
+`CHANGELOG.md`, it opens an unsaved draft. **Copy Fix Command** shows the exact command and project folder for
+confirmation, then copies the command to the clipboard. Review the command before using it in that folder.
+
+**Refresh** reruns `steward release readiness --format json`. The panel needs steward 0.27 or newer.
+With several open projects, each has its own checklist.
+
+Readiness is advisory: the panel runs no fix itself, never tags, never passes `--yes` and never runs
+`steward release publish`, not even with `--dry-run` (such a fix is shown, not offered to copy).
+
+**Use it:** before you tag a release, to see what is left, and again after each fix.
 
 ### Overview
 
@@ -559,7 +581,8 @@ Papers shows whether each paper your agents write is built and ready to submit, 
     The toolbar shows *Page n of N* and the zoom: **Fit width** (the default), **Fit page**, **−** and **+** (or the
     `-` and `+` keys).
   - **Light:** pages are drawn as you scroll to them and released when they leave the view; closing the tab frees
-    everything. The viewer's code (pdf.js, Apache-2.0) loads only when you first open a PDF.
+    everything. The viewer's code (pdf.js, Apache-2.0) loads only when you first open a PDF, and its worker goes to
+    the viewer page once, when the page starts: opening the same file again sends only the file.
   - **Safe:** read-only and offline. The extension reads the file and hands the page its bytes; the page loads
     nothing from the network and runs no script, form or link from the PDF.
   - **Your own viewer:** set `bioSteward.pdf.viewer` to `vscode` to hand the PDF to VS Code instead, which shows it
@@ -663,6 +686,62 @@ example `.claude/skills` for Claude Code and `.agents/skills` for others.
 - **Refresh** lists the skill folders again; **Check Skills** runs the CLI's R-60.
 
 **Use it:** once per project, so your agents work by the same rules. Check it again if an agent behaves oddly.
+
+### Handoffs
+
+Handoffs lists every session handoff your agents committed, newest first, with what changed since the one before.
+
+![The Agents group's history panels: Handoffs newest first with the current handoff's next steps and what was added since the one before, Sprint History with each sprint's task states, agents, outcome and time, and Token Trends by sprint with the total, each group's counts and the unavailable ones named](../readme/agents.svg)
+
+- **Where it comes from:** `steward session history --format json`. The CLI reads the handoff file
+  (`development/HANDOFF.md` unless `steward.toml` names another) from the project's git history, without the
+  network, and parses its sections. The extension shows what the CLI parsed and runs no git for it.
+- **Each handoff** shows its date and first state line. Expand it for its **Next steps**, **Open decisions**,
+  **Open items** and **Since then**: the commits, task records and decision records added between the handoff before
+  it and this one, as the CLI counted them. Click a record path to open it (Markdown in preview).
+- **Click the newest handoff** to open the handoff file (Markdown in preview; **Open as text** for the source).
+  **Click an older one** for its details page: every section the CLI parsed, and the `git show COMMIT:PATH` line that
+  prints the file as it was committed, to run in a terminal yourself.
+- With no committed handoff, the panel shows the CLI's note (the current file only, or none).
+
+**Use it:** at the start of a session, to see where the last one left off and what happened since. Use steward 0.27 or
+newer for this panel.
+
+### Sprint History
+
+Sprint History shows how each past sprint of your agents went: its task states, agents, outcome and time.
+
+- **Where it comes from:** `steward sprint list --format json`, every sprint file in the sprints folder, newest
+  first by window start. The counts are the ones `steward sprint status` computes from each sprint's ledger.
+- **Each sprint** shows its task count, the count per state, and the time from the ledger's first entry to its last.
+  Expand it for **States**, **Agents** (how many tasks each ran), **Outcome** (merged, accepted, reworked) and **Ran**.
+- **Click a sprint** to open its report (Markdown in preview) when one was written, otherwise its sprint file. Both
+  are also rows of their own.
+- A running sprint is listed here with its counts so far. Follow it live, and order or hold its tasks, in
+  **Work · Sprint**; this panel is the history and offers no sprint action.
+
+**Use it:** to compare sprints: which agents ran what, how many tasks were reworked, how long a sprint took. Use
+steward 0.27 or newer for this panel.
+
+### Token Trends
+
+Token Trends shows how many tokens your agents used over time, by sprint, agent or day, counted from their own logs.
+
+- **Where it comes from:** `steward tokens trend --by sprint|agent|day --format json`: the totals
+  `steward tokens report` computes, grouped over time, from the agent logs `steward.toml` names in `[tokens]`. The
+  Tokens panel's machine setting for log folders is not passed here: the CLI's trend reads `[tokens]` only.
+- **Group by** (the list button in the title bar) picks sprint, agent or day; the default is sprint. The choice
+  applies to every open project and holds until you change it.
+- **Open Token Trend Chart** shows the chart `steward tokens trend --format svg` draws, as an image in a page that
+  runs no script.
+- **Total** and **each group**, newest first: tokens, input, output, cache read, cache write and reasoning, the usage
+  records, and the tasks with usage. A count the logs do not record is shown as **unavailable**, with the CLI's
+  reason, never as zero. A group marked **partial** has records with missing counts; **unavailable** has none usable.
+- **Tasks without usage** lists the task windows no usage record matched, with the CLI's reason.
+- With no agent log named in `[tokens]`, the panel shows the CLI's reason instead of groups.
+
+**Use it:** to see whether a sprint or an agent costs more than the ones before it. Use steward 0.27 or newer for this
+panel.
 
 ## Status bar
 

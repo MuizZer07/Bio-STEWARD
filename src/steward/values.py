@@ -17,6 +17,7 @@ import math
 import operator
 import re
 import tomllib
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Union
@@ -142,7 +143,8 @@ class Computed:
     read: dict[str, bytes] = field(default_factory=dict)  # rel path -> bytes (for evidence hashes)
 
 
-def compute(root: Path, vf: ValuesFile, exact: bool = False, read: dict[str, bytes] | None = None) -> Computed:
+def compute(root: Path, vf: ValuesFile, exact: bool = False, read: dict[str, bytes] | None = None, *,
+            load: Callable[[str], bytes | None] | None = None) -> Computed:
     """With `exact`, fractional source numbers are the decimals written (JSON, TOML, CSV cells), for comparisons
     (red-team G1); derived values stay binary floats. Rendering uses the default. `read` shares source bytes with
     the caller, so each file is read once per check (0.6.3, H2)."""
@@ -152,10 +154,14 @@ def compute(root: Path, vf: ValuesFile, exact: bool = False, read: dict[str, byt
 
     def src_bytes(rel: str) -> bytes | None:
         if rel not in out.read:
-            p = root / rel
-            if not p.is_file():
+            if load is None:
+                p = root / rel
+                data = p.read_bytes() if p.is_file() else None
+            else:
+                data = load(rel)
+            if data is None:
                 return None
-            out.read[rel] = p.read_bytes()
+            out.read[rel] = data
         return out.read[rel]
 
     def rows(text: str) -> list[dict[str, str]]:

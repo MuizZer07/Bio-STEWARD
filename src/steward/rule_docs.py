@@ -271,6 +271,10 @@ RULE_DOCS: dict[str, dict[str, str]] = {
                   "learns it only then.",
               **{"not": "That the agent is signed in or within its usage limits: steward agents status shows what "
                         "the availability ledger recorded."}, scope="multi-project"),
+    "R-91": D(checks="Advisory: checks review rounds for missing dispositions or responses and changes without "
+                     "a linked comment. The review stage of steward path shows the result.",
+              why="Unanswered comments and unexplained changes can be missed when preparing a revision.",
+              **{"not": "The responses satisfy the reviewers."}, scope="project"),
     "R-90": D(checks="Advisory: each validation record (development/validation/<ID>.toml) is well formed; its claim "
                      "(a claim-map entry, a values-registry key or a paper section), its study and its evidence "
                      "exist, and an evidence file keeps the SHA-256 recorded with it. A committed record is never "

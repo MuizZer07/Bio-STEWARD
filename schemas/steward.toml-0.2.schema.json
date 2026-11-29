@@ -905,6 +905,11 @@
           },
           "title": "Require",
           "type": "array"
+        },
+        "require_validated": {
+          "default": false,
+          "title": "Require Validated",
+          "type": "boolean"
         }
       },
       "required": [
@@ -2895,7 +2900,7 @@
     },
     "ValidationSection": {
       "additionalProperties": false,
-      "description": "Validation records (0.25.0, C16; R-90, advisory): one file per validation of a claim, superseded, never edited.\nWith `require_validated`, each claim in the claim map needs a current validation that is not `planned`; a gate\nthat requires R-90 then blocks until it has one.",
+      "description": "Validation records (0.25.0, C16; R-90, advisory): one file per validation of a claim, superseded, never edited.\nWith `require_validated`, each claim in the claim map needs a current validation that is not `planned`; a gate\nthat requires R-90 then blocks until it has one. This setting is deprecated.",
       "properties": {
         "dir": {
           "default": "development/validation",

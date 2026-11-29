@@ -19,6 +19,37 @@
       "title": "SprintAgentCount",
       "type": "object"
     },
+    "SprintClosed": {
+      "additionalProperties": false,
+      "properties": {
+        "time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Time"
+        },
+        "via": {
+          "description": "close: recorded by `sprint close`; stop: stopped with every task done or skipped.",
+          "enum": [
+            "close",
+            "stop"
+          ],
+          "title": "Via",
+          "type": "string"
+        }
+      },
+      "required": [
+        "time",
+        "via"
+      ],
+      "title": "SprintClosed",
+      "type": "object"
+    },
     "SprintSummary": {
       "additionalProperties": false,
       "properties": {
@@ -32,6 +63,9 @@
           },
           "title": "Agents",
           "type": "array"
+        },
+        "closed": {
+          "$ref": "#/$defs/SprintClosed"
         },
         "dispatch": {
           "enum": [

@@ -17,6 +17,11 @@ Ask your agent: *"Use the number-crosscheck skill before I send the draft."*
 `steward paper status --format json` in scripts and CI to get `steward.paper_status/0.1`. Papers appear
 newest first by spec file modification time. Paths are relative to the project root.
 
+Save the submitted snapshot with `steward paper manifest --output paper/manifest-submitted.json`, using your
+paper's directory. With a saved snapshot, `paper status` lists added, changed and removed inputs newest first by
+file modification time, with removed inputs last. JSON includes the optional `since_submission` object with the
+manifest path and the change list. If the snapshot cannot be compared, the object includes an `error`.
+
 ![steward paper status on the toy benchmark example: paper main, PASS, built, with its spec, venue, PDF, the submission manifest's inputs complete and one line per paper rule; then steward talk status: talk progress-update, its plan, export and the R-28 layout check](../assets/paper-talk-status.svg)
 
 A `built` state means the configured or default PDF is present. The readiness results show what the

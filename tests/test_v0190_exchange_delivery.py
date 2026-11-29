@@ -37,7 +37,7 @@ def _commit(repo):
 
 
 @pytest.mark.parametrize("remote", [False, True])
-def test_status_and_pull_follow_the_peer_ref(cli, tmp_path, remote):
+def test_status_and_pull_follow_the_peer_ref(cli, tmp_path, remote, monkeypatch):
     peer = _repo(cli, tmp_path / "peer", "DEF")
     source = 'path = "../peer"' if not remote else f'url = "{peer.as_uri()}"'
     receiver = _repo(cli, tmp_path / "receiver", "ABC", f'peers = {{ DEF = {{ {source}, ref = "dev" }} }}\n')
@@ -50,6 +50,7 @@ def test_status_and_pull_follow_the_peer_ref(cli, tmp_path, remote):
     sh(peer, "git", "switch", "-qc", "feature", "main")
     assert not path.exists()
 
+    monkeypatch.setenv("STEWARD_NO_DEPRECATION_NOTICE", "1")
     rc, out, err = cli("exchange", "status", "--repo", receiver, "--json", *(["--fetch"] if remote else []))
     assert rc == 0 and not err
     pending = json.loads(out)

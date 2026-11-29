@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import hashlib
 import tomllib
 from decimal import Decimal
@@ -109,6 +110,7 @@ RULES: dict[str, tuple[str, int]] = {
     "R-88": ("tidy.stale", 1),
     "R-89": ("delegation.installed", 1),
     "R-90": ("validation.records", 1),
+    "R-91": ("review.rounds", 1),
 }
 
 AREAS: dict[str, tuple[str, ...]] = {
@@ -152,6 +154,7 @@ AREAS: dict[str, tuple[str, ...]] = {
     "models": ("R-86",),
     "tidy": ("R-88",),
     "validation": ("R-90",),
+    "review": ("R-91",),
 }
 
 
@@ -178,6 +181,7 @@ class Ctx:
     prior: dict[str, m.PriorWork] = field(default_factory=dict)
     prior_files: list[str] = field(default_factory=list)
     snapshot: dict[str, bytes] = field(default_factory=dict)  # rel path -> bytes, read once per check (I2)
+    require_validated: bool | None = None  # gate override for R-90
     values_cache: dict[str, Any] = field(default_factory=dict)  # paper name -> (ValuesFile | None, Computed | None, errors)
 
     def read(self, rel: str) -> bytes:
@@ -267,6 +271,12 @@ def r01(ctx: Ctx) -> list[Result]:
         cfg = m.StewardConfig.model_validate(data)
     except ValidationError as e:
         return [result("R-01", rel, Status.FAIL, "config violates schema steward.toml/0.1", m.format_errors(e), ctx.evidence(rel))]
+    if (m.validation_alias_seen.get() is False and cfg.validation is not None
+            and "require_validated" in cfg.validation.model_fields_set):
+        m.validation_alias_seen.set(True)
+        if os.environ.get("STEWARD_NO_DEPRECATION_NOTICE") != "1":
+            print("steward: [validation] require_validated is deprecated and will be removed in 2.0; "
+                  "use [gates.<name>] require_validated", file=sys.stderr)
     m.apply_adds(cfg, overlay_adds)  # Q2: after the records root has moved the defaults
     details = []
     globs = [("paths.contracts", p) for p in cfg.paths.contracts] + [("paths.prior_work", p) for p in cfg.paths.prior_work]
@@ -3454,6 +3464,12 @@ def r90(ctx: Ctx) -> list[Result]:
     return validation_records(ctx)
 
 
+def r91(ctx: Ctx) -> list[Result]:
+    from .review_rounds import check_rounds
+
+    return check_rounds(ctx)
+
+
 RULE_FUNCS: dict[str, Callable[[Ctx], list[Result]]] = {
     "R-83": r83,
     "R-01": r01, "R-02": r02, "R-03": r03, "R-04": r04, "R-05": r05, "R-06": r06, "R-07": r07,
@@ -3478,6 +3494,7 @@ RULE_FUNCS: dict[str, Callable[[Ctx], list[Result]]] = {
     "R-88": lambda c: __import__("steward.cockpit", fromlist=["r88"]).r88(c),
     "R-86": r86,
     "R-89": r89,
+    "R-91": r91,
     "R-90": r90,
     "R-66": lambda c: _process("r66", c), "R-64": lambda c: _process("r64", c), "R-65": lambda c: _process("r65", c), "R-67": lambda c: _process("r67", c),
 }

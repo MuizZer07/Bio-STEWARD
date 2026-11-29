@@ -9,9 +9,9 @@
     },
     {
       "detail": "no CHANGELOG.md",
-      "fix": "CHANGELOG.md",
+      "fix": null,
       "id": "changelog",
-      "state": "fail",
+      "state": "not applicable",
       "title": "The CHANGELOG has an entry for this version on top"
     },
     {

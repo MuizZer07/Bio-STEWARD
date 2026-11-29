@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 320" width="100%" role="img" aria-labelledby="trend-title trend-desc">
+<title id="trend-title">Observed tokens by sprint: biology-geo</title>
+<desc id="trend-desc">0 group(s) by sprint. Unavailable: no agent logs named in steward.toml [tokens].</desc>
+<style>
+  .bg { fill: #ffffff; } .ink { fill: #1d2330; } .muted { fill: #5b6475; } .grid { stroke: #e3e6ec; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #14171f; } .ink { fill: #e8ebf2; } .muted { fill: #a3abba; } .grid { stroke: #2a2f3b; }
+  }
+  text { font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 12px; }
+</style>
+<style>
+  .trend-input { fill: #4c7bd9; } .trend-output { fill: #2f9e66; } .trend-none { fill: none; stroke: #8a8f98; }
+  @media (prefers-color-scheme: dark) {
+    .trend-input { fill: #7ea3ee; } .trend-output { fill: #5cc08d; } .trend-none { stroke: #a3abba; }
+  }
+</style>
+<rect class="bg" width="720" height="320" rx="10"/>
+<text class="ink" x="16" y="26" font-weight="600" font-size="15">Observed tokens by sprint: biology-geo</text>
+<text class="muted" x="16" y="44">0 group(s) by sprint.</text>
+<rect class="trend-input" x="530" y="16" width="10" height="10" rx="2"/><text class="muted" x="544" y="25">input</text>
+<rect class="trend-output" x="600" y="16" width="10" height="10" rx="2"/><text class="muted" x="614" y="25">output</text>
+<line class="grid" x1="64" y1="256.0" x2="700" y2="256.0"/>
+<text class="muted" x="58" y="260.0" text-anchor="end">0</text>
+<line class="grid" x1="64" y1="208.0" x2="700" y2="208.0"/>
+<text class="muted" x="58" y="212.0" text-anchor="end">0.25</text>
+<line class="grid" x1="64" y1="160.0" x2="700" y2="160.0"/>
+<text class="muted" x="58" y="164.0" text-anchor="end">0.5</text>
+<line class="grid" x1="64" y1="112.0" x2="700" y2="112.0"/>
+<text class="muted" x="58" y="116.0" text-anchor="end">0.75</text>
+<line class="grid" x1="64" y1="64.0" x2="700" y2="64.0"/>
+<text class="muted" x="58" y="68.0" text-anchor="end">1</text>
+<text class="muted" x="74" y="160.0">no agent logs named in steward.toml [tokens]</text>
+</svg>

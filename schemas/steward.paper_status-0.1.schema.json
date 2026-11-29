@@ -394,6 +394,9 @@
         "readiness": {
           "$ref": "#/$defs/PaperReadiness"
         },
+        "since_submission": {
+          "$ref": "#/$defs/SinceSubmission"
+        },
         "spec": {
           "$ref": "#/$defs/PaperSpecRef"
         },
@@ -550,6 +553,56 @@
         "title"
       ],
       "title": "SectionPlan",
+      "type": "object"
+    },
+    "SinceSubmission": {
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/SubmissionChange"
+          },
+          "title": "Changes",
+          "type": "array"
+        },
+        "error": {
+          "title": "Error",
+          "type": "string"
+        },
+        "manifest": {
+          "title": "Manifest",
+          "type": "string"
+        }
+      },
+      "required": [
+        "manifest",
+        "changes"
+      ],
+      "title": "SinceSubmission",
+      "type": "object"
+    },
+    "SubmissionChange": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "added",
+            "changed",
+            "removed"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "state"
+      ],
+      "title": "SubmissionChange",
       "type": "object"
     },
     "Summary": {
@@ -890,7 +943,7 @@
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Order: papers by spec modification time, newest first, then by natural name, highest first. Missing specs come last. Missing manifest paths use descending natural order. Check results and record contents retain their source order.",
+  "description": "Order: papers by spec modification time, newest first, then by natural name, highest first. Missing specs come last. Missing manifest paths use descending natural order. Changes since submission are newest first by file modification time, with removed paths last and ties by descending natural path. Check results and record contents retain their source order.",
   "properties": {
     "papers": {
       "items": {

@@ -1,0 +1,61 @@
+{
+  "by": "sprint",
+  "groups": [],
+  "issues": [],
+  "project": "biology-geo",
+  "reason": "no agent logs named in steward.toml [tokens]",
+  "schema": "steward.tokens_trend/0.1",
+  "sources": {
+    "claude": {
+      "files": [],
+      "status": "unavailable"
+    },
+    "codex": {
+      "files": [],
+      "status": "unavailable"
+    },
+    "gemini": {
+      "files": [],
+      "status": "unavailable"
+    }
+  },
+  "tasks_without_usage": [],
+  "totals": {
+    "cache_read": null,
+    "cache_write": null,
+    "input": null,
+    "output": null,
+    "reasoning": null,
+    "records": 0,
+    "tasks": 0,
+    "tokens": null,
+    "unavailable": [
+      {
+        "field": "input",
+        "reason": "no usable usage records",
+        "records": 0
+      },
+      {
+        "field": "output",
+        "reason": "no usable usage records",
+        "records": 0
+      },
+      {
+        "field": "cache_read",
+        "reason": "no usable usage records",
+        "records": 0
+      },
+      {
+        "field": "cache_write",
+        "reason": "no usable usage records",
+        "records": 0
+      },
+      {
+        "field": "reasoning",
+        "reason": "no usable usage records",
+        "records": 0
+      }
+    ],
+    "unknown_records": 0
+  }
+}

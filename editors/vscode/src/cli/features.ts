@@ -132,6 +132,11 @@ const legacy = Object.freeze({
   talkStatus: false,
   researchMap: false,
   charts: false,
+  releaseReadiness: false,
+  // B01: the Agents group's history panels (CLI 0.27 and later).
+  sessionHistory: false,
+  sprintList: false,
+  tokensTrend: false,
 });
 
 export type Capabilities = Readonly<Record<keyof typeof legacy, boolean>>;
@@ -235,6 +240,11 @@ export class FeatureDetector {
             talkStatus: offers('talk', 'status', '--format', 'json'),
             researchMap: offers('research', 'map', '--format', 'json'),
             charts: offers('charts', '--format', 'json'),
+            releaseReadiness: offers('release', 'readiness', 'VERSION', '--format', 'json') ||
+              offers('release', 'readiness', '--format', 'json'),
+            sessionHistory: offers('session', 'history', '--format', 'json'),
+            sprintList: offers('sprint', 'list', '--format', 'json'),
+            tokensTrend: offers('tokens', 'trend', '--format', 'json'),
           }),
         };
       }

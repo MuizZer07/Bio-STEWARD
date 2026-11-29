@@ -1,0 +1,35 @@
+{
+  "schema": "steward.sprints/0.1",
+  "sprints": [
+    {
+      "accepted": 0,
+      "agents": [
+        {
+          "agent": "shell",
+          "tasks": 8
+        }
+      ],
+      "dispatch": "order",
+      "elapsed_seconds": 7723.0,
+      "finished": "2026-11-26T22:19:36Z",
+      "id": "2026-11-27-vscode-0.1",
+      "max_parallel": 1,
+      "merged": 0,
+      "path": "development/sprints/2026-11-27-vscode-0.1.toml",
+      "report": null,
+      "reworked": 0,
+      "started": "2026-11-26T20:10:53Z",
+      "state_counts": {
+        "done": 6,
+        "planned": 3,
+        "ready": 1,
+        "skipped": 2
+      },
+      "task_count": 12,
+      "window": {
+        "end": "2099-12-11T18:00:00-05:00",
+        "start": "2026-11-26T15:15:00-05:00"
+      }
+    }
+  ]
+}

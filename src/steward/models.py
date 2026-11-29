@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 import uuid
+from contextvars import ContextVar
 from pathlib import Path, PurePosixPath
 from datetime import date as _dt_date
 from typing import Annotated, Any, Literal, Union
@@ -69,8 +70,8 @@ Hex64 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 RULE_IDS = ("R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07", "R-08", "R-09", "R-10", "R-11", "R-12", "R-13", "R-14", "R-15",
             "R-21", "R-22", "R-23", "R-24", "R-25", "R-26", "R-27", "R-28", "R-29", "R-31", "R-32", "R-33", "R-34",
             "R-35", "R-36", "R-37", "R-38", "R-39", "R-40", "R-41", "R-42", "R-43", "R-44",
-            "R-45", "R-46", "R-47", "R-48", "R-49", "R-50", "R-51", "R-52", "R-53", "R-54", "R-55", "R-56", "R-57", "R-58", "R-59", "R-60", "R-61", "R-62", "R-63", "R-64", "R-65", "R-66", "R-67", "R-68", "R-69", "R-70", "R-71", "R-72", "R-73", "R-74", "R-75", "R-76", "R-77", "R-78", "R-79", "R-80", "R-81", "R-82", "R-83", "R-84", "R-85", "R-86", "R-87", "R-88", "R-89", "R-90")
-ADVISORY = ("R-55", "R-58", "R-70", "R-71", "R-72", "R-74", "R-76", "R-82", "R-84", "R-87", "R-88", "R-89", "R-90")  # rules the default gate does not require; a named gate may (0.9.0 B5)
+            "R-45", "R-46", "R-47", "R-48", "R-49", "R-50", "R-51", "R-52", "R-53", "R-54", "R-55", "R-56", "R-57", "R-58", "R-59", "R-60", "R-61", "R-62", "R-63", "R-64", "R-65", "R-66", "R-67", "R-68", "R-69", "R-70", "R-71", "R-72", "R-73", "R-74", "R-75", "R-76", "R-77", "R-78", "R-79", "R-80", "R-81", "R-82", "R-83", "R-84", "R-85", "R-86", "R-87", "R-88", "R-89", "R-90", "R-91")
+ADVISORY = ("R-91", "R-55", "R-58", "R-70", "R-71", "R-72", "R-74", "R-76", "R-82", "R-84", "R-87", "R-88", "R-89", "R-90")  # rules the default gate does not require; a named gate may (0.9.0 B5)
 CONFIG_SCHEMAS = ("steward.toml/0.1", "steward.toml/0.2")
 
 
@@ -141,6 +142,7 @@ class TermList(Strict):
 
 class GateSection(Strict):
     require: list[str]
+    require_validated: bool = False
     min_evaluated: int = Field(default=0, ge=0)  # AR-19: below this many PASS results the gate is not eligible
     added: list[str] = Field(default_factory=list)  # 0.9.0 B9: an overlay's rules; never counted toward min_evaluated
 
@@ -900,10 +902,14 @@ PathStageId = Literal["review", "submission", "manuscript", "validation", "runs-
                       "data-and-studies", "prior-work"]
 
 
+# A CLI invocation shares one notice even when it loads configuration more than once.
+validation_alias_seen: ContextVar[bool | None] = ContextVar("validation_alias_seen", default=None)
+
+
 class ValidationSection(Strict):
     """Validation records (0.25.0, C16; R-90, advisory): one file per validation of a claim, superseded, never edited.
     With `require_validated`, each claim in the claim map needs a current validation that is not `planned`; a gate
-    that requires R-90 then blocks until it has one."""
+    that requires R-90 then blocks until it has one. This setting is deprecated."""
     dir: SafePath = "development/validation"
     require_validated: bool = False
 
@@ -1013,6 +1019,12 @@ class StewardConfig(Strict):
             raise ValueError(f"invalid gate names {bad}")
         return v
 
+    def gate_validation_override(self, name: str) -> bool | None:
+        gate = self.gates.get(name)
+        if gate is not None and "require_validated" in gate.model_fields_set:
+            return gate.require_validated
+        return None
+
     def gate_added(self, name: str) -> list[str]:
         return list(self.gates[name].added) if name in self.gates else []
 
@@ -1021,7 +1033,10 @@ class StewardConfig(Strict):
 
     def gate_require(self, name: str) -> list[str] | None:
         if name in self.gates:
-            return self.gates[name].require
+            required = self.gates[name].require
+            if self.gate_validation_override(name) and "R-90" not in required:
+                return [*required, "R-90"]
+            return required
         return [r for r in RULE_IDS if r not in ADVISORY] if name == "default" else None
 
 
@@ -1126,6 +1141,8 @@ class Contract(Strict):
     leakage: dict[str, Union[LeakageDecl, Sentinel]] | None = None
     minimum_units: int | None = Field(default=None, ge=1)        # REQ-010: checked by R-67 against the power table
     power_target: float = Field(default=0.8, gt=0, le=1)
+    study: Text | None = None
+    prior_work: Text | None = None
     llm_eval: "LlmEval | None" = None                             # 0.18.0: evaluating language models (R-78)
 
 

@@ -2,9 +2,10 @@
 // webview panel, with no other extension installed: read-only, offline and light.
 //
 // - One panel per file, reused when the file is opened again (it then shows the file as it is now).
-// - The extension host reads the bytes (vscode.workspace.fs.readFile, never a write) and sends them to the page,
-//   with the text of pdf.js's worker; the page has no file-system access, and its CSP forbids every network load
-//   (src/model/pdfViewer.ts).
+// - The extension host reads the bytes (vscode.workspace.fs.readFile, never a write) and sends them to the page;
+//   the page has no file-system access, and its CSP forbids every network load (src/model/pdfViewer.ts).
+// - The text of pdf.js's worker goes with the first file after the page's ready only (B03): the page starts its
+//   worker once and keeps it, so sending the same file again to a live page sends the bytes alone.
 // - pdf.js runs in the webview only, and its code loads only when a PDF is first opened there.
 // - The panel keeps no page alive while hidden (retainContextWhenHidden off): when shown again it asks for the file
 //   again. Closing the panel frees everything: the webview, its worker and every listener here.
@@ -14,7 +15,7 @@ import { basename } from 'node:path';
 import * as vscode from 'vscode';
 import {
   type FromPage, openMessage, parseFromPage, PDF_MEDIA, PDFJS_WORKER, PDF_PAGE_SCRIPT, PDF_VIEWER_TYPE, pdfViewerSetting,
-  type PdfViewerSetting, viewerHtml,
+  type PdfViewerSetting, viewerHtml, WorkerHandOff,
 } from '../model/pdfViewer';
 
 type Loaded = Extract<FromPage, { type: 'loaded' }>;
@@ -25,6 +26,11 @@ interface Entry {
   readonly panel: vscode.WebviewPanel;
   readonly listeners: vscode.Disposable[];
   readonly nonce: string;
+  readonly handOff: WorkerHandOff;
+  // One open message at a time: each send waits for the one before it.
+  sending: Promise<void>;
+  // What was posted to the page: open messages, and how many of them carried the worker text.
+  readonly sent: { opens: number; workers: number };
   loaded?: Loaded;
   view?: View;
   error?: string;
@@ -39,6 +45,8 @@ export interface PdfPanelState {
   readonly loaded?: Loaded;
   readonly view?: View;
   readonly error?: string;
+  // Open messages posted to this panel's pages, and how many carried the worker text (B03).
+  readonly sent: { readonly opens: number; readonly workers: number };
 }
 
 export const pdfViewerChoice = (uri?: vscode.Uri): PdfViewerSetting =>
@@ -79,7 +87,9 @@ export class PdfViewer implements vscode.Disposable {
       localResourceRoots: [this.#media],
     });
     const nonce = randomBytes(16).toString('hex');
-    const entry: Entry = { uri, panel, listeners: [], nonce, waiters: [] };
+    const entry: Entry = {
+      uri, panel, listeners: [], nonce, handOff: new WorkerHandOff(), sending: Promise.resolve(), sent: { opens: 0, workers: 0 }, waiters: [],
+    };
     this.#panels.set(uri.toString(), entry);
     entry.listeners.push(
       panel.webview.onDidReceiveMessage((message: unknown) => this.#receive(entry, message)),
@@ -97,16 +107,27 @@ export class PdfViewer implements vscode.Disposable {
     return panel;
   }
 
-  async #send(entry: Entry): Promise<void> {
+  // Send the file to the page, after any send still on its way, so the open that carries the worker text always
+  // reaches the page first.
+  #send(entry: Entry): Promise<void> {
+    entry.sending = entry.sending.then(() => this.#sendNow(entry));
+    return entry.sending;
+  }
+
+  async #sendNow(entry: Entry): Promise<void> {
+    if (!this.#panels.has(entry.uri.toString())) return;
     entry.loaded = undefined;
     entry.view = undefined;
     entry.error = undefined;
+    const withWorker = entry.handOff.take();
     let data: Uint8Array;
-    let worker: string;
+    let worker: string | undefined;
     try {
       data = await vscode.workspace.fs.readFile(entry.uri);
-      worker = new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(this.#media, PDFJS_WORKER)));
+      if (withWorker) worker = new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.joinPath(this.#media, PDFJS_WORKER)));
     } catch (error) {
+      // The page still has no worker: the next send tries again.
+      if (withWorker) entry.handOff.ready();
       this.#fail(entry, `Could not read ${entry.uri.fsPath}: ${(error as Error).message}`);
       return;
     }
@@ -115,6 +136,8 @@ export class PdfViewer implements vscode.Disposable {
     // reaches it as a Uint8Array.
     const bytes = new Uint8Array(data.byteLength);
     bytes.set(data);
+    entry.sent.opens += 1;
+    if (worker !== undefined) entry.sent.workers += 1;
     await entry.panel.webview.postMessage(openMessage(basename(entry.uri.fsPath), bytes, worker));
   }
 
@@ -123,6 +146,7 @@ export class PdfViewer implements vscode.Disposable {
     const message = parseFromPage(raw);
     if (!message) return;
     if (message.type === 'ready') {
+      entry.handOff.ready();
       void this.#send(entry);
     } else if (message.type === 'loaded') {
       entry.loaded = message;
@@ -157,7 +181,9 @@ export class PdfViewer implements vscode.Disposable {
   state(uri: vscode.Uri): PdfPanelState | undefined {
     const entry = this.#panels.get(uri.toString());
     if (!entry) return undefined;
-    return { panel: entry.panel, html: entry.panel.webview.html, nonce: entry.nonce, loaded: entry.loaded, view: entry.view, error: entry.error };
+    return { panel: entry.panel, html: entry.panel.webview.html, nonce: entry.nonce, loaded: entry.loaded, view: entry.view, error: entry.error,
+      sent: { ...entry.sent },
+    };
   }
 
   listenerCount(uri: vscode.Uri): number {

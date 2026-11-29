@@ -8,13 +8,13 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.27.0%20beta-4b4fd8">
+  <img alt="version" src="https://img.shields.io/badge/version-1.0.0%20stable-1d7a4e">
   <img alt="python" src="https://img.shields.io/badge/python-3.11%2B-0b6f72">
   <a href="https://doi.org/10.5281/zenodo.24548977"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.24548977.svg"></a>
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-1d7a4e">
   <img alt="tests" src="https://img.shields.io/badge/tests-2000%2B-1d7a4e">
   <img alt="agent skills" src="https://img.shields.io/badge/Agent%20Skills-24-a6550f">
-  <img alt="rules" src="https://img.shields.io/badge/deterministic%20rules-84-1d2330">
+  <img alt="rules" src="https://img.shields.io/badge/deterministic%20rules-85-1d2330">
 </p>
 
 <p align="center">
@@ -34,7 +34,7 @@
 > [pre-commit hooks](.pre-commit-hooks.yaml) and a [Claude Code plugin](plugin/). It keeps a deterministic record of
 > what was planned, run, frozen, found and claimed, and refuses the controlled operations (runs, unsealing, spend,
 > policy changes) that you did not approve. **Everything it offers** (the agents it works with, its 24 skills by kit,
-> its commands and its 84 rules) is on one page: [docs/capabilities.md](docs/capabilities.md).
+> its commands and its 85 rules) is on one page: [docs/capabilities.md](docs/capabilities.md).
 >
 > **Using Bio-STEWARD in your work? Please cite it:** [doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977)
 > (BibTeX and details under [Cite](#-cite)).
@@ -63,14 +63,14 @@ wherever required.
 
 ## 🚀 Quick start
 ```bash
-uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.27.0"     # or: pipx install "git+…@v0.27.0"
+uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.0"      # or: pipx install "git+…@v1.0.0"
 cd your-research-repo
 steward init --skills .agents/skills         # scaffold; never overwrites. Claude Code: --skills .claude/skills
 steward check --summary
 ```
 Then just ask your coding agent: **"Run the using-steward skill."** It runs the checks, reads the result and tells you
 what is ready. It is a development tool, never a runtime dependency. Pinning in a requirements file:
-`bio-steward @ git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.27.0` (not in package metadata: PyPI refuses
+`bio-steward @ git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.0` (not in package metadata: PyPI refuses
 direct references there).
 
 **Try it on real data** (0.20.0): a public GEO series, GSE7621 (Parkinson's disease substantia nigra, 25 samples),
@@ -189,6 +189,21 @@ for you; it downloads public data only through `steward data fetch`, to record w
 checks it), workflow engines (Nextflow, Snakemake), data versioning (DVC, DataLad), experiment trackers and LaTeX,
 Quarto or Pandoc. See [docs/works-with.md](docs/works-with.md).
 
+## 🔒 What 1.0 promises
+Bio-STEWARD is **stable** from 1.0. Until 2.0, what scripts, CI jobs and agents read keeps its name and meaning:
+
+| | Stays fixed until 2.0 |
+|---|---|
+| ⌨️ | every command and option `steward interface --format json` lists |
+| 🧾 | every `steward.<name>/0.1` JSON document: its fields and their types (new fields are optional) |
+| 🚦 | the exit codes 0, 1, 2, 3 and 64 |
+| ⚙️ | every `steward.toml` key (a renamed key keeps its old name as an alias) |
+| 📏 | rule IDs, never reused, and each rule's default severity, never raised |
+
+Two forms are deprecated and go in 2.0: the legacy `--json` option (use `--format json`) and `[validation]
+require_validated` (use the gate field). Each prints one notice on standard error. The full contract:
+[docs/stability.md](docs/stability.md); the steps from 0.20 or later: [docs/upgrading-to-1.0.md](docs/upgrading-to-1.0.md).
+
 ## ⚠️ What the checks do not mean
 - A PASS means your files agree with the rules you declared. It does not establish the truth of a result, that a method
   is new, or a benchmark is unbiased.
@@ -214,7 +229,7 @@ Quarto or Pandoc. See [docs/works-with.md](docs/works-with.md).
 | `steward check [AREA…] [--rule R-xx] [--final] [--summary] [--output FILE]` | Evaluate the rules (read-only); `--rule` shows one rule with every detail |
 | `steward report FILE [--format md\|text\|summary] [--rule R-xx]` | Render a saved report |
 | `steward next` / `tidy` / `notifications` / `decisions` | Where you left off, what changed since the last handoff and what waits; what is stale; one feed of what changed; decisions and open questions |
-| `steward interface --format json` | Every JSON command, its schema and the exit codes, for CI and agents |
+| `steward interface --format json` | Every JSON command, its schema and the exit codes, for CI and agents; the frozen 1.0 surface, with each deprecated form marked |
 | `steward upgrade --check [--online]` / `--to VERSION` | The newest known CLI and the exact install command; install after confirming |
 | `steward issue` / `issues inbox` | Report a toolkit defect through the exchange, screened, with no network call |
 | `steward run [limits] [--slot] [--input/--output/--metrics] -- CMD` | Controlled execution with a run record |
@@ -225,18 +240,20 @@ Quarto or Pandoc. See [docs/works-with.md](docs/works-with.md).
 | `steward research new\|list` | Literature reviews, novelty maps, gaps, dead-end reviews |
 | `steward agents setup\|status` | Find the installed agent CLIs and write `[delegation]` (master, workers, `on_limit`) after confirming; who can run now |
 | `steward task brief\|template\|dispatch [--to auto]` | Dispatch briefs for Codex, Gemini, Claude or any agent; run one headless with Codex or Antigravity, or the first worker that can run |
-| `steward session history [--limit N]` | Every committed handoff, newest first: its state, tests, next steps and open decisions, and the commits, tasks and decisions added since the one before |
-| `steward sprint list` | Sprint history, newest first: each sprint's window, tasks by state, agents, merged, accepted and reworked counts, report and elapsed time |
+| `steward session history [--limit N]` / `--show COMMIT` | Every committed handoff, newest first: its state, tests, next steps and open decisions, and the commits, tasks and decisions added since the one before; `--show` prints one handoff as committed, read-only |
+| `steward sprint serial -- CMD…` | Run a command under the serial lock (the sprint's own, or one for the repository), so only one display host runs at a time |
+| `steward sprint close ID` | Close a sprint: record the stop, write the report and record `closed`; refused while a task runs |
+| `steward sprint list` | Sprint history, newest first: each sprint's window, tasks by state, agents, merged, accepted and reworked counts, report, elapsed time and whether it is closed |
 | `steward sprint accept\|rework ID TASK` | The master's review of a worker's task: mark it done, or send it back with a note |
 | `steward agents attempt\|score\|event\|list` | Who attempted each task and who scored it (`[agents] may_score`), estimates, milestones; newest first |
 | `steward compare record` | Two pipelines side by side: agreement and every disagreement |
-| `steward tokens trend [--by sprint\|agent\|day] [--format text\|json\|svg]` | The token totals over time, by sprint, agent or day; a count a log does not record is named, never shown as zero; the SVG draws the bars |
+| `steward tokens trend [--by sprint\|agent\|day] [--claude\|--codex\|--gemini FILE] [--format text\|json\|svg]` | The token totals over time, by sprint, agent or day, from the `[tokens]` logs or the ones named; a count a log does not record is named, never shown as zero; the SVG draws the bars |
 | `steward tokens report\|check` | Token use per task, from the agents' own logs, with sprint tasks, runs and each worker's attempts counted from their records |
 | `steward licence inventory\|notices` | Licence governance: dependencies, copied code, notices |
 | `steward path` | The project's path to publication in eight stages (prior work to review), each with its state, its records and its next step; `[path] hide` leaves a stage out |
-| `steward review new\|status\|link\|impact\|letter` | Review rounds: one file per reviewer comment with its disposition and response; what changed since the submitted manifest, each unexplained change flagged; the response letter |
-| `steward validation new\|list\|show` | Validation records of claims, newest first, never edited; a current contradiction stays listed (R-90) |
-| `steward paper status\|values\|displays\|citations\|manifest` | Each paper's readiness and built PDF; values registry, display lock, citation record, submission manifest |
+| `steward review new\|status\|link\|impact\|letter` | Review rounds: one file per reviewer comment with its disposition and response; what changed since the submitted manifest, each unexplained change flagged (R-91, advisory); the response letter |
+| `steward validation new\|list\|show` | Validation records of claims, newest first, never edited; a current contradiction stays listed (R-90); `[gates.<name>] require_validated` makes a gate require them |
+| `steward paper status\|values\|displays\|citations\|manifest` | Each paper's readiness and built PDF, and the inputs changed since the saved submission manifest; values registry, display lock, citation record, submission manifest |
 | `steward talk status\|plan\|prefs\|values\|export` | Each talk's plan, export and layout checks; talk planning and export |
 | `steward authorize pin\|prepare\|sign\|verify\|pending\|sign-pending` | Signed human approvals, now or later; `pending --format json` gives each waiting payload its exact `sign` command |
 | `steward benchmark splits\|results CONTRACT` | Split overlaps; the results matrix |
@@ -256,7 +273,7 @@ Quarto or Pandoc. See [docs/works-with.md](docs/works-with.md).
 </details>
 
 <details>
-<summary><b>📐 Rules (84)</b></summary>
+<summary><b>📐 Rules (85)</b></summary>
 
 | Area | Rules |
 |---|---|
@@ -268,6 +285,7 @@ Quarto or Pandoc. See [docs/works-with.md](docs/works-with.md).
 | Benchmark | R-45 splits · R-46 dataset hashes · R-47 results · R-48 comparison provenance · R-49 leakage · R-67 power · R-78 LLM evaluation |
 | Studies, data and models | R-75 study records (inputs, conventions, samples, confounding, reference preflight) · R-76 research records (advisory) · R-83 table data contracts (identifiers, statistics) · R-84 pipeline comparisons (advisory) · R-86 model records |
 | Licences | R-79 declared licence · R-80 dependencies · R-81 copied code · R-82 provenance hints (advisory) |
+| Review | R-91 review rounds (advisory) |
 | Evidence and release | R-40 claim map · R-41 prior-work links · R-42 release integrity · R-43 independent review · R-44 runtime fingerprint · R-87 stranger test (advisory) · R-90 validation records (advisory) |
 | Process and projects | R-50 – R-74: storage, constitution, exchange, sessions, tasks, changelog, branches, skills, agents, stages, frozen sets, containers, dependencies, docs, milestones, sprints, pins · R-88 tidying (advisory) · R-89 delegation's agents installed (advisory) |
 
@@ -281,6 +299,8 @@ Every rule: `steward explain R-xx`. The full reference: [docs/reference/rules.md
   [the toy benchmark](examples/toy-expression-benchmark/), stage by stage.
 - [CONSTITUTION.md](CONSTITUTION.md): one process for the toolkit and every project that adopts it.
 - [What it offers](docs/capabilities.md): the agents, skills, commands and rules on one page.
+- [What 1.0 promises](docs/stability.md) and [the upgrade to 1.0](docs/upgrading-to-1.0.md): the stable contract,
+  and the deprecated forms with their replacements.
 - The project develops in a private repository under its own process; each release is published here with its
   [changelog](CHANGELOG.md) entry, including what the independent reviews of that release found.
 
@@ -313,8 +333,8 @@ python tools/measure_footprint.py --check
 tools/ci_local.sh                        # the same checks in Linux containers, on a clean export of HEAD
 ```
 
-> **Status: beta, latest release `v0.27.0`.** Usable and tested (2000+ tests on macOS, and on Linux with Python 3.11 and 3.13), installed from
-> GitHub, not yet on PyPI. Configuration and report formats may still change before 1.0. See the
-> [changelog](CHANGELOG.md).
+> **Status: stable, latest release `v1.0.0`.** Tested (2000+ tests on macOS, and on Linux with Python 3.11 and
+> 3.13), installed from GitHub, not yet on PyPI. Commands, JSON documents, exit codes, configuration keys and rule IDs
+> keep their meaning until 2.0 ([docs/stability.md](docs/stability.md)). See the [changelog](CHANGELOG.md).
 
 **Licence:** MIT. Issues and ideas are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).

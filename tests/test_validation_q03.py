@@ -179,12 +179,31 @@ def test_claim_map_unchanged_without_validation_records(cli, example):
 
 
 # ---------------------------------------------------------------- the gate option
-def test_gate_requires_a_validation_past_planned(cli, example):
+@pytest.mark.parametrize("legacy", [False, True])
+def test_gate_requires_a_validation_past_planned(cli, example, monkeypatch, legacy):
     _claim_map(example)
     _study(cli, example, "expr-clf")
-    append(example, "steward.toml", '\n[validation]\nrequire_validated = true\n\n'
-                                    '[gates.validated]\nrequire = ["R-01", "R-90"]\n')
-    report = cli.check(example, gate="validated")[1]
+    if legacy:
+        append(example, "steward.toml", '\n[validation]\nrequire_validated = true\n'
+               '[gates.validated]\nrequire = ["R-01", "R-90"]\n')
+    else:
+        append(example, "steward.toml", '\n[gates.validated]\nrequire = ["R-01"]\nrequire_validated = true\n')
+    append(example, "steward.toml", '\n[gates.relaxed]\nrequire = ["R-01", "R-90"]\nrequire_validated = false\n')
+    monkeypatch.setenv("STEWARD_NO_REGISTRY", "1")
+    monkeypatch.delenv("STEWARD_NO_DEPRECATION_NOTICE", raising=False)
+    args = ("check", "--repo", example, "--format", "json", "--gate", "validated")
+    code, out, err = cli(*args)
+    assert code == 2
+    notice = ("steward: [validation] require_validated is deprecated and will be removed in 2.0; "
+              "use [gates.<name>] require_validated\n")
+    assert err == (notice if legacy else "")
+    report = json.loads(out)
+    assert gate(report, "relaxed")["eligible"]
+    if legacy:
+        monkeypatch.setenv("STEWARD_NO_DEPRECATION_NOTICE", "1")
+        quiet_code, quiet_out, quiet_err = cli(*args)
+        assert (quiet_code, quiet_err) == (code, "")
+        assert json.loads(quiet_out)["verdict"] == report["verdict"]
     r90 = one(report, "R-90")
     assert r90["status"] == "INCOMPLETE" and "R-90.claim_unvalidated" in codes(r90)
     assert not gate(report, "validated")["eligible"]

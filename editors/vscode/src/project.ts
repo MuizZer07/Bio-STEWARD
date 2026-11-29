@@ -27,7 +27,9 @@ import {
 import { NO_CAPABILITIES, type Capabilities } from './cli/features';
 import { parseRecordPaths, parseResearchRecords, parseStudies, type RecordsPanel } from './model/records';
 import { parseSchedule, parseTimelineEvents, type Schedule } from './model/events';
+import { parseReleaseReadiness, RELEASE_READINESS_EXITS } from './model/releaseReadiness';
 import { parseChartImage, parseCharts, parseResearchMap, RESEARCH_MAP_SVG, type ChartImage } from './model/researchMap';
+import { parseHandoffs, parseSprints, parseTokensTrend, type TrendGrouping } from './model/agentWorkspace';
 import { parseAuditProgress, type AuditState } from './model/today';
 import { NO_LOGS, parseTokensReport, type LogSelection, type TokensState } from './model/tokens';
 import { parsePendingText, type ApprovalsState } from './model/approvals';
@@ -287,8 +289,9 @@ export class Project implements vscode.Disposable {
       return;
     }
     this.#set({ ...this.#state, trusted: true, plans: undefined, validations: undefined, papers: undefined, talks: undefined,
-      publicationPath: undefined, reviews: undefined, reviewImpacts: undefined, researchMap: undefined,
+      releaseReadiness: undefined, publicationPath: undefined, reviews: undefined, reviewImpacts: undefined, researchMap: undefined,
       researchMapImage: undefined, charts: undefined, researchRecords: undefined, studies: undefined, recordPaths: undefined,
+      handoffs: undefined, sprintHistory: undefined, tokensTrend: undefined, tokensTrendImage: undefined,
       cli: { kind: 'detecting' } });
     const { log } = this.options;
     const config = vscode.workspace.getConfiguration('bioSteward', vscode.Uri.file(this.root));
@@ -352,8 +355,12 @@ export class Project implements vscode.Disposable {
       void this.refreshAudit();
       void this.refreshTasks();
       void this.refreshPlans();
+      void this.refreshReleaseReadiness();
       void this.refreshResearchMap();
       void this.refreshCharts();
+      void this.refreshHandoffs();
+      void this.refreshSprintHistory();
+      void this.refreshTokensTrend();
       void this.refreshRecords();
       void this.refreshValidation();
       void this.refreshPublicationPath();
@@ -597,7 +604,7 @@ export class Project implements vscode.Disposable {
   // E04: one read of a full-form document on its own flight. Undefined when the read was superseded by a later one,
   // cancelled, or the workspace is not trusted (the state is then left as it is).
   async #readDocument<T>(flight: string, invocation: Invocation | readonly string[], parse: (stdout: string) => T | undefined,
-    allowFindings = false):
+    acceptedExits: readonly number[] = [0]):
     Promise<FullRead<T> | undefined> {
     const cli = this.#cliPath;
     if (!cli || this.#state.cli.kind !== 'ready' || !this.#trusted()) return undefined;
@@ -617,7 +624,7 @@ export class Project implements vscode.Disposable {
     else if (result.kind !== 'completed') read = { kind: 'failed' };
     // 78: not configured (CLI 0.21 and later); 64: a usage error, which is how 0.20.6 says it.
     else if (result.exitCode === 78 || result.exitCode === 64) read = { kind: 'not-configured' };
-    else if (result.exitCode !== 0 && !(allowFindings && result.exitCode === 1)) read = { kind: 'failed' };
+    else if (!acceptedExits.includes(result.exitCode ?? -1)) read = { kind: 'failed' };
     else {
       const doc = parse(result.stdout);
       read = doc === undefined ? { kind: 'unreadable' } : { kind: 'ready', doc };
@@ -769,6 +776,14 @@ export class Project implements vscode.Disposable {
     return this.#state.plans;
   }
 
+  async refreshReleaseReadiness(): Promise<void> {
+    if (!this.capabilities.releaseReadiness || !this.#trusted()) return;
+    if (!this.#state.releaseReadiness) this.#set({ ...this.#state, releaseReadiness: { kind: 'loading' } });
+    const releaseReadiness = await this.#readDocument('release-readiness', commands.releaseReadiness(),
+      parseReleaseReadiness, RELEASE_READINESS_EXITS);
+    if (releaseReadiness) this.#set({ ...this.#state, releaseReadiness });
+  }
+
   async refreshResearchMap(): Promise<void> {
     if (!this.capabilities.researchMap || !this.#trusted()) return;
     if (!this.#state.researchMap) {
@@ -798,6 +813,41 @@ export class Project implements vscode.Disposable {
     if (!this.capabilities.charts || !chart || !chart.available) return Promise.resolve(undefined);
     // The runner restricts argv to the CLI's known stdout-only chart forms.
     return this.#readDocument(`chart-svg:${chart.id}`, chart.argv, parseChartImage);
+  }
+
+  // B01 Handoffs: `steward session history --format json`, when the CLI offers it. Read-only.
+  async refreshHandoffs(): Promise<void> {
+    if (!this.capabilities.sessionHistory || !this.#trusted()) return;
+    if (!this.#state.handoffs) this.#set({ ...this.#state, handoffs: { kind: 'loading' } });
+    const handoffs = await this.#readDocument('session-history', commands.sessionHistory(), parseHandoffs);
+    if (handoffs) this.#set({ ...this.#state, handoffs });
+  }
+
+  // B01 Sprint History: `steward sprint list --format json`, when the CLI offers it. Read-only.
+  async refreshSprintHistory(): Promise<void> {
+    if (!this.capabilities.sprintList || !this.#trusted()) return;
+    if (!this.#state.sprintHistory) this.#set({ ...this.#state, sprintHistory: { kind: 'loading' } });
+    const sprintHistory = await this.#readDocument('sprint-list', commands.sprintList(), parseSprints);
+    if (sprintHistory) this.#set({ ...this.#state, sprintHistory });
+  }
+
+  // B01 Token Trends: `steward tokens trend --by BY` as JSON and as the chart the CLI draws, when the CLI offers it.
+  // With `by`, the grouping changes and both are read again. Read-only.
+  async refreshTokensTrend(by?: TrendGrouping): Promise<void> {
+    if (!this.capabilities.tokensTrend || !this.#trusted()) return;
+    const grouping = by ?? this.#state.tokensTrendBy ?? 'sprint';
+    if (!this.#state.tokensTrend || grouping !== this.#state.tokensTrendBy) {
+      this.#set({ ...this.#state, tokensTrendBy: grouping, tokensTrend: { kind: 'loading' }, tokensTrendImage: { kind: 'loading' } });
+    }
+    // The two reads publish independently; a read for a grouping no longer chosen is dropped.
+    await Promise.all([
+      this.#readDocument('tokens-trend-json', commands.tokensTrend(grouping, 'json'), parseTokensTrend).then((tokensTrend) => {
+        if (tokensTrend && this.#state.tokensTrendBy === grouping) this.#set({ ...this.#state, tokensTrend });
+      }),
+      this.#readDocument('tokens-trend-svg', commands.tokensTrend(grouping, 'svg'), parseChartImage).then((tokensTrendImage) => {
+        if (tokensTrendImage && this.#state.tokensTrendBy === grouping) this.#set({ ...this.#state, tokensTrendImage });
+      }),
+    ]);
   }
 
   async refreshRecords(panel?: RecordsPanel): Promise<void> {
@@ -857,7 +907,7 @@ export class Project implements vscode.Disposable {
     if (!this.capabilities.reviewStatus || !this.#trusted()) return;
     const generation = ++this.#reviewsGeneration;
     if (!this.#state.reviews) this.#set({ ...this.#state, reviews: { kind: 'loading' } });
-    const reviews = await this.#readDocument('review-status', commands.reviewStatus(), parseReviewRounds, true);
+    const reviews = await this.#readDocument('review-status', commands.reviewStatus(), parseReviewRounds, [0, 1]);
     if (!reviews || generation !== this.#reviewsGeneration || !this.#trusted()) return;
     this.#set({ ...this.#state, reviews, reviewImpacts: undefined });
     if (reviews.kind !== 'ready' || !this.capabilities.reviewImpact) return;
@@ -867,7 +917,7 @@ export class Project implements vscode.Disposable {
       const impact = await this.#readDocument('review-impact', commands.reviewImpact(round.id), (stdout) => {
         const doc = parseReviewImpact(stdout);
         return doc?.round === round.id && doc.paper === round.paper && doc.manifest === round.manifest ? doc : undefined;
-      }, true);
+      }, [0, 1]);
       if (generation !== this.#reviewsGeneration || !this.#trusted()) return;
       if (impact) impacts.set(round.id, impact);
       this.#set({ ...this.#state, reviewImpacts: new Map(impacts) });

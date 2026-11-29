@@ -10,6 +10,10 @@
           "title": "Argv",
           "type": "array"
         },
+        "deprecated": {
+          "title": "Deprecated",
+          "type": "string"
+        },
         "legacy_argv": {
           "items": {
             "type": "string"

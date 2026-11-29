@@ -155,16 +155,52 @@ def _revisions(root: Path, path: str) -> Iterator[tuple[str, str, str]]:
             yield commit, date, meta.split()[-1].decode("ascii")
 
 
-def document(root: Path, cfg: StewardConfig, path: str, limit: int | None) -> dict:
+COMMIT = re.compile(r"^[0-9a-fA-F]{4,64}$")
+
+
+def show_argv(commit: str) -> list[str]:
+    """S7 (C04): the argv that prints the handoff as committed at `commit`."""
+    return ["steward", "session", "history", "--show", commit]
+
+
+def _checked(path: str) -> PurePosixPath:
     rel = PurePosixPath(path)
     if escapes_root(path) or rel == PurePosixPath(".") or ".git" in rel.parts:
         raise HistoryError("the configured handoff must be a file path inside the project")
+    return rel
+
+
+def show(root: Path, path: str, commit: str) -> str:
+    """S7 (C04): the handoff file's text as committed at `commit`, read from the Git objects (read-only: nothing in
+    the working tree or the index is touched). `commit` is a commit ID (4 to 64 hexadecimal digits), never an
+    option or a range."""
+    rel = _checked(path)
+    if not COMMIT.match(commit):
+        raise HistoryError("--show takes a commit ID (4 to 64 hexadecimal digits)")
+    resolved = _git(root, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{commit}^{{commit}}", absent=1)
+    if resolved is None:
+        raise HistoryError(f"no commit {commit} in this repository")
+    full = resolved.decode("ascii").strip()
+    prefix = _git(root, "rev-parse", "--show-prefix", absent=128)
+    if prefix is None:
+        raise HistoryError("not a git repository")
+    tree_path = prefix.decode("utf-8", errors="surrogateescape").removesuffix("\n") + rel.as_posix()
+    tree = _git(root, "ls-tree", "--full-tree", "-z", full, "--", tree_path)
+    meta, _, name = (tree or b"").removesuffix(b"\0").partition(b"\t")
+    if not meta.startswith(b"100") or name != tree_path.encode("utf-8", "surrogateescape"):
+        raise HistoryError(f"commit {full[:12]} has no handoff file {path}")
+    return _blob(root, meta.split()[-1].decode("ascii"))
+
+
+def document(root: Path, cfg: StewardConfig, path: str, limit: int | None) -> dict:
+    rel = _checked(path)
     revisions = list(islice(_revisions(root, rel.as_posix()), None if limit is None else min(maxsize, limit + 1)))
     handoffs = []
     for index, (commit, date, object_id) in enumerate(revisions[:limit]):
         previous = revisions[index + 1][0] if index + 1 < len(revisions) else None
         handoffs.append({"commit": commit, "date": date, "path": path, **_fields(_blob(root, object_id)),
-                         "since_previous": _since(root, cfg, previous, commit) if previous else None})
+                         "since_previous": _since(root, cfg, previous, commit) if previous else None,
+                         "show_argv": show_argv(commit)})
     if handoffs:
         return {"path": path, "note": None, "handoffs": handoffs}
     try:

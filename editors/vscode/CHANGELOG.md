@@ -4,6 +4,71 @@ The extension has its own version numbers and tags (`vscode-vX.Y.Z`). The builds
 numbered 0.0.x. Since then each extension version names the CLI it was tested with and is built as a `.vsix` that is
 sideloaded in the adopting projects; it goes to the Marketplace only after v1.0. Newest first.
 
+## 0.7.0 (agent workspace, 2026-11-28)
+
+The S6 step of the roadmap to v1.0 (sprint 2026-11-28-s6, tasks B01 – B03): the **Agents** group gains Handoffs,
+Sprint History and Token Trends, the **Quality** group gains Release Readiness, and the PDF viewer sends pdf.js's
+worker once per page. Tested with `bio-steward` 0.27.0 (`testedWithCli`); it still works from 0.20.6 on
+(`minimumCli`), where the new panels say they need steward 0.27 or newer, with **Upgrade CLI**. Not published:
+install the `.vsix`.
+
+### Added
+- **Handoffs** (B01, Agents), from `steward session history --format json`: every handoff committed to the
+  project's handoff file, newest first, each with its **Next steps**, **Open decisions**, **Open items** and
+  **Since then** (the commits, task records and decision records added since the handoff before, as the CLI counted
+  them; each record opens its file). The newest opens the handoff file in Markdown preview.
+- **Sprint History** (B01, Agents), from `steward sprint list --format json`: every sprint newest first by window
+  start, with its task states, the agents and how many tasks each ran, merged, accepted and reworked counts, and the
+  time from the first ledger entry to the last. A click opens the sprint's report (Markdown in preview), or its
+  sprint file when no report was written.
+- **Token Trends** (B01, Agents), from `steward tokens trend --format json`: the token totals by sprint, agent or day
+  (**Group By** in the title bar; sprint by default), newest first. A count the logs do not record reads
+  **unavailable** with the CLI's reason, never zero. **Open Token Trend Chart** shows the chart the CLI draws
+  (`--format svg`) as an image in a page that runs no script.
+- **Release Readiness** (B02, Quality), from `steward release readiness --format json`: the target tag, the CLI's
+  advisory state (ready, not ready, unknown) and each checklist item in the CLI's order with its state, detail and
+  fix. **Open Fix File** opens a file fix (Markdown in preview; a missing `CHANGELOG.md` as an unsaved draft).
+  **Copy Fix Command** shows the exact command and the project folder in a confirmation, then copies it.
+- ⟳ and ? in the title bar of each new panel; each new panel's bundled help opens with how it helps when developing
+  with agents. Twenty-five panels in all, in seven groups.
+- Figures for the guide, this README and the bundled help (B01, B03): the Agents group's history panels, the token
+  trend chart the CLI draws, and Release Readiness. The help's figures ship in the `.vsix`, so the help shows them
+  offline.
+
+### Changed
+- **The PDF viewer sends pdf.js's worker once per page** (B03). The extension host sends the worker's text (about
+  1.3 MB) only with the first file after a page's `ready`, not with every open: opening a file that is already shown
+  sends its bytes alone, and the page keeps the worker it started. A panel shown again after being hidden starts a
+  new page, which asks with its own `ready` and gets the worker once more. The host sends one file at a time per
+  panel, so the file that carries the worker always arrives first.
+- **Charts** opens the CLI's new `tokens-trend` chart: the chart allow-list gains its one form,
+  `steward tokens trend --format svg` (B01).
+- `testedWithCli` is 0.27.0, and the fixtures are regenerated from it.
+
+### Known limits
+- **An older handoff opens its details page, not the file as committed.** The CLI gives its commit and path, and
+  the extension runs no git but `check-ignore`, so the page shows every section the CLI parsed and the line
+  `git show COMMIT:PATH` for you to run in a terminal.
+- **Token Trends reads only the agent logs `steward.toml` names in `[tokens]`.** The Tokens panel's machine settings
+  (`bioSteward.tokens.*Logs`) are not passed to `steward tokens trend`, which takes no log option, so a project whose
+  logs are set only there shows tokens in Tokens and the CLI's "no agent logs" reason in Token Trends.
+- **Sprint History lists the running sprint too**, with its counts so far: the CLI marks no sprint as running. Follow
+  and order it in **Work · Sprint**; Sprint History offers no sprint action.
+- **Group By** applies to every open project and lasts for the window's session; it is not saved.
+- **Copy Fix Command copies; it does not open a terminal.** A fix the panel does not recognise is shown as text only,
+  and a fix that is `steward release publish` is never offered to copy, not even with `--dry-run`. The panel never
+  tags and never passes `--yes`.
+- **The `.vsix` is about 0.74 MB** (0.7 MB in 0.6.0), almost all of it pdf.js.
+
+### Development
+- New fixtures from CLI 0.27.0: `session history` and `sprint list` on a workspace with three committed handoffs and
+  a recorded sprint, `tokens trend` by sprint, agent and day (JSON and SVG), and `release readiness` on a copy of the
+  toy example whose CHANGELOG is one version behind; a new host profile `trusted-geo-agents`.
+- Unit tests for the three Agents panels, Release Readiness (including that `release publish` is never a copyable
+  fix) and the PDF viewer's worker hand-off (once after each `ready`, never with a later open; the page waits for the
+  worker text and lets it go once the worker runs). Host tests for each panel's clicks and refresh, and for the
+  worker sent once over four opens of the same file and once more after the panel was hidden and shown.
+
 ## 0.6.0 (research map, 2026-11-28)
 
 The S5 step of the roadmap to v1.0 (sprint 2026-11-28-s5, tasks N01 – N04): a **Research map** group with the

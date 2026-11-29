@@ -2,7 +2,7 @@
   "name": "bio-steward",
   "displayName": "Bio-STEWARD",
   "description": "See the Bio-STEWARD check verdict, results and rule explanations of a computational-biology repository inside VS Code. Uses the steward CLI you installed.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "publisher": "MuizZer07",
   "license": "MIT",
   "icon": "icon.png",
@@ -31,7 +31,7 @@
   ],
   "bioSteward": {
     "minimumCli": "0.20.6",
-    "testedWithCli": "0.26.0"
+    "testedWithCli": "0.27.0"
   },
   "extensionKind": [
     "workspace"
@@ -350,6 +350,33 @@
         "icon": "$(question)"
       },
       {
+        "command": "bioSteward.releaseReadiness.refresh",
+        "title": "Refresh Release Readiness",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.help.releaseReadiness",
+        "title": "Help: Release Readiness",
+        "category": "Bio-STEWARD",
+        "icon": "$(question)"
+      },
+      {
+        "command": "bioSteward.row.openReadinessFix",
+        "title": "Open Fix File",
+        "category": "Bio-STEWARD",
+        "icon": "$(go-to-file)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.row.copyReadinessFix",
+        "title": "Copy Fix Command",
+        "category": "Bio-STEWARD",
+        "icon": "$(copy)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
         "command": "bioSteward.researchMap.refresh",
         "title": "Refresh Research map",
         "category": "Bio-STEWARD",
@@ -372,6 +399,52 @@
       {
         "command": "bioSteward.help.charts",
         "title": "What does the Charts panel show?",
+        "category": "Bio-STEWARD",
+        "icon": "$(question)"
+      },
+      {
+        "command": "bioSteward.handoffs.refresh",
+        "title": "Refresh Handoffs",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.help.handoffs",
+        "title": "What does the Handoffs panel show?",
+        "category": "Bio-STEWARD",
+        "icon": "$(question)"
+      },
+      {
+        "command": "bioSteward.sprintHistory.refresh",
+        "title": "Refresh Sprint History",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.help.sprintHistory",
+        "title": "What does the Sprint History panel show?",
+        "category": "Bio-STEWARD",
+        "icon": "$(question)"
+      },
+      {
+        "command": "bioSteward.tokenTrends.refresh",
+        "title": "Refresh Token Trends",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.tokenTrends.groupBy",
+        "title": "Group Token Trends By…",
+        "category": "Bio-STEWARD",
+        "icon": "$(list-tree)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.help.tokenTrends",
+        "title": "What does the Token Trends panel show?",
         "category": "Bio-STEWARD",
         "icon": "$(question)"
       },
@@ -820,6 +893,11 @@
           "contextualTitle": "Bio-STEWARD"
         },
         {
+          "id": "bioSteward.releaseReadiness",
+          "name": "Quality · Release Readiness",
+          "contextualTitle": "Bio-STEWARD"
+        },
+        {
           "id": "bioSteward.overview",
           "name": "Quality · Overview",
           "contextualTitle": "Bio-STEWARD"
@@ -912,6 +990,21 @@
         {
           "id": "bioSteward.skills",
           "name": "Agents · Agent Skills",
+          "contextualTitle": "Bio-STEWARD"
+        },
+        {
+          "id": "bioSteward.handoffs",
+          "name": "Agents · Handoffs",
+          "contextualTitle": "Bio-STEWARD"
+        },
+        {
+          "id": "bioSteward.sprintHistory",
+          "name": "Agents · Sprint History",
+          "contextualTitle": "Bio-STEWARD"
+        },
+        {
+          "id": "bioSteward.tokenTrends",
+          "name": "Agents · Token Trends",
           "contextualTitle": "Bio-STEWARD"
         }
       ]
@@ -1098,6 +1191,16 @@
         "when": "bioSteward.decisionsEmpty == 'untrusted'"
       },
       {
+        "view": "bioSteward.releaseReadiness",
+        "contents": "Release Readiness shows what you and your agents still need to address before the next release.\nOpen a Bio-STEWARD project to see its release checklist.",
+        "when": "bioSteward.releaseReadinessEmpty == 'none'"
+      },
+      {
+        "view": "bioSteward.releaseReadiness",
+        "contents": "Release Readiness shows what you and your agents still need to address before the next release.\nTrust this workspace to read its release checklist.",
+        "when": "bioSteward.releaseReadinessEmpty == 'untrusted'"
+      },
+      {
         "view": "bioSteward.researchMap",
         "contents": "Research map shows how questions, evidence and outputs connect, so you can point your agents to the records behind a claim.\nOpen a folder that holds a steward.toml.",
         "when": "bioSteward.researchMapEmpty == 'none'"
@@ -1116,6 +1219,36 @@
         "view": "bioSteward.charts",
         "contents": "Charts opens the figures your project can draw, so you and your agents can review the same research records.\n[Manage Workspace Trust](command:workbench.trust.manage) to read the project records.",
         "when": "bioSteward.chartsEmpty == 'untrusted'"
+      },
+      {
+        "view": "bioSteward.handoffs",
+        "contents": "Handoffs lists every session handoff your agents committed, newest first, with what changed since the one before.\nOpen a folder that holds a steward.toml.",
+        "when": "bioSteward.handoffsEmpty == 'none'"
+      },
+      {
+        "view": "bioSteward.handoffs",
+        "contents": "Handoffs lists every session handoff your agents committed, newest first, with what changed since the one before.\n[Manage Workspace Trust](command:workbench.trust.manage) to read the project records.",
+        "when": "bioSteward.handoffsEmpty == 'untrusted'"
+      },
+      {
+        "view": "bioSteward.sprintHistory",
+        "contents": "Sprint History shows how each past sprint of your agents went: its task states, agents, outcome and time.\nOpen a folder that holds a steward.toml.",
+        "when": "bioSteward.sprintHistoryEmpty == 'none'"
+      },
+      {
+        "view": "bioSteward.sprintHistory",
+        "contents": "Sprint History shows how each past sprint of your agents went: its task states, agents, outcome and time.\n[Manage Workspace Trust](command:workbench.trust.manage) to read the project records.",
+        "when": "bioSteward.sprintHistoryEmpty == 'untrusted'"
+      },
+      {
+        "view": "bioSteward.tokenTrends",
+        "contents": "Token Trends shows how many tokens your agents used over time, by sprint, agent or day, counted from their own logs.\nOpen a folder that holds a steward.toml.",
+        "when": "bioSteward.tokenTrendsEmpty == 'none'"
+      },
+      {
+        "view": "bioSteward.tokenTrends",
+        "contents": "Token Trends shows how many tokens your agents used over time, by sprint, agent or day, counted from their own logs.\n[Manage Workspace Trust](command:workbench.trust.manage) to read the project records.",
+        "when": "bioSteward.tokenTrendsEmpty == 'untrusted'"
       },
       {
         "view": "bioSteward.plans",
@@ -1474,6 +1607,16 @@
           "command": "bioSteward.row.buildReviewLetter",
           "when": "view == bioSteward.reviews && viewItem == review-round && isWorkspaceTrusted",
           "group": "inline@1"
+        },
+        {
+          "command": "bioSteward.row.openReadinessFix",
+          "when": "view == bioSteward.releaseReadiness && viewItem =~ /^release-readiness-item file$/ && isWorkspaceTrusted",
+          "group": "inline@1"
+        },
+        {
+          "command": "bioSteward.row.copyReadinessFix",
+          "when": "view == bioSteward.releaseReadiness && viewItem =~ /^release-readiness-item command$/ && isWorkspaceTrusted",
+          "group": "inline@1"
         }
       ],
       "view/title": [
@@ -1633,6 +1776,16 @@
           "group": "navigation@99"
         },
         {
+          "command": "bioSteward.releaseReadiness.refresh",
+          "when": "view == bioSteward.releaseReadiness && isWorkspaceTrusted",
+          "group": "navigation@90"
+        },
+        {
+          "command": "bioSteward.help.releaseReadiness",
+          "when": "view == bioSteward.releaseReadiness",
+          "group": "navigation@99"
+        },
+        {
           "command": "bioSteward.researchMap.refresh",
           "when": "view == bioSteward.researchMap && isWorkspaceTrusted",
           "group": "navigation@90"
@@ -1650,6 +1803,41 @@
         {
           "command": "bioSteward.help.charts",
           "when": "view == bioSteward.charts",
+          "group": "navigation@99"
+        },
+        {
+          "command": "bioSteward.handoffs.refresh",
+          "when": "view == bioSteward.handoffs && isWorkspaceTrusted",
+          "group": "navigation@90"
+        },
+        {
+          "command": "bioSteward.help.handoffs",
+          "when": "view == bioSteward.handoffs",
+          "group": "navigation@99"
+        },
+        {
+          "command": "bioSteward.sprintHistory.refresh",
+          "when": "view == bioSteward.sprintHistory && isWorkspaceTrusted",
+          "group": "navigation@90"
+        },
+        {
+          "command": "bioSteward.help.sprintHistory",
+          "when": "view == bioSteward.sprintHistory",
+          "group": "navigation@99"
+        },
+        {
+          "command": "bioSteward.tokenTrends.groupBy",
+          "when": "view == bioSteward.tokenTrends && isWorkspaceTrusted",
+          "group": "navigation@10"
+        },
+        {
+          "command": "bioSteward.tokenTrends.refresh",
+          "when": "view == bioSteward.tokenTrends && isWorkspaceTrusted",
+          "group": "navigation@90"
+        },
+        {
+          "command": "bioSteward.help.tokenTrends",
+          "when": "view == bioSteward.tokenTrends",
           "group": "navigation@99"
         },
         {
@@ -1951,6 +2139,14 @@
         },
         {
           "command": "bioSteward.row.buildReviewLetter",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.row.openReadinessFix",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.row.copyReadinessFix",
           "when": "false"
         }
       ],

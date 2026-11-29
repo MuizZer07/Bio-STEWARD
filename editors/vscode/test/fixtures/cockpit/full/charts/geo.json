@@ -3,6 +3,22 @@
     {
       "argv": [
         "steward",
+        "tokens",
+        "trend",
+        "--format",
+        "svg"
+      ],
+      "available": false,
+      "id": "tokens-trend",
+      "reason": "no agent logs named in steward.toml [tokens]",
+      "source": [
+        "steward.toml"
+      ],
+      "title": "Observed tokens by sprint"
+    },
+    {
+      "argv": [
+        "steward",
         "research",
         "map",
         "--format",

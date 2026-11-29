@@ -45,6 +45,14 @@
       ],
       "schema": "steward.authorize_pending/0.1"
     },
+    "authorize verify": {
+      "argv": [
+        "TAG",
+        "--format",
+        "json"
+      ],
+      "schema": "steward.authorize_verify/0.1"
+    },
     "benchmark results": {
       "argv": [
         "--format",
@@ -95,6 +103,13 @@
         "json"
       ],
       "schema": "steward.digest/0.1"
+    },
+    "constitution": {
+      "argv": [
+        "--format",
+        "json"
+      ],
+      "schema": "steward.constitution/0.1"
     },
     "decisions": {
       "argv": [
@@ -151,6 +166,13 @@
       ],
       "schema": "steward.explain/0.1"
     },
+    "hooks status": {
+      "argv": [
+        "--format",
+        "json"
+      ],
+      "schema": "steward.hooks_status/0.1"
+    },
     "init": {
       "argv": [
         "--dry-run",
@@ -158,6 +180,18 @@
         "json"
       ],
       "schema": "steward.init_plan/0.1"
+    },
+    "integrity access": {
+      "argv": [
+        "DATASET",
+        "--consumer",
+        "CONSUMER",
+        "--use",
+        "USE",
+        "--format",
+        "json"
+      ],
+      "schema": "steward.integrity_access/0.1"
     },
     "integrity status": {
       "argv": [
@@ -267,6 +301,14 @@
       ],
       "schema": "steward.plans/0.1"
     },
+    "release readiness": {
+      "argv": [
+        "VERSION",
+        "--format",
+        "json"
+      ],
+      "schema": "steward.release_readiness/0.1"
+    },
     "release status": {
       "argv": [
         "--format",
@@ -306,6 +348,13 @@
       ],
       "schema": "steward.review_round/0.1"
     },
+    "session history": {
+      "argv": [
+        "--format",
+        "json"
+      ],
+      "schema": "steward.handoffs/0.1"
+    },
     "session start": {
       "argv": [
         "--format",
@@ -335,6 +384,13 @@
         "json"
       ],
       "schema": "steward.spend_status/0.1"
+    },
+    "sprint list": {
+      "argv": [
+        "--format",
+        "json"
+      ],
+      "schema": "steward.sprints/0.1"
     },
     "sprint status": {
       "argv": [
@@ -373,6 +429,14 @@
       ],
       "schema": "steward.storage_verify/0.1"
     },
+    "study fingerprint": {
+      "argv": [
+        "ID",
+        "--format",
+        "json"
+      ],
+      "schema": "steward.study_fingerprint/0.1"
+    },
     "study list": {
       "argv": [
         "--format",
@@ -410,6 +474,13 @@
         "json"
       ],
       "schema": "steward.talk_status/0.1"
+    },
+    "talk values": {
+      "argv": [
+        "--format",
+        "json"
+      ],
+      "schema": "steward.talk_values/0.1"
     },
     "task board": {
       "argv": [
@@ -458,6 +529,13 @@
         "--json"
       ],
       "schema": "steward.tokens_report/0.1"
+    },
+    "tokens trend": {
+      "argv": [
+        "--format",
+        "json"
+      ],
+      "schema": "steward.tokens_trend/0.1"
     },
     "upgrade --check": {
       "argv": [
@@ -508,11 +586,13 @@
     "steward.authorize_keys/0.1": "steward.authorize_keys-0.1.schema.json",
     "steward.authorize_list/0.1": "steward.authorize_list-0.1.schema.json",
     "steward.authorize_pending/0.1": "steward.authorize_pending-0.1.schema.json",
+    "steward.authorize_verify/0.1": "steward.authorize_verify-0.1.schema.json",
     "steward.benchmark_results/0.1": "steward.benchmark_results-0.1.schema.json",
     "steward.benchmark_splits/0.1": "steward.benchmark_splits-0.1.schema.json",
     "steward.channel_status/0.1": "steward.channel_status-0.1.schema.json",
     "steward.charts/0.1": "steward.charts-0.1.schema.json",
     "steward.claims/0.1": "steward.claims-0.1.schema.json",
+    "steward.constitution/0.1": "steward.constitution-0.1.schema.json",
     "steward.contract/0.1": "steward.contract-0.1.schema.json",
     "steward.datasets/0.1": "steward.datasets-0.1.schema.json",
     "steward.decisions/0.1": "steward.decisions-0.1.schema.json",
@@ -525,7 +605,10 @@
     "steward.exchange_status/0.1": "steward.exchange_status-0.1.schema.json",
     "steward.explain/0.1": "steward.explain-0.1.schema.json",
     "steward.findings/0.1": "steward.findings-0.1.schema.json",
+    "steward.handoffs/0.1": "steward.handoffs-0.1.schema.json",
+    "steward.hooks_status/0.1": "steward.hooks_status-0.1.schema.json",
     "steward.init_plan/0.1": "steward.init_plan-0.1.schema.json",
+    "steward.integrity_access/0.1": "steward.integrity_access-0.1.schema.json",
     "steward.integrity_status/0.1": "steward.integrity_status-0.1.schema.json",
     "steward.interface/1": "steward.interface-1.schema.json",
     "steward.issues_inbox/0.1": "steward.issues_inbox-0.1.schema.json",
@@ -545,6 +628,7 @@
     "steward.presentation_prefs/0.1": "steward.presentation_prefs-0.1.schema.json",
     "steward.prior_work/0.1": "steward.prior_work-0.1.schema.json",
     "steward.progress_audit/0.1": "steward.progress_audit-0.1.schema.json",
+    "steward.release_readiness/0.1": "steward.release_readiness-0.1.schema.json",
     "steward.release_status/0.1": "steward.release_status-0.1.schema.json",
     "steward.report/0.1": "steward.report-0.1.schema.json",
     "steward.research_list/0.1": "steward.research_list-0.1.schema.json",
@@ -559,9 +643,11 @@
     "steward.spend_status/0.1": "steward.spend_status-0.1.schema.json",
     "steward.sprint/0.1": "steward.sprint-0.1.schema.json",
     "steward.sprint_status/0.1": "steward.sprint_status-0.1.schema.json",
+    "steward.sprints/0.1": "steward.sprints-0.1.schema.json",
     "steward.storage_audit/0.1": "steward.storage_audit-0.1.schema.json",
     "steward.storage_scan/0.1": "steward.storage_scan-0.1.schema.json",
     "steward.storage_verify/0.1": "steward.storage_verify-0.1.schema.json",
+    "steward.study_fingerprint/0.1": "steward.study_fingerprint-0.1.schema.json",
     "steward.study_list/0.1": "steward.study_list-0.1.schema.json",
     "steward.study_show/0.1": "steward.study_show-0.1.schema.json",
     "steward.submission_manifest/0.1": "steward.submission_manifest-0.1.schema.json",
@@ -569,11 +655,13 @@
     "steward.talk_plan/0.1": "steward.talk_plan-0.1.schema.json",
     "steward.talk_prefs/0.1": "steward.talk_prefs-0.1.schema.json",
     "steward.talk_status/0.1": "steward.talk_status-0.1.schema.json",
+    "steward.talk_values/0.1": "steward.talk_values-0.1.schema.json",
     "steward.task_board/0.1": "steward.task_board-0.1.schema.json",
     "steward.tidy/0.1": "steward.tidy-0.1.schema.json",
     "steward.timeline/0.1": "steward.timeline-0.1.schema.json",
     "steward.timeline_events/0.1": "steward.timeline_events-0.1.schema.json",
     "steward.tokens_report/0.1": "steward.tokens_report-0.1.schema.json",
+    "steward.tokens_trend/0.1": "steward.tokens_trend-0.1.schema.json",
     "steward.toml/0.2": "steward.toml-0.2.schema.json",
     "steward.upgrade/0.1": "steward.upgrade-0.1.schema.json",
     "steward.validation/0.1": "steward.validation-0.1.schema.json",
@@ -581,5 +669,5 @@
     "steward.values/0.1": "steward.values-0.1.schema.json",
     "steward.venue/0.1": "steward.venue-0.1.schema.json"
   },
-  "tool_version": "0.26.0"
+  "tool_version": "0.27.0"
 }

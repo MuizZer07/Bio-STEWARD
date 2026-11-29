@@ -1,0 +1,80 @@
+{
+  "items": [
+    {
+      "detail": "1.0.0 in pyproject.toml",
+      "fix": null,
+      "id": "versions",
+      "state": "pass",
+      "title": "The version is the same in every place the project writes it"
+    },
+    {
+      "detail": "the top entry of CHANGELOG.md is `0.9.0`, not 1.0.0",
+      "fix": "CHANGELOG.md",
+      "id": "changelog",
+      "state": "fail",
+      "title": "The CHANGELOG has an entry for this version on top"
+    },
+    {
+      "detail": "ELIGIBLE (PASS 28, FAIL 0, INCOMPLETE 0, UNKNOWN 0)",
+      "fix": null,
+      "id": "gate",
+      "state": "pass",
+      "title": "The default gate is ELIGIBLE"
+    },
+    {
+      "detail": "the project has no tools/regenerate_schemas.py",
+      "fix": null,
+      "id": "schemas",
+      "state": "not applicable",
+      "title": "The schemas are current"
+    },
+    {
+      "detail": "no sprint files in development/sprints",
+      "fix": null,
+      "id": "sprints",
+      "state": "not applicable",
+      "title": "No sprint task running or failed in a sprint whose window is open"
+    },
+    {
+      "detail": "no findings record (development/assessment/findings.toml)",
+      "fix": null,
+      "id": "findings",
+      "state": "not applicable",
+      "title": "No finding open at high severity"
+    },
+    {
+      "detail": "clean",
+      "fix": null,
+      "id": "worktree",
+      "state": "pass",
+      "title": "The working tree is clean, apart from the process ledgers"
+    },
+    {
+      "detail": "v1.0.0 is not tagged yet",
+      "fix": null,
+      "id": "tag",
+      "state": "pass",
+      "title": "No tag for this version exists yet"
+    },
+    {
+      "detail": "no [publish] table in steward.toml",
+      "fix": null,
+      "id": "public-release",
+      "state": "not applicable",
+      "title": "The last release is public (release status)"
+    },
+    {
+      "detail": "no consumers declared in steward.toml [exchange]",
+      "fix": null,
+      "id": "notices",
+      "state": "not applicable",
+      "title": "The release notices for the previous tag are filed (exchange status)"
+    }
+  ],
+  "previous": null,
+  "project": "toy-expression-benchmark",
+  "schema": "steward.release_readiness/0.1",
+  "state": "not ready",
+  "tag": "v1.0.0",
+  "version": "1.0.0"
+}

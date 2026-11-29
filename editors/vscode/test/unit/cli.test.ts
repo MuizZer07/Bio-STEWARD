@@ -114,9 +114,9 @@ describe('CLI layer', () => {
     const builders = Object.keys(commands);
     assert.deepEqual(builders.sort(), [
       'auditProgress', 'authorizePending', 'authorizePendingJson', 'charts', 'check', 'decisions', 'exchangeStatus', 'explain',
-      'init', 'interface', 'next', 'nextBrief', 'notifications', 'paperStatus', 'path', 'plans', 'recordPaths', 'report', 'researchList', 'researchMap', 'reviewImpact',
-      'reviewLetter', 'reviewStatus', 'skillsList', 'sprintStatus', 'studyList', 'talkStatus', 'taskBoard',
-      'taskBrief', 'taskDone', 'taskStart', 'timeline', 'timelineEvents', 'timelineFull', 'tokensReport', 'upgradeCheck',
+      'init', 'interface', 'next', 'nextBrief', 'notifications', 'paperStatus', 'path', 'plans', 'recordPaths', 'releaseReadiness', 'report', 'researchList', 'researchMap', 'reviewImpact',
+      'reviewLetter', 'reviewStatus', 'sessionHistory', 'skillsList', 'sprintList', 'sprintStatus', 'studyList', 'talkStatus', 'taskBoard',
+      'taskBrief', 'taskDone', 'taskStart', 'timeline', 'timelineEvents', 'timelineFull', 'tokensReport', 'tokensTrend', 'upgradeCheck',
       'validationList', 'validationNew', 'version',
     ]);
     for (const name of denied) {
@@ -350,7 +350,8 @@ describe('CLI layer', () => {
       timelineJson: false, sprintStatusJson: false, tokensJson: false,
       publicationPath: false, reviewImpact: false, reviewStatus: false, researchRecords: false, studies: false, recordPaths: false,
       notifications: false, upgradeCheck: false, nextBrief: false, timelineEvents: false, paperStatus: false,
-      talkStatus: false, validationList: false, researchMap: false, charts: false });
+      talkStatus: false, validationList: false, researchMap: false, charts: false, releaseReadiness: false,
+      sessionHistory: false, sprintList: false, tokensTrend: false });
     assert.equal(interfaceCalls, 2);
     answer = completed('{"schema":"steward.interface/1","json_commands":"explain"}');
     assert.equal((await detector.detect({ ...runner, cliPath: '/another/steward' })).mode, 'unreadable');
@@ -366,7 +367,8 @@ describe('CLI layer', () => {
         'skills list': { argv: ['--format', 'json'] }, next: { argv: ['--format', 'json'] },
         notifications: { argv: ['--format', 'json'] },
         'upgrade --check': { argv: ['--check', '--format', 'json'] },
-        'research map': { argv: ['--format', 'json'] }, charts: { argv: ['--format', 'json'] } }, exit_codes: {} }));
+        'research map': { argv: ['--format', 'json'] }, charts: { argv: ['--format', 'json'] },
+        'tokens trend': { argv: ['--format', 'json'] } }, exit_codes: {} }));
     const published = await detector.detect(runner);
     assert.equal(published.mode, 'full');
     assert.deepEqual(published.capabilities, { checkReport: true, explainJson: true, digest: true,
@@ -374,7 +376,8 @@ describe('CLI layer', () => {
       timelineJson: false, sprintStatusJson: false, tokensJson: false,
       publicationPath: false, reviewImpact: false, reviewStatus: false, researchRecords: false, studies: false, recordPaths: true,
       notifications: true, upgradeCheck: true, nextBrief: true, timelineEvents: false, paperStatus: false,
-      talkStatus: false, validationList: false, researchMap: true, charts: true });
+      talkStatus: false, validationList: false, researchMap: true, charts: true, releaseReadiness: false,
+      sessionHistory: false, sprintList: false, tokensTrend: true });
     // Clearing the cache forces a fresh interface probe (used after Upgrade CLI).
     const beforeClear = interfaceCalls;
     detector.clear();

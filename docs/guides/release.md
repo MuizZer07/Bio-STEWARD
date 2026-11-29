@@ -16,10 +16,10 @@ steward release readiness 1.2.0 --format json    # steward.release_readiness/0.1
 | # | Item (`id`) | Passes when | Fix it with |
 |---|---|---|---|
 | 1 | `versions` | `pyproject.toml`, the package `__init__`, `CITATION.cff` and the plugin manifest (where present) all say VERSION | the file named |
-| 2 | `changelog` | the top `## ` entry of `CHANGELOG.md` is VERSION | `CHANGELOG.md` |
+| 2 | `changelog` | the top `## ` entry of `CHANGELOG.md` is VERSION; not applicable when the project keeps no CHANGELOG | `CHANGELOG.md` |
 | 3 | `gate` | the default gate is ELIGIBLE | `steward check --summary` |
 | 4 | `schemas` | `tools/regenerate_schemas.py --check` exits 0 (when the project has that script) | `python tools/regenerate_schemas.py` |
-| 5 | `sprints` | no task is running or failed in a sprint whose window is open | `steward sprint status ID` |
+| 5 | `sprints` | no task is running or failed in a sprint whose window is open and that is not closed (`steward sprint close`) | `steward sprint status ID` |
 | 6 | `findings` | no critical or high finding is open in the findings record | the findings record |
 | 7 | `worktree` | `git status` is clean, apart from the process ledgers (sprint, run, exchange and other configured ledgers) | `git status` |
 | 8 | `tag` | no tag vVERSION exists yet | choose the next version |

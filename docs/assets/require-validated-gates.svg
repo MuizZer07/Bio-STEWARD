@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" width="100%" role="img" aria-labelledby="rv-title rv-desc">
+  <title id="rv-title">Which gates require a validation for each claim</title>
+  <desc id="rv-desc">A steward.toml with the deprecated [validation] require_validated = true and three named gates.
+  The gate submission sets require_validated = true: it includes R-90 and requires a current validation for each
+  claim. The gate preprint sets require_validated = false: its own setting wins, so validations are not required.
+  The gate internal lists R-90 and sets nothing: the deprecated key applies, so validations are required.
+  Reading the deprecated key prints one notice on standard error. The default gate does not require R-90, which is advisory there, so the key
+  does not apply to it.</desc>
+  <style>
+    .bg { fill: #f6f8fb; } .ink { fill: #1d2330; } .muted { fill: #5b6475; }
+    .code { fill: #ffffff; stroke: #8792a6; stroke-width: 1.4; } .dep { fill: #9a6512; } .key { fill: #3a5fae; }
+    .yes { fill: #e3f4e8; stroke: #3d9a5b; stroke-width: 1.4; } .not { fill: #eef0f4; stroke: #8792a6; stroke-width: 1.4; }
+    .alias { fill: #fbf1df; stroke: #b07a1f; stroke-width: 1.4; }
+    .arrow { stroke: #5b6475; stroke-width: 1.4; fill: none; stroke-dasharray: 4 4; } .okink { fill: #2f7d49; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f1219; } .ink { fill: #e6e9ef; } .muted { fill: #9aa3b5; }
+      .code { fill: #171b24; stroke: #6b768b; } .dep { fill: #e3b45a; } .key { fill: #8fb0ee; }
+      .yes { fill: #13301d; stroke: #4caf6e; } .not { fill: #1d212b; stroke: #6b768b; } .alias { fill: #2e2412; stroke: #d9a441; }
+      .arrow { stroke: #9aa3b5; } .okink { fill: #6fcf8e; }
+    }
+    text { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
+    .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; } .small { font-size: 12px; }
+  </style>
+  <rect class="bg" x="0" y="0" width="960" height="330" rx="14"/>
+  <text class="ink" x="24" y="32" font-weight="600" font-size="17">require_validated in 1.0: the gate's own setting first</text>
+  <text class="muted small" x="24" y="52">The deprecated key still counts, until 2.0, for a gate that requires R-90 and sets nothing; reading it prints one notice.</text>
+
+  <rect class="code" x="24" y="70" width="370" height="240" rx="8"/>
+  <text class="key mono" x="40" y="96">[validation]</text>
+  <text class="dep mono" x="40" y="114">require_validated = true   # deprecated</text>
+  <text class="key mono" x="40" y="146">[gates.submission]</text>
+  <text class="ink mono" x="40" y="164">require_validated = true</text>
+  <text class="key mono" x="40" y="196">[gates.preprint]</text>
+  <text class="ink mono" x="40" y="214">require_validated = false</text>
+  <text class="key mono" x="40" y="246">[gates.internal]</text>
+  <text class="ink mono" x="40" y="264">require = ["R-01", "R-90"]</text>
+  <text class="muted mono" x="40" y="294"># the default gate: R-90 is advisory</text>
+
+  <path class="arrow" d="M394,155 L426,96"/>
+  <path class="arrow" d="M394,205 L426,158"/>
+  <path class="arrow" d="M394,255 L426,220"/>
+  <path class="arrow" d="M394,290 L426,282"/>
+
+  <rect class="yes" x="428" y="70" width="508" height="52" rx="8"/>
+  <text class="ink" x="444" y="92" font-weight="600">submission · required</text>
+  <text class="muted small" x="444" y="110">its own setting: R-90 included; each claim needs a current validation</text>
+  <rect class="not" x="428" y="132" width="508" height="52" rx="8"/>
+  <text class="ink" x="444" y="154" font-weight="600">preprint · not required</text>
+  <text class="muted small" x="444" y="172">its own setting wins over the deprecated key</text>
+  <rect class="alias" x="428" y="194" width="508" height="52" rx="8"/>
+  <text class="ink" x="444" y="216" font-weight="600">internal · required, through the deprecated key</text>
+  <text class="muted small" x="444" y="234">as in 0.27.0; set require_validated on the gate itself before 2.0</text>
+  <rect class="not" x="428" y="256" width="508" height="52" rx="8"/>
+  <text class="ink" x="444" y="278" font-weight="600">default · not required</text>
+  <text class="muted small" x="444" y="296">the default gate does not require R-90, so the key does not apply</text>
+</svg>

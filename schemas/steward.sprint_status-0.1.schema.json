@@ -175,6 +175,37 @@
       "title": "SprintCheck",
       "type": "object"
     },
+    "SprintClosed": {
+      "additionalProperties": false,
+      "properties": {
+        "time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Time"
+        },
+        "via": {
+          "description": "close: recorded by `sprint close`; stop: stopped with every task done or skipped.",
+          "enum": [
+            "close",
+            "stop"
+          ],
+          "title": "Via",
+          "type": "string"
+        }
+      },
+      "required": [
+        "time",
+        "via"
+      ],
+      "title": "SprintClosed",
+      "type": "object"
+    },
     "SprintCommit": {
       "additionalProperties": false,
       "properties": {
@@ -550,6 +581,18 @@
   "additionalProperties": false,
   "description": "Order: tasks in dispatch order (each after the tasks it waits for, else as the sprint file lists them). The text view prints the newest entry first.",
   "properties": {
+    "closed": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SprintClosed"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "S7 (C04): present only for a closed sprint."
+    },
     "dispatch": {
       "enum": [
         "order",

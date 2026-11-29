@@ -7,7 +7,7 @@ computational-biology repository against its declared rules. This extension show
 your repository (the gate verdict, every result, the files they name and the rule behind each one) inside VS Code,
 and, in its **cockpit** panels, what waits for you: signatures, open tasks, token costs, decisions and deadlines.
 
-> **0.6.0 development build, tested with CLI 0.26.0.** Not on the Marketplace: install the `.vsix` with **Extensions:
+> **0.7.0 development build, tested with CLI 0.27.0.** Not on the Marketplace: install the `.vsix` with **Extensions:
 > Install from VSIX…**. It is sideloaded in the adopting projects until the Marketplace step after v1.0.
 
 | | |
@@ -26,15 +26,15 @@ and, in its **cockpit** panels, what waits for you: signatures, open tasks, toke
 
 | Needs | |
 |---|---|
-| The CLI | the `bio-steward` package, **0.20.6 or newer** (tested with 0.26.0). The extension uses the `steward` program you installed; **Upgrade CLI** runs `steward upgrade --to VERSION` in a visible terminal only after you confirm the exact command |
+| The CLI | the `bio-steward` package, **0.20.6 or newer** (tested with 0.27.0). The extension uses the `steward` program you installed; **Upgrade CLI** runs `steward upgrade --to VERSION` in a visible terminal only after you confirm the exact command |
 | VS Code | 1.100 or newer: desktop, Remote-SSH, WSL and dev containers (the CLI runs where the files are). Not vscode.dev or github.dev. On Windows, use WSL |
 | A project | a folder with a `steward.toml`; without one, the **Set up a Bio-STEWARD project** walkthrough runs `steward init` with a preview first |
 
 Install the CLI (until it is on PyPI, from the release tag):
 
 ```bash
-uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.26.0"   # or pipx install "git+…@v0.26.0"
-steward --version                                                          # steward 0.26.0
+uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.27.0"   # or pipx install "git+…@v0.27.0"
+steward --version                                                          # steward 0.27.0
 ```
 
 The extension looks for `steward` on `PATH`, then in the pipx and uv tool folders, or uses `bioSteward.cliPath` from
@@ -82,6 +82,21 @@ the **newest entry first** (latest change, then the highest ID; milestones by th
 countdown names the nearest). Each panel's first row names its source.
 
 ![The panels grouped as Now, Quality, Work, Direction, Publication, Research map and Agents, each with the sentence its empty state and ? help open with](media/readme/panels.png)
+
+**Release Readiness** (Quality, CLI 0.27 or newer) shows what is left before the next release: the target tag, the
+CLI's advisory state and each checklist item in the CLI's order with its state and fix. **Open Fix File** opens a file
+fix; **Copy Fix Command** shows the exact command in a confirmation, then copies it. The panel runs no fix, never tags,
+and never offers `steward release publish`.
+
+![The Release Readiness panel for a project whose CHANGELOG is one version behind: the target tag, not ready, and each checklist item with its state, CHANGELOG.md as the fix of the one that fails](media/readme/release-readiness.png)
+
+**Agents** (CLI 0.27 or newer for its history panels) shows how your agents work: **Handoffs** lists every committed
+session handoff, newest first, with its next steps, open decisions and what was added since the one before; **Sprint
+History** shows each sprint's task states, agents, outcome and time, opening its report or sprint file; **Token
+Trends** groups token use by sprint, agent or day, names every count the logs do not record, and shows the chart the
+CLI draws as an image.
+
+![The Agents group's history panels: Handoffs newest first with the current handoff's next steps and what was added since, Sprint History with the recorded sprint's states, agent, outcome and time, and Token Trends by sprint with the unavailable counts named](media/readme/agents.png)
 
 A Markdown file opens in **preview** from every panel, Plans and **Where am I?** included; **Open as Text** on the row
 gives the source.
@@ -135,6 +150,7 @@ a newer one.
 | Now | **Today** | what waits, and for whom? **Notifications** at the top (unread first, read ones dimmed), then Resume, **Since then** (commits, decisions, exchange items, sprint events and releases since the last handoff, newest first; CLI 0.24), the next milestone and what blocks it, what waits on you and on your agents (each with its next step), what needs tidying | `steward notifications --format json`, `steward next --format json` (older CLI: `steward audit progress --json`, `steward timeline --json`, the session handoff) |
 | Now | **Where am I?** | the same as one page, shown once when you reopen a project after 3 days; **Copy as Agent Brief** | the same |
 | Now | **Approvals** | what waits for your signature: one card per payload, with scope, budget, object and who asked, **View exactly what you are approving** and **✍ Sign** | `steward authorize pending --all-projects` (text and `--format json`) and `.steward/pending/<nonce>.txt` |
+| Quality | **Release Readiness** | what is left before the next release: the target tag, the advisory state, and each checklist item with its state and fix; **Open Fix File**, **Copy Fix Command** after a confirmation | `steward release readiness --format json` (CLI 0.27) |
 | Work | **Tasks** | every task with its status in the CLI's words, its owner, implementer and window, and a stale mark with the CLI's reason (CLI 0.24), open first, then Closed and Archived, the latest change first; **Hand to Agent** copies its brief | `steward task board --format json` (older CLI: the task files' `Status:` lines, as written) |
 | Work | **Tokens** | each task's total, its tokens by model (input, output, cache read, cache write) and the estimated cost where the CLI gives one; windows from the sprint and run records; **Use this folder** where a log setting is empty | `steward tokens report --format json` over the agent logs you select |
 | Direction | **Plans** | plan state, progress and drift, newest first, with source, tasks and a brief for your agent | `steward plans --format json` (CLI 0.24) |
@@ -150,6 +166,9 @@ a newer one.
 | Research map | **Charts** | every chart the CLI can draw, in its order; an available one opens as an image, an unavailable one shows the CLI's reason | `steward charts --format json`, then the chart's own `steward` command (CLI 0.26) |
 | Research map | **Research Records** | research records newest first with their kind and check; **Needs attention** on an INCOMPLETE, FAIL or UNKNOWN check and on an invalid file | `steward research list --format json`, paths from `steward research map --format json` (CLI 0.26) |
 | Research map | **Studies** | each study, highest ID first, with its status and fingerprint verdict | `steward study list --format json`, paths from `steward research map --format json` (CLI 0.26) |
+| Agents | **Handoffs** | every committed handoff newest first, with next steps, open decisions, open items and what was added since the one before; the newest opens the file, an older one its details page | `steward session history --format json` (CLI 0.27) |
+| Agents | **Sprint History** | each sprint newest first: task states, agents, merged, accepted and reworked, and time; opens its report or sprint file | `steward sprint list --format json` (CLI 0.27) |
+| Agents | **Token Trends** | tokens by sprint, agent or day (**Group By**), newest first, unavailable counts named; **Open Token Trend Chart** | `steward tokens trend --format json` and `--format svg` (CLI 0.27) |
 
 Overview and Results (Quality), Sprint (Work) and Agent Skills (Agents) are described [above](#what-you-see). Every
 row opens something: Markdown in preview, other files in the editor, and a record that is not a file a read-only
@@ -200,7 +219,7 @@ repository can choose them; use 0.20.7 or later for signing.
 
 ### With a newer CLI
 
-This version is tested with CLI 0.26.0 and works from 0.20.6 on. It reads the interface a CLI publishes
+This version is tested with CLI 0.27.0 and works from 0.20.6 on. It reads the interface a CLI publishes
 (`steward interface`) to choose each panel's form, and names a CLI newer than the tested one in the log ("CLI newer
 than tested"). When a newer release notice is on this machine, the bell and Overview offer **Upgrade CLI**.
 Explain, Agent Skills, Initialize Project and freshness work the same way on every version. Their richer forms (structured explanations, a skills inventory, an init file list, *current* by digest), which CLI 0.22.0 can

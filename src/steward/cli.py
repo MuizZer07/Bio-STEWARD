@@ -22,8 +22,8 @@ from . import __version__
 from .engine import UnknownGate, run_check
 from .fsutil import canonical_json, find_root, glob_match, inside
 from .init import apply, plan, sync_agents_block
-from .interface import (ERROR_SCHEMA, EXIT_NOT_CONFIGURED, add_json_format, add_json_options, describe, wants_json,
-                        write_document, write_json)
+from .interface import (ERROR_SCHEMA, EXIT_NOT_CONFIGURED, add_json_format, add_json_options, describe,
+                        notice_legacy_json, wants_json, write_document, write_json)
 from .report import Report, render_markdown, render_summary, render_text, select_results, summary_line
 from .rules import AREAS, RULES
 from . import models as _models
@@ -446,6 +446,8 @@ def build_parser() -> argparse.ArgumentParser:
     ssh = ssub2.add_parser("history", parents=[common], help="read committed handoffs, newest first")
     add_json_format(ssh, "session history")
     ssh.add_argument("--limit", type=int, metavar="N", help="show at most N handoffs")
+    ssh.add_argument("--show", metavar="COMMIT",
+                     help="print the handoff file as committed at COMMIT, read-only (S7)")
     sc_ = ssub2.add_parser("close", parents=[common], help="check the records and write one bounded handoff")
     sc_.add_argument("--decisions-logged", action="store_true",
                      help="you confirm that every owner decision of this session is in the decisions log")
@@ -523,6 +525,14 @@ def build_parser() -> argparse.ArgumentParser:
     sstop = spsub.add_parser("stop", parents=[common], help="stop dispatching; --now also stops running tasks")
     sstop.add_argument("id")
     sstop.add_argument("--now", action="store_true")
+    scl = spsub.add_parser("close", parents=[common],
+                           help="close a sprint: record a stop, write the report, record closed; refused while a task "
+                                "runs (S7)")
+    scl.add_argument("id")
+    sse = spsub.add_parser("serial", parents=[common],
+                           help="run a command under the sprint's serial lock (repository-wide outside a sprint), one "
+                                "at a time (S7)")
+    sse.add_argument("argv", nargs=argparse.REMAINDER, metavar="-- CMD", help="the command and its arguments")
     sre = spsub.add_parser("recheck", parents=[common],
                            help="run a failed task's done commands on its branch's head and record done or failed (0.21.0)")
     sre.add_argument("id")
@@ -683,6 +693,9 @@ def build_parser() -> argparse.ArgumentParser:
     tot.add_argument("--by", choices=["sprint", "agent", "day"], default="sprint", help="how to group (default sprint)")
     tot.add_argument("--format", choices=["text", "json", "svg"], default="text",
                      help="print text, versioned JSON or the SVG chart")
+    for agent in ("claude", "codex", "gemini"):  # S7 (C04): the log options `tokens report` has
+        tot.add_argument(f"--{agent}", action="append", type=Path, metavar="FILE", default=[],
+                         help=f"read this {agent} session log (may be repeated; replaces steward.toml [tokens])")
     ppn = sub.add_parser("pins", parents=[common], help="pinned dependencies: deprecate, retire (keep the artifact), restore (0.17.0)")
     pnsub = ppn.add_subparsers(dest="pins_command", required=True, parser_class=_Parser)
     pns = pnsub.add_parser("status", parents=[common], help="each pin's state and why, and the object a retirement approval signs")
@@ -979,23 +992,28 @@ def main(argv: list[str] | None = None) -> int:
         return e.code if isinstance(e.code, int) else EXIT_USAGE
     finally:
         _used_options.reset(token)
+    notice_legacy_json(args)
     from .issues import FaultHint
 
     subcommand = getattr(args, subcommand_dest(args.command), None)
     name = f"{args.command} {subcommand}" if subcommand else args.command
     args.fault_hint = FaultHint(getattr(args, "repo", None), name, sorted(used))
     overlay = getattr(args, "config_overlay", None)
-    if overlay is None:
-        return _dispatch(args)
+    from .models import validation_alias_seen
+
+    notice_token = validation_alias_seen.set(False)
     before = os.environ.get("STEWARD_CONFIG_OVERLAY")
-    os.environ["STEWARD_CONFIG_OVERLAY"] = overlay  # for this command only
+    if overlay is not None:
+        os.environ["STEWARD_CONFIG_OVERLAY"] = overlay  # for this command only
     try:
         return _dispatch(args)
     finally:
-        if before is None:
-            os.environ.pop("STEWARD_CONFIG_OVERLAY", None)
-        else:
-            os.environ["STEWARD_CONFIG_OVERLAY"] = before
+        validation_alias_seen.reset(notice_token)
+        if overlay is not None:
+            if before is None:
+                os.environ.pop("STEWARD_CONFIG_OVERLAY", None)
+            else:
+                os.environ["STEWARD_CONFIG_OVERLAY"] = before
 
 
 def _dispatch(args: argparse.Namespace) -> int:
@@ -3012,6 +3030,18 @@ def cmd_session(args: argparse.Namespace) -> int:
         if args.limit is not None and args.limit < 1:
             print("steward: --limit must be a positive integer", file=sys.stderr)
             return EXIT_USAGE
+        if args.show is not None:  # S7 (C04): one handoff as committed, as text
+            if wants_json(args) or args.limit is not None:
+                print("steward: --show prints the handoff file as text; it takes no --format json or --limit",
+                      file=sys.stderr)
+                return EXIT_USAGE
+            try:
+                text = history.show(root, sc.handoff, args.show)
+            except history.HistoryError as e:
+                print(f"steward: {e}", file=sys.stderr)
+                return EXIT_DATAERR
+            sys.stdout.write(text)
+            return EXIT_OK
         try:
             document = history.document(root, cfg, sc.handoff, args.limit)
         except history.HistoryError as e:
@@ -3302,6 +3332,19 @@ def cmd_sprint(args: argparse.Namespace) -> int:
     if cfg is None:
         return EXIT_USAGE
     c = args.sprint_command
+    if c == "serial":  # S7 (C04): CMD under the serial lock; its exit code is the answer
+        argv = list(args.argv)
+        argv = argv[1:] if argv[:1] == ["--"] else argv
+        if not argv:
+            print("steward: name the command: steward sprint serial -- CMD…", file=sys.stderr)
+            return EXIT_USAGE
+        try:
+            return sp.serial(root, argv, out=lambda m: print(m, file=sys.stderr))
+        except OSError as e:
+            print(f"steward: the serial lock cannot be used: {e}", file=sys.stderr)
+            return EXIT_DATAERR
+        except KeyboardInterrupt:
+            return 130
     if c == "list":
         from . import sprint_history
 
@@ -3454,6 +3497,9 @@ def cmd_sprint(args: argparse.Namespace) -> int:
             print(f"{sf.sprint.id}: reload ordered; the dispatcher reads {p.relative_to(root).as_posix()} again at its "
                   "next look (a running task keeps the definition it started with)")
             return EXIT_OK
+        if c == "close":  # S7 (C04): stop, report, closed; refused while a task runs
+            return sp.close(root, cfg, sf, out=lambda m: print(
+                m, file=sys.stderr if m.startswith("steward:") else sys.stdout))
         if c == "stop":
             lg.append("stop", {"now": bool(args.now), "by": "human"})
             print(f"{sf.sprint.id}: stop recorded" + (" (running tasks are stopped too)" if args.now else ""))
@@ -3475,8 +3521,13 @@ def cmd_sprint(args: argparse.Namespace) -> int:
                 if s["state"] in ("running", "checking") and s.get("log"):
                     extra += f"; log {s['log']}"  # S7: where its output is
                 print(f"{tid:<10} {s['state']:<9} {s.get('branch') or ''}{extra}" + (f"  ({s['note']})" if s.get("note") else ""))
+            evs_ = sp.events(root, sf.sprint.id)
             ws = sp.window_state(sf)  # S11: a window that is not open is said
-            if ws == "not open":
+            if (closed := sp.closed(evs_, st)) is not None:  # S7 (C04)
+                print(f"closed: {closed['time'] or '—'} ("
+                      + ("sprint close" if closed["via"] == "close" else "stopped; every task done or skipped")
+                      + "); nothing more starts")
+            elif ws == "not open":
                 print(f"window: opens at {sf.sprint.window.start.isoformat()}; nothing starts before it")
             elif ws == "ended":
                 print(f"window: ended at {sf.sprint.window.end.isoformat()}; nothing more starts")

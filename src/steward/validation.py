@@ -10,8 +10,8 @@ hash unchanged. An outcome changes only through a new record that supersedes the
 edited or deleted is a finding, by the method R-38 applies to the decisions log. A current ``contradicts`` outcome
 stays visible: in R-90, in R-40's claim-map result and in ``steward path``; a paper that still states the claim is
 flagged until a later record supersedes the contradiction or the paper names the record's ID. With
-``[validation] require_validated = true``, each claim in the claim map needs a current validation that is not
-``planned``; a gate that requires R-90 then blocks until it has one.
+``[gates.<name>] require_validated = true``, the gate includes R-90 and each claim in the claim map needs a
+current validation past ``planned``.
 
 Steward records these facts and checks them for completeness and for honesty over time. It never judges the
 evidence or the biology.
@@ -514,7 +514,9 @@ def r90(ctx: Any) -> list:
 
     cfg = ctx.config
     book = load(ctx.root, cfg, ctx.read)
-    require = bool(cfg.validation and cfg.validation.require_validated)
+    require = ctx.require_validated
+    if require is None:
+        require = bool(cfg.validation and cfg.validation.require_validated)
     if not book.paths and not require:
         causes: list = []
         details: list = []

@@ -105,6 +105,12 @@ builds it anyway, marked as a draft. The letter answers the comments in reviewer
 disposition and linked changes, and ends with **Other changes since submission**: the changes no comment explains, so
 they are reported, not hidden. Edit the comment files, not the letter, and build it again.
 
+![R-91 reads a round's comment files (one accepted with a response, one with no disposition, one with no response) and the changes since submission (one linked by a comment, one linked by none) and reports INCOMPLETE: two comments unfinished, one change unexplained. It is advisory in the default gate, a named gate may require it, and steward path's review stage shows it](../assets/review-r91.svg)
+
+`steward check --rule R-91` reports unfinished comments and unexplained changes together. The rule is advisory
+for the default gate. To require it in a named gate, add `R-91` to the gate's `require` list. The review stage in
+`steward path` shows its result.
+
 ## In CI and for agents
 
 ```bash

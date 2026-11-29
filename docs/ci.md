@@ -116,7 +116,7 @@ Run `steward interface --format json` from any directory. It returns a
 | Field | How to use it |
 |---|---|
 | `interface_version` | Select the discovery format the client understands. |
-| `commands` | Find the arguments to request JSON on stdout and the schema ID to expect. Supply any required command arguments separately. Empty `argv` means the command emits JSON by default. The `legacy_argv` field lists the older JSON option where available. |
+| `commands` | Find the arguments to request JSON on stdout and the schema ID to expect. Supply any required command arguments separately. Empty `argv` means the command emits JSON by default. Where available, `legacy_argv` lists the deprecated JSON option and `deprecated` gives its scheduled removal version. |
 | `schema_files` | Resolve a bundled schema ID to its file name. The source tree has these files in `schemas/`. The installed wheel has them in `steward/_bundled/schemas/`, which Python callers can locate with `steward.resources.schemas_dir()`. |
 | `exit_codes` | Interpret exit codes defined by Steward. Commands that launch a child can also propagate the child's exit code. |
 | `error_schema` | The schema ID of the error document that a command prints with `--format json` when it exits 78. |
@@ -127,8 +127,9 @@ Terminal users, CI and agents can use `--format json` with `audit progress`,
 `storage audit`, `storage scan`, `storage verify`, `study list`, `timeline`
 and `tokens report`. For example, `steward timeline --format json` emits a
 `steward.timeline/0.1` document. Choose one output flag per invocation. Existing
-`--json` invocations retain their output bytes. In the tagged exchange status
-document, `items` contains the rows that the legacy flag emits as an array.
+`--json` invocations retain their stdout bytes and emit a deprecation notice on
+stderr. Set `STEWARD_NO_DEPRECATION_NOTICE=1` to silence the notice. In the tagged
+exchange status document, `items` contains the rows that the legacy flag emits as an array.
 
 **List order (0.22.0).** The text views print the newest entry first (by date, then by ID, highest first; an
 entry without a date last). The JSON documents keep the order they had before: each schema's `description` names
@@ -140,6 +141,25 @@ and a nonzero exit status when the document describes a negative outcome.
 Usage and input errors can report a diagnostic on stderr and leave stdout empty.
 Discovery and the default read commands use local data. To query configured
 remote peers explicitly, use `steward exchange status --fetch --format json`.
+
+## Optional fields added in S7 (1.0)
+
+Every schema stays `/0.1`; these fields are optional, so a reader of 0.27.0 output keeps working.
+
+| Command | Schema | Added |
+|---|---|---|
+| `steward sprint list --format json` | `steward.sprints/0.1` | `closed: {time, via}` on a closed sprint only (`via` is `close` for `steward sprint close`, `stop` for a stopped sprint whose tasks are all done or skipped). See [Close a sprint](guides/sprint.md#close-a-sprint). |
+| `steward sprint status ID --format json` | `steward.sprint_status/0.1` | The same `closed`, on a closed sprint only. |
+| `steward session history --format json` | `steward.handoffs/0.1` | `show_argv` on each committed handoff: the argv of `steward session history --show COMMIT`, which prints that handoff as committed. |
+| `steward tokens trend --format json` | `steward.tokens_trend/0.1` | No new field: the command takes `--claude`, `--codex` and `--gemini FILE`, as `tokens report` does. |
+| `steward release readiness [VERSION] --format json` | `steward.release_readiness/0.1` | No new field: item 2 is `not applicable` without a CHANGELOG, and item 5 leaves closed sprints out. |
+| `steward paper status --format json` | `steward.paper_status/0.1` | `since_submission` on each paper with a `manifest-submitted.json`: the inputs added, changed and removed since it was saved, or the error when it cannot be read. |
+| `steward research map --format json` | `steward.research_map/0.1` | No new field: a benchmark contract's optional `study` and `prior_work` IDs appear as edges. |
+| `steward check --format json` | `steward.report/0.1` | No new field: the result of R-91 (review rounds, advisory) in the new area `review`. |
+| `steward interface --format json` | `steward.interface/1` | `"deprecated": "2.0"` beside each `legacy_argv`. |
+
+Two commands print text for terminals, CI and agents alike: `steward sprint close ID` and
+`steward sprint serial -- CMD`, which exits with CMD's exit code.
 
 ## More JSON documents (0.27.0)
 
@@ -178,16 +198,16 @@ with `--json` or `--format json` it exits 64. `--svg FILE` is unchanged.
 | `steward validation list --format json`, `validation show ID --format json` | `steward.validations/0.1` | The validation records, newest first, each with its evidence state, `supersedes`, `superseded_by` and `current`; the claims grouped by where they are made, with their current outcomes; the current `contradictions`; records that cannot be read (`invalid`). `show` exits 65 for an unknown or unreadable record. See [Record how a claim was validated](guides/validation-records.md). |
 | `steward review status [ROUND] --format json` | `steward.review_round/0.1` | Each review round, newest first: its comments in reviewer order with their dispositions, links and responses, and the round's `gate`. Exits 1 while a shown round is not eligible. See [Answer a review round](guides/review-rounds.md). |
 | `steward review impact ROUND --format json` | `steward.review_impact/0.1` | Every paper file, figure, table and number changed since the submitted manifest, each with the comments that link it; a change no comment links is flagged. Exits 1 while a change is unexplained. |
-| `steward paper status --format json` | `steward.paper_status/0.1` | Each paper, newest first: its spec, venue, build state and PDF, its paper rule results, and the inputs the submission manifest would mark missing. See [Keep paper numbers true to results](guides/paper.md#see-paper-readiness). |
+| `steward paper status --format json` | `steward.paper_status/0.1` | Each paper, newest first: its spec, venue, build state and PDF, its paper rule results, the inputs the submission manifest would mark missing, and optional `since_submission` changes from a saved manifest. See [Keep paper numbers true to results](guides/paper.md#see-paper-readiness). |
 | `steward talk status --format json` | `steward.talk_status/0.1` | Each talk, newest first: its plan, its export and its layout checks (R-28). See [the talk quick start](quickstart-talk.md#see-talk-status). |
 | `steward path --format json` | `steward.path/0.1` | The eight stages of the path to publication, from review back to prior work, each with its state, its next step, its rule results and its records (newest first). `[path] hide` leaves stages out. See [Follow a project's path to publication](guides/publication-path.md). |
 | `steward check --format json` (and `--output FILE`) | `steward.report/0.1` | Additions only: R-90 (validation records, advisory) and its area `validation`. Without validation records it is one NOT_APPLICABLE result. |
 | `steward sprint status --format json` | `steward.sprint_status/0.1` | Additions only: a check run under the serial lock carries `"serial": true`; a `done` item may be a `{command, serial}` table. See [Run a supervised sprint](guides/sprint.md). |
 
-In a gate, `steward review status --format json` and `steward review impact ROUND --format json` exit 1 until every
-comment is answered and every change is explained, and a gate that requires R-90 with `[validation] require_validated
-= true` is not eligible until each claim of the claim map has a current validation past `planned`. None of these
-opens a network connection.
+Use `steward check --rule R-91` to check both comment readiness and unexplained changes. The default gate treats
+R-91 as advisory. A named gate can include R-91 in its `require` list. Set `require_validated = true` under
+`[gates.<name>]` to require each claim in the claim map to have a current validation past `planned`. These checks
+read local records.
 
 ## More JSON documents (0.24.0)
 

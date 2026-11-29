@@ -48,7 +48,7 @@ your project. A stage's `PASS` means its applicable checks passed.
 
 | Stage ID | What to open |
 |---|---|
-| `review` | The review rounds of `steward review` (`development/reviews/<round>/round.toml`) and review milestones. `INCOMPLETE` while a round's gate is not eligible (a comment lacks a disposition or a response), `PASS` when every round is eligible. |
+| `review` | The review rounds of `steward review` (`development/reviews/<round>/round.toml`) and review milestones. `INCOMPLETE` while R-91 finds unanswered comments, unexplained changes or unreadable records. `PASS` when all rounds pass R-91. |
 | `submission` | The paper's `manifest-submitted.json` (or, once reviews come, the `submitted.json` a review round keeps), preprint or submission milestones, and final-mode build and venue results. Use `steward paper manifest --output paper/manifest-submitted.json`, adjusting the output path to your paper directory. |
 | `manuscript` | The manuscript and its paper-area results, including source values, displays and citations. |
 | `validation` | The records of `steward validation` (`development/validation/<ID>.toml`) and R-90. `INCOMPLETE` while a current outcome contradicts a claim (each one is listed under the stage) or a validation is planned or running; `FAIL` when a record cannot be read; `PASS` when each validated claim has a current, decided outcome. See [Record how a claim was validated](validation-records.md). |

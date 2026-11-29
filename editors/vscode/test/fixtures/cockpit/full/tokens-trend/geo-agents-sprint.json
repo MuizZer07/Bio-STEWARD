@@ -1,0 +1,103 @@
+{
+  "by": "sprint",
+  "groups": [
+    {
+      "cache_read": 41000,
+      "cache_write": 3400,
+      "first": "2026-11-26T20:16:00+00:00",
+      "input": 51800,
+      "issues": [],
+      "key": "2026-11-27-vscode-0.1",
+      "label": "2026-11-27-vscode-0.1",
+      "last": "2026-11-26T21:00:00+00:00",
+      "output": 1710,
+      "reasoning": null,
+      "records": 5,
+      "status": "available",
+      "tasks": 3,
+      "tokens": 53510,
+      "unavailable": [
+        {
+          "field": "reasoning",
+          "reason": "5 of 5 usage records do not record it (claude)",
+          "records": 5
+        }
+      ],
+      "unknown_records": 0
+    }
+  ],
+  "issues": [],
+  "project": "biology-geo",
+  "reason": null,
+  "schema": "steward.tokens_trend/0.1",
+  "sources": {
+    "claude": {
+      "files": [
+        {
+          "issues": [],
+          "path": "claude log 1",
+          "status": "available"
+        }
+      ],
+      "status": "available"
+    },
+    "codex": {
+      "files": [],
+      "status": "unavailable"
+    },
+    "gemini": {
+      "files": [],
+      "status": "unavailable"
+    }
+  },
+  "tasks_without_usage": [
+    {
+      "issues": [
+        "no usable counts matched the task window"
+      ],
+      "task": "sprint 2026-11-27-vscode-0.1 T08"
+    },
+    {
+      "issues": [
+        "no usable counts matched the task window"
+      ],
+      "task": "sprint 2026-11-27-vscode-0.1 T07"
+    },
+    {
+      "issues": [
+        "no usable counts matched the task window"
+      ],
+      "task": "sprint 2026-11-27-vscode-0.1 T06"
+    },
+    {
+      "issues": [
+        "no usable counts matched the task window"
+      ],
+      "task": "sprint 2026-11-27-vscode-0.1 T05"
+    },
+    {
+      "issues": [
+        "no usable counts matched the task window"
+      ],
+      "task": "sprint 2026-11-27-vscode-0.1 T03"
+    }
+  ],
+  "totals": {
+    "cache_read": 41000,
+    "cache_write": 3400,
+    "input": 51800,
+    "output": 1710,
+    "reasoning": null,
+    "records": 5,
+    "tasks": 3,
+    "tokens": 53510,
+    "unavailable": [
+      {
+        "field": "reasoning",
+        "reason": "5 of 5 usage records do not record it (claude)",
+        "records": 5
+      }
+    ],
+    "unknown_records": 0
+  }
+}

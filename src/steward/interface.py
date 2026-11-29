@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from argparse import ArgumentParser, Namespace
 from typing import Any
@@ -14,6 +15,7 @@ from .status import (
 )
 
 INTERFACE_SCHEMA = "steward.interface/1"
+LEGACY_JSON_REMOVAL = "2.0"
 TAGGED_COMMANDS = {
     "audit progress": "steward.progress_audit/0.1",
     "benchmark results": "steward.benchmark_results/0.1",
@@ -109,6 +111,12 @@ def wants_json(args: Namespace) -> bool:
     return getattr(args, "json", False) or args.format == "json"
 
 
+def notice_legacy_json(args: Namespace) -> None:
+    if getattr(args, "json", False) and os.environ.get("STEWARD_NO_DEPRECATION_NOTICE") != "1":
+        print(f"steward: --json is deprecated and will be removed in {LEGACY_JSON_REMOVAL}; "
+              f"use --format json ({args.json_schema})", file=sys.stderr)
+
+
 def write_json(args: Namespace, payload: dict | list) -> None:
     if args.format == "json":
         fields = payload if isinstance(payload, dict) else {"items": payload}
@@ -144,7 +152,8 @@ def describe() -> dict[str, Any]:
         name, version = path.name.removesuffix(".schema.json").rsplit("-", 1)
         schema_files[f"{name}/{version}"] = path.name
     commands = {
-        name: {"argv": ["--format", "json"], "schema": schema, "legacy_argv": ["--json"]}
+        name: {"argv": ["--format", "json"], "schema": schema, "legacy_argv": ["--json"],
+               "deprecated": LEGACY_JSON_REMOVAL}
         for name, schema in TAGGED_COMMANDS.items()
     }
     commands.update({

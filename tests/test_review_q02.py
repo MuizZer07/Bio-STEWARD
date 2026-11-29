@@ -251,3 +251,37 @@ def test_values_file_parser_reads_what_the_emitter_writes():
     for path in ("values.tex", "_variables.yml", "values.json"):
         fmt = "tex" if path.endswith(".tex") else "quarto" if path.endswith(".yml") else "json"
         assert parse_values_file(emit(text, fmt), path) == text
+
+
+
+def test_review_round_advisory(cli, machine_example, tmp_path):  # noqa: F811
+    from conftest import append, gate, one
+
+    name, root = machine_example
+    append(root, "steward.toml", '\n[gates.reviewed]\nrequire = ["R-01", "R-91"]\n')
+    _start(cli, root, tmp_path / "submitted.json")
+    assert cli("review", "new", "r1", "R1.1", "--repo", root, "--reviewer", "Reviewer")[0] == 0
+    comment = root / "development/reviews/r1/comments/R1.1.toml"
+    assert one(cli.check(root, "review")[1], "R-91")["details"][0]["message"] == "missing disposition, response"
+
+    _answer(comment, "accepted", "We added the requested material.")
+    from steward.models import load_config
+
+    paper = load_config(root).paper["main"]
+    changed = paper.rel("figures/c03-note.txt")
+    append(root, changed, "added for the revision\n")
+    code, report = cli.check(root, gate="reviewed")
+    advisory = one(_valid(report), "R-91")
+    assert code == 2 and gate(report, "reviewed")["blocking"] == [
+        {"rule": "R-91", "subject": advisory["subject"], "status": "INCOMPLETE"}
+    ]
+    assert all(row["rule"] != "R-91" for row in gate(report)["blocking"])
+    code, out, err = cli("path", "--repo", root, "--format", "json")
+    assert code == 0 and not err
+    stage = next(row for row in _valid(json.loads(out))["stages"] if row["id"] == "review")
+    assert stage["state"] == "INCOMPLETE" and stage["rules"][0]["id"] == "R-91"
+    _check_golden(f"{name}.c03-review.json", {"result": advisory, "stage": stage})
+
+    assert cli("review", "link", "r1", "R1.1", "--repo", root, "--change", f"file:{changed}")[0] == 0
+    code, report = cli.check(root, gate="reviewed")
+    assert code == 0 and one(report, "R-91")["status"] == "PASS"

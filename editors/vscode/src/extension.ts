@@ -35,7 +35,10 @@ import { DRIFT_REFRESH_COMMAND, DriftView } from './ui/drift';
 import { SchedulePages, SHOW_SCHEDULE_COMMAND, TIMELINE_REFRESH_COMMAND, TimelineView, type ScheduleShown } from './ui/timeline';
 import { PublicationView } from './ui/pathReview';
 import { PlansView } from './ui/plans';
+import { ReleaseReadinessView } from './ui/releaseReadiness';
 import { ResearchMapViews } from './ui/researchMap';
+import { AgentWorkspaceViews } from './ui/agentWorkspace';
+import { TREND_GROUPINGS } from './model/agentWorkspace';
 import { RecordsView } from './ui/records';
 import { confirmValidation, NEW_VALIDATION_COMMAND, pickValidationDraft, pickValidationProject, ValidationView } from './ui/validation';
 import { PaperPins, PapersView, TalksView } from './ui/publication';
@@ -118,7 +121,10 @@ export interface TestApi {
     showSchedule(root?: string): Promise<ScheduleShown | undefined>;
   };
   readonly plans: PlansView;
+  readonly releaseReadiness: ReleaseReadinessView;
   readonly researchMap: ResearchMapViews;
+  // B01: the Agents group's Handoffs, Sprint History and Token Trends.
+  readonly agentWorkspace: AgentWorkspaceViews;
   readonly researchRecords: RecordsView;
   readonly studies: RecordsView;
   readonly validation: {
@@ -212,7 +218,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   const timeline = new TimelineView();
   const schedules = new SchedulePages();
   const plans = new PlansView();
+  const releaseReadiness = new ReleaseReadinessView();
   const researchMap = new ResearchMapViews();
+  const agentWorkspace = new AgentWorkspaceViews();
   const validation = new ValidationView();
   const researchRecords = new RecordsView('researchRecords');
   const studies = new RecordsView('studies');
@@ -275,7 +283,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   });
   context.subscriptions.push(overview, results, statusBar, countdown, explain, resume, init, skills, skillsInstall,
     sprintView, sprintStatusBar, onSave, today, whereAmI, lastSeen, tasks, tokens, approvals,
-    payloadDocuments, decisions, drift, timeline, schedules, plans, researchMap, validation, researchRecords, studies,
+    payloadDocuments, decisions, drift, timeline, schedules, plans, releaseReadiness, researchMap, agentWorkspace, validation, researchRecords, studies,
     paperPins, papers, talks, path, reviews, dimmedDecorations, notificationsReadStore, notificationDetails, notificationsBell, details);
 
   let session: Session | undefined;
@@ -320,7 +328,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       drift.update(session?.projects ?? [], isTrusted());
       void timeline.update(session?.projects ?? [], isTrusted());
       plans.update(session?.projects ?? [], isTrusted());
+      releaseReadiness.update(session?.projects ?? [], isTrusted());
       researchMap.update(session?.projects ?? [], isTrusted());
+      agentWorkspace.update(session?.projects ?? [], isTrusted());
       validation.update(session?.projects ?? [], isTrusted());
       renderRecords();
       path.update(session?.projects ?? [], isTrusted());
@@ -364,7 +374,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     overview: overview.tree, results: results.tree, today: today.tree, tasks: tasks.tree, tokens: tokens.tree,
     decisions: decisions.tree, drift: drift.tree, timeline: timeline.tree, plans: plans.tree, validation: validation.tree, path: path.tree, reviews: reviews.tree, skills: skills.tree, sprint: sprintView.tree,
     papers: papers.tree, talks: talks.tree,
-    researchMap: researchMap.mapTree, charts: researchMap.chartsTree,
+    releaseReadiness: releaseReadiness.tree, researchMap: researchMap.mapTree, charts: researchMap.chartsTree,
+    handoffs: agentWorkspace.handoffsTree, sprintHistory: agentWorkspace.sprintHistoryTree, tokenTrends: agentWorkspace.trendsTree,
     researchRecords: researchRecords.tree, studies: studies.tree,
   }, () => session?.projects ?? [], (project) => session?.sprints.get(project), (project) => session?.selection.select(project),
   details, resume, context.workspaceState, () => today.update(session?.projects ?? [], isTrusted()), isTrusted,
@@ -391,6 +402,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     if (!paper || !row.project) return false;
     return paperPins.set(row.project.root, paper.name, pinned);
   };
+  const applyReadinessFix = ({ project, node }: NonNullable<ReturnType<RowActions['resolve']>>, action: 'file' | 'command') => {
+    if (!project) return;
+    return releaseReadiness.fix(project, node, action,
+      () => isTrusted() && project.state.trusted && (session?.projects.includes(project) ?? false),
+      (path) => rows.projectFile(project, path));
+  };
   const rowCommands: Record<string, (row: NonNullable<ReturnType<RowActions['resolve']>>) => unknown> = {
     [OPEN_ROW_COMMAND]: (row) => {
       const { project, node } = row;
@@ -398,9 +415,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
         const current = () => isTrusted() && (session?.projects.includes(project) ?? false);
         if (row.panel === 'researchMap' && node.kind === 'research-map-image') return researchMap.showMap(project, current);
         if (row.panel === 'charts' && node.kind === 'chart') return researchMap.showChart(project, node, current);
+        if (row.panel === 'tokenTrends' && node.kind === 'trend-image') return agentWorkspace.showChart(project, current);
       }
       return rows.open(row);
     },
+    'bioSteward.row.openReadinessFix': (row) => applyReadinessFix(row, 'file'),
+    'bioSteward.row.copyReadinessFix': (row) => applyReadinessFix(row, 'command'),
     'bioSteward.row.buildReviewLetter': (row) => rows.buildReviewLetter(row),
     'bioSteward.row.openPlan': (row) => rows.openPlan(row),
     'bioSteward.row.planTasks': (row) => rows.showPlanTasks(row),
@@ -569,7 +589,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     }),
     ...(['overview', 'results', 'skills', 'sprint', 'today', 'whereAmI', 'tasks', 'tokens', 'approvals', 'decisions',
       'drift', 'timeline', 'plans', 'validation', 'papers', 'talks', 'path', 'reviews', 'researchMap', 'charts',
-      'researchRecords', 'studies'] as const).map((panel) =>
+      'researchRecords', 'studies', 'releaseReadiness', 'handoffs', 'sprintHistory', 'tokenTrends'] as const).map((panel) =>
       vscode.commands.registerCommand(`bioSteward.help.${panel}`, () => showPanelHelp(context, panel))),
     vscode.commands.registerCommand('bioSteward.redetect', () =>
       Promise.all((session?.projects ?? []).map((project) => project.detect()))),
@@ -714,6 +734,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       await Promise.all((session?.projects ?? []).map((project) => project.refreshPlans()));
       plans.update(session?.projects ?? [], isTrusted());
     })),
+    vscode.commands.registerCommand(PANELS.releaseReadiness.refresh, () => refreshes.run('releaseReadiness', isTrusted(), async () => {
+      await Promise.all((session?.projects ?? []).map((project) => project.refreshReleaseReadiness()));
+      releaseReadiness.update(session?.projects ?? [], isTrusted());
+    })),
     vscode.commands.registerCommand(PANELS.researchMap.refresh, () => refreshes.run('researchMap', isTrusted(), async () => {
       await Promise.all((session?.projects ?? []).map((project) => project.refreshResearchMap()));
       researchMap.update(session?.projects ?? [], isTrusted());
@@ -722,6 +746,30 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       await Promise.all((session?.projects ?? []).map((project) => project.refreshCharts()));
       researchMap.update(session?.projects ?? [], isTrusted());
     })),
+    // B01: the Agents group's history panels.
+    vscode.commands.registerCommand(PANELS.handoffs.refresh, () => refreshes.run('handoffs', isTrusted(), async () => {
+      await Promise.all((session?.projects ?? []).map((project) => project.refreshHandoffs()));
+      agentWorkspace.update(session?.projects ?? [], isTrusted());
+    })),
+    vscode.commands.registerCommand(PANELS.sprintHistory.refresh, () => refreshes.run('sprintHistory', isTrusted(), async () => {
+      await Promise.all((session?.projects ?? []).map((project) => project.refreshSprintHistory()));
+      agentWorkspace.update(session?.projects ?? [], isTrusted());
+    })),
+    vscode.commands.registerCommand(PANELS.tokenTrends.refresh, () => refreshes.run('tokenTrends', isTrusted(), async () => {
+      await Promise.all((session?.projects ?? []).map((project) => project.refreshTokensTrend()));
+      agentWorkspace.update(session?.projects ?? [], isTrusted());
+    })),
+    // B01: the Token Trends grouping (sprint, agent or day); `by` skips the picker (the host tests pass it).
+    vscode.commands.registerCommand('bioSteward.tokenTrends.groupBy', async (by?: unknown) => {
+      if (!isTrusted() || !session) return;
+      const projects = session.projects;
+      const grouping = TREND_GROUPINGS.find((choice) => choice === by) ?? await agentWorkspace.pickGrouping(projects);
+      if (!grouping || !isTrusted()) return;
+      await refreshes.run('tokenTrends', isTrusted(), async () => {
+        await Promise.all(projects.map((project) => project.refreshTokensTrend(grouping)));
+        agentWorkspace.update(session?.projects ?? [], isTrusted());
+      });
+    }),
     ...(['researchRecords', 'studies'] as const).map((panel) =>
       vscode.commands.registerCommand(PANELS[panel].refresh, () => refreshes.run(panel, isTrusted(), async () => {
         await Promise.all((session?.projects ?? []).map((project) => project.refreshRecords(panel)));
@@ -914,7 +962,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     decisions: { view: decisions, open: async (root) => isTrusted() ? openDecisions(current().projects, root) : undefined },
     drift,
     timeline: { view: timeline, showSchedule: async (root) => isTrusted() ? schedules.show(current().projects, root) : undefined },
-    plans, path, reviews, researchMap,
+    plans, path, reviews, releaseReadiness, researchMap, agentWorkspace,
     researchRecords, studies,
     validation: { view: validation, create: (root, draft, confirm) => createValidation(projectAt(root), draft, confirm) },
     papers: { view: papers, pins: paperPins },
@@ -984,8 +1032,9 @@ const HELP_SECTIONS = {
   overview: 'overview', results: 'results', skills: 'agent-skills', sprint: 'sprint', today: 'today', whereAmI: 'where-am-i',
   tasks: 'tasks', tokens: 'tokens', approvals: 'approvals', decisions: 'decisions', drift: 'milestones-and-drift',
   timeline: 'timeline', plans: 'plans', validation: 'validation', papers: 'papers', talks: 'talks', path: 'path', reviews: 'review-rounds',
-  researchMap: 'research-map', charts: 'charts',
+  releaseReadiness: 'release-readiness', researchMap: 'research-map', charts: 'charts',
   researchRecords: 'research-records', studies: 'studies',
+  handoffs: 'handoffs', sprintHistory: 'sprint-history', tokenTrends: 'token-trends',
 } as const;
 
 export function panelHelpUri(extensionUri: vscode.Uri, panel: keyof typeof HELP_SECTIONS): vscode.Uri {

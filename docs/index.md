@@ -31,7 +31,7 @@ is something your agent can do for you; the commands are shown so you can check 
 
 ## Install
 ```bash
-pipx install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v0.27.0"   # a development tool, pinned to a tag
+pipx install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.0"    # a development tool, pinned to a tag
 steward init --skills .agents/skills                                       # configuration, templates and skills
 steward check --summary
 ```
@@ -91,6 +91,8 @@ It is never a runtime dependency of your project.
 | 🧭 | decisions, reviews and dead ends lost in a chat | research records, R-76 |
 
 ## Where next
+- [Upgrade to 1.0](upgrading-to-1.0.md) and [what 1.0 promises](stability.md): commands, JSON documents, exit codes,
+  configuration keys and rule IDs keep their meaning until 2.0; the two deprecated forms and their replacements.
 - See the agents' work over time (0.27.0): [release readiness](guides/release.md#release-readiness-one-checklist-before-you-tag),
   [token trends](guides/tokens.md#see-the-trend-0270), [sprint history](guides/sprint.md#browse-sprint-history) and
   [handoff history](guides/single-project.md#read-session-handoff-history).

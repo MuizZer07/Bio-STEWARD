@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 340" width="100%" role="img" aria-labelledby="close-title close-desc">
+  <title id="close-title">Closing a sprint</title>
+  <desc id="close-desc">steward sprint close ID first asks whether a task is running or checking. If one is, the close is
+  refused with exit 65 and nothing is recorded. Otherwise it records a stop unless one is recorded, writes the report
+  to development/sprints/ID-report.md and records closed with who closed it, the report and the count of each task
+  state. A sprint is also closed, with no new record, when a stop is recorded and every task of its plan is done or
+  skipped. A closed sprint carries closed with its time and via (close or stop) in sprint list and sprint status, and
+  release readiness item 5 no longer counts it as open.</desc>
+  <style>
+    .bg { fill: #f6f8fb; } .ink { fill: #1d2330; } .muted { fill: #5b6475; }
+    .cmd { fill: #e6eefb; stroke: #4a72c4; stroke-width: 1.4; } .ask { fill: #fbf1df; stroke: #b07a1f; stroke-width: 1.4; }
+    .step { fill: #ffffff; stroke: #8792a6; stroke-width: 1.4; } .no { fill: #fbe6e6; stroke: #c24a4a; stroke-width: 1.4; }
+    .ok { fill: #e3f4e8; stroke: #3d9a5b; stroke-width: 1.4; } .alt { fill: none; stroke: #8792a6; stroke-width: 1.4; stroke-dasharray: 5 4; }
+    .arrow { stroke: #5b6475; stroke-width: 1.6; fill: none; } .head { fill: #5b6475; }
+    .noink { fill: #c24a4a; } .okink { fill: #2f7d49; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f1219; } .ink { fill: #e6e9ef; } .muted { fill: #9aa3b5; }
+      .cmd { fill: #172440; stroke: #5b86d6; } .ask { fill: #2e2412; stroke: #d9a441; } .step { fill: #171b24; stroke: #6b768b; }
+      .no { fill: #3a1818; stroke: #e06c6c; } .ok { fill: #13301d; stroke: #4caf6e; } .alt { stroke: #6b768b; }
+      .arrow { stroke: #9aa3b5; } .head { fill: #9aa3b5; } .noink { fill: #e06c6c; } .okink { fill: #6fcf8e; }
+    }
+    text { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
+    .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; } .small { font-size: 12px; }
+  </style>
+  <defs>
+    <marker id="close-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="head" d="M0,0 L10,5 L0,10 z"/>
+    </marker>
+  </defs>
+  <rect class="bg" x="0" y="0" width="960" height="340" rx="14"/>
+  <text class="ink" x="24" y="32" font-weight="600" font-size="17">Close a sprint for good</text>
+  <text class="muted small" x="24" y="52">Three records in the sprint ledger, or none at all: a close never interrupts a task.</text>
+
+  <rect class="cmd" x="24" y="76" width="186" height="70" rx="8"/>
+  <text class="ink mono" x="117" y="108" text-anchor="middle">steward sprint close ID</text>
+  <text class="muted small" x="117" y="126" text-anchor="middle">you, or the master</text>
+
+  <rect class="ask" x="238" y="76" width="140" height="70" rx="8"/>
+  <text class="ink" x="308" y="104" text-anchor="middle">a task running</text>
+  <text class="ink" x="308" y="122" text-anchor="middle">or checking?</text>
+
+  <rect class="step" x="406" y="76" width="158" height="70" rx="8"/>
+  <text class="ink" x="485" y="98" text-anchor="middle" font-weight="600">1 · stop</text>
+  <text class="muted small" x="485" y="116" text-anchor="middle">records a stop,</text>
+  <text class="muted small" x="485" y="132" text-anchor="middle">unless one is recorded</text>
+
+  <rect class="step" x="592" y="76" width="158" height="70" rx="8"/>
+  <text class="ink" x="671" y="98" text-anchor="middle" font-weight="600">2 · report</text>
+  <text class="muted mono" x="671" y="116" text-anchor="middle">development/sprints/</text>
+  <text class="muted mono" x="671" y="132" text-anchor="middle">ID-report.md</text>
+
+  <rect class="step" x="778" y="76" width="158" height="70" rx="8"/>
+  <text class="ink" x="857" y="98" text-anchor="middle" font-weight="600">3 · closed</text>
+  <text class="muted small" x="857" y="116" text-anchor="middle">by, report and the</text>
+  <text class="muted small" x="857" y="132" text-anchor="middle">count of each state</text>
+
+  <path class="arrow" d="M210,111 L236,111" marker-end="url(#close-arr)"/>
+  <path class="arrow" d="M378,111 L404,111" marker-end="url(#close-arr)"/>
+  <text class="okink small" x="380" y="104">no</text>
+  <path class="arrow" d="M564,111 L590,111" marker-end="url(#close-arr)"/>
+  <path class="arrow" d="M750,111 L776,111" marker-end="url(#close-arr)"/>
+
+  <path class="arrow" d="M308,146 L308,180" marker-end="url(#close-arr)"/>
+  <text class="noink small" x="316" y="168">yes</text>
+  <rect class="no" x="238" y="182" width="140" height="54" rx="8"/>
+  <text class="noink" x="308" y="205" text-anchor="middle" font-weight="600">refused · exit 65</text>
+  <text class="muted small" x="308" y="223" text-anchor="middle">nothing recorded</text>
+
+  <rect class="alt" x="24" y="258" width="354" height="62" rx="8"/>
+  <text class="ink" x="40" y="282">Or, with no new record:</text>
+  <text class="muted small" x="40" y="302">a stop is recorded and every task is done or skipped</text>
+
+  <path class="arrow" d="M857,146 L857,256" marker-end="url(#close-arr)"/>
+  <path class="arrow" d="M378,289 L404,289" marker-end="url(#close-arr)"/>
+  <rect class="ok" x="406" y="258" width="530" height="62" rx="8"/>
+  <text class="okink" x="422" y="282" font-weight="600">closed <tspan class="mono">{time, via}</tspan> · via <tspan class="mono">close</tspan> or <tspan class="mono">stop</tspan></text>
+  <text class="muted small" x="422" y="302">shown by sprint list and sprint status; release readiness item 5 leaves it out</text>
+</svg>

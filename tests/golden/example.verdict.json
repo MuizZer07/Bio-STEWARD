@@ -44,7 +44,8 @@
         "compare",
         "models",
         "tidy",
-        "validation"
+        "validation",
+        "review"
       ],
       "nothing_recorded": []
     },
@@ -1355,6 +1356,17 @@
       "rule_version": 1,
       "status": "NOT_APPLICABLE",
       "subject": "development/validation"
+    },
+    {
+      "area": "review",
+      "details": [],
+      "evidence": [],
+      "name": "review.rounds",
+      "reason": "no review rounds",
+      "rule": "R-91",
+      "rule_version": 1,
+      "status": "NOT_APPLICABLE",
+      "subject": "development/reviews"
     }
   ],
   "scope": {
@@ -1366,7 +1378,7 @@
     "counts": {
       "FAIL": 0,
       "INCOMPLETE": 0,
-      "NOT_APPLICABLE": 57,
+      "NOT_APPLICABLE": 58,
       "PASS": 28,
       "UNKNOWN": 0
     },

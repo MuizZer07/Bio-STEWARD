@@ -776,6 +776,18 @@
       "title": "Power Target",
       "type": "number"
     },
+    "prior_work": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Prior Work"
+    },
     "results": {
       "anyOf": [
         {
@@ -794,6 +806,18 @@
     },
     "splits": {
       "$ref": "#/$defs/Splits"
+    },
+    "study": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Study"
     },
     "thresholds": {
       "items": {

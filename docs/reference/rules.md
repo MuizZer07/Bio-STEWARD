@@ -1259,6 +1259,23 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
   - `R-76.unknown_relation`: a research record links to another research record ID that does not exist
 
 
+## review
+
+
+### R-91 `review.rounds`
+
+*project governance · rule version 1*
+
+- **Checks:** Advisory: checks review rounds for missing dispositions or responses and changes without a linked comment. The review stage of steward path shows the result.
+- **Why:** Unanswered comments and unexplained changes can be missed when preparing a revision.
+- **A PASS does not mean:** The responses satisfy the reviewers.
+- **Fix:** answer the comments in steward review status and link changes shown by steward review impact
+- **Result codes:**
+  - `R-91.comment_incomplete`: a review comment needs a disposition, a reason for declining, or a response, or the round has no readable comments
+  - `R-91.unexplained_change`: no review comment links the changed file or number
+  - `R-91.unreadable`: a review round or its submission manifest could not be checked
+
+
 ## run
 
 

@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="860" height="1206" viewBox="0 0 860 1206" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
-<rect width="860" height="1206" rx="10" fill="#1f1f1f"/>
-<rect width="860" height="1156" rx="10" fill="#181818"/>
-<text x="20" y="24" fill="#bbbbbb" font-size="11" font-weight="700">BIO-STEWARD · ONE CONTAINER, SEVEN GROUPS, 21 PANELS</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="1362" viewBox="0 0 860 1362" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+<rect width="860" height="1362" rx="10" fill="#1f1f1f"/>
+<rect width="860" height="1312" rx="10" fill="#181818"/>
+<text x="20" y="24" fill="#bbbbbb" font-size="11" font-weight="700">BIO-STEWARD · ONE CONTAINER, SEVEN GROUPS, 25 PANELS</text>
 <text x="36" y="66" fill="#ffffff" font-size="14" font-weight="700">Now</text>
 <text x="52" y="88" fill="#cccccc" font-size="12.5" font-weight="700">Now · Today</text>
 <text x="824" y="88" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
@@ -13,92 +13,108 @@
 <text x="270" y="144" fill="#9d9d9d" font-size="12.5">text you approve.</text>
 <rect x="20" y="46" width="820" height="112" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
 <text x="36" y="188" fill="#ffffff" font-size="14" font-weight="700">Quality</text>
-<text x="52" y="210" fill="#cccccc" font-size="12.5" font-weight="700">Quality · Overview</text>
+<text x="52" y="210" fill="#cccccc" font-size="12.5" font-weight="700">Quality · Release Readiness</text>
 <text x="824" y="210" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="210" fill="#9d9d9d" font-size="12.5">Overview shows whether your agents' work passes this project's checks and may</text>
-<text x="270" y="227" fill="#9d9d9d" font-size="12.5">move on.</text>
-<text x="52" y="249" fill="#cccccc" font-size="12.5" font-weight="700">Quality · Results</text>
+<text x="270" y="210" fill="#9d9d9d" font-size="12.5">Release Readiness shows what you and your agents still need to address before</text>
+<text x="270" y="227" fill="#9d9d9d" font-size="12.5">the next release.</text>
+<text x="52" y="249" fill="#cccccc" font-size="12.5" font-weight="700">Quality · Overview</text>
 <text x="824" y="249" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="249" fill="#9d9d9d" font-size="12.5">Results lists every check result, so you can hand one problem at a time to an</text>
-<text x="270" y="266" fill="#9d9d9d" font-size="12.5">agent.</text>
-<rect x="20" y="168" width="820" height="112" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
-<text x="36" y="310" fill="#ffffff" font-size="14" font-weight="700">Work</text>
-<text x="52" y="332" fill="#cccccc" font-size="12.5" font-weight="700">Work · Tasks</text>
-<text x="824" y="332" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="332" fill="#9d9d9d" font-size="12.5">Tasks lists every task your agents work on, the latest change first.</text>
-<text x="52" y="354" fill="#cccccc" font-size="12.5" font-weight="700">Work · Sprint</text>
-<text x="824" y="354" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="354" fill="#9d9d9d" font-size="12.5">Sprint shows what each agent of a running sprint is doing and which of its</text>
-<text x="270" y="371" fill="#9d9d9d" font-size="12.5">checks passed.</text>
-<text x="52" y="393" fill="#cccccc" font-size="12.5" font-weight="700">Work · Tokens</text>
+<text x="270" y="249" fill="#9d9d9d" font-size="12.5">Overview shows whether your agents' work passes this project's checks and may</text>
+<text x="270" y="266" fill="#9d9d9d" font-size="12.5">move on.</text>
+<text x="52" y="288" fill="#cccccc" font-size="12.5" font-weight="700">Quality · Results</text>
+<text x="824" y="288" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="288" fill="#9d9d9d" font-size="12.5">Results lists every check result, so you can hand one problem at a time to an</text>
+<text x="270" y="305" fill="#9d9d9d" font-size="12.5">agent.</text>
+<rect x="20" y="168" width="820" height="151" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
+<text x="36" y="349" fill="#ffffff" font-size="14" font-weight="700">Work</text>
+<text x="52" y="371" fill="#cccccc" font-size="12.5" font-weight="700">Work · Tasks</text>
+<text x="824" y="371" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="371" fill="#9d9d9d" font-size="12.5">Tasks lists every task your agents work on, the latest change first.</text>
+<text x="52" y="393" fill="#cccccc" font-size="12.5" font-weight="700">Work · Sprint</text>
 <text x="824" y="393" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="393" fill="#9d9d9d" font-size="12.5">Tokens shows what each agent task cost, counted from the agents' own logs on</text>
-<text x="270" y="410" fill="#9d9d9d" font-size="12.5">this machine.</text>
-<rect x="20" y="290" width="820" height="134" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
-<text x="36" y="454" fill="#ffffff" font-size="14" font-weight="700">Direction</text>
-<text x="52" y="476" fill="#cccccc" font-size="12.5" font-weight="700">Direction · Plans</text>
-<text x="824" y="476" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="476" fill="#9d9d9d" font-size="12.5">Plans shows the state, progress and drift of each plan, with a link to its</text>
-<text x="270" y="493" fill="#9d9d9d" font-size="12.5">source.</text>
-<text x="52" y="515" fill="#cccccc" font-size="12.5" font-weight="700">Direction · Milestones and Drift</text>
+<text x="270" y="393" fill="#9d9d9d" font-size="12.5">Sprint shows what each agent of a running sprint is doing and which of its</text>
+<text x="270" y="410" fill="#9d9d9d" font-size="12.5">checks passed.</text>
+<text x="52" y="432" fill="#cccccc" font-size="12.5" font-weight="700">Work · Tokens</text>
+<text x="824" y="432" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="432" fill="#9d9d9d" font-size="12.5">Tokens shows what each agent task cost, counted from the agents' own logs on</text>
+<text x="270" y="449" fill="#9d9d9d" font-size="12.5">this machine.</text>
+<rect x="20" y="329" width="820" height="134" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
+<text x="36" y="493" fill="#ffffff" font-size="14" font-weight="700">Direction</text>
+<text x="52" y="515" fill="#cccccc" font-size="12.5" font-weight="700">Direction · Plans</text>
 <text x="824" y="515" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="515" fill="#9d9d9d" font-size="12.5">Milestones and Drift shows whether the work your agents do keeps to the plan,</text>
-<text x="270" y="532" fill="#9d9d9d" font-size="12.5">the latest target first.</text>
-<text x="52" y="554" fill="#cccccc" font-size="12.5" font-weight="700">Direction · Decisions</text>
+<text x="270" y="515" fill="#9d9d9d" font-size="12.5">Plans shows the state, progress and drift of each plan, with a link to its</text>
+<text x="270" y="532" fill="#9d9d9d" font-size="12.5">source.</text>
+<text x="52" y="554" fill="#cccccc" font-size="12.5" font-weight="700">Direction · Milestones and Drift</text>
 <text x="824" y="554" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="554" fill="#9d9d9d" font-size="12.5">Decisions keeps the owner's decisions one click away, so you and your agents</text>
-<text x="270" y="571" fill="#9d9d9d" font-size="12.5">work from the same record.</text>
-<text x="52" y="593" fill="#cccccc" font-size="12.5" font-weight="700">Direction · Timeline</text>
+<text x="270" y="554" fill="#9d9d9d" font-size="12.5">Milestones and Drift shows whether the work your agents do keeps to the plan,</text>
+<text x="270" y="571" fill="#9d9d9d" font-size="12.5">the latest target first.</text>
+<text x="52" y="593" fill="#cccccc" font-size="12.5" font-weight="700">Direction · Decisions</text>
 <text x="824" y="593" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="593" fill="#9d9d9d" font-size="12.5">Timeline puts everything your records date on one axis, newest first, so you and</text>
-<text x="270" y="610" fill="#9d9d9d" font-size="12.5">your agents see what happened when.</text>
-<text x="52" y="632" fill="#cccccc" font-size="12.5" font-weight="700">Direction · Validation</text>
+<text x="270" y="593" fill="#9d9d9d" font-size="12.5">Decisions keeps the owner's decisions one click away, so you and your agents</text>
+<text x="270" y="610" fill="#9d9d9d" font-size="12.5">work from the same record.</text>
+<text x="52" y="632" fill="#cccccc" font-size="12.5" font-weight="700">Direction · Timeline</text>
 <text x="824" y="632" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="632" fill="#9d9d9d" font-size="12.5">Validation shows how claims held up to independent checks, so you and your</text>
-<text x="270" y="649" fill="#9d9d9d" font-size="12.5">agents can see what still needs work.</text>
-<rect x="20" y="434" width="820" height="229" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
-<text x="36" y="693" fill="#ffffff" font-size="14" font-weight="700">Publication</text>
-<text x="52" y="715" fill="#cccccc" font-size="12.5" font-weight="700">Publication · Path</text>
-<text x="824" y="715" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="715" fill="#9d9d9d" font-size="12.5">Path shows which records and checks support each publication stage so you can</text>
-<text x="270" y="732" fill="#9d9d9d" font-size="12.5">direct your agents to the next step.</text>
-<text x="52" y="754" fill="#cccccc" font-size="12.5" font-weight="700">Publication · Papers</text>
+<text x="270" y="632" fill="#9d9d9d" font-size="12.5">Timeline puts everything your records date on one axis, newest first, so you and</text>
+<text x="270" y="649" fill="#9d9d9d" font-size="12.5">your agents see what happened when.</text>
+<text x="52" y="671" fill="#cccccc" font-size="12.5" font-weight="700">Direction · Validation</text>
+<text x="824" y="671" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="671" fill="#9d9d9d" font-size="12.5">Validation shows how claims held up to independent checks, so you and your</text>
+<text x="270" y="688" fill="#9d9d9d" font-size="12.5">agents can see what still needs work.</text>
+<rect x="20" y="473" width="820" height="229" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
+<text x="36" y="732" fill="#ffffff" font-size="14" font-weight="700">Publication</text>
+<text x="52" y="754" fill="#cccccc" font-size="12.5" font-weight="700">Publication · Path</text>
 <text x="824" y="754" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="754" fill="#9d9d9d" font-size="12.5">Papers shows whether each paper your agents write is built and ready to submit,</text>
-<text x="270" y="771" fill="#9d9d9d" font-size="12.5">with its PDF one click away.</text>
-<text x="52" y="793" fill="#cccccc" font-size="12.5" font-weight="700">Publication · Review Rounds</text>
+<text x="270" y="754" fill="#9d9d9d" font-size="12.5">Path shows which records and checks support each publication stage so you can</text>
+<text x="270" y="771" fill="#9d9d9d" font-size="12.5">direct your agents to the next step.</text>
+<text x="52" y="793" fill="#cccccc" font-size="12.5" font-weight="700">Publication · Papers</text>
 <text x="824" y="793" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="793" fill="#9d9d9d" font-size="12.5">Review Rounds helps you and your agents track responses to reviewers and see</text>
-<text x="270" y="810" fill="#9d9d9d" font-size="12.5">what changed since submission.</text>
-<text x="52" y="832" fill="#cccccc" font-size="12.5" font-weight="700">Publication · Talks</text>
+<text x="270" y="793" fill="#9d9d9d" font-size="12.5">Papers shows whether each paper your agents write is built and ready to submit,</text>
+<text x="270" y="810" fill="#9d9d9d" font-size="12.5">with its PDF one click away.</text>
+<text x="52" y="832" fill="#cccccc" font-size="12.5" font-weight="700">Publication · Review Rounds</text>
 <text x="824" y="832" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="832" fill="#9d9d9d" font-size="12.5">Talks shows each talk's plan, its exported deck and its layout checks, so you</text>
-<text x="270" y="849" fill="#9d9d9d" font-size="12.5">know what is ready to present.</text>
-<rect x="20" y="673" width="820" height="190" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
-<text x="36" y="893" fill="#ffffff" font-size="14" font-weight="700">Research map</text>
-<text x="52" y="915" fill="#cccccc" font-size="12.5" font-weight="700">Research map · Research map</text>
-<text x="824" y="915" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="915" fill="#9d9d9d" font-size="12.5">Research map shows how questions, evidence and outputs connect, so you can point</text>
-<text x="270" y="932" fill="#9d9d9d" font-size="12.5">your agents to the records behind a claim.</text>
-<text x="52" y="954" fill="#cccccc" font-size="12.5" font-weight="700">Research map · Charts</text>
+<text x="270" y="832" fill="#9d9d9d" font-size="12.5">Review Rounds helps you and your agents track responses to reviewers and see</text>
+<text x="270" y="849" fill="#9d9d9d" font-size="12.5">what changed since submission.</text>
+<text x="52" y="871" fill="#cccccc" font-size="12.5" font-weight="700">Publication · Talks</text>
+<text x="824" y="871" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="871" fill="#9d9d9d" font-size="12.5">Talks shows each talk's plan, its exported deck and its layout checks, so you</text>
+<text x="270" y="888" fill="#9d9d9d" font-size="12.5">know what is ready to present.</text>
+<rect x="20" y="712" width="820" height="190" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
+<text x="36" y="932" fill="#ffffff" font-size="14" font-weight="700">Research map</text>
+<text x="52" y="954" fill="#cccccc" font-size="12.5" font-weight="700">Research map · Research map</text>
 <text x="824" y="954" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="954" fill="#9d9d9d" font-size="12.5">Charts opens the figures your project can draw, so you and your agents can</text>
-<text x="270" y="971" fill="#9d9d9d" font-size="12.5">review the same research records.</text>
-<text x="52" y="993" fill="#cccccc" font-size="12.5" font-weight="700">Research map · Research Records</text>
+<text x="270" y="954" fill="#9d9d9d" font-size="12.5">Research map shows how questions, evidence and outputs connect, so you can point</text>
+<text x="270" y="971" fill="#9d9d9d" font-size="12.5">your agents to the records behind a claim.</text>
+<text x="52" y="993" fill="#cccccc" font-size="12.5" font-weight="700">Research map · Charts</text>
 <text x="824" y="993" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="993" fill="#9d9d9d" font-size="12.5">Research Records shows recent research decisions and checks so you and your</text>
-<text x="270" y="1010" fill="#9d9d9d" font-size="12.5">agents can find records that need attention.</text>
-<text x="52" y="1032" fill="#cccccc" font-size="12.5" font-weight="700">Research map · Studies</text>
+<text x="270" y="993" fill="#9d9d9d" font-size="12.5">Charts opens the figures your project can draw, so you and your agents can</text>
+<text x="270" y="1010" fill="#9d9d9d" font-size="12.5">review the same research records.</text>
+<text x="52" y="1032" fill="#cccccc" font-size="12.5" font-weight="700">Research map · Research Records</text>
 <text x="824" y="1032" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="1032" fill="#9d9d9d" font-size="12.5">Studies shows the CLI fingerprint verdict for each study so you and your agents</text>
-<text x="270" y="1049" fill="#9d9d9d" font-size="12.5">can check its recorded inputs.</text>
-<rect x="20" y="873" width="820" height="190" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
-<text x="36" y="1093" fill="#ffffff" font-size="14" font-weight="700">Agents</text>
-<text x="52" y="1115" fill="#cccccc" font-size="12.5" font-weight="700">Agents · Agent Skills</text>
-<text x="824" y="1115" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
-<text x="270" y="1115" fill="#9d9d9d" font-size="12.5">Agent Skills shows whether every agent in this project reads the same working</text>
-<text x="270" y="1132" fill="#9d9d9d" font-size="12.5">rules.</text>
-<rect x="20" y="1073" width="820" height="73" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
-<text x="16" y="1178" font-size="11.5" fill="#8b949e">The 21 panels grouped by the job they help with, each header named with its group, and the sentence each panel's empty state and ?</text>
-<text x="16" y="1194" font-size="11.5" fill="#8b949e">help open with (from the extension's panel list). Every panel has a refresh button (⟳) and a ? help in its title bar.</text>
+<text x="270" y="1032" fill="#9d9d9d" font-size="12.5">Research Records shows recent research decisions and checks so you and your</text>
+<text x="270" y="1049" fill="#9d9d9d" font-size="12.5">agents can find records that need attention.</text>
+<text x="52" y="1071" fill="#cccccc" font-size="12.5" font-weight="700">Research map · Studies</text>
+<text x="824" y="1071" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="1071" fill="#9d9d9d" font-size="12.5">Studies shows the CLI fingerprint verdict for each study so you and your agents</text>
+<text x="270" y="1088" fill="#9d9d9d" font-size="12.5">can check its recorded inputs.</text>
+<rect x="20" y="912" width="820" height="190" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
+<text x="36" y="1132" fill="#ffffff" font-size="14" font-weight="700">Agents</text>
+<text x="52" y="1154" fill="#cccccc" font-size="12.5" font-weight="700">Agents · Agent Skills</text>
+<text x="824" y="1154" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="1154" fill="#9d9d9d" font-size="12.5">Agent Skills shows whether every agent in this project reads the same working</text>
+<text x="270" y="1171" fill="#9d9d9d" font-size="12.5">rules.</text>
+<text x="52" y="1193" fill="#cccccc" font-size="12.5" font-weight="700">Agents · Handoffs</text>
+<text x="824" y="1193" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="1193" fill="#9d9d9d" font-size="12.5">Handoffs lists every session handoff your agents committed, newest first, with</text>
+<text x="270" y="1210" fill="#9d9d9d" font-size="12.5">what changed since the one before.</text>
+<text x="52" y="1232" fill="#cccccc" font-size="12.5" font-weight="700">Agents · Sprint History</text>
+<text x="824" y="1232" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="1232" fill="#9d9d9d" font-size="12.5">Sprint History shows how each past sprint of your agents went: its task states,</text>
+<text x="270" y="1249" fill="#9d9d9d" font-size="12.5">agents, outcome and time.</text>
+<text x="52" y="1271" fill="#cccccc" font-size="12.5" font-weight="700">Agents · Token Trends</text>
+<text x="824" y="1271" fill="#9d9d9d" font-size="12" text-anchor="end">⟳ ?</text>
+<text x="270" y="1271" fill="#9d9d9d" font-size="12.5">Token Trends shows how many tokens your agents used over time, by sprint, agent</text>
+<text x="270" y="1288" fill="#9d9d9d" font-size="12.5">or day, counted from their own logs.</text>
+<rect x="20" y="1112" width="820" height="190" rx="8" fill="none" stroke="#3c3c3c" stroke-width="1.2"/>
+<text x="16" y="1334" font-size="11.5" fill="#8b949e">The 25 panels grouped by the job they help with, each header named with its group, and the sentence each panel's empty state and ?</text>
+<text x="16" y="1350" font-size="11.5" fill="#8b949e">help open with (from the extension's panel list). Every panel has a refresh button (⟳) and a ? help in its title bar.</text>
 </svg>

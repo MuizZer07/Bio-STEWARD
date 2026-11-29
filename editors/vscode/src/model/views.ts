@@ -23,7 +23,9 @@ import type { PathDocument, ReviewRoundsDocument } from './full';
 import type { RecordPaths, ResearchRecordsDocument, StudiesDocument } from './records';
 import type { ReviewImpacts } from './pathReview';
 import type { TimelineEventsDocument } from './events';
+import type { ReleaseReadinessDocument } from './releaseReadiness';
 import type { ChartImage, ChartsDocument, ResearchMapDocument } from './researchMap';
+import type { HandoffsDocument, SprintsDocument, TokensTrendDocument, TrendGrouping } from './agentWorkspace';
 import { formatArgv } from '../cli/upgrade';
 
 // ── State ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -83,7 +85,15 @@ export interface ProjectState {
   readonly plans?: FullRead<PlansDocument>;
   readonly researchMap?: FullRead<ResearchMapDocument>;
   readonly researchMapImage?: FullRead<ChartImage>;
+  readonly releaseReadiness?: FullRead<ReleaseReadinessDocument>;
   readonly charts?: FullRead<ChartsDocument>;
+  // B01 (CLI 0.27), the Agents group: handoff history, sprint history, and the token trend (its grouping, its JSON
+  // and its chart).
+  readonly handoffs?: FullRead<HandoffsDocument>;
+  readonly sprintHistory?: FullRead<SprintsDocument>;
+  readonly tokensTrend?: FullRead<TokensTrendDocument>;
+  readonly tokensTrendImage?: FullRead<ChartImage>;
+  readonly tokensTrendBy?: TrendGrouping;
   readonly researchRecords?: FullRead<ResearchRecordsDocument>;
   readonly studies?: FullRead<StudiesDocument>;
   readonly recordPaths?: FullRead<RecordPaths>;
@@ -198,7 +208,10 @@ export type NodeKind =
   | 'decisions-note' | 'decisions-project' | 'decisions-log' | 'decisions-missing' | 'decisions-group' | 'decisions-entry'
   | 'plans-project' | 'plans-note' | 'plan'
   | 'research-map-project' | 'research-map-note' | 'research-map-kind' | 'research-map-file' | 'research-map-image'
+  | 'release-readiness-note' | 'release-readiness-summary' | 'release-readiness-item' | 'release-readiness-project'
   | 'charts-project' | 'charts-note' | 'chart'
+  | 'agents-project' | 'agents-note' | 'agents-group' | 'agents-item' | 'agents-file'
+  | 'handoff' | 'sprint-history' | 'trend-image' | 'trend-total' | 'trend-group'
   | 'records-project' | 'records-note' | 'records-file'
   | 'validation-project' | 'validation-note' | 'validation-record'
   | 'publication-project' | 'publication-note' | 'path-stage' | 'publication-file' | 'publication-detail'

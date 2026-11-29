@@ -1,4 +1,4 @@
-// Host suite for N03 (STW-062): the built-in PDF viewer on the toy worked example as published: its built paper
+// Host suite for N03 (STW-062) and B03: the built-in PDF viewer on the toy worked example as published: its built paper
 // (paper/main.pdf) through Open PDF and its exported talk (talks/progress-update/slides.pdf) through Open Export.
 // The page count pdf.js reports is checked against a count made here without pdf.js.
 import { strict as assert } from 'node:assert';
@@ -125,6 +125,34 @@ describe('Built-in PDF viewer (N03)', () => {
     assert.equal(api.pdfViewer.state(uri)!.panel, first, 'the same panel');
     assert.equal(api.pdfViewer.openCount, 1);
     assert.equal(viewerTabs().length, 1);
+  });
+
+  it('sends the worker text with the first open after a page\'s ready only, not with every open (B03)', async function () {
+    this.timeout(60000);
+    const uri = vscode.Uri.file(paper);
+    await vscode.commands.executeCommand('bioSteward.row.openPdf', paperRow());
+    await within(api.pdfViewer.whenLoaded(uri), 'first open');
+    assert.deepEqual(api.pdfViewer.state(uri)!.sent, { opens: 1, workers: 1 }, 'the first open carries the worker');
+    for (let again = 1; again <= 3; again += 1) {
+      await vscode.commands.executeCommand('bioSteward.row.openPdf', paperRow());
+      const loaded = await within(api.pdfViewer.whenLoaded(uri), `open ${again + 1}`);
+      assert.equal(loaded.pages, countPages(paper), 'the file is shown again');
+      assert.equal(loaded.worker, true, 'the page still parses in its Web Worker');
+      assert.deepEqual(api.pdfViewer.state(uri)!.sent, { opens: again + 1, workers: 1 }, `open ${again + 1}: the bytes alone`);
+    }
+    // Another file in the same tab group hides the paper; its page is not kept, so the paper shown again is a new
+    // page, which asks with its ready and gets the worker once more.
+    await vscode.commands.executeCommand('bioSteward.row.openExport', talkRow());
+    await within(api.pdfViewer.whenLoaded(vscode.Uri.file(slides)), 'the slides');
+    assert.deepEqual(api.pdfViewer.state(vscode.Uri.file(slides))!.sent, { opens: 1, workers: 1 });
+    await until(() => !api.pdfViewer.state(uri)!.panel.visible, 'the paper hidden');
+    await vscode.commands.executeCommand('bioSteward.row.openPdf', paperRow());
+    await until(() => api.pdfViewer.state(uri)!.sent.workers === 2 && api.pdfViewer.state(uri)!.loaded !== undefined,
+      'the restarted page given the worker and the file');
+    const restarted = api.pdfViewer.state(uri)!;
+    assert.equal(restarted.error, undefined);
+    assert.equal(restarted.loaded!.worker, true);
+    assert.equal(restarted.loaded!.pages, countPages(paper));
   });
 
   it('shows an exported talk with Open Export in its own panel', async function () {

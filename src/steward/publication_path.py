@@ -105,16 +105,7 @@ def _rounds(root: Path) -> list[dict]:
 
 
 def _review(root: Path, cfg: StewardConfig) -> StageRecords:
-    rounds = _rounds(root)
-    paths = {r["path"] for r in rounds if _mtime(root, r["path"]) is not None} | _milestone_record(root, ("review",))
-    if not rounds:
-        return StageRecords(paths, Status.NOT_APPLICABLE)
-    open_ = [r["id"] for r in rounds if not r["gate"]["eligible"]]
-    if open_:
-        return StageRecords(paths, Status.INCOMPLETE,
-                            f"{len(open_)} review round(s) not eligible: a comment lacks a disposition or a response "
-                            "(steward review status).")
-    return StageRecords(paths, Status.PASS, "Every review round has a disposition and a response for each comment.")
+    return StageRecords(_milestone_record(root, ("review",)))
 
 
 def _manuscript(root: Path, cfg: StewardConfig) -> StageRecords:
@@ -157,8 +148,8 @@ def _row(root: Path, cfg: StewardConfig, stage: Stage, results: list[Result]) ->
         states.append(extra.state)
     if extra.contradictions:
         next_step = "Review the contradicting outcomes and the claims they test."
-    elif stage.id == "review" and extra.state is Status.UNKNOWN:
-        next_step = "Read the round records and check the responses."
+    elif stage.id == "review" and any(s in (Status.INCOMPLETE, Status.UNKNOWN) for s in states):
+        next_step = "Check responses with steward review status and changes with steward review impact."
 
     times = {rel: stamp for rel in records if (stamp := _mtime(root, rel)) is not None}
     state = worst(states) if states else Status.NOT_APPLICABLE

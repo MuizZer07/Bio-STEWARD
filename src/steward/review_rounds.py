@@ -28,8 +28,10 @@ from typing import Any, Literal
 
 from pydantic import Field, ValidationError, field_validator
 
+from .fsutil import sha256_bytes
 from .models import Hex64, Strict, Text
 from .newest import id_key, newest_first
+from .records import read_rel
 
 DIR = "development/reviews"
 ROUND_TAG = "steward.review_round_file/0.1"
@@ -89,12 +91,21 @@ class Round:
 
 
 # ---------------------------------------------------------------- reading
-def _load_toml(root: Path, rel: str) -> dict:
+def _read(root: Path, rel: str, observe=None) -> bytes:
+    if not Path(rel).parts or "\0" in rel or ".git" in Path(rel).parts:
+        raise OSError("invalid record path")
+    data = read_rel(root, rel)
+    if observe is not None:
+        observe(rel, sha256_bytes(data))
+    return data
+
+
+def _load_toml(root: Path, rel: str, observe=None) -> dict:
     p = root / rel
     if p.is_symlink() or not p.is_file():
         raise ReviewError(f"{rel} is missing or is a link")
     try:
-        return tomllib.loads(p.read_text(encoding="utf-8"))
+        return tomllib.loads(_read(root, rel, observe).decode("utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
         raise ReviewError(f"{rel}: {str(e).splitlines()[0]}") from e
 
@@ -105,11 +116,11 @@ def _first_error(e: ValidationError) -> str:
     return f"{where}: {err.get('msg', 'invalid')}"
 
 
-def load_round(root: Path, rid: str) -> Round:
+def load_round(root: Path, rid: str, *, observe=None) -> Round:
     if not ROUND_ID.match(rid):
         raise ReviewError("a round ID is lowercase letters, digits, '.', '_' or '-' (at most 64)")
     rel = f"{DIR}/{rid}"
-    data = _load_toml(root, f"{rel}/round.toml")
+    data = _load_toml(root, f"{rel}/round.toml", observe)
     try:
         rec = RoundFile.model_validate(data)
     except ValidationError as e:
@@ -123,7 +134,7 @@ def load_round(root: Path, rid: str) -> Round:
     for p in files:
         crel = f"{rel}/comments/{p.name}"
         try:
-            c = CommentFile.model_validate(_load_toml(root, crel))
+            c = CommentFile.model_validate(_load_toml(root, crel, observe))
         except ReviewError as e:
             invalid.append({"path": crel, "error": str(e)})
             continue
@@ -259,7 +270,7 @@ def parse_values_file(text: str, path: str) -> dict[str, str]:
 def submitted_numbers(root: Path, pp, manifest: dict[str, Any]) -> tuple[NumbersFrom, dict[str, str]]:
     """The numbers as submitted: read from the values file whose bytes the manifest recorded, found either in the
     working tree (unchanged since) or in git at the manifest's commit."""
-    from .fsutil import git_run, sha256_bytes
+    from .fsutil import git_run
 
     rel = pp.rel(pp.resolved_values_out())
     want = next((f["sha256"] for f in manifest["files"] if f["path"] == rel), None)
@@ -288,7 +299,7 @@ def submitted_numbers(root: Path, pp, manifest: dict[str, Any]) -> tuple[Numbers
 
 
 def new_round(root: Path, cfg, rid: str, paper: str, manifest_file: Path, received: date, title: str = "") -> str:
-    from .fsutil import safe_write, sha256_bytes
+    from .fsutil import safe_write
 
     if not ROUND_ID.match(rid):
         raise ReviewError("a round ID is lowercase letters, digits, '.', '_' or '-' (at most 64)")
@@ -396,37 +407,44 @@ def _classify(pp, rel: str, displays: dict[str, tuple[str, str]]) -> tuple[str, 
     return "text", f"file:{rel}"
 
 
-def _displays(root: Path, pp) -> tuple[dict[str, tuple[str, str]], list[str]]:
+def _displays(root: Path, pp, observe=None) -> tuple[dict[str, tuple[str, str]], list[str]]:
     from . import displays as dsp
 
     p = root / pp.rel(pp.displays)
     if not p.is_file() or p.is_symlink():
         return {}, []
     try:
-        df = dsp.DisplaysFile.model_validate(tomllib.loads(p.read_text(encoding="utf-8")))
+        df = dsp.DisplaysFile.model_validate(tomllib.loads(_read(root, pp.rel(pp.displays), observe).decode("utf-8")))
     except (ValidationError, ValueError, OSError, RecursionError):
         return {}, [f"{pp.rel(pp.displays)} cannot be read; figures and tables are classed by folder"]
     return {d.output: (did, "table" if d.kind == "table" else "figure") for did, d in df.displays.items()}, []
 
 
-def current_numbers(root: Path, pp) -> tuple[dict[str, str], list[str]]:
+def current_numbers(root: Path, pp, observe=None) -> tuple[dict[str, str], list[str]]:
     """The numbers now: the values registry computed from the result files, and the generated values file for any
     key that cannot be computed."""
     from . import values as v
+
+    def load(rel: str) -> bytes | None:
+        try:
+            return _read(root, rel, observe)
+        except OSError:
+            return None
 
     notes: list[str] = []
     out: dict[str, str] = {}
     fp = root / pp.rel(pp.resolved_values_out())
     if fp.is_file() and not fp.is_symlink():
         try:
-            out.update(parse_values_file(fp.read_text(encoding="utf-8"), pp.rel(pp.resolved_values_out())))
-        except (UnicodeDecodeError, ValueError):
+            out.update(parse_values_file(_read(root, pp.rel(pp.resolved_values_out()), observe).decode("utf-8"),
+                                         pp.rel(pp.resolved_values_out())))
+        except (OSError, ValueError):
             notes.append(f"{pp.rel(pp.resolved_values_out())} cannot be read")
     vp = root / pp.rel(pp.values)
     if vp.is_file() and not vp.is_symlink():
         try:
-            vf = v.ValuesFile.model_validate(tomllib.loads(vp.read_text(encoding="utf-8")))
-            got = v.compute(root, vf)
+            vf = v.ValuesFile.model_validate(tomllib.loads(_read(root, pp.rel(pp.values), observe).decode("utf-8")))
+            got = v.compute(root, vf, load=load)
             out.update(got.text)
             if got.errors:
                 notes.append(f"{len(got.errors)} value(s) cannot be computed now; their generated text is compared")
@@ -436,24 +454,23 @@ def current_numbers(root: Path, pp) -> tuple[dict[str, str], list[str]]:
 
 
 def impact(root: Path, cfg, rid: str) -> dict[str, Any]:
-    from .fsutil import escapes_root, sha256_file
+    return _impact(root, cfg, load_round(root, rid))
 
-    r = load_round(root, rid)
+
+def _impact(root: Path, cfg, r: Round, observe=None) -> dict[str, Any]:
+    from .publication import manifest_changes
+
+    rid = r.rec.id
     if r.rec.paper not in (cfg.paper or {}):
         raise ReviewError(f"round {rid} is of paper {r.rec.paper!r}, which steward.toml does not declare")
-    from .publication import manifest_paths
-
     pp = cfg.paper[r.rec.paper]
-    mp = root / r.rec.manifest
-    if mp.is_symlink() or not mp.is_file():
-        raise ReviewError(f"{r.rec.manifest} is missing or is a link")
-    manifest = read_manifest(mp.read_bytes(), r.rec.manifest)
-    before = {f["path"]: f["sha256"] for f in manifest["files"] if not escapes_root(f["path"])}
-    displays, notes = _displays(root, pp)
-    now = {}
-    for rel in sorted(manifest_paths(root, pp) | set(before)):
-        p = root / rel
-        now[rel] = sha256_file(p) if p.is_file() and not p.is_symlink() else None
+    try:
+        raw = _read(root, r.rec.manifest, observe)
+    except OSError as e:
+        raise ReviewError(f"{r.rec.manifest} cannot be read") from e
+    manifest = read_manifest(raw, r.rec.manifest)
+    displays, notes = _displays(root, pp, observe)
+    changed = manifest_changes(root, pp, manifest["files"], observe)
     explains: dict[str, list[str]] = {}
     for _, c in r.comments:
         for ref in c.changes:
@@ -467,14 +484,12 @@ def impact(root: Path, cfg, rid: str) -> dict[str, Any]:
         changes.append({"kind": kind, "ref": ref, "path": path, "state": state, "before": old, "after": new,
                         "explained_by": by, "unexplained": kind != "build" and not by})
 
-    for rel in sorted(now):
-        old, new = before.get(rel), now[rel]
-        if old != new and not (old is None and new is None):
-            kind, ref = _classify(pp, rel, displays)
-            add(kind, ref, rel, old, new)
+    for rel, (old, new) in changed.items():
+        kind, ref = _classify(pp, rel, displays)
+        add(kind, ref, rel, old, new)
     numbers_from = r.rec.numbers_from
     if numbers_from in ("manifest file", "git", "none"):
-        cur, more = current_numbers(root, pp)
+        cur, more = current_numbers(root, pp, observe)
         notes += more
         for key in sorted(set(r.rec.numbers) | set(cur)):
             old, new = r.rec.numbers.get(key), cur.get(key)
@@ -492,6 +507,43 @@ def impact(root: Path, cfg, rid: str) -> dict[str, Any]:
     return {"round": rid, "paper": r.rec.paper, "manifest": r.rec.manifest, "numbers_from": numbers_from,
             "changes": changes, "unexplained": sum(x["unexplained"] for x in changes),
             "linked_but_unchanged": dangling, "notes": notes}
+
+
+def check_rounds(ctx) -> list:
+    from .rules import result
+    from .status import Status
+
+    ids = round_ids(ctx.root)
+    if not ids:
+        return [result("R-91", DIR, Status.NOT_APPLICABLE, "no review rounds")]
+    results = []
+    for rid in sorted(ids):
+        path = f"{DIR}/{rid}/round.toml"
+        details = []
+        try:
+            r = load_round(ctx.root, rid, observe=ctx.inputs.__setitem__)
+        except ReviewError as e:
+            details.append({"code": "R-91.unreadable", "path": path, "message": str(e)})
+        else:
+            eligibility = gate(r)
+            details.extend({"code": "R-91.comment_incomplete", "path": f"{r.rel}/comments/{row['comment']}.toml",
+                            "message": "missing " + ", ".join(row["missing"])}
+                           for row in eligibility["blocking"])
+            details.extend({"code": "R-91.comment_incomplete", "path": path, "message": note}
+                           for note in eligibility["notes"])
+            try:
+                changes = _impact(ctx.root, ctx.config, r, observe=ctx.inputs.__setitem__)["changes"]
+            except (ReviewError, OSError) as e:
+                details.append({"code": "R-91.unreadable", "path": path, "message": str(e)})
+            else:
+                details.extend({"code": "R-91.unexplained_change", "path": change["path"] or path,
+                                "value": change["ref"], "message": "no review comment links this change"}
+                               for change in changes if change["unexplained"])
+        reason = ("review round has unanswered comments, unexplained changes or unreadable records"
+                  if details else "review comments are answered and changes are linked")
+        results.append(result("R-91", path, Status.INCOMPLETE if details else Status.PASS,
+                              reason, details, ctx.evidence(path)))
+    return results
 
 
 def render_impact(doc: dict[str, Any]) -> str:

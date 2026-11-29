@@ -30,6 +30,11 @@ export const PANELS = Object.freeze({
     view: 'bioSteward.approvals', group: 'Now', name: 'Approvals', refresh: 'bioSteward.approvals.refresh',
     helps: 'Approvals lists what your agents prepared that only you can sign, with the exact text you approve.',
   },
+  releaseReadiness: {
+    view: 'bioSteward.releaseReadiness', group: 'Quality', name: 'Release Readiness',
+    refresh: 'bioSteward.releaseReadiness.refresh',
+    helps: 'Release Readiness shows what you and your agents still need to address before the next release.',
+  },
   overview: {
     view: 'bioSteward.overview', group: 'Quality', name: 'Overview', refresh: 'bioSteward.overview.refresh',
     helps: 'Overview shows whether your agents\' work passes this project\'s checks and may move on.',
@@ -105,6 +110,19 @@ export const PANELS = Object.freeze({
   skills: {
     view: 'bioSteward.skills', group: 'Agents', name: 'Agent Skills', refresh: 'bioSteward.refreshSkills',
     helps: 'Agent Skills shows whether every agent in this project reads the same working rules.',
+  },
+  // B01 (RELEASE_v0.27.0_SPEC): the agent workspace's history.
+  handoffs: {
+    view: 'bioSteward.handoffs', group: 'Agents', name: 'Handoffs', refresh: 'bioSteward.handoffs.refresh',
+    helps: 'Handoffs lists every session handoff your agents committed, newest first, with what changed since the one before.',
+  },
+  sprintHistory: {
+    view: 'bioSteward.sprintHistory', group: 'Agents', name: 'Sprint History', refresh: 'bioSteward.sprintHistory.refresh',
+    helps: 'Sprint History shows how each past sprint of your agents went: its task states, agents, outcome and time.',
+  },
+  tokenTrends: {
+    view: 'bioSteward.tokenTrends', group: 'Agents', name: 'Token Trends', refresh: 'bioSteward.tokenTrends.refresh',
+    helps: 'Token Trends shows how many tokens your agents used over time, by sprint, agent or day, counted from their own logs.',
   },
 } satisfies Record<string, Panel>);
 

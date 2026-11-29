@@ -16,7 +16,9 @@ marks. Edges name the source node, target node and recorded relation. The `dangl
 the path of the file that names it, including when an ID matches multiple nodes.
 
 The map reads questions from research reviews, prior-work records and paper specs. It reads results from files
-declared by studies, benchmark contracts and recorded runs. Links to local files connect to nodes when the
+declared by studies, benchmark contracts and recorded runs. A benchmark contract can name a study record ID
+in `study` and a prior-work record ID in `prior_work`. The text, JSON and SVG views show an edge to each resolved
+record. Links to local files connect to nodes when the
 target is a kind shown in the map. Accession and citation references are resolved only against compatible local
 records where available. A matching name by itself cannot establish a relationship between a study and a benchmark.
 

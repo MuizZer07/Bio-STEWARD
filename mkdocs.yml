@@ -56,6 +56,7 @@ nav:
       - Dispatch a task to another agent: guides/dispatch.md
       - Where you are, what is next, what is stale: guides/next-and-tidy.md
       - Read decisions and open questions: guides/decisions.md
+      - Upgrade to 1.0: upgrading-to-1.0.md
       - Upgrade the CLI: guides/upgrade.md
       - Report a toolkit defect: guides/report-a-defect.md
       - Plan to a deadline: guides/timeline.md
@@ -71,8 +72,10 @@ nav:
       - CI and the approval key: ci.md
   - Concepts: concepts.md
   - Principles: principles.md
+  - What 1.0 promises: stability.md
   - Troubleshooting: troubleshooting.md
   - Reference:
+      - The 1.0 stability contract: stability.md
       - Rules: reference/rules.md
       - Commands: reference/commands.md
 markdown_extensions:

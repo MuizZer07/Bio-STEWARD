@@ -26,6 +26,7 @@ and line. See [Read decisions and open questions](decisions.md).
 ```sh
 steward session history
 steward session history --limit 3 --format json
+steward session history --show 6ac262bb0c21     # one handoff as committed, read-only
 ```
 
 ![This repository's three committed handoffs on a time line, newest first. Each card names its commit, date, version, next steps and open decisions; beside it, the work recorded since the handoff before it: 28 commits, 7 task records and 2 decisions; then 384 commits, 137 task records and 55 decisions; the oldest has no interval](../assets/handoff-history.svg)
@@ -45,3 +46,9 @@ for the last displayed handoff when an older one exists.
 The command reads local data without changing the repository or contacting a remote. If there are no committed
 handoffs, it reports that and shows the current file, if present. JSON uses `steward.handoffs/0.1` and includes
 `note` for this case. The current file's `commit`, `date` and `since_previous` are null.
+
+`--show COMMIT` prints the handoff file exactly as it was committed at COMMIT (a commit ID, 4 to 64 hexadecimal
+digits) to standard output, read from the Git objects: nothing in the working tree or the index changes. A commit
+that did not change the handoff shows it as it stood there; a commit without the file exits 65. In the JSON each
+committed handoff gives `show_argv`, the argv that prints it (`["steward", "session", "history", "--show", COMMIT]`),
+so a script, a CI job or an agent can open an older handoff without building the command itself.

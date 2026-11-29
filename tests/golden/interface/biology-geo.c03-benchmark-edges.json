@@ -1,0 +1,12 @@
+[
+  {
+    "from": "benchmark:expr-clf",
+    "relation": "prior work",
+    "to": "prior work:expr-clf"
+  },
+  {
+    "from": "benchmark:expr-clf",
+    "relation": "study",
+    "to": "study:pd-substantia-nigra"
+  }
+]

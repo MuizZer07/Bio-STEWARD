@@ -23,13 +23,14 @@ NO_USAGE = "no usage records in the agent logs matched a task window"
 NO_MATCH = "no usable counts matched the task window"
 
 
-def _collect(root: Path, cfg: StewardConfig, current: datetime):
+def _collect(root: Path, cfg: StewardConfig, current: datetime, given: dict[str, list[Path]] | None = None):
     """The windows, events per task, gaps per task, sources and issues, as `tokens report --format json` reads them
-    (no `--task`, no `--since`)."""
+    (no `--task`, no `--since`). `given`: the logs named on the command line (`--claude`, `--codex`, `--gemini`),
+    which replace those steward.toml [tokens] names, as they do for `tokens report`."""
     windows, issues = tokens._windows(root, cfg)
     found, more = tokens._record_windows(root, cfg, {w.task for w in windows})
     windows, issues = [*windows, *found], issues | more
-    sources, logs = tokens._sources(tokens.log_paths(root, cfg), None, include_tools=True)
+    sources, logs = tokens._sources(tokens.log_paths(root, cfg, given), None, include_tools=True)
     everything = tokens.Window(task="all activity", start=datetime(1970, 1, 1, tzinfo=timezone.utc), end=None,
                                source="all activity")
     if not windows:
@@ -71,13 +72,14 @@ def _counted(items: list[tuple[str, str, Any]]) -> dict[str, Any]:
     return out
 
 
-def document(root: Path, cfg: StewardConfig, by: str = "sprint", current: datetime | None = None) -> dict[str, Any]:
+def document(root: Path, cfg: StewardConfig, by: str = "sprint", current: datetime | None = None,
+             given: dict[str, list[Path]] | None = None) -> dict[str, Any]:
     """The trend document: one group per sprint, agent or day, newest first (by its last event, then by key, highest
-    first)."""
+    first). `given`: the agent logs named on the command line (C04), else those of steward.toml [tokens]."""
     if by not in BY:
         raise tokens.TokenError(f"--by takes one of {', '.join(BY)}")
     current = current or tokens.now()
-    windows, by_task, gaps, sources, issues = _collect(root, cfg, current)
+    windows, by_task, gaps, sources, issues = _collect(root, cfg, current, given)
     sprint_of: dict[str, str] = {}
     latest: dict[str, datetime] = {}
     for w in windows:
@@ -165,7 +167,8 @@ def command(root: Path, cfg: StewardConfig, args) -> int:
     from .interface import write_document
     from .status import EXIT_OK
 
-    doc = document(root, cfg, args.by)
+    given = {agent: list(getattr(args, agent, None) or []) for agent in tokens.AGENTS}
+    doc = document(root, cfg, args.by, given=given if any(given.values()) else None)
     if args.format == "json":
         write_document(doc)
     elif args.format == "svg":
