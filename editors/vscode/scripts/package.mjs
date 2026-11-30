@@ -37,8 +37,12 @@ if (!/^\d+$/.test(sde)) {
 
 function build(out) {
   const vsce = join(here, 'node_modules', '@vscode', 'vsce', 'vsce');
-  const r = spawnSync(process.execPath, [vsce, 'package', '--no-dependencies', '--baseImagesUrl',
-    `${repository.url.replace(/\.git$/, '')}/raw/HEAD/${repository.directory}/`, '--out', out],
+  // AI12: images and links resolve against the extension's folder in the public repository (relative links that
+  // climb out of it, like ../../docs/, resolve from there too).
+  const base = repository.url.replace(/\.git$/, '');
+  const r = spawnSync(process.execPath, [vsce, 'package', '--no-dependencies',
+    '--baseImagesUrl', `${base}/raw/HEAD/${repository.directory}/`,
+    '--baseContentUrl', `${base}/blob/HEAD/${repository.directory}/`, '--out', out],
     { cwd: here, stdio: 'inherit', env: { ...process.env, SOURCE_DATE_EPOCH: sde } });
   if (r.status !== 0) process.exit(r.status ?? 1);
   return createHash('sha256').update(readFileSync(join(here, out))).digest('hex');

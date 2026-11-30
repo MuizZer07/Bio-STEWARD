@@ -27,7 +27,7 @@ process.on('exit', () => rmSync(scratch, { recursive: true, force: true }));
 const windows = platform() === 'win32';
 const steward = resolve('.cli', windows ? 'Scripts' : 'bin', windows ? 'steward.exe' : 'steward');
 const cli = existsSync(steward) ? steward : '';
-const examples = cli ? ['geo', 'toy', 'fresh', 'multi', 'init', 'offline-geo', 'offline-toy', 'cockpit', 'multi-cockpit', 'geo-records', 'geo-agents'] : ['empty'];
+const examples = cli ? ['geo', 'toy', 'fresh', 'multi', 'init', 'offline-geo', 'offline-toy', 'cockpit', 'multi-cockpit', 'geo-records', 'geo-agents', 'audit'] : ['empty'];
 if (cli) {
   const made = spawnSync(process.execPath, ['scripts/fixtures.mjs', '--workspaces', scratch], { stdio: 'inherit' });
   if (made.status !== 0) throw new Error(`could not prepare the CLI fixture workspaces (${made.status})`);
@@ -47,6 +47,8 @@ if (cli) {
   for (const name of ['geo', 'geo-cockpit-peer', 'geo-cockpit']) cpSync(join(scratch, name), join(multiCockpit, name), { recursive: true });
   writeFileSync(join(multiCockpit, 'multi.code-workspace'), JSON.stringify({
     folders: [{ path: 'geo' }, { path: 'geo-cockpit-peer' }, { path: 'geo-cockpit' }] }, null, 2));
+  // The resource audit (1.0.x): the same three projects in a window of their own, with no other test before it.
+  cpSync(multiCockpit, join(scratch, 'audit'), { recursive: true });
   mkdirSync(join(scratch, 'init'));
   for (const name of ['geo', 'toy']) {
     const offline = join(scratch, `offline-${name}`);
@@ -89,7 +91,7 @@ export default defineConfig(examples.map((example) => {
   const isRestricted = example === 'restricted';
   const offline = example.startsWith('offline-');
   const hardening = isRestricted || offline;
-  let workspaceFolder = example === 'multi' || example === 'multi-cockpit' ? join(scratch, example, 'multi.code-workspace')
+  let workspaceFolder = example === 'multi' || example === 'multi-cockpit' || example === 'audit' ? join(scratch, example, 'multi.code-workspace')
     : example === 'cockpit' ? join(scratch, 'cockpit', 'geo-cockpit') : join(scratch, example);
   if (offline) {
     // Workspace settings must never override the machine's executable, even in trusted workspaces.
@@ -111,6 +113,7 @@ export default defineConfig(examples.map((example) => {
     // B01: the Agents group's workspace (committed handoffs, a recorded sprint, an agent log in [tokens]).
     files: hardening ? 'out/test/host/hardening.test.js' : example === 'geo-records'
       ? 'out/test/host/records.test.js' : example === 'geo-agents' ? 'out/test/host/agentWorkspace.test.js'
+        : example === 'audit' ? 'out/test/host/resourceAudit.test.js'
         : 'out/test/host/**/*.test.js',
     version: VSCODE_VERSION,
     useInstallation: { fromPath: isRestricted ? trustLauncher : vscodeExecutable },

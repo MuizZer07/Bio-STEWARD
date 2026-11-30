@@ -8,7 +8,9 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-1.0.1%20stable-1d7a4e">
+  <img alt="version" src="https://img.shields.io/badge/version-1.0.2%20stable-1d7a4e">
+  <a href="https://pypi.org/project/bio-steward/"><img alt="PyPI" src="https://img.shields.io/pypi/v/bio-steward?label=PyPI&color=1d7a4e"></a>
+  <a href="https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward"><img alt="VS Code extension" src="https://img.shields.io/badge/VS%20Code-Marketplace-0b6f72"></a>
   <img alt="python" src="https://img.shields.io/badge/python-3.11%2B-0b6f72">
   <a href="https://doi.org/10.5281/zenodo.24548977"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.24548977.svg"></a>
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-1d7a4e">
@@ -18,7 +20,9 @@
 </p>
 
 <p align="center">
+  <a href="#-get-bio-steward">Get it</a> ·
   <a href="docs/index.md">User guide</a> ·
+  <a href="#-bio-steward-for-vs-code">VS Code extension</a> ·
   <a href="docs/capabilities.md">What it offers</a> ·
   <a href="docs/quickstart.md">Quick start</a> ·
   <a href="docs/works-with.md">Works with</a> ·
@@ -29,8 +33,9 @@
 </p>
 
 > **Your agents move fast. Your science stays checkable.** Bio-STEWARD (Scientific Toolkit for Engineering, Workflow
-> Assurance, Reproducibility, and Development) is a small command-line tool (`steward`),
-> 24 portable [Agent Skills](https://agentskills.io/), a [GitHub Action](action.yml),
+> Assurance, Reproducibility, and Development) is a small command-line tool (`steward`, on
+> [PyPI](https://pypi.org/project/bio-steward/)), a [VS Code extension](#-bio-steward-for-vs-code) that shows its
+> verdict in the editor, 24 portable [Agent Skills](https://agentskills.io/), a [GitHub Action](action.yml),
 > [pre-commit hooks](.pre-commit-hooks.yaml) and a [Claude Code plugin](plugin/). It keeps a deterministic record of
 > what was planned, run, frozen, found and claimed, and refuses the controlled operations (runs, unsealing, spend,
 > policy changes) that you did not approve. **Everything it offers** (the agents it works with, its 24 skills by kit,
@@ -44,6 +49,27 @@
 </p>
 
 <p align="center"><img src="docs/assets/demo.svg" alt="steward check catching a leaked donor, a changed GEO input and contaminated LLM test cases" width="92%"></p>
+
+## 📦 Get Bio-STEWARD
+| | Where | Install |
+|---|---|---|
+| 🐍 **The CLI** (`steward`) | [PyPI: bio-steward](https://pypi.org/project/bio-steward/) | `uv tool install bio-steward` (or `pipx install bio-steward`) |
+| 🧩 **The VS Code extension** | [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) · [Open VSX](https://open-vsx.org/extension/MuizZer07/bio-steward) (VSCodium, Cursor; listing pending) | search **Bio-STEWARD** in the Extensions view, or `code --install-extension MuizZer07.bio-steward` |
+| 🗂️ **Source, releases, issues** | [GitHub: MuizZer07/Bio-STEWARD](https://github.com/MuizZer07/Bio-STEWARD) · [releases](https://github.com/MuizZer07/Bio-STEWARD/releases) | `uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.2"` |
+| 📑 **Cite it** | [Zenodo: doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977) (every version) | [BibTeX below](#-cite) |
+
+The extension reads what the CLI writes and decides nothing itself, so install both: the CLI does the checking,
+the extension shows it where you work.
+
+## 🧩 Bio-STEWARD for VS Code
+The verdict, every result and the rule behind it, in the editor: an **Overview** and **Results** with Problems on the
+files they name, and **cockpit** panels for what waits for you (signatures to give, open tasks, token costs,
+decisions, deadlines, papers and the research map). No AI inside, no network, no telemetry; in an untrusted
+workspace it runs nothing. Get it from the
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward); the guide is
+[Bio-STEWARD in VS Code](docs/guides/vscode.md).
+
+<p align="center"><img src="editors/vscode/media/readme/overview.png" alt="Bio-STEWARD for VS Code: the Overview panel with the gate verdict, the counts and the results, and the status bar" width="88%"></p>
 
 ## 🔎 What it catches
 | | Failure | How Bio-STEWARD catches it |
@@ -63,15 +89,16 @@ wherever required.
 
 ## 🚀 Quick start
 ```bash
-uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.1"      # or: pipx install "git+…@v1.0.1"
+uv tool install bio-steward                  # from PyPI; or: pipx install bio-steward
+# and in VS Code: the Bio-STEWARD extension (Marketplace), to see the verdict in the editor
 cd your-research-repo
 steward init --skills .agents/skills         # scaffold; never overwrites. Claude Code: --skills .claude/skills
 steward check --summary
 ```
 Then just ask your coding agent: **"Run the using-steward skill."** It runs the checks, reads the result and tells you
 what is ready. It is a development tool, never a runtime dependency. Pinning in a requirements file:
-`bio-steward @ git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.1` (not in package metadata: PyPI refuses
-direct references there).
+`bio-steward==1.0.2`, or a tag of the public repository: `bio-steward @
+git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.2`.
 
 **Try it on real data** (0.20.0): a public GEO series, GSE7621 (Parkinson's disease substantia nigra, 25 samples),
 fetched with its checksum, its samples checked, a pre-written analysis run, its tables and paper numbers traced:
@@ -335,8 +362,9 @@ python tools/measure_footprint.py --check
 tools/ci_local.sh                        # the same checks in Linux containers, on a clean export of HEAD
 ```
 
-> **Status: stable, latest release `v1.0.1`.** Tested (2000+ tests on macOS, and on Linux with Python 3.11 and
-> 3.13), installed from GitHub, not yet on PyPI. Commands, JSON documents, exit codes, configuration keys and rule IDs
+> **Status: stable, latest release `v1.0.2`.** Tested (2000+ tests on macOS, and on Linux with Python 3.11 and
+> 3.13). The CLI is on [PyPI](https://pypi.org/project/bio-steward/), the extension on the
+> [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward). Commands, JSON documents, exit codes, configuration keys and rule IDs
 > keep their meaning until 2.0 ([docs/stability.md](docs/stability.md)). See the [changelog](CHANGELOG.md).
 
 **Licence:** MIT. Issues and ideas are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "bio-steward"
-version = "1.0.1"
+version = "1.0.2"
 description = "Bio-STEWARD (Scientific Toolkit for Engineering, Workflow Assurance, Reproducibility, and Development): the engineering and integrity layer for agentic computational biology."
 readme = "docs/pypi.md"
 license = "MIT"
@@ -36,6 +36,9 @@ Homepage = "https://github.com/MuizZer07/Bio-STEWARD"
 Documentation = "https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/index.md"
 Changelog = "https://github.com/MuizZer07/Bio-STEWARD/blob/main/CHANGELOG.md"
 Issues = "https://github.com/MuizZer07/Bio-STEWARD/issues"
+"VS Code extension" = "https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward"
+"Open VSX" = "https://open-vsx.org/extension/MuizZer07/bio-steward"
+DOI = "https://doi.org/10.5281/zenodo.24548977"
 
 [project.optional-dependencies]
 # The exact pydantic pin keeps the committed JSON Schemas (schemas/) byte-stable in CI.

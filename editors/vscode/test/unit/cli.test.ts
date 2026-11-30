@@ -144,6 +144,45 @@ describe('CLI layer', () => {
     await Promise.all([...background, queued]);
   });
 
+  it('test_audit_user_requests_are_capped_at_six_and_go_before_waiting_background_reads', async function () {
+    this.timeout(20000);
+    const cli = await stub(`
+      const start = Date.now();
+      setTimeout(() => console.log(JSON.stringify([start, Date.now()])), 400);
+    `);
+    const roots = await Promise.all(Array.from({ length: 14 }, async (_, n) => {
+      const path = join(scratch, `audit-${n}`);
+      await mkdir(path);
+      return path;
+    }));
+    const runner = (root: string) => new CliRunner({ cli, root, isTrusted: () => true });
+    const times = (result: RunResult) => {
+      assert.equal(result.kind, 'completed');
+      return JSON.parse((result as { stdout: string }).stdout) as [number, number];
+    };
+    // Three background reads fill the background pool; two more wait behind them.
+    const background = roots.slice(0, 5).map((root) => runner(root).run(commands.version()));
+    await delay(100);
+    // Nine user requests: six slots in all, so three run at once beside the background reads and the rest queue ahead
+    // of the two waiting background reads.
+    const user = asUserRequest(() => roots.slice(5).map((root) => runner(root).run(commands.version())));
+    const [bg, us] = [await Promise.all(background), await Promise.all(user)];
+    const events = [...bg, ...us].flatMap((r) => {
+      const [start, end] = times(r);
+      return [{ time: start, change: 1 }, { time: end, change: -1 }];
+    }).sort((a, b) => a.time - b.time || a.change - b.change);
+    let running = 0;
+    let peak = 0;
+    for (const { change } of events) {
+      running += change;
+      peak = Math.max(peak, running);
+    }
+    assert.ok(peak <= 6, `peak ${peak}`);
+    const lastUserStart = Math.max(...us.map((r) => times(r)[0]));
+    const waitingBackgroundStart = Math.min(...bg.slice(3).map((r) => times(r)[0]));
+    assert.ok(waitingBackgroundStart >= lastUserStart - 50, 'the waiting background reads start after the user requests');
+  });
+
   it('builds the released forms and separates confirmation from preview', () => {
     assert.deepEqual(commands.version().args, ['--version']);
     assert.deepEqual(commands.interface().args, ['interface', '--format', 'json']);

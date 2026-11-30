@@ -2,7 +2,7 @@
   "name": "bio-steward",
   "displayName": "Bio-STEWARD",
   "description": "See the Bio-STEWARD check verdict, results and rule explanations of a computational-biology repository inside VS Code. Uses the steward CLI you installed.",
-  "version": "1.0.1",
+  "version": "1.0.3",
   "publisher": "MuizZer07",
   "license": "MIT",
   "icon": "icon.png",

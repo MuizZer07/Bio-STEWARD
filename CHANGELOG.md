@@ -1,7 +1,25 @@
 # Changelog
 
-Stable from 1.0.0: what 1.0 keeps fixed until 2.0 is on [the stability page](docs/stability.md). Not yet published on
-PyPI. Versions follow semantic versioning.
+Stable from 1.0.0: what 1.0 keeps fixed until 2.0 is on [the stability page](docs/stability.md). On PyPI from 1.0.1
+(`bio-steward`). Versions follow semantic versioning.
+
+## 1.0.2 (2026-11-29): where to get each piece
+Documentation only: no command, check or output changes. Bio-STEWARD is now on PyPI and the VS Code Marketplace, and
+every piece names the others:
+- **The CLI** on PyPI: `uv tool install bio-steward` ([pypi.org/project/bio-steward](https://pypi.org/project/bio-steward/)).
+- **The VS Code extension** (1.0.3) on the
+ [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) and
+ [Open VSX](https://open-vsx.org/extension/MuizZer07/bio-steward) (listing pending): the verdict, results and cockpit
+ panels in the editor.
+- **The source** on [GitHub](https://github.com/MuizZer07/Bio-STEWARD) and **the citation** on
+ [Zenodo](https://doi.org/10.5281/zenodo.24548977).
+
+The README gains a "Get Bio-STEWARD" table and a "Bio-STEWARD for VS Code" section; the PyPI description, the guide's
+home page and the extension's README carry the same links; the package metadata names the extension, Open VSX and
+the DOI; `CITATION.cff` lists the PyPI, Marketplace and Open VSX pages. The known issues of 1.0.1 (below) still apply.
+
+### Upgrade notes (from 1.0.1)
+- Nothing to change. `uv tool upgrade bio-steward`, or `steward upgrade --to 1.0.2`.
 
 ## 1.0.1 (2026-11-29): the R1 fix pass
 The fixes of the first independent review of 1.0.0 (R1: Codex and Gemini, each with a stranger test; findings
@@ -55,6 +73,24 @@ now ask a human (below): a script that ran them unattended needs a signed author
 - The upgrade guide's `[gates.<name>] require_validated` snippet lists the gate's rules, and a test keeps every
  snippet valid (AH8). The README says the report's `verdict` is byte-identical between runs, not the whole JSON
  (AH30), and lists the licence kit; the paper quick start describes R-10's literal check as it behaves (AH31).
+
+### Known issues in 1.0.1
+Found by the second independent review (R2) and left for a later release (Muiz, 2026-11-29). The IDs are those of the
+findings register.
+
+| ID | Severity | Issue | Until fixed |
+|---|---|---|---|
+| AI1 | High | `benchmark splits` and `check --rule R-45` report PASS over zero samples while the split files are still `TBD` | read the `checked … across N sample(s)` count; a full `steward check` still blocks the contract through R-03 |
+| AI2 | High | `release audit` leaves out a configured private term list it cannot read and still reports a clean audit | before an upload, check that every `[privacy]` list file exists and is readable (`steward check --rule R-07`) |
+| AI3 | High | the term lists are read through links, and `issue`, `task brief` and `audit progress` go on when a list is missing or linked (`exchange new` and `exchange export` refuse) | keep the list files as regular files in the repository; read an item or brief before sending it |
+| AI4 | Medium | `release audit` and R-42 print an artifact or member name they flagged as private | treat the audit output as private as the artifact |
+| AI5 | Medium | the `[y/N]` of `release publish --push` and `release go-public --apply` can be answered by any program that has the terminal | keep agents off the release commands (the default deny list); CI already needs the signed authorization |
+| AI6 | Medium | extension 1.0.0 rejects a 1.0.1 report that carries a gate's `results` | update the extension to 1.0.1 with the CLI |
+| AI8 | Medium | the built-in PDF viewer lays out a placeholder for every page, so a very long document is slow to zoom | open long PDFs with another viewer (`bioSteward.pdf.viewer`) |
+| AI9 | Medium | no shared end-to-end tests for unusable term lists across all commands, for the stock scaffolds, or for crossed CLI and extension versions | — |
+| AI10 | Medium | `benchmark splits` and `validation show` print no `steward.error/0.1` document with `--format json` | branch on the exit code and read standard error |
+| AI12 | Medium | in the packaged extension README, the links to the guide, the changelog and the notices are broken, and its banner says 1.0.0 | read them in the repository |
+| AI7, AI11, AI13 – AI16 | Low | a config-only check walks ignored paths; the research-records brief example names two files; two help sections sit in the wrong group; a scoped check says "not configured" for not-applicable areas and R-28 omits "contrast ratio"; the accession pattern misses EGAE, EGAX and EGAZ; a malformed config counts 85 blocking, and research IDs must be lower case without the guide saying so | — |
 
 ### Upgrade notes (from 1.0.0)
 `uv tool install --force 'bio-steward @ git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.1'`, or

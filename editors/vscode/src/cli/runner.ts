@@ -54,12 +54,17 @@ interface Flight {
 const flights = new Map<string, Flight>();
 
 // Every project shares the same pool. Confirmation and file validation happen before taking a slot.
+// Background reads (activation, reveals, file changes) run at most MAX_CLI_PROCESSES at once. A refresh the user
+// asked for goes ahead of every waiting background read and may use up to MAX_USER_CLI_PROCESSES slots, so the read
+// the user waits on never queues behind background work, and Refresh All (one refresh per panel, on every project)
+// still runs a bounded number of processes (resource audit 1.0.x: it ran 77 at once with no bound).
 const MAX_CLI_PROCESSES = 3;
+const MAX_USER_CLI_PROCESSES = 6;
 let activeCliProcesses = 0;
-const waitingForCli = new Set<() => void>();
+interface Waiter { start(): void }
+const userWaiting: Waiter[] = [];
+const backgroundWaiting: Waiter[] = [];
 
-// A refresh the user asked for (a panel's refresh button) runs at once, past the cap: the cap throttles the
-// background reads (activation, reveals, file changes), never the one read the user is waiting on.
 const userInitiated = new AsyncLocalStorage<true>();
 export function asUserRequest<T>(work: () => T): T {
   return userInitiated.run(true, work);
@@ -67,29 +72,35 @@ export function asUserRequest<T>(work: () => T): T {
 
 async function acquireCliSlot(signal?: AbortSignal): Promise<boolean> {
   if (signal?.aborted) return false;
-  if (userInitiated.getStore() || activeCliProcesses < MAX_CLI_PROCESSES) {
+  const user = userInitiated.getStore() === true;
+  if (activeCliProcesses < (user ? MAX_USER_CLI_PROCESSES : MAX_CLI_PROCESSES)) {
     activeCliProcesses++;
     return true;
   }
+  const queue = user ? userWaiting : backgroundWaiting;
   return new Promise((resolve) => {
-    const start = () => {
-      waitingForCli.delete(start);
-      signal?.removeEventListener('abort', cancel);
-      resolve(true);
+    const waiter: Waiter = {
+      start: () => {
+        signal?.removeEventListener('abort', cancel);
+        resolve(true);
+      },
     };
     const cancel = () => {
-      waitingForCli.delete(start);
+      const at = queue.indexOf(waiter);
+      if (at >= 0) queue.splice(at, 1);
       resolve(false);
     };
-    waitingForCli.add(start);
+    queue.push(waiter);
     signal?.addEventListener('abort', cancel, { once: true });
   });
 }
 
+// A freed slot goes to the next user request first, then to the next background read while the pool is within the
+// background cap; otherwise it is released. A handed-over slot keeps the count unchanged.
 function releaseCliSlot(): void {
-  // Over the cap (a user's request ran past it): free the slot, hand none on.
-  const next = activeCliProcesses <= MAX_CLI_PROCESSES ? waitingForCli.values().next().value : undefined;
-  if (next) next();
+  const next = userWaiting.length ? userWaiting.shift()
+    : backgroundWaiting.length && activeCliProcesses <= MAX_CLI_PROCESSES ? backgroundWaiting.shift() : undefined;
+  if (next) next.start();
   else activeCliProcesses--;
 }
 

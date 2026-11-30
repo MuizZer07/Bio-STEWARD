@@ -7,9 +7,16 @@ computational-biology repository against its declared rules. This extension show
 your repository (the gate verdict, every result, the files they name and the rule behind each one) inside VS Code,
 and, in its **cockpit** panels, what waits for you: signatures, open tasks, token costs, decisions and deadlines.
 
-> **1.0.0, requires CLI 1.0.0 or newer (tested with 1.0.0).** Not on the Marketplace yet: install the `.vsix` with
-> **Extensions: Install from VSIX…**. It is sideloaded in the adopting projects until the reviews (R1 – R3) are done
-> and the Marketplace step follows.
+> **1.0.3, requires the CLI 1.0.0 or newer (tested with 1.0.0).** The extension shows what the CLI decides, so it
+> needs the CLI: `uv tool install bio-steward` ([PyPI](https://pypi.org/project/bio-steward/)). Update the extension
+> whenever you update the CLI: an extension older than the CLI may not read the newest reports.
+
+| | Where |
+|---|---|
+| 🐍 **The CLI** (`steward`) | [PyPI: bio-steward](https://pypi.org/project/bio-steward/): `uv tool install bio-steward` or `pipx install bio-steward` |
+| 🧩 **This extension** | [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) · [Open VSX](https://open-vsx.org/extension/MuizZer07/bio-steward) (listing pending) · a `.vsix` from the [releases](https://github.com/MuizZer07/Bio-STEWARD/releases) |
+| 🗂️ **Source, releases, issues** | [GitHub: MuizZer07/Bio-STEWARD](https://github.com/MuizZer07/Bio-STEWARD) |
+| 📑 **Cite Bio-STEWARD** | [doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977) |
 
 | | |
 |---|---|
@@ -41,11 +48,11 @@ and, in its **cockpit** panels, what waits for you: signatures, open tasks, toke
 | VS Code | 1.100 or newer: desktop, Remote-SSH, WSL and dev containers (the CLI runs where the files are). Not vscode.dev or github.dev. On Windows, use WSL |
 | A project | a folder with a `steward.toml`; without one, the **Set up a Bio-STEWARD project** walkthrough runs `steward init` with a preview first |
 
-Install the CLI (until it is on PyPI, from the release tag):
+Install the CLI from PyPI:
 
 ```bash
-uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.0"   # or pipx install "git+…@v1.0.0"
-steward --version                                                          # steward 1.0.0
+uv tool install bio-steward      # or: pipx install bio-steward
+steward --version                # steward 1.0.1
 ```
 
 The extension looks for `steward` on `PATH`, then in the pipx and uv tool folders, or uses `bioSteward.cliPath` from
@@ -333,6 +340,8 @@ In an untrusted workspace VS Code ignores the workspace's values of the "any lev
 
 - The guide: [Bio-STEWARD in VS Code](../../docs/guides/vscode.md)
 - Changes: [CHANGELOG.md](CHANGELOG.md)
+- The CLI: [bio-steward on PyPI](https://pypi.org/project/bio-steward/) · source and issues:
+  [GitHub](https://github.com/MuizZer07/Bio-STEWARD)
 - Cite Bio-STEWARD: [doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977)
 
 ## Development

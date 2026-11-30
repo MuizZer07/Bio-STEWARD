@@ -4,6 +4,33 @@ The extension has its own version numbers and tags (`vscode-vX.Y.Z`). The builds
 numbered 0.0.x. Since then each extension version names the CLI it was tested with and is built as a `.vsix` that is
 sideloaded in the adopting projects; it goes to the Marketplace only after v1.0. Newest first.
 
+## 1.0.3 (2026-11-29): where to get each piece
+
+Documentation only. The README (the Marketplace page) names every piece and links each: the CLI on PyPI
+(`bio-steward`), this extension on the Visual Studio Marketplace and Open VSX, the source on GitHub and the citation on
+Zenodo. The manifest gains `homepage` (the guide) and `bugs`. It requires `bio-steward` 1.0.0 or newer and is tested
+with 1.0.0.
+
+## 1.0.2 (2026-11-29): the Marketplace release
+
+The first release on the Visual Studio Marketplace and Open VSX, after the resource audit
+(development/assessment/2026-11-29-resource-audit-v1.0.1.md). It requires `bio-steward` 1.0.0 or newer and is tested
+with 1.0.0; it reads what CLI 1.0.1 (on PyPI: `uv tool install bio-steward`) adds.
+
+### Fixed
+- **Refresh All ran up to 77 CLI processes at once on three projects** (resource audit). A refresh you ask for still
+  goes ahead of every background read, but all of them together now run at most six processes (background reads
+  stay at three). Refresh All takes about as long (about 6 s on three projects) with a twelfth of the processes.
+- **The README's links on the Marketplace** (AI12): the guide, the changelog (the extension's own) and the
+  third-party notices now resolve, and the banner names this version.
+- **Version skew** (AI6): 1.0.1 already reads every report field a later 1.x CLI adds; the README now says to update
+  the extension with the CLI, because 1.0.0 cannot read a 1.0.1 report that carries a gate's own evidence.
+
+### Added
+- **A resource-audit host test** on three projects: CLI processes at start-up (13 for three projects) and while idle
+  (none in 30 s), the peak of concurrent CLI processes during Refresh All, and extension-host memory over ten Refresh
+  All cycles.
+
 ## 1.0.1 (2026-11-29)
 
 The R1 fix pass (sprint 2026-11-29-f1, E1 and E2; findings AH5 – AH7, AH9, AH19 – AH26, AH32).
@@ -37,6 +64,16 @@ Not published: install the `.vsix`.
 - **Themed, wrapping webviews** (AH25) with every Restricted Mode panel offering **Manage Workspace Trust**; the
   pages' one style block is allowed by its hash, so an Approvals card's links stay valid across redraws.
 - **Hand to Agent and Dispatch** offer every agent, the project's `[delegation]` choice first (AH26).
+
+### Known issues in 1.0.1
+From the second independent review (R2), left for a later release:
+- **AI6:** extension 1.0.0 rejects a CLI 1.0.1 report that carries a gate's `results`, and 1.0.1's own report check
+  would reject a field a later CLI adds the same way. Keep the extension and the CLI updated together.
+- **AI8:** the PDF viewer lays out a placeholder for every page; open very long PDFs with another viewer
+  (`bioSteward.pdf.viewer`).
+- **AI12:** in the packaged README, the links to the guide, the changelog and the notices are broken, and the banner
+  says 1.0.0.
+- **AI13:** the bundled help files Review Rounds and Path under Quality and Direction instead of Publication.
 
 ## 1.0.0 (stable, 2026-11-29)
 

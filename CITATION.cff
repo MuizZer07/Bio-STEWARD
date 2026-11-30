@@ -3,15 +3,25 @@ message: "If you use Bio-STEWARD in your work, please cite the software as below
 title: "Bio-STEWARD: Scientific Toolkit for Engineering, Workflow Assurance, Reproducibility, and Development"
 abstract: "The engineering and integrity layer for agentic computational biology: deterministic checks for studies, data, benchmarks, papers and agent work, signed approvals and research records, with portable Agent Skills for Claude Code, Codex and Gemini."
 type: software
-version: 1.0.1
-date-released: 2026-11-28
+version: 1.0.2
+date-released: 2026-11-29
 doi: 10.5281/zenodo.24548977
 identifiers:
   - type: doi
     value: 10.5281/zenodo.24548977
     description: "The concept DOI: every version of Bio-STEWARD"
+  - type: url
+    value: "https://pypi.org/project/bio-steward/"
+    description: "The command-line tool on PyPI (bio-steward)"
+  - type: url
+    value: "https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward"
+    description: "The VS Code extension on the Visual Studio Marketplace"
+  - type: url
+    value: "https://open-vsx.org/extension/MuizZer07/bio-steward"
+    description: "The VS Code extension on Open VSX"
 license: MIT
 repository-code: "https://github.com/MuizZer07/Bio-STEWARD"
+url: "https://pypi.org/project/bio-steward/"
 keywords:
   - computational biology
   - bioinformatics
@@ -21,6 +31,7 @@ keywords:
   - benchmarking
   - AI agents
   - Agent Skills
+  - VS Code extension
 authors:
   - family-names: Khan
     given-names: Muiz

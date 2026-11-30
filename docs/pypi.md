@@ -7,6 +7,8 @@
 **Scientific Toolkit for Engineering, Workflow Assurance, Reproducibility, and Development:** the engineering and
 integrity layer for agentic computational biology. Your agents move fast; your science stays checkable.
 
+[![PyPI](https://img.shields.io/pypi/v/bio-steward?label=PyPI&color=1d7a4e)](https://pypi.org/project/bio-steward/)
+[![VS Code extension](https://img.shields.io/badge/VS%20Code-Marketplace-0b6f72)](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24548977.svg)](https://doi.org/10.5281/zenodo.24548977)
 
 `steward` is a small command-line tool with portable Agent Skills, a GitHub Action, pre-commit hooks and a Claude Code
@@ -27,6 +29,16 @@ controlled operations (runs, unsealing, spend, policy changes) that you did not 
 | A paid API loop running overnight | the spend guard (R-34) |
 | Reviews, decisions and dead ends lost in a chat | research records (R-76) |
 
+## Get Bio-STEWARD
+| | Where |
+|---|---|
+| **The CLI** (`steward`, this package) | `uv tool install bio-steward` or `pipx install bio-steward` |
+| **The VS Code extension** (the verdict, results and cockpit panels in the editor) | [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) · [Open VSX](https://open-vsx.org/extension/MuizZer07/bio-steward) (listing pending) |
+| **Source, releases, issues** | [GitHub: MuizZer07/Bio-STEWARD](https://github.com/MuizZer07/Bio-STEWARD) |
+| **Cite it** | [doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977) |
+
+<p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/overview.png" alt="Bio-STEWARD for VS Code: the Overview panel with the gate verdict, counts and results, and the status bar" width="88%"></p>
+
 ## Quick start
 ```bash
 pipx install bio-steward
@@ -40,5 +52,6 @@ A PASS means your files agree with the rules you declared; it does not establish
 a development tool, never a runtime dependency.
 
 **Links:** [documentation](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/index.md) ·
+[VS Code extension](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) ·
 [changelog](https://github.com/MuizZer07/Bio-STEWARD/blob/main/CHANGELOG.md) ·
 [source](https://github.com/MuizZer07/Bio-STEWARD) · MIT licence

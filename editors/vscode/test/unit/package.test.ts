@@ -23,3 +23,26 @@ it('test_AH22_packaged_readme_images_point_to_public_extension_files', function 
     assert.ok(existsSync(join(root, name === 'icon.png' ? name : `media/readme/${name}`)), name);
   }
 });
+
+it('test_AI12_packaged_readme_links_resolve_to_files_in_the_public_tree', function () {
+  this.timeout(30000);
+  const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  execFileSync(process.execPath, ['scripts/package.mjs'], { cwd: root });
+  const readme = execFileSync('unzip', ['-p', `bio-steward-${version}.vsix`, 'extension/readme.md'],
+    { cwd: root, encoding: 'utf8' });
+  const prefix = 'https://github.com/MuizZer07/Bio-STEWARD/blob/HEAD/';
+  // The relative links packaging rewrites onto the public tree (absolute links, such as the releases page, stay as written).
+  const links = [...readme.matchAll(/(?<!!)\[[^\]]*\]\(([^\s)]+)\)/g)].map((match) => match[1])
+    .filter((link) => link.startsWith(prefix));
+  assert.ok(links.some((link) => link.includes('CHANGELOG')), 'the README links its changelog');
+  const repository = join(root, '..', '..');
+  for (const link of links) {
+    const url = new URL(link);
+    const path = decodeURIComponent(url.pathname).replace('/MuizZer07/Bio-STEWARD/', '/');
+    assert.ok(url.href.startsWith(prefix), link);
+    const file = path.replace(/^\/blob\/HEAD\//, '');
+    assert.ok(existsSync(join(repository, file)), `${link} -> ${file}`);
+  }
+  assert.ok(links.some((link) => new URL(link).pathname.endsWith('/editors/vscode/CHANGELOG.md')),
+    'the changelog link is the extension\'s own');
+});
