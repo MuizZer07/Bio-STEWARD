@@ -8,7 +8,7 @@ export const CHECK_AREAS = Object.freeze([
 
 export const SKILL_KITS = Object.freeze(['core', 'paper', 'talk', 'manage', 'research', 'licence'] as const);
 
-export const TASK_BRIEF_AGENTS = ['generic', 'codex', 'gemini', 'claude'] as const;
+export const TASK_BRIEF_AGENTS = ['generic', 'codex', 'gemini', 'claude', 'muse'] as const;
 export type TaskBriefAgent = typeof TASK_BRIEF_AGENTS[number];
 
 export type Area = typeof CHECK_AREAS[number];
@@ -181,6 +181,53 @@ function reviewRoundId(id: string): string {
   return argument(id);
 }
 
+// The user runs this in a visible terminal. It cannot be passed to the background runner.
+export const INSTALL_TOOLS = ['uv', 'pipx', 'pip'] as const;
+export type InstallTool = typeof INSTALL_TOOLS[number];
+
+// Terminal text is staged for the user to review and run.
+export function installCliArgs(tool: InstallTool, platform: NodeJS.Platform): readonly string[] {
+  switch (choice(tool, INSTALL_TOOLS)) {
+    case 'uv': return ['uv', 'tool', 'install', 'bio-steward'];
+    case 'pipx': return ['pipx', 'install', 'bio-steward'];
+    case 'pip': return [platform === 'win32' ? 'py' : 'python3', '-m', 'pip', 'install', 'bio-steward'];
+  }
+}
+
+// The same installers, upgrading a copy that is older than this extension needs.
+export function upgradeCliArgs(tool: InstallTool, platform: NodeJS.Platform): readonly string[] {
+  switch (choice(tool, INSTALL_TOOLS)) {
+    case 'uv': return ['uv', 'tool', 'upgrade', 'bio-steward'];
+    case 'pipx': return ['pipx', 'upgrade', 'bio-steward'];
+    case 'pip': return [platform === 'win32' ? 'py' : 'python3', '-m', 'pip', 'install', '--upgrade', 'bio-steward'];
+  }
+}
+
+export function isTodayPeer(value: string): boolean {
+  return /^[A-Z]{2,6}$/.test(value);
+}
+
+export function pullPeerArgs(peer: string): readonly string[] {
+  if (!isTodayPeer(peer)) throw new Error('Invalid peer');
+  return ['exchange', 'pull', peer];
+}
+
+export function isMessageId(value: string): boolean {
+  return /^[A-Z]{2,6}-[A-Z]{1,8}-\d{1,6}$/.test(value);
+}
+
+export function isReplyState(value: string): boolean {
+  return /^[a-z][a-z0-9-]{0,39}$/.test(value) && value !== 'superseded';
+}
+
+export function authorizePruneArgs(): readonly ['authorize', 'prune'] {
+  return ['authorize', 'prune'];
+}
+
+export function sessionCloseArgs(): readonly ['session', 'close'] {
+  return ['session', 'close'];
+}
+
 export const commands = Object.freeze({
   version: () => command(['--version'], false).finish(),
   interface: () => jsonCommand(['interface'], false),
@@ -224,7 +271,26 @@ export const commands = Object.freeze({
   timeline: () => jsonCommand(['timeline']),
   skillsList: () => jsonCommand(['skills', 'list']),
   auditProgress: () => jsonCommand(['audit', 'progress']),
+  tidy: () => jsonCommand(['tidy']),
   exchangeStatus: () => jsonCommand(['exchange', 'status']),
+  exchangeRespond(id: string, state: string, note: string): Invocation {
+    if (!isMessageId(id) || !isReplyState(state) || /[\0\r\n]/.test(note)) throw new Error('Invalid reply');
+    const spec = command(['exchange', 'respond']);
+    spec.args.push(id, state, `--note=${note}`);
+    return spec.finish(true);
+  },
+  exchangeNoted(ids: readonly string[]): Invocation {
+    if (!ids.length || !ids.every(isMessageId)) throw new Error('Invalid message selection');
+    const spec = command(['exchange', 'state']);
+    spec.args.push(...ids, 'noted');
+    return spec.finish(true);
+  },
+  exchangePull(peer: string): Invocation {
+    const [group, verb, target] = pullPeerArgs(peer);
+    const spec = command([group, verb]);
+    spec.args.push(target);
+    return spec.finish(true);
+  },
   // E03: one feed of notifications (steward.notifications/0.1), read-only.
   notifications: () => jsonCommand(['notifications']),
   // E03: local upgrade check (steward.upgrade/0.1), read-only; never passes --online (no network call).

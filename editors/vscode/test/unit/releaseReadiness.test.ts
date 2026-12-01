@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { commands, isAllowed } from '../../src/cli/commands';
 import { FeatureDetector } from '../../src/cli/features';
-import { parseReleaseReadiness, releaseReadinessNodes, readinessFix } from '../../src/model/releaseReadiness';
+import { parseReleaseReadiness, releaseReadinessNodes, readinessAction } from '../../src/model/releaseReadiness';
 
 const root = join(__dirname, '..', '..', '..');
 const full = join(root, 'test', 'fixtures', 'cockpit', 'full');
@@ -32,46 +32,36 @@ describe('Release Readiness (B02)', () => {
     assert.equal(invocation.confirmation, false);
   });
 
-  it('shows all CLI states and fixes in checklist order, grouped by project', () => {
+  it('orders blockers before unknown items and folds the remaining checks on CLI 1.0', () => {
     const doc = parseReleaseReadiness(fixture());
     assert.ok(doc);
     assert.deepEqual(doc, JSON.parse(fixture()));
     const project = { root: '/project', name: 'Project', read: { kind: 'ready', doc } as const };
-    const other = { ...project, root: '/other', name: 'Other', read: {
-      kind: 'ready', doc: { ...doc, state: 'unknown', items: [{ ...doc.items[0], state: 'unknown' }] },
-    } as const };
-    const [first, second] = releaseReadinessNodes([project, other]);
+    const [first, second] = releaseReadinessNodes([project, { ...project, root: '/other', name: 'Other' }]);
     assert.deepEqual([first.label, second.label], ['Project', 'Other']);
-    const [summary, ...items] = first.children ?? [];
-    assert.equal(summary.label, doc.tag);
-    assert.equal(summary.description, 'not ready');
-    assert.equal(second.children?.[0].description, 'unknown');
-    assert.deepEqual(items.map(({ code, label, description, details }) => ({ code, label, description, details })),
-      doc.items.map(({ id, title, state, fix, detail }) => ({
-        code: id, label: title, description: fix ? `${state} · ${fix}` : state, details: detail,
-      })));
-    assert.deepEqual(items.find(({ code }) => code === 'changelog')?.contexts, ['file']);
-    assert.ok(items.every(({ root }) => root === project.root));
+    const [summary, ...rows] = first.children ?? [];
+    const failures = doc.items.filter(({ state }) => state === 'fail');
+    const unknown = doc.items.filter(({ state }) => state === 'unknown');
+    assert.equal(summary.label, `${doc.version} · ${failures.length} blocker · ${unknown.length} unknown`);
+    assert.deepEqual(rows.filter(({ code }) => code).map(({ code }) => code), [...failures, ...unknown].map(({ id }) => id));
+    assert.deepEqual(rows.filter(({ children }) => children).map(({ expanded }) => expanded), [undefined, undefined]);
+    assert.ok(rows.every(({ contexts }) => !contexts));
   });
 
-  it('keeps malformed data out of the panel and requires a single-line command or a project-relative file for actions', () => {
-    const value = JSON.parse(fixture());
-    assert.equal(parseReleaseReadiness(JSON.stringify({ ...value, state: 'passed' })), undefined);
-    assert.equal(parseReleaseReadiness(JSON.stringify({ ...value, schema: 'steward.release_readiness/0.2' })), undefined);
-    assert.equal(parseReleaseReadiness(JSON.stringify({ ...value, items: [{ ...value.items[0], fix: [] }] })), undefined);
-
-    const item = { title: 'Example', detail: '', state: 'fail' } as const;
-    assert.equal(readinessFix({ ...item, id: 'findings', fix: 'development/Review Findings.md' }), 'file');
-    assert.equal(readinessFix({ ...item, id: 'gate', fix: 'steward check --summary' }), 'command');
-    assert.equal(readinessFix({ ...item, id: 'public-release', fix: 'steward release status' }), 'command');
-    for (const fix of ['steward release publish v1.0.0 --dry-run', 'steward release publish v1.0.0 --push']) {
-      assert.equal(readinessFix({ ...item, id: 'public-release', fix }), undefined, `${fix} is shown, never run`);
-    }
-    for (const fix of ['../CHANGELOG.md', '.git/config', '/CHANGELOG.md', 'C:/CHANGELOG.md']) {
-      assert.equal(readinessFix({ ...item, id: 'changelog', fix }), undefined);
-    }
-    for (const fix of ['git status\ngit tag v1.0.0', 'steward check --yes', 'steward check\u001b']) {
-      assert.equal(readinessFix({ ...item, id: 'gate', fix }), undefined);
+  it('reads only the recorded typed actions and ignores a legacy fix or an invalid action', () => {
+    const raw = readFileSync(join(root, 'test', 'recorded', 'release-readiness', 'actions-v1.1.json'), 'utf8');
+    const doc = parseReleaseReadiness(raw);
+    assert.ok(doc);
+    const [summary, ...rows] = releaseReadinessNodes([{ root: '/project', name: 'Project', read: { kind: 'ready', doc } }]);
+    assert.equal(summary.label, '1.0.3 · 2 blockers · 1 unknown');
+    assert.deepEqual(rows.slice(0, 3).map(({ code, contexts }) => [code, contexts]),
+      [['changelog', ['open_file']], ['gate', ['run_check']], ['worktree', undefined]]);
+    assert.ok(rows.every(({ label, description }) => !/ELIGIBLE|steward check/.test(`${label} ${description}`)));
+    assert.equal(parseReleaseReadiness(JSON.stringify({ ...doc, state: 'passed' })), undefined);
+    for (const action of [{ kind: 'open_file', target: '../CHANGELOG.md' },
+      { kind: 'run_check', target: 'default --final' }, { kind: 'reply', target: 'example' },
+      { kind: 'run_check', target: '--help' }, null, { kind: 'command', target: 'git status' }]) {
+      assert.equal(readinessAction({ ...doc.items[0], action, fix: 'steward check' }), undefined);
     }
   });
 });

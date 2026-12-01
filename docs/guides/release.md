@@ -42,6 +42,9 @@ Release readiness for demo 1.2.0 (v1.2.0): NOT READY
 Advisory: this signs nothing, tags nothing and writes nothing.
 ```
 
+In JSON, a readiness item can include an `action` with a typed destination, such as a file to open or a gate
+to run. See [JSON for cockpit clients](next-and-tidy.md#json-for-cockpit-clients) for the action kinds.
+
 ## Building and recording a release
 
 - **Python packages:** build, then `steward release audit` to check distributions for development files, secrets, private terms and

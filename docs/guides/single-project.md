@@ -21,6 +21,18 @@ Run `steward decisions` for a summary or `steward decisions --format json` for `
 decisions from the logs and the open questions from the project index and the session handoff, each with its file
 and line. See [Read decisions and open questions](decisions.md).
 
+## Set up a project with defaults
+
+Run `steward init --no-prompt` for the default exploratory setup. It prints the file plan before applying it.
+Add `--dry-run` to print the plan and leave the repository as it is. With redirected input or output, plain
+`steward init` also skips the interactive question.
+
+## Close a session
+
+`steward session close` starts the handoff with “Where things stand”, two sentences based on the recorded state
+and the first `--next` step. It keeps the detailed sections below the summary. The Open items section counts open
+messages by location and shows up to five, newest first. Use `steward exchange status` for the full list.
+
 ## Read session handoff history
 
 Session handoff screening checks for controlled-access accessions alongside the project's configured terms and local user paths.

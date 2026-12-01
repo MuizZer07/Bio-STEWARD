@@ -1,18 +1,13 @@
 import * as vscode from 'vscode';
-import { PANELS } from '../model/panels';
 import { pathNodes, reviewsNodes } from '../model/pathReview';
 import { orderProjects } from '../model/today';
-import type { ViewNode } from '../model/views';
 import type { Project } from '../project';
 import { NodeTree } from './tree';
 
 export class PublicationView implements vscode.Disposable {
   readonly tree = new NodeTree();
-  readonly #view: vscode.TreeView<ViewNode>;
 
-  constructor(private readonly panel: 'path' | 'reviews') {
-    this.#view = this.tree.createView(PANELS[panel].view, { showCollapseAll: true });
-  }
+  constructor(private readonly panel: 'path' | 'reviews') {}
 
   update(projects: readonly Project[], trusted: boolean): void {
     const emptyKey = !trusted ? 'untrusted' : projects.length ? '' : 'none';
@@ -27,7 +22,6 @@ export class PublicationView implements vscode.Disposable {
   }
 
   dispose(): void {
-    this.#view.dispose();
     this.tree.dispose();
   }
 }

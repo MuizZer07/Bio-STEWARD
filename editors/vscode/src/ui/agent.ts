@@ -9,9 +9,9 @@
 import * as vscode from 'vscode';
 import { copyBriefText } from './rowBrief';
 import { CHECK_AREAS, isArea, isRuleId, type Area, type Rule } from '../cli/commands';
-import { agentText, recheckCommand } from '../model/agent';
+import { agentText } from '../model/agent';
 import type { ViewNode } from '../model/views';
-import { scopeLabel, type CheckOutcome, type CheckScope, type Project } from '../project';
+import { type CheckOutcome, type CheckScope, type Project } from '../project';
 
 export const COPY_FOR_AGENT_COMMAND = 'bioSteward.copyForAgent';
 export const CHECK_AREA_COMMAND = 'bioSteward.runCheckForArea';
@@ -26,7 +26,7 @@ export function ruleArgument(input: unknown): Rule | undefined {
 export async function copyForAgent(project: Project | undefined, input?: unknown): Promise<string | undefined> {
   if (!project?.state.trusted) return undefined;
   if (project.state.cli.kind !== 'ready') {
-    void vscode.window.showWarningMessage('Bio-STEWARD: A supported steward CLI is required to copy the summary.');
+    void vscode.window.showWarningMessage('Bio-STEWARD: Install or update the Bio-STEWARD command-line tool to copy the summary.');
     return undefined;
   }
   const rule = ruleArgument(input);
@@ -36,7 +36,7 @@ export async function copyForAgent(project: Project | undefined, input?: unknown
   }
   const result = await vscode.window.withProgress({
     location: vscode.ProgressLocation.Notification, cancellable: true,
-    title: `Bio-STEWARD: ${recheckCommand(rule)} · ${project.name}`,
+    title: `Copying summary for ${project.name}…`,
   }, async (_progress, token) => {
     const cancel = new AbortController();
     const subscription = token.onCancellationRequested(() => cancel.abort());
@@ -54,7 +54,7 @@ export async function copyForAgent(project: Project | undefined, input?: unknown
     return undefined;
   }
   const text = agentText(result.stdout, rule, project.cliVersion ?? 'unknown');
-  return copyBriefText(recheckCommand(rule), text);
+  return copyBriefText(text);
 }
 
 // The command returns at once; the message offers the log.
@@ -67,7 +67,7 @@ function warnWithLog(message: string): void {
 async function runScoped(project: Project, scope: CheckScope): Promise<CheckOutcome> {
   const outcome = await vscode.window.withProgress({
     location: vscode.ProgressLocation.Notification, cancellable: true,
-    title: `Bio-STEWARD: steward ${scopeLabel(scope)} · ${project.name} (partial run)`,
+    title: `Checking ${project.name}…`,
   }, async (_progress, token) => {
     const cancel = new AbortController();
     const subscription = token.onCancellationRequested(() => cancel.abort());
@@ -77,14 +77,14 @@ async function runScoped(project: Project, scope: CheckScope): Promise<CheckOutc
       subscription.dispose();
     }
   });
-  if (outcome === 'rejected') warnWithLog(`Bio-STEWARD: steward ${scopeLabel(scope)} was not accepted by the CLI.`);
+  if (outcome === 'rejected') warnWithLog(`Bio-STEWARD: Could not run that targeted check. Open the log for details.`);
   return outcome;
 }
 
 function ready(project: Project | undefined): project is Project {
   if (!project?.state.trusted) return false;
   if (project.state.cli.kind !== 'ready') {
-    void vscode.window.showWarningMessage('Bio-STEWARD: A supported steward CLI is required to run a check.');
+    void vscode.window.showWarningMessage('Bio-STEWARD: Install or update the Bio-STEWARD command-line tool to run a check.');
     return false;
   }
   return true;
@@ -103,7 +103,7 @@ export async function checkArea(project: Project | undefined, input?: unknown): 
     areas = values;
   } else {
     const picked = await vscode.window.showQuickPick(CHECK_AREAS.map((label) => ({ label })), {
-      title: 'Bio-STEWARD: Run Check for Area (a partial run)', canPickMany: true,
+      title: 'Choose areas to check', canPickMany: true,
       placeHolder: 'Select one or more areas',
     });
     areas = picked?.map(({ label }) => label);
@@ -118,7 +118,7 @@ export async function checkRule(project: Project | undefined, input?: unknown): 
   let rule = ruleArgument(input);
   if (input === undefined) {
     const typed = await vscode.window.showInputBox({
-      title: 'Bio-STEWARD: Run Check for Rule (a partial run)', prompt: 'Enter a rule ID, such as R-60',
+      title: 'Re-check one rule', prompt: 'Enter a rule ID, such as R-60',
       validateInput: (value) => isRuleId(value.trim()) ? undefined : 'Enter a rule ID such as R-01.',
     });
     if (typed === undefined) return 'not-run';

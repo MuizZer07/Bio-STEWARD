@@ -30,6 +30,12 @@ From the agents' documented messages (no real one was found in the logs):
 From steward's own output (real):
   codex-missing.txt           `steward task dispatch --to codex` with no codex installed.
   antigravity-missing.txt     `steward task dispatch --to antigravity` with no agy installed.
+  muse-missing.txt            `steward task dispatch --to muse` with no muse installed (STW-069).
+
+From Muse Code 1.4.25 without credentials (real, 2026-11-30, STW-069; the home folder shortened to ~):
+  muse-signed-out.txt         `muse exec` (stderr): the session-log notice, then the missing-credentials line.
+  muse-usage-signed-out.txt   `muse usage`.
+  (Muse Code's usage-limit and refusal texts are not recorded yet: they need a subscription.)
 
 Task failures, which are not "cannot run" endings:
   claude-task-failure.jsonl   A run that ended with an error result that is not a limit, after a tool read a file

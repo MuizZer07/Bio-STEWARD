@@ -3,6 +3,7 @@
 // pacing, and shows VS Code's progress bar in the panel while they run. It runs nothing in an untrusted workspace.
 import * as vscode from 'vscode';
 import { asUserRequest } from '../cli/runner';
+import { TOOLS, toolView, type Tool } from '../model/cockpit';
 import { PANELS, type PanelId } from '../model/panels';
 
 export { PANELS, panelTitle, type Panel, type PanelGroup, type PanelId } from '../model/panels';
@@ -23,7 +24,13 @@ export class Refreshes {
     const record: RefreshRecord = { panel, started: Date.now(), ended: undefined };
     this.records.push(record);
     if (this.records.length > 200) this.records.splice(0, this.records.length - 200);
-    return vscode.window.withProgress({ location: { viewId: PANELS[panel].view }, title: `Refreshing ${PANELS[panel].name}` },
+    const viewId = Object.hasOwn(TOOLS, panel) ? toolView(panel as Tool)
+      : panel === 'results' ? PANELS.overview.view
+      : panel === 'sprint' ? PANELS.tasks.view
+      : panel === 'path' || panel === 'talks' || panel === 'reviews' ? PANELS.papers.view
+      : PANELS[panel].view;
+    const location = panel === 'releaseReadiness' ? vscode.ProgressLocation.Window : { viewId };
+    return vscode.window.withProgress({ location, title: `Refreshing ${PANELS[panel].name}` },
       async () => {
         try {
           return await asUserRequest(work);

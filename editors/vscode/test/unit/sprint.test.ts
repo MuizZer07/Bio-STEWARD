@@ -45,7 +45,7 @@ const at = (iso: string) => Date.parse(iso);
 
 describe('live sprint view (T13, S9)', () => {
   describe('the sprint-file reader', () => {
-    for (const agent of ['antigravity', 'auto']) {
+    for (const agent of ['antigravity', 'muse', 'auto']) {
       it(`test_AH6_parses_${agent}`, () => {
         const plan = parsePlan(planText.replace('agent = "shell"', `agent = "${agent}"`));
         assert.equal(plan.tasks[0].agent, agent);
@@ -219,11 +219,11 @@ describe('live sprint view (T13, S9)', () => {
         'done', 'skipped', 'done', 'done', 'skipped', 'done', 'done', 'done', 'ready', 'planned', 'planned', 'planned']);
       for (const [task, e] of expected) {
         const node = byId(nodes, `sprint/${SID}/task/${task}`)!;
-        assert.ok(node.description?.startsWith(e.state.toUpperCase()), `${task}: ${node.description}`);
+        assert.ok(node.description?.startsWith(e.state.charAt(0).toUpperCase() + e.state.slice(1)), `${task}: ${node.description}`);
       }
-      assert.equal(byId(nodes, `sprint/${SID}/task/T09`)?.description, 'READY · ORDER NEEDED');
+      assert.equal(byId(nodes, `sprint/${SID}/task/T09`)?.description, 'Ready · waiting for you to start it');
       assert.equal(byId(nodes, `sprint/${SID}/task/T09`)?.kind, 'sprint-task-waiting');
-      assert.equal(byId(nodes, `sprint/${SID}/task/T10`)?.description, 'PLANNED (waits for T09)');
+      assert.equal(byId(nodes, `sprint/${SID}/task/T10`)?.description, 'Planned (waits for T09)');
     });
 
     it('shows the running and end times of the ledger, and the minutes used of each limit', () => {
@@ -244,13 +244,14 @@ describe('live sprint view (T13, S9)', () => {
       for (const [task, e] of expected) {
         for (const [i, c] of (e.checks ?? []).entries()) {
           const node = byId(nodes, `sprint/${SID}/task/${task}/check/${i}`)!;
-          assert.equal(node.label, c.exit === null ? 'exit —' : `exit ${c.exit}`);
-          assert.equal(node.tooltip, c.command);
+          assert.equal(node.label, c.exit === null ? 'Did not run' : c.exit === 0 ? 'Passed' : 'Failed');
+          assert.equal(node.tooltip?.split('\n')[0], c.command);
+          if (c.exit !== null) assert.equal(node.tooltip?.split('\n')[1], `Exit code: ${c.exit}`);
           shown++;
         }
       }
       assert.equal(shown, 24);
-      assert.equal(byId(nodes, `sprint/${SID}/task/T05/check/2`)?.label, 'exit 1');
+      assert.equal(byId(nodes, `sprint/${SID}/task/T05/check/2`)?.label, 'Failed');
       assert.equal(byId(nodes, `sprint/${SID}/task/T05/check/2`)?.icon?.tone, 'failed');
     });
 
@@ -259,12 +260,12 @@ describe('live sprint view (T13, S9)', () => {
       const timed = ledgerLines.filter((l) => l.kind !== 'genesis').reverse().slice(0, 10);
       assert.deepEqual(events.map((e) => e.tooltip), timed.map((l) => `${String(l.time)} (sprint ledger)`));
       assert.equal(events[0].label, '22:19 T08 done (3 of 3 checks passed)');
-      assert.equal(events[3].label, '22:00 T08 ordered by the human');
+      assert.equal(events[3].label, '22:00 Start requested for T08 by the human');
     });
 
     it('heads the sprint with its window, the done count and the parallelism', () => {
       assert.equal(nodes.length, 1);
-      assert.equal(nodes[0].label, `SPRINT ${SID}`);
+      assert.equal(nodes[0].label, `Sprint ${SID}`);
       assert.equal(nodes[0].description, 'window ends in 15 d 0 h · 6 of 12 done · one at a time');
     });
 
@@ -296,7 +297,7 @@ describe('live sprint view (T13, S9)', () => {
       const s = snap(lines.join('\n'));
       assert.equal(s.ledger?.unreadableLine, 20);
       const nodes = sprintNodes([s], { now: at('2026-11-26T22:30:00Z') });
-      assert.equal(byId(nodes, `sprint/${SID}/unreadable`)?.label, 'ledger line 20: unreadable');
+      assert.equal(byId(nodes, `sprint/${SID}/unreadable`)?.label, 'Sprint log unreadable from line 20');
       assert.equal(s.states.get('T04')?.state, 'done');
       assert.equal(s.states.get('T05')?.state, 'ready');
       assert.equal(s.states.get('T05')?.go, false);
@@ -349,7 +350,8 @@ describe('live sprint view (T13, S9)', () => {
       const got = notices(at4, snap(firstLines(6)));
       assert.deepEqual(got.map((n) => [n.kind, n.task, n.level]), [['finished', 'T01', 'info'], ['waiting', 'T02', 'info']]);
       assert.equal(got[0].message, `Sprint ${SID}: T01 done (2 of 2 checks passed); sprint/${SID}/T01 waits for your merge.`);
-      assert.equal(got[1].message, `Sprint ${SID}: T02 is waiting for an order: steward sprint go ${SID} T02`);
+      assert.equal(got[1].message, 'Sprint task T02 is ready for you to start.');
+      assert.equal(got[1].detail, `steward sprint go ${SID} T02`);
     });
 
     it('a failed task is a warning with its note', () => {
@@ -364,7 +366,8 @@ describe('live sprint view (T13, S9)', () => {
       const stopped = `${running}{"kind":"state","state":"failed","task":"T09","branch":"sprint/x/T09","note":"steward run exited 124","time":"2026-11-26T23:30:01Z"}\n`;
       const got = notices(snap(running), snap(stopped));
       assert.deepEqual(got.map((n) => [n.kind, n.task, n.level]), [['watchdog', 'T09', 'warning']]);
-      assert.match(got[0].message, /the watchdog stopped T09/);
+      assert.equal(got[0].message, 'Sprint task T09 stopped after reaching a run limit.');
+      assert.equal(got[0].detail, `Sprint ${SID} · steward run exited 124. See the run log.`);
     });
 
     it('nothing when nothing changed', () => {
@@ -398,11 +401,11 @@ describe('live sprint view (T13, S9)', () => {
     it('shows the commit the ledger records when a task ends, and reports when the CLI status has not been read', () => {
       const nodes = sprintNodes([snap()], { now: at('2026-11-26T22:30:00Z') });
       const t01 = ledgerLines.find((l) => l.task === 'T01' && l.state === 'done')!;
-      assert.equal(byId(nodes, `sprint/${SID}/task/T01/commit`)?.label, `commit: ${String(t01.commit).slice(0, 12)}`);
-      assert.match(byId(nodes, `sprint/${SID}/task/T01/commit`)?.tooltip ?? '', /the commit the sprint ledger records when T01 ended/);
+      assert.equal(byId(nodes, `sprint/${SID}/task/T01/commit`)?.label, 'Recorded commit');
+      assert.match(byId(nodes, `sprint/${SID}/task/T01/commit`)?.tooltip ?? '', new RegExp(`^${t01.commit}: the commit the sprint ledger records when T01 ended`));
       const running = sprintNodes([snap(firstLines(4))], { now: at('2026-11-26T20:27:30Z') });
       assert.equal(byId(running, `sprint/${SID}/task/T01/commit`), undefined);
-      assert.match(byId(running, `sprint/${SID}/task/T01`)?.tooltip ?? '', /steward sprint status details have not been read/);
+      assert.match(byId(running, `sprint/${SID}/task/T01`)?.tooltip ?? '', /Live sprint details have not loaded yet/);
       assert.equal(walk(nodes).some((n) => n.id.endsWith('/git') || n.id.endsWith('/last-commit')), false);
     });
   });
@@ -578,10 +581,10 @@ describe('live sprint view (T13, S9)', () => {
 
       const now = Date.now();
       const nodes = sprintNodes([snapshot], { now });
-      assert.equal(byId(nodes, 'sprint/scratch/task/T1')?.description, 'DONE');
-      assert.equal(byId(nodes, 'sprint/scratch/task/T1/commit')?.label, `commit: ${String(done.commit).slice(0, 12)}`);
-      assert.deepEqual([0, 1].map((i) => byId(nodes, `sprint/scratch/task/T1/check/${i}`)?.label), ['exit 0', 'exit 0']);
-      assert.equal(byId(nodes, 'sprint/scratch/task/T2')?.description, 'READY · ORDER NEEDED');
+      assert.equal(byId(nodes, 'sprint/scratch/task/T1')?.description, 'Done');
+      assert.equal(byId(nodes, 'sprint/scratch/task/T1/commit')?.label, 'Recorded commit');
+      assert.deepEqual([0, 1].map((i) => byId(nodes, `sprint/scratch/task/T1/check/${i}`)?.label), ['Passed', 'Passed']);
+      assert.equal(byId(nodes, 'sprint/scratch/task/T2')?.description, 'Ready · waiting for you to start it');
       const cli = new Map(repo.steward(['sprint', 'status', 'scratch']).split('\n').filter(Boolean).map((l) => l.trim().split(/\s+/) as [string, string]));
       assert.deepEqual(tasksNewestFirst(snapshot).map((id) => [id, snapshot.states.get(id)?.state]), [...cli].map(([id, state]) => [id, state]));
       console.log(`    scratch sprint: T1 ${t1.state} at commit ${String(t1.commit).slice(0, 12)} (two commits on its branch); steward sprint status agrees`);

@@ -429,7 +429,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_json_format(als, "agents list")
     # 0.23.0 (STW-061 D01): delegation, its setup and the agents' availability
     asu = agsub.add_parser("setup", parents=[common],
-                           help="find claude, codex and agy, show the [delegation] to write as a diff, write it "
+                           help="find claude, codex, agy and muse, show the [delegation] to write as a diff, write it "
                                 "after confirmation (no model call, no network)")
     asu.add_argument("--yes", action="store_true", help="write without asking")
     asu.add_argument("--master", choices=list(_models.DELEGATION_AGENTS),
@@ -656,15 +656,15 @@ def build_parser() -> argparse.ArgumentParser:
     tkboard.add_argument("--now", metavar="TIME", help="evaluate staleness at this time (ISO 8601 with its zone)")
     tkb = tksub.add_parser("brief", parents=[common], help="turn a task file into a self-contained prompt for an agent")
     tkb.add_argument("task", type=Path)
-    tkb.add_argument("--for", dest="agent", choices=["codex", "gemini", "claude", "generic"], default="generic")
+    tkb.add_argument("--for", dest="agent", choices=["codex", "gemini", "claude", "muse", "generic"], default="generic")
     tkb.add_argument("--output", type=Path, metavar="FILE")
     tkb.add_argument("--strict", action="store_true",
                      help="exit 64 and write nothing when the task still holds template placeholders")
     tkx = tksub.add_parser("dispatch", parents=[common],
-                           help="run a task's brief with Codex or Antigravity, headless, and keep the report")
+                           help="run a task's brief with Codex, Antigravity or Muse Code, headless, and keep the report")
     tkx.add_argument("task", type=Path)
-    tkx.add_argument("--to", dest="agent", required=True, choices=["codex", "antigravity", "auto"],
-                     help="auto: the first available worker of [delegation] that has a headless dispatch")
+    tkx.add_argument("--to", dest="agent", required=True, choices=["codex", "antigravity", "muse", "auto"],
+                     help="auto: the first available worker of [delegation] that has a headless dispatch; muse is in beta")
     tkx.add_argument("--implement", action="store_true",
                      help="let it change files (in a checkout of its own; nothing is committed); default: a review")
     tkx.add_argument("--inline", action="store_true",
@@ -801,7 +801,7 @@ def build_parser() -> argparse.ArgumentParser:
     xn.add_argument("--oneway", action="store_true", help="the receiver does not run Bio-STEWARD (one-way protocol)")
     xn.add_argument("--channel", help="one-way: how it is sent (an issue URL, an email)")
     xs = xsub.add_parser("state", parents=[common], help="record a state change in the exchange ledger")
-    xs.add_argument("id")
+    xs.add_argument("ids", nargs="+", metavar="ID")
     xs.add_argument("state")
     xs.add_argument("--note", help="the version, reason, target ID or evidence the state needs")
     xs.add_argument("--by", metavar="ID", help="superseded: the received item that replaces this one (FB-018)")
@@ -891,6 +891,12 @@ def build_parser() -> argparse.ArgumentParser:
     apd = asub.add_parser("pending", parents=[common], help="list prepared payloads waiting for a signature (deferred signing)")
     add_json_format(apd, "authorize pending")
     apd.add_argument("--all-projects", action="store_true", help="also the peers declared in [exchange] peers (read-only)")
+    apd.add_argument("--waiting-only", action="store_true", help="show only waiting and unverified authorizations")
+    apr = asub.add_parser("prune", parents=[common],
+                          help="list and remove local history in the pending queue: expired and signed requests (never one that waits)")
+    apr.add_argument("--expired", action="store_true", help="select expired requests")
+    apr.add_argument("--signed", action="store_true", help="select requests with verified signatures")
+    apr.add_argument("--yes", action="store_true", help="skip terminal confirmation (for scripts)")
     asp = asub.add_parser("sign-pending", parents=[common],
                           help="show and sign each waiting payload in one sitting (the key prompt is the human step)")
     asp.add_argument("--all-projects", action="store_true", help="also the peers declared in [exchange] peers")
@@ -1272,7 +1278,7 @@ def _offer_delegation(args: argparse.Namespace, root: Path) -> int:
         return EXIT_OK
     if cfg.delegation is not None or not any(dg.locate(n)[0] for n in dg.ORDER):
         return EXIT_OK
-    print("Delegation: `steward agents setup` finds claude, codex and agy, and writes [delegation] (the master and "
+    print("Delegation: `steward agents setup` finds claude, codex, agy and muse, and writes [delegation] (the master and "
           "the workers) after you confirm.")
     if getattr(args, "no_prompt", False) or not (sys.stdin.isatty() and sys.stdout.isatty()):
         return EXIT_OK
@@ -2054,12 +2060,14 @@ def cmd_authorize(args: argparse.Namespace) -> int:
     root, cfg = _config(args)
     if cfg is None:
         return EXIT_USAGE
-    if cfg.policy is None and args.auth_command not in ("pending", "sign-pending"):
+    if cfg.policy is None and args.auth_command not in ("pending", "sign-pending", "prune"):
         print("steward: add a [policy] table to steward.toml (baseline, allowed_signers, revoked)", file=sys.stderr)
         return EXIT_USAGE
     try:
         if args.auth_command in ("pending", "sign-pending"):
             return _pending(root, cfg, args)
+        if args.auth_command == "prune":
+            return _prune_pending(root, cfg, args)
         if args.auth_command == "prepare":
             nonce, path = az.prepare(root, cfg, args.action, args.object, args.scope, args.budget, args.expires, args.summary)
             sys.stdout.write(path.read_text())
@@ -2154,6 +2162,47 @@ def cmd_authorize(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _prune_pending(root: Path, cfg: Any, args: argparse.Namespace) -> int:
+    from . import authorize as az
+
+    # Without a filter: the history (expired and signed). A request that still waits for a signature, or whose tag
+    # did not verify, is never offered (Muiz: "remove the older and signed contracts").
+    states = {state for state in ("expired", "signed") if getattr(args, state)} or {"expired", "signed"}
+    try:
+        selected = az.prune_candidates(root, cfg.steward.repo_id, states)
+    except OSError as e:
+        print(f"steward: cannot read the pending folder: {e}", file=sys.stderr)
+        return EXIT_DATAERR
+    if not selected:
+        print("No matching pending authorization files.")
+    else:
+        print("Pending authorization files to remove:")
+        for path, _ in selected:
+            print(f"  {path}")
+    sys.stdout.flush()
+    if not args.yes and not (sys.stdin.isatty() and sys.stdout.isatty()):
+        print("steward: run prune in a terminal to confirm, or pass --yes in a script", file=sys.stderr)
+        return EXIT_USAGE
+    if not selected:
+        return EXIT_OK
+    if not args.yes:
+        try:
+            answer = input("Remove these files? [y/N] ")
+        except EOFError:
+            answer = ""
+            print()
+        if answer.strip().lower() not in ("y", "yes"):
+            print("Kept all files.")
+            return EXIT_OK
+    failed = az.prune_pending(root, selected)
+    for path, _ in selected:
+        if path in failed:
+            print(f"steward: could not remove {path}: {failed[path]}", file=sys.stderr)
+        else:
+            print(f"Removed {path}")
+    return EXIT_DATAERR if failed else EXIT_OK
+
+
 def _pending(root: Path, cfg: Any, args: argparse.Namespace) -> int:
     """Deferred signing (0.12.0): the queue of prepared payloads, here and, with --all-projects, in each declared
     peer. Listing is read-only. Signing shows each payload first and asks, then runs `git tag -s` in its own
@@ -2163,6 +2212,7 @@ def _pending(root: Path, cfg: Any, args: argparse.Namespace) -> int:
 
     json_output = args.auth_command == "pending" and wants_json(args)
     items, skipped = [], []
+    waiting_only = getattr(args, "waiting_only", False)
     projects = [(cfg.exchange.code if cfg.exchange else ".", root)]
     if args.all_projects and cfg.exchange is not None:
         for code, source in sorted(cfg.exchange.peers.items()):
@@ -2177,7 +2227,7 @@ def _pending(root: Path, cfg: Any, args: argparse.Namespace) -> int:
                     print(f"{code}: no local checkout for signing; skipped")
             else:
                 projects.append((code, path))
-    waiting = 0
+    waiting = unverified = 0
     for i, (code, proj) in enumerate(projects):
         if not (proj / "steward.toml").is_file():
             if json_output:
@@ -2189,23 +2239,28 @@ def _pending(root: Path, cfg: Any, args: argparse.Namespace) -> int:
             proj_id = cfg.steward.repo_id if not i else az.this_repo_id(proj)
         except az.AuthError:  # a project whose configuration cannot be read is never signed for
             proj_id = None
+        queue = az.pending(proj, include_digest=json_output, repo_id=proj_id)
+        if waiting_only:
+            queue = az.newest_pending(proj, [q for q in queue if q["state"] in az.PENDING_ACTION_STATES])
         if json_output:
-            for q in az.pending(proj, include_digest=True, repo_id=proj_id):
+            for q in queue:
                 # P03: the sign command bound to the bytes listed here; only a waiting payload can be signed
                 argv = az.sign_argv(q["nonce"], q["payload_sha256"], proj if i else None) \
                     if q["state"] == "waiting" else None
                 items.append({**q, "project": code, "peer": code if i else None, "requester": None,
                               "sign_argv": argv, "sign_command": shlex.join(argv) if argv else None})
-                waiting += q["state"] == "waiting"
+                waiting += q["state"] in az.PENDING_ACTION_STATES
             continue
-        for q in _newest_pending(proj, az.pending(proj, repo_id=proj_id)):  # None: read again there; unreadable: foreign
+        for q in (queue if waiting_only else az.newest_pending(proj, queue)):
             # STW-057: a summary's control characters (terminal escapes, carriage returns) are shown, never obeyed;
             # W12 F3: a line feed too, so a multi-line summary cannot add rows to this one-line-per-payload table
+            reason = f"  ({q['reason']})" if q["state"] == "unverified" else ""
             line = az.visible(f"{code}  {q['nonce'][:12]}  {q['state']:<8} {q['action']:<14} expires {q['expires']}  "
-                              f"{q.get('summary', '')[:60]}")[0].replace("\n", "\\n")
+                              f"{q.get('summary', '')[:60]}{reason}")[0].replace("\n", "\\n")
             if args.auth_command == "pending" or q["state"] != "waiting":
                 print(line)
-                waiting += q["state"] == "waiting"
+                waiting += q["state"] in az.PENDING_ACTION_STATES
+                unverified += q["state"] == "unverified"
                 continue
             if proj_id is None or q.get("repo_id") != proj_id:  # U3: never sign another repository's payload here
                 print(f"{line}  (skipped: its repo_id is not this project's)")
@@ -2247,23 +2302,13 @@ def _pending(root: Path, cfg: Any, args: argparse.Namespace) -> int:
     if json_output:
         write_json(args, {"items": items, "waiting": waiting, "skipped": skipped})
     elif args.auth_command == "pending":
-        print(f"{waiting} waiting" + ("" if not waiting else "; sign them with: steward authorize sign-pending"
-                                      + (" --all-projects" if args.all_projects else "")))
+        print(f"{waiting} waiting" + (f" ({unverified} unverified)" if unverified else "")
+              + ("; sign queued items with: steward authorize sign-pending"
+                 + (" --all-projects" if args.all_projects else "") if waiting > unverified else ""))
+    elif unverified:
+        print(f"{unverified} unverified; inspect with: steward authorize pending"
+              + (" --all-projects" if args.all_projects else ""))
     return EXIT_OK
-
-
-def _newest_pending(proj: Path, queue: list[dict]) -> list[dict]:
-    """X05: the signing queue as text, newest first: by when each payload was prepared (its file's time; the queue is
-    local), then by nonce."""
-    from .newest import newest_first
-
-    def prepared(q: dict) -> float | None:
-        try:
-            return (proj / q["path"]).lstat().st_mtime
-        except (OSError, KeyError, TypeError):
-            return None
-
-    return newest_first(queue, prepared, lambda q: q.get("nonce"))
 
 
 def _contract_analysis(root: Path, cfg, cid: str) -> str | None:
@@ -2986,7 +3031,7 @@ def _agents_setup(args: argparse.Namespace, root: Path, cfg: Any) -> int:
         print(f"  {p['agent']:<12} {p['version'] or 'version not known'} · {signed} · {p['found']}")
     proposal = dg.propose(seen, cfg.delegation, getattr(args, "master", None))
     if proposal is None:
-        print("no agent CLI is installed; nothing to write (install claude, codex or agy, then run this again)")
+        print("no agent CLI is installed; nothing to write (install claude, codex, agy or muse, then run this again)")
         return EXIT_OK
     try:
         current = read_rel(root, "steward.toml").decode("utf-8")
@@ -4392,11 +4437,7 @@ def cmd_exchange(args: argparse.Namespace) -> int:
         return EXIT_USAGE
 
     def find(iid: str) -> tuple[str, Path] | None:
-        for sub in xc.SUBDIRS:
-            p = xc.folder(root) / sub / f"{iid}.md"
-            if p.is_file():
-                return sub, p
-        return None
+        return xc.find_item(root, iid)
 
     class _Screen:
         """FB-018: an incoming item passes this project's own R-07 lists before it enters the ledger. `hides`
@@ -4416,7 +4457,7 @@ def cmd_exchange(args: argparse.Namespace) -> int:
     def retire_extra(iid: str) -> tuple[str | None, dict[str, Any] | None] | None:
         """superseded / withdrawn (FB-018): the note, and the replacing item; None after printing a usage error."""
         by = getattr(args, "by", None)
-        if args.state != "superseded":
+        if args.state != xc.REPLACEMENT_STATE:
             if by:
                 print("steward: --by goes with the superseded state only", file=sys.stderr)
                 return None
@@ -4611,10 +4652,8 @@ def cmd_exchange(args: argparse.Namespace) -> int:
             exists; the append-only ledger cannot correct a wrong note later."""
             if args.state != "shipped" or hit[0] != "inbox":
                 return True
-            from .fsutil import git_run
-
             tag = xc.note_tag(args.note)
-            if tag and git_run(root, "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}").returncode == 0:
+            if xc.shipped_tag_exists(root, tag):
                 return True
             print(f"steward: a shipped note starts with the release tag of this project, which must exist "
                   f"(e.g. --note \"v1.2.0: what shipped\"); {tag or '(no first word)'!r} is not a tag here",
@@ -4636,14 +4675,20 @@ def cmd_exchange(args: argparse.Namespace) -> int:
             peers, _ = xc.discover_peers(root, cfg.exchange)
             rid = xc.next_id(root, code, "response", peers)
             fields = {"schema": "steward.exchange/1", "id": rid, "kind": "response", "from": code, "to": head.get("from"),
-                      "title": f"Re: {head.get('title')}", "filed": _dt.date.today(), "responds_to": args.id}
+                      "title": f"Re: {args.id}", "filed": _dt.date.today(), "responds_to": args.id}
             import hashlib as _hl
 
             answers = f"{args.id} sha256:{_hl.sha256(hit[1].read_bytes()).hexdigest()}"  # FB-017: which bytes
-            text = xc.render(fields, f"\n## Decision\n{args.state}: {note}\n\n## Answers\n{answers}\n")
+            header = xc.render(fields, "")
+            decision = f"{args.state}: {note}\n"
+            answer_body = f"\n## Answers\n{answers}\n"
+            text = f"{header}## Decision\n{decision}{answer_body}"
             xc.Item.model_validate(xc.parse(text)[0])
             data = text.encode("utf-8")
-            xc.screen_outbound(root, cfg, "responses", f"{rid}.md", data)
+            scan_fields = ["path", *("title" if line.startswith("title = ") else "header"
+                                     for line in header.splitlines()), "body"]
+            scan_fields.extend(["note"] * len(decision.splitlines()) + ["body"] * len(answer_body.splitlines()))
+            xc.screen_outbound(root, cfg, "responses", f"{rid}.md", data, fields=scan_fields)
             xc.ledger_ok(root)
             dest = xc.write_new(root, "responses", f"{rid}.md", data)
             before = xc.entries_of(root, args.id)
@@ -4664,34 +4709,57 @@ def cmd_exchange(args: argparse.Namespace) -> int:
             return EXIT_OK
         if args.exchange_command == "announce":
             return _announce(args, root, cfg, code, xc)
-        if args.exchange_command == "state":
-            hit = find(args.id)
-            if hit is None and args.state == "closed" and xc.may_be_gone(root, args.id):
-                xc.set_state(root, cfg.steward.repo_id, args.id, "closed", args.note, code, False, None, place="inbox")
-                print(f"{args.id}: closed (its file was removed after it was {xc.current(xc.states(root)[args.id][:-1])})")
+        def set_one_state(iid: str) -> int:
+            if not xc.ITEM_ID.fullmatch(iid):
+                print(f"steward: invalid exchange item ID {iid!r}", file=sys.stderr)
+                return EXIT_USAGE
+            hit = find(iid)
+            if hit is not None:
+                xc.guard(root, hit[0], hit[1].name)
+            if hit is None and args.state == "closed" and xc.may_be_gone(root, iid):
+                xc.set_state(root, cfg.steward.repo_id, iid, "closed", args.note, code, False, None, place="inbox")
+                print(f"{iid}: closed (its file was removed after it was {xc.current(xc.states(root)[iid][:-1])})")
                 return EXIT_OK
             if hit is None:
-                print(f"steward: no exchange item {args.id}", file=sys.stderr)
+                print(f"steward: no exchange item {iid}", file=sys.stderr)
                 return EXIT_USAGE
             if not shipped_tag_ok(hit):
                 return EXIT_USAGE
             kind = xc.parse(hit[1].read_text(encoding="utf-8"))[0].get("kind")
-            got = retire_extra(args.id) if hit[0] == "inbox" else (args.note, None)
+            got = retire_extra(iid) if hit[0] == "inbox" else (args.note, None)
             if got is None:
                 return EXIT_USAGE
             if hit[0] != "inbox" and getattr(args, "by", None):
                 print("steward: --by goes with a received item's superseded state only", file=sys.stderr)
                 return EXIT_USAGE
             note, extra = got
-            xc.set_state(root, cfg.steward.repo_id, args.id, args.state, note, code, hit[0] == "oneway", kind,
+            xc.set_state(root, cfg.steward.repo_id, iid, args.state, note, code, hit[0] == "oneway", kind,
                          extra, place=hit[0])
-            print(f"{args.id}: {args.state}")
-            if hit is not None and hit[0] == "inbox" and args.state in xc.RETIRED_STATES:
-                _removal_advice(root, xc, args.id)
+            print(f"{iid}: {args.state}")
+            if hit[0] == "inbox" and args.state in xc.RETIRED_STATES:
+                _removal_advice(root, xc, iid)
             return EXIT_OK
+        if args.exchange_command == "state":
+            status = EXIT_OK
+            multiple = len(args.ids) > 1
+            for iid in args.ids:
+                try:
+                    result = set_one_state(iid)
+                except (xc.BoundaryError, LedgerError, OSError, ValueError, RecursionError) as e:
+                    if not multiple:
+                        raise
+                    print(f"steward: {iid!r}: {e}", file=sys.stderr)
+                    result = EXIT_USAGE if isinstance(e, ValueError) and not isinstance(e, xc.BoundaryError) else EXIT_DATAERR
+                else:
+                    if multiple and result != EXIT_OK:
+                        print(f"{iid!r}: state change failed", file=sys.stderr)
+                status = status or result
+            return status
         if args.exchange_command == "status":
             hist = xc.states(root)
             seen_by = xc.observations(root)
+            show_reply_options = args.format == "json"
+            can_reply = show_reply_options and xc.reply_writes_available(root)
             rows = []
             filed: dict[str, Any] = {}
             for place, entries in xc.items(root).items():
@@ -4704,19 +4772,25 @@ def cmd_exchange(args: argparse.Namespace) -> int:
                     filed.setdefault(iid, str(head.get("filed")) if head.get("filed") else None)
                     obs = seen_by.get(iid, [])
                     far, last = xc.furthest(obs), (obs[-1] if obs else None)  # FB-019: the furthest, not the last
+                    state = xc.current(hist.get(iid, []))
                     rows.append({"id": iid, "place": place, "kind": head.get("kind"), "title": head.get("title"),
-                                 "state": xc.current(hist.get(iid, [])) or "(none)",
+                                 "state": state or "(none)",
                                  **({"observed": {"by": far["by"], "state": far["state"], "evidence": far["evidence"]}}
                                     if far else {}),
                                  **({"observed_latest": {"by": last["by"], "state": last["state"],
                                                          "evidence": last["evidence"]}}
                                     if last is not None and last is not far else {})})
+                    if show_reply_options:
+                        rows[-1]["reply_options"] = (xc.reply_options(root, iid, place, state)
+                                                     if can_reply and iid == Path(rel).stem else [])
             listed = {r["id"] for r in rows}
             _h, _inbox, _answers = xc.removal_context(root)
             for iid, entries in sorted(hist.items()):  # FB-018: a superseded or withdrawn item whose file is gone
                 if iid not in listed and xc.removable(iid, _h, _inbox, _answers):
                     rows.append({"id": iid, "place": "inbox", "kind": None, "title": "(file removed)",
                                  "state": xc.current(entries)})
+                    if show_reply_options:
+                        rows[-1]["reply_options"] = []
             delivery = xc.delivery_status(root, cfg.exchange, network=getattr(args, "fetch", False))
             if wants_json(args):
                 sent = {d.item.id: d for d in delivery.outgoing}
@@ -4727,6 +4801,7 @@ def cmd_exchange(args: argparse.Namespace) -> int:
                     if d.state != "received":
                         rows.append({"id": _exchange_name(root, cfg, d.item.id), "place": "peer",
                                      "kind": d.item.kind, "title": None, "state": d.state,
+                                     **({"reply_options": []} if show_reply_options else {}),
                                      "delivery": {"peer": _exchange_name(root, cfg, d.item.from_), "state": d.state}})
                 for peer in sorted(delivery.unavailable):
                     print(f"steward: could not check peer {_exchange_name(root, cfg, peer)}", file=sys.stderr)

@@ -113,7 +113,7 @@ describe('B01 the Agents group in VS Code', function () {
       const cli = read.doc.sprints[0].closed;
       assert.equal(cli?.via, 'close');
       assert.equal(sprint.icon?.codicon, 'lock');
-      assert.equal(sprint.children?.find((node) => node.label === 'Closed')?.description, `${cli?.time} · by steward sprint close`);
+      assert.equal(sprint.children?.find((node) => node.label === 'Closed')?.description, `${cli?.time} · closed manually`);
       // sprint close writes the report, so the row now opens it.
       assert.equal(sprint.path, `development/sprints/${id}-report.md`);
     } finally {
@@ -131,7 +131,7 @@ describe('B01 the Agents group in VS Code', function () {
     const config = () => vscode.workspace.getConfiguration();
     const tree = api.agentWorkspace.trendsTree;
     const logsRow = () => tree.nodes.find((node) => node.id.endsWith('/token-trends/logs'));
-    assert.match(logsRow()?.label ?? '', /steward\.toml \[tokens\]/);
+    assert.equal(logsRow()?.label, 'Agent logs: from project configuration');
     const start = project.recentRuns.length;
     try {
       await config().update(key, [log], vscode.ConfigurationTarget.Global);
@@ -139,7 +139,7 @@ describe('B01 the Agents group in VS Code', function () {
       const runs = () => project.recentRuns.slice(start).map((run) => run.args);
       await until(() => runs().includes(`tokens trend --by sprint --format json --claude ${log}`), 'the trend read with the log');
       assert.ok(runs().includes(`tokens trend --by sprint --format svg --claude ${log}`), runs().join(' | '));
-      await until(() => logsRow()?.label === 'Agent logs: 1 file from the machine settings (bioSteward.tokens.*Logs)', 'the logs row');
+      await until(() => logsRow()?.label === 'Agent logs: 1 file from user settings', 'the logs row');
       const read = project.state.tokensTrend;
       assert.ok(read?.kind === 'ready');
       // The same log as [tokens] names, so the same totals as before.
@@ -148,7 +148,7 @@ describe('B01 the Agents group in VS Code', function () {
       await config().update(key, undefined, vscode.ConfigurationTarget.Global);
     }
     await vscode.commands.executeCommand('bioSteward.tokenTrends.refresh');
-    await until(() => /steward\.toml \[tokens\]/.test(logsRow()?.label ?? ''), 'the logs row without a setting');
+    await until(() => logsRow()?.label === 'Agent logs: from project configuration', 'the logs row without a setting');
     // The settings change also reads Tokens and the trend again; let those reads end before the next test counts runs.
     let seen = -1;
     await until(() => {

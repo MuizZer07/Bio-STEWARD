@@ -1,3 +1,4 @@
+import { checkAge, verdict } from '../../src/model/cockpit';
 import { cliVersions } from './cliVersions';
 // View models (src/model/views.ts) over the fixture corpus of the pinned CLI.
 //
@@ -11,7 +12,7 @@ import { join } from 'node:path';
 import type { Gate, GateRef, Report, ResultItem, Status } from '../../src/model/report';
 import {
   COUNT_ORDER, GROUP_BY, GROUP_ORDER, STATUS_LOOK, emptyState, initialState, isPartialReport, literal,
-  overviewNodes, resultsNodes, statusBarView, treeAccessibilityLabel, withReport, withRunFailure, withRunning,
+  overviewNodes, resultsNodes, treeAccessibilityLabel, withReport, withRunFailure, withRunning,
   type GroupBy, type ProjectState, type ViewNode,
 } from '../../src/model/views';
 
@@ -76,9 +77,9 @@ function checkVerdict(nodes: readonly ViewNode[], report: Report, partialRun: bo
   for (const node of nodes) {
     switch (node.kind) {
       case 'report': {
-        assert.equal(node.description,
-          `${freshness} · ${verdict.project} · profile ${verdict.config_profile} · ${envelope.created}`, where);
-        for (const part of [verdict.inputs_digest, envelope.tool_version, verdict.project]) {
+        assert.equal(node.description?.split(' · ').slice(0, 2).join(' · '),
+          `${verdict.project} · ${verdict.config_profile} profile`, where);
+        for (const part of [verdict.inputs_digest, envelope.tool_version, verdict.project, envelope.created, `Freshness: ${freshness}`]) {
           assert.ok(node.tooltip?.includes(part), `${where} report tooltip has ${part}`);
         }
         mark(node);
@@ -88,8 +89,8 @@ function checkVerdict(nodes: readonly ViewNode[], report: Report, partialRun: bo
         const gate = verdict.gates.find((g) => node.id.endsWith(`/gate:${g.name}`)) as Gate;
         assert.ok(gate, `${where} ${node.id}`);
         assert.equal(node.label, `Gate ${gate.name}`);
-        const badge = partialRun ? '– NOT EVALUATED BY THIS RUN'
-          : !gate.evaluated ? '– NOT EVALUATED' : gate.eligible ? '✓ ELIGIBLE' : '✗ NOT ELIGIBLE';
+        const badge = partialRun ? '– Not checked in this run'
+          : !gate.evaluated ? '– Not checked' : gate.eligible ? '✓ Passed' : '✗ Blocked';
         assert.ok(node.description?.startsWith(`${badge} · `), `${where} ${node.id}: ${node.description}`);
         assert.deepEqual(numbers(node.description), [gate.blocking.length, gate.required_count], `${where} ${node.id}`);
         const [reason, counted, blocking, waived, ...rest] = node.children ?? [];
@@ -161,7 +162,7 @@ function checkOverview(state: ProjectState, where: string): void {
   const checked = new Set<ViewNode>();
   const top = (kind: string) => nodes.filter((n) => n.kind === kind);
   for (const node of top('cli')) {
-    assert.equal(node.label, `steward ${cliVersions.testedWithCli}`);
+    assert.equal(node.label, `Command-line tool ${cliVersions.testedWithCli}`);
     checked.add(node);
   }
   for (const node of top('run')) checked.add(node);
@@ -204,7 +205,8 @@ function checkResults(state: ProjectState, groupBy: GroupBy, where: string): voi
     assert.ok(index !== undefined);
     const result = results[index];
     seen.push(index);
-    assert.equal(node.label, `${result.rule} ${result.name}`);
+    assert.equal(node.label, result.name);
+    assert.ok(node.tooltip?.includes(`Rule: ${result.rule}`));
     assert.ok(node.description?.startsWith(STATUS_LOOK[result.status].text));
     if (groupSubject === undefined) assert.ok(node.description?.includes(` · ${result.subject}`));
     else assert.equal(result.subject === '.' || result.subject === '' ? '' : result.subject, groupSubject);
@@ -266,32 +268,6 @@ function checkResults(state: ProjectState, groupBy: GroupBy, where: string): voi
   assert.equal(new Set(ids).size, ids.length, `${where}: node ids are unique`);
 }
 
-function checkStatusBar(state: ProjectState, gateName: string, where: string): void {
-  const view = statusBarView(state, gateName);
-  const full = state.full;
-  assert.ok(full);
-  const { gates, summary } = full.report.verdict;
-  const gate = gates.find((g) => g.name === gateName);
-  assert.ok(gate);
-  const badge = !gate.evaluated ? '– NOT EVALUATED' : gate.eligible ? '✓ ELIGIBLE' : '✗ NOT ELIGIBLE';
-  assert.equal(view.badge, badge, where);
-  const blocking = gate.evaluated && !gate.eligible && gate.blocking.length ? [gate.blocking.length] : [];
-  assert.equal(view.text, [`$(shield) ${gateName} ${badge}`, ...blocking.map((n) => `${n} blocking`), full.freshness].join(' · '));
-  assert.deepEqual(numbers(view.text.replace(gateName, '')), blocking, where);
-  for (const g of gates) {
-    const line = view.tooltip.find((l) => l.startsWith(`Gate ${g.name}: `));
-    assert.ok(line, `${where}: tooltip line for gate ${g.name}`);
-    assert.ok(line.endsWith(` · ${g.reason}`));
-    assert.deepEqual(numbers(line.slice(0, -g.reason.length - 3).replace(g.name, '')), [g.blocking.length, g.required_count]);
-  }
-  const counts = view.tooltip.find((l) => l.startsWith('Counts: '));
-  assert.deepEqual(numbers(counts), COUNT_ORDER.map((s) => summary.counts[s]));
-  assert.ok(view.tooltip.includes(`Worst status: ${STATUS_LOOK[summary.worst].text}`));
-  assert.ok(view.tooltip.includes(
-    `Report: ${full.freshness} · created ${full.report.envelope.created} · steward ${full.report.envelope.tool_version}`));
-  assert.ok(view.tooltip.includes(`Coverage: ${full.report.verdict.coverage.statement}`));
-}
-
 describe('view models', () => {
   it('has a corpus with full and scoped reports', () => {
     assert.ok(fullReports.length >= 6, 'full reports');
@@ -308,12 +284,16 @@ describe('view models', () => {
         checkOverview(state, name);
         for (const groupBy of GROUP_BY) checkResults(state, groupBy, `${name} by ${groupBy}`);
         if (!isPartialReport(report)) {
-          for (const gate of report.verdict.gates) checkStatusBar(state, gate.name, name);
+          const { FAIL, INCOMPLETE, UNKNOWN } = report.verdict.summary.counts;
+          const selected = report.verdict.gates.find(({ name, evaluated }) => name === 'default' && evaluated);
+          const problems = selected ? selected.blocking.length : FAIL + INCOMPLETE + UNKNOWN;
+          assert.equal(verdict(state).words,
+            problems ? `${problems} problem${problems === 1 ? '' : 's'}` : 'all checks pass');
         }
         // Stale and with a newer partial run, the same numbers.
         const later = partialReports.length ? withReport(state, partialReports[0].report) : state;
         checkOverview(later, `${name} then a partial run`);
-        if (!isPartialReport(report)) checkStatusBar(later, 'default', `${name} then a partial run`);
+        if (!isPartialReport(report)) assert.equal(verdict(later).words, 'run a new check');
       });
     }
   });
@@ -327,19 +307,14 @@ describe('view models', () => {
         it(`${partialName} after ${fullName}`, () => {
           const before = withReport(ready, full);
           const after = withReport(before, partial);
-          for (const gate of full.verdict.gates) {
-            const a = statusBarView(before, gate.name);
-            const b = statusBarView(after, gate.name);
-            assert.equal(b.badge, a.badge);
-            assert.equal(b.text, a.text.replace(/ · fresh$/, ' · stale'));
-          }
+          assert.equal(verdict(after).words, 'run a new check');
           assert.deepEqual(badges(after), badges(before));
           assert.equal(after.full?.report, full);
           assert.equal(after.full?.freshness, 'stale');
           // The partial run's own gates never read as a verdict.
           const own = overviewNodes(after).find((n) => n.kind === 'partial')?.children?.filter((n) => n.kind === 'gate') ?? [];
           assert.equal(own.length, partial.verdict.gates.length);
-          for (const node of own) assert.ok(node.description?.startsWith('– NOT EVALUATED BY THIS RUN'));
+          for (const node of own) assert.ok(node.description?.startsWith('– Not checked in this run'));
         });
       }
     }
@@ -349,16 +324,15 @@ describe('view models', () => {
       const before = withReport(ready, first);
       const after = withReport(before, second, { scope: 'check data' });
       assert.equal(after.full?.report, first);
-      assert.equal(statusBarView(after, 'default').badge, statusBarView(before, 'default').badge);
+      assert.deepEqual(badges(after), badges(before));
       const partial = overviewNodes(after).find((n) => n.kind === 'partial');
-      assert.ok(partial?.description?.startsWith('check data · fresh'));
+      assert.equal(partial?.description, 'Overall status unchanged');
+      assert.match(partial?.tooltip ?? '', /Scope: check data · fresh/);
     });
 
-    it('a scoped run with no full report shows no badge', () => {
+    it('a scoped run with no full report leaves the status without a verdict', () => {
       for (const { report } of partialReports) {
-        const view = statusBarView(withReport(ready, report), 'default');
-        assert.equal(view.badge, undefined);
-        assert.equal(view.text, '$(shield) default ? · no full report');
+        assert.equal(verdict(withReport(ready, report)).words, 'no check yet');
       }
     });
 
@@ -367,61 +341,61 @@ describe('view models', () => {
       const passing = fullReports.find(({ name }) => name === 'geo')?.report as Report;
       const state = withReport(withReport(withReport(ready, failing), partialReports[0].report), passing);
       assert.equal(state.partial, undefined);
-      assert.equal(statusBarView(state, 'default').text, '$(shield) default ✓ ELIGIBLE · fresh');
+      assert.equal(verdict(state).words, 'all checks pass');
     });
   });
 
-  describe('status bar states (design v0.1 §5.4)', () => {
-    const geo = corpus.find(({ name }) => name === 'geo')?.report as Report;
-    const failing = corpus.find(({ name }) => name === 'geo-fail-date-symbol')?.report as Report;
+  describe('check status', () => {
+    const report = corpus.find(({ name }) => name === 'geo')!.report;
 
-    it('names what is missing before there is a verdict', () => {
-      const cases: [ProjectState, string][] = [
-        [initialState(false), '$(shield) Bio-STEWARD: Restricted Mode'],
-        [initialState(true), '$(sync~spin) Bio-STEWARD: starting'],
-        [{ ...initialState(true), cli: { kind: 'missing' } }, '$(shield) Bio-STEWARD: CLI not found'],
-        [{ ...initialState(true), cli: { kind: 'invalid-setting' } }, '$(shield) Bio-STEWARD: CLI path invalid'],
-        [{ ...initialState(true), cli: { kind: 'too-old', version: '0.19.0', minimum: cliVersions.minimumCli } },
-          '$(shield) Bio-STEWARD: Upgrade CLI'],
-        [{ ...initialState(true), cli: { kind: 'failed' } }, '$(shield) Bio-STEWARD: CLI not working'],
-        [ready, '$(shield) default ? · no report'],
-        [withRunning(ready), '$(sync~spin) default ? · no report'],
-        [withRunFailure(ready, 'unreadable'), '$(shield) default ? · output unreadable'],
-        [withRunFailure(ready, 'not-configured'), '$(shield) default ? · not set up'],
+    it('uses all blockers from the selected gate and falls back to report counts when that gate was not evaluated', () => {
+      const sample = structuredClone(report);
+      const base = sample.verdict.gates[0];
+      sample.verdict.gates = [
+        { ...base, name: 'review', evaluated: true, eligible: false, blocking: [
+          { rule: 'R-01', subject: '', status: 'INCOMPLETE' },
+          { rule: 'R-02', subject: '', status: 'UNKNOWN' },
+        ] },
+        { ...base, name: 'default', evaluated: true, eligible: true, blocking: [] },
+        { ...base, name: 'release', evaluated: false },
       ];
-      for (const [state, text] of cases) assert.equal(statusBarView(state, 'default').text, text);
-      // Restricted Mode wins over everything else.
-      assert.equal(statusBarView({ ...withReport(ready, geo), trusted: false }, 'default').text,
-        '$(shield) Bio-STEWARD: Restricted Mode');
+      Object.assign(sample.verdict.summary.counts, { FAIL: 1, INCOMPLETE: 1, UNKNOWN: 1 });
+      const state = withReport(ready, sample);
+      assert.deepEqual(verdict(state, 'review'), { words: '2 problems', icon: 'warning', tone: 'warning' });
+      assert.equal(verdict(state).words, 'all checks pass');
+      assert.equal(verdict(state, 'release').words, '3 problems');
+      assert.equal(verdict(state, 'missing').words, '3 problems');
     });
 
-    it('shows the gate, ELIGIBLE or not, the blocking count and freshness', () => {
-      assert.equal(statusBarView(withReport(ready, geo), 'default').text, '$(shield) default ✓ ELIGIBLE · fresh');
-      const blocking = failing.verdict.gates[0].blocking.length;
-      assert.equal(statusBarView(withReport(ready, failing), 'default').text,
-        `$(shield) default ✗ NOT ELIGIBLE · ${blocking} blocking · fresh`);
-      assert.equal(statusBarView(withReport(ready, failing), 'default').tone, 'error');
-      assert.equal(statusBarView(withReport(ready, failing), 'default').accessibility,
-        `Bio-STEWARD: gate default NOT ELIGIBLE, ${blocking} blocking, fresh`);
+    it('covers unavailable, missing, idle, running and out-of-date checks', () => {
+      const cases: [ProjectState, string][] = [
+        [initialState(false), 'check unavailable'],
+        [initialState(true), 'no check yet'],
+        [{ ...initialState(true), cli: { kind: 'missing' } }, 'command-line tool not found'],
+        [{ ...initialState(true), cli: { kind: 'invalid-setting' } }, 'command-line tool not found'],
+        [{ ...initialState(true), cli: { kind: 'too-old', version: '0.19.0', minimum: cliVersions.minimumCli } },
+          'check unavailable'],
+        [{ ...initialState(true), cli: { kind: 'failed' } }, 'check unavailable'],
+        [ready, 'no check yet'],
+        [withRunning(withReport(ready, report)), 'checking…'],
+        [withRunFailure(withReport(ready, report), 'unreadable'), 'run a new check'],
+      ];
+      for (const [state, text] of cases) assert.equal(verdict(state).words, text);
+      assert.equal(verdict({ ...withReport(ready, report), trusted: false }).words, 'check unavailable');
     });
 
-    it('keeps the verdict, marked stale, when a run fails or is unreadable', () => {
-      for (const failure of ['unreadable', 'not-configured', 'failed'] as const) {
-        const state = withRunFailure(withReport(ready, failing), failure);
-        assert.match(statusBarView(state, 'default').text, /✗ NOT ELIGIBLE · \d+ blocking · stale$/);
-      }
-      assert.match(statusBarView(withRunning(withReport(ready, geo)), 'default').text, /^\$\(sync~spin\) default ✓ ELIGIBLE/);
+    it('describes how long ago the last full check ran', () => {
+      const state = withReport(ready, report);
+      const time = Date.parse(report.envelope.created);
+      assert.equal(checkAge(ready, time), undefined);
+      assert.equal(checkAge(state, time), 'Checked just now.');
+      assert.equal(checkAge(state, time + 60_000), 'Checked 1 minute ago.');
+      assert.equal(checkAge(state, time + 2 * 60 * 60_000), 'Checked 2 hours ago.');
+      assert.equal(checkAge(state, time + 86_400_000), 'Checked 1 day ago.');
     });
 
-    it('says when the chosen gate is not in the report', () => {
-      const view = statusBarView(withReport(ready, geo), 'submission');
-      assert.equal(view.text, '$(shield) submission ? · not in report · fresh');
-      assert.equal(view.badge, undefined);
-    });
-
-    it('never lets a gate name add an icon', () => {
+    it('keeps codicon syntax in literal report text', () => {
       assert.equal(literal('$(alert) x'), '$​(alert) x');
-      assert.ok(!statusBarView(withReport(ready, geo), '$(alert)').text.includes(' $(alert)'));
     });
 
     it('supplies words for status glyphs and preserves punctuation in result text (AC-X.3)', () => {
@@ -429,8 +403,8 @@ describe('view models', () => {
         const { glyph, text } = STATUS_LOOK[status];
         assert.equal(treeAccessibilityLabel(`${glyph} ${text}`, '2'), `${text}, 2`);
       }
-      assert.equal(treeAccessibilityLabel('Gate default', '✗ NOT ELIGIBLE · 2 blocking'),
-        'Gate default, NOT ELIGIBLE, 2 blocking');
+      assert.equal(treeAccessibilityLabel('Gate default', '✗ Blocked · 2 blocking'),
+        'Gate default, Blocked, 2 blocking');
       assert.equal(treeAccessibilityLabel('Counts', '✓ 1 PASS · ? 2 UNKNOWN'), 'Counts, 1 PASS, 2 UNKNOWN');
       assert.equal(treeAccessibilityLabel('Note – an interval', '1–2; check? yes'), 'Note – an interval, 1–2; check? yes');
     });
@@ -438,7 +412,7 @@ describe('view models', () => {
     it('never says current (no digest on CLI 0.20.6)', () => {
       for (const { report } of corpus) {
         for (const state of [withReport(ready, report), withRunFailure(withReport(ready, report), 'failed')]) {
-          assert.ok(!/current/i.test(statusBarView(state, 'default').text));
+          assert.ok(!/current/i.test(verdict(state).words));
           // The extension adds its own freshness words; rule names and reasons are shown as the CLI reports them.
           walk(overviewNodes(state), (n) => {
             if (n.kind === 'report' || n.kind === 'partial' || n.kind === 'run') {
@@ -469,15 +443,15 @@ describe('view models', () => {
       const state = withRunFailure(withReport(ready, corpus[0].report), 'unreadable');
       const [cli, run] = overviewNodes(state);
       assert.equal(cli.kind, 'cli');
-      assert.equal(run.label, 'Last run: output unreadable');
+      assert.equal(run.label, 'Could not read the check results');
       assert.equal(run.command, 'showLog');
     });
   });
 
-  it('marks results from a stale report', () => {
+  it('marks results from an earlier check', () => {
     const state = withRunFailure(withReport(ready, corpus[0].report), 'failed');
     walk(resultsNodes(state, 'status'), (n) => {
-      if (n.kind === 'result') assert.ok(n.tooltip?.includes('From a stale report'));
+      if (n.kind === 'result') assert.ok(n.tooltip?.includes('From an earlier check (report state: stale)'));
     });
   });
 });

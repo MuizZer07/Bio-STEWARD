@@ -31,7 +31,7 @@ export class ResumeView implements vscode.TextDocumentContentProvider, vscode.Di
     const handoff = await project.readHandoff();
     if (handoff.kind === 'missing') {
       void vscode.window.showInformationMessage(
-        `Bio-STEWARD: No handoff yet (${handoff.path}) in ${project.name}. \`steward session close\` writes it.`);
+        `Bio-STEWARD: No session handoff yet in ${project.name}. Use Update handoff to create one. Expected file: ${handoff.path}`);
       return;
     }
     if (handoff.kind === 'unreadable') {

@@ -32,7 +32,7 @@ export const MAX_LEDGER_EVENTS = 50_000;
 export type TaskStateName = 'planned' | 'ready' | 'running' | 'checking' | 'done' | 'failed' | 'blocked' | 'skipped';
 const STATE_NAMES: ReadonlySet<string> = new Set(['planned', 'ready', 'running', 'checking', 'done', 'failed', 'blocked', 'skipped']);
 const TERMINAL: ReadonlySet<string> = new Set(['done', 'failed', 'blocked', 'skipped']);
-const ADAPTERS: ReadonlySet<string> = new Set(['claude-code', 'codex', 'antigravity', 'shell', 'auto']);
+const ADAPTERS: ReadonlySet<string> = new Set(['claude-code', 'codex', 'antigravity', 'muse', 'shell', 'auto']);
 const SIGNATURES: ReadonlySet<string> = new Set(['policy.change', 'spend', 'unseal', 'amend', 'waiver']);
 
 export interface PlanTask {
@@ -544,11 +544,11 @@ export function isWatchdogStop(t: TaskState): boolean {
 
 // The state words: the CLI's state, upper-case, with the order and hold flags it keeps beside it.
 export function stateText(plan: SprintPlan, t: TaskState, now: number): string {
-  const word = t.state.toUpperCase();
-  if (live(t)) return t.runningAt !== undefined ? `${word} ${duration(now - t.runningAt)}` : word;
-  if (waitsForOrder(plan, t)) return `${word} · ORDER NEEDED`;
+  const word = t.state.charAt(0).toUpperCase() + t.state.slice(1);
+  if (live(t)) return t.runningAt !== undefined ? `${word} · ${duration(now - t.runningAt)}` : word;
+  if (waitsForOrder(plan, t)) return `${word} · waiting for you to start it`;
   if (t.hold && !TERMINAL.has(t.state)) return `${word} · held`;
-  if ((t.state === 'ready' || t.state === 'planned') && t.go) return `${word} · ordered`;
+  if ((t.state === 'ready' || t.state === 'planned') && t.go) return `${word} · start requested`;
   if (t.state === 'planned') {
     const task = plan.byId.get(t.id);
     return task?.after.length ? `${word} (waits for ${task.after.join(', ')})` : word;
@@ -573,9 +573,9 @@ function limitsText(task: PlanTask, t: TaskState, now: number): string {
 function checkNodes(prefix: string, checks: readonly Check[]): ViewNode[] {
   return checks.map((c, i) => ({
     id: `${prefix}/check/${i}`, kind: 'sprint-check',
-    label: c.exit === null ? 'exit —' : `exit ${c.exit}`,
-    description: oneLine(c.command, 200) + (c.note ? ` (${c.note})` : ''),
-    tooltip: c.command,
+    label: c.exit === null ? 'Did not run' : c.exit === 0 ? 'Passed' : 'Failed',
+    description: c.note ? oneLine(c.note) : undefined,
+    tooltip: [c.command, c.exit === null ? undefined : `Exit code: ${c.exit}`, c.note].filter(Boolean).join('\n'),
     icon: c.exit === 0 ? { codicon: 'pass', tone: 'passed' } : c.exit === null ? { codicon: 'circle-slash', tone: 'warning' } : { codicon: 'error', tone: 'failed' },
   }));
 }
@@ -594,7 +594,7 @@ function eventText(e: LedgerEntry): string | undefined {
   if (e.kind === 'stop') return `sprint stopped by ${text(r.by) ?? '?'}${r.now ? ' (running tasks too)' : ''}`;
   if (e.kind === 'order') {
     const by = text(r.by) ?? '?';
-    if (r.order === 'go') return `${task} ordered by the ${by}${r.retry ? ' (retry)' : ''}`;
+    if (r.order === 'go') return `Start requested for ${task} by the ${by}${r.retry ? ' (retry)' : ''}`;
     if (r.order === 'hold') return `${task} held by the ${by}`;
     return `${task} skipped by the ${by}${text(r.reason) ? `: ${oneLine(text(r.reason)!, 80)}` : ''}`;
   }
@@ -635,28 +635,28 @@ const defaultClock = (ms: number) => {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-const STATUS_UNAVAILABLE = 'The steward sprint status details have not been read.';
+const STATUS_UNAVAILABLE = 'Live sprint details have not loaded yet.';
 
 // The full form (E04): what `steward sprint status ID --format json` adds to a task: its current step, its commits
 // (newest first), the files they change, what is still uncommitted, and the logs. The view itself still reads no git.
-export const STATUS_NOTE = 'Commits, changed files and the current step: from steward sprint status, which reads git.';
+export const STATUS_NOTE = 'Live details show commits, changed files, and the current step. Source: steward sprint status.';
 
 function statusNodes(tp: string, row: SprintStatusTask): ViewNode[] {
   const out: ViewNode[] = [];
   if (row.last_step) {
-    out.push({ id: `${tp}/step`, kind: 'sprint-detail', label: `step: ${row.last_step.tool}`, description: oneLine(row.last_step.command, 200),
+    out.push({ id: `${tp}/step`, kind: 'sprint-detail', label: `Current step: ${row.last_step.tool}`,
       tooltip: `${row.last_step.tool}: ${row.last_step.command}\nThe last tool step in the task's log (steward sprint status).`,
       icon: { codicon: 'debug-step-into' } });
   }
   const group = (key: string, label: string, items: readonly { label: string; description?: string; tooltip?: string }[],
     icon: string): ViewNode => ({
-    id: `${tp}/${key}`, kind: 'sprint-detail', label: `${label} (${items.length})`, description: 'steward sprint status',
+    id: `${tp}/${key}`, kind: 'sprint-detail', label: `${label} (${items.length})`, tooltip: 'Source: steward sprint status',
     icon: { codicon: icon }, expanded: false,
     children: items.map((item, i): ViewNode => ({ id: `${tp}/${key}/${i}`, kind: 'sprint-detail', ...item })),
   });
   if (row.commits.length) {
     out.push(group('commits', 'Commits', [...row.commits].reverse().map((c) => ({
-      label: c.commit.slice(0, 12), description: oneLine(c.subject), tooltip: `${c.commit}\n${c.subject}` })), 'git-commit'));
+      label: oneLine(c.subject) || 'Recorded commit', tooltip: `${c.commit}\n${c.subject}` })), 'git-commit'));
   }
   if (row.changed_files.length) out.push(group('changed', 'Changed files', row.changed_files.map((path) => ({ label: path })), 'diff'));
   if (row.uncommitted.length) out.push(group('uncommitted', 'Uncommitted', row.uncommitted.map((line) => ({ label: line })), 'warning'));
@@ -673,8 +673,8 @@ export function sprintNodes(snapshots: readonly SprintSnapshot[], { now, clock =
     if (s.ledger?.unreadableLine !== undefined) {
       problems.push({
         id: `${prefix}/unreadable`, kind: 'sprint-detail', icon: { codicon: 'warning', tone: 'warning' },
-        label: `ledger line ${s.ledger.unreadableLine}: unreadable`,
-        description: 'states shown as of the line before (incomplete)',
+        label: `Sprint log unreadable from line ${s.ledger.unreadableLine}`,
+        description: 'Later updates may be missing',
         tooltip: `${s.ledgerFile} line ${s.ledger.unreadableLine} is not a ledger entry (${s.ledger.unreadableReason ?? 'unreadable'}). ` +
           `The view does not verify the hash chain; steward ledger verify ${s.ledgerFile} does.`,
       });
@@ -694,7 +694,7 @@ export function sprintNodes(snapshots: readonly SprintSnapshot[], { now, clock =
     }
     if (!s.plan) {
       return {
-        id: prefix, kind: 'sprint', label: `SPRINT ${s.id}`, description: 'sprint file unreadable', expanded: true,
+        id: prefix, kind: 'sprint', label: `Sprint ${s.id}`, description: 'sprint file unreadable', expanded: true,
         icon: { codicon: 'warning', tone: 'warning' }, tooltip: `${s.file}: ${s.planError ?? 'missing'}`,
         children: [...problems, { id: `${prefix}/plan-error`, kind: 'sprint-detail', label: `${s.file}: ${s.planError ?? 'missing'}` }],
       };
@@ -712,7 +712,7 @@ export function sprintNodes(snapshots: readonly SprintSnapshot[], { now, clock =
       const children: ViewNode[] = [];
       if (t.branch) children.push({ id: `${tp}/branch`, kind: 'sprint-detail', label: `branch: ${t.branch}`, icon: { codicon: 'git-branch', tone: 'disabled' } });
       if (t.commit && !live(t)) {
-        children.push({ id: `${tp}/commit`, kind: 'sprint-detail', label: `commit: ${t.commit.slice(0, 12)}`, icon: { codicon: 'git-commit' },
+        children.push({ id: `${tp}/commit`, kind: 'sprint-detail', label: 'Recorded commit', icon: { codicon: 'git-commit' },
           tooltip: `${t.commit}: the commit the sprint ledger records when ${id} ended${t.endedTime ? ` (${t.endedTime})` : ''}` });
       }
       if ((t.state !== 'planned' && t.state !== 'ready') || t.runningAt !== undefined) {
@@ -720,7 +720,7 @@ export function sprintNodes(snapshots: readonly SprintSnapshot[], { now, clock =
           tooltip: t.runningTime ? `running since ${t.runningTime} (ledger)${t.endedTime ? ` · ended ${t.endedTime}` : ''}` : undefined });
       }
       if (t.checks && !live(t)) children.push(...checkNodes(tp, t.checks));
-      if (t.note) children.push({ id: `${tp}/note`, kind: 'sprint-detail', label: `note: ${oneLine(t.note)}`, tooltip: t.note, icon: { codicon: 'note' } });
+      if (t.note) children.push({ id: `${tp}/note`, kind: 'sprint-detail', label: isWatchdogStop(t) ? 'The task reached a run limit' : `Note: ${oneLine(t.note)}`, tooltip: t.note, icon: { codicon: 'note' } });
       const full = statuses?.get(s.id)?.tasks.find((row) => row.id === id);
       if (full) children.push(...statusNodes(tp, full));
       const agent = t.agent ?? task.agent;
@@ -731,7 +731,7 @@ export function sprintNodes(snapshots: readonly SprintSnapshot[], { now, clock =
         tooltip: [`${id}: ${task.title}`, `state: ${t.state} (${stateSource(t)})`,
           s.incomplete ? `incomplete: ${s.incomplete}` : undefined,
           live(t) ? (full ? STATUS_NOTE : STATUS_UNAVAILABLE) : undefined,
-          waitsForOrder(plan, t) ? `order it with: ${orderCommand(plan.id, id)}` : undefined].filter(Boolean).join('\n'),
+          waitsForOrder(plan, t) ? `Waiting for you to start this task.\nStart command: ${orderCommand(plan.id, id)}` : undefined].filter(Boolean).join('\n'),
         icon: STATE_ICON[t.state] ?? { codicon: 'question' },
         expanded: live(t),
         children,
@@ -748,7 +748,7 @@ export function sprintNodes(snapshots: readonly SprintSnapshot[], { now, clock =
     };
     return {
       id: prefix, kind: 'sprint', expanded: true,
-      label: `SPRINT ${plan.id}`,
+      label: `Sprint ${plan.id}`,
       description: `${windowText(plan, now)} · ${done} of ${order.length} done · ${parallel}${stopped}${incomplete}`,
       tooltip: [`${s.file} and ${s.ledgerFile}; read-only, no git`, s.incomplete ? `Incomplete: ${s.incomplete}` : undefined]
         .filter(Boolean).join('\n'),
@@ -804,6 +804,7 @@ export interface Notice {
   readonly task: string;
   readonly message: string;
   readonly level: 'info' | 'warning';
+  readonly detail?: string;
 }
 
 // The three notifications (design v0.4 §1): a task finished (done or failed), a task waits for an order, the
@@ -820,7 +821,8 @@ export function notices(before: SprintSnapshot | undefined, after: SprintSnapsho
     const ended = (now.state === 'done' || now.state === 'failed') && (was.state !== now.state || was.endedTime !== now.endedTime);
     if (ended && isWatchdogStop(now)) {
       out.push({ kind: 'watchdog', sprint: plan.id, task: id, level: 'warning',
-        message: `Sprint ${plan.id}: the watchdog stopped ${id} (steward run exited ${WATCHDOG_EXIT}: a limit was reached; see the run ledger).` });
+        message: `Sprint task ${id} stopped after reaching a run limit.`,
+        detail: `Sprint ${plan.id} · steward run exited ${WATCHDOG_EXIT}. See the run log.` });
     } else if (ended) {
       const checks = now.checks ?? [];
       const passed = checks.filter((c) => c.exit === 0).length;
@@ -830,7 +832,7 @@ export function notices(before: SprintSnapshot | undefined, after: SprintSnapsho
     }
     if (waitsForOrder(plan, now) && !waitsForOrder(before.plan, was)) {
       out.push({ kind: 'waiting', sprint: plan.id, task: id, level: 'info',
-        message: `Sprint ${plan.id}: ${id} is waiting for an order: ${orderCommand(plan.id, id)}` });
+        message: `Sprint task ${id} is ready for you to start.`, detail: orderCommand(plan.id, id) });
     }
   }
   return out;

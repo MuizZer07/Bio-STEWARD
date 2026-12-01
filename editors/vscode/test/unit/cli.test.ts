@@ -228,10 +228,11 @@ describe('CLI layer', () => {
     const runner = new CliRunner({ cli, root, isTrusted: () => true });
     const builders = Object.keys(commands);
     assert.deepEqual(builders.sort(), [
-      'agentsStatus', 'auditProgress', 'authorizePendingJson', 'charts', 'check', 'decisions', 'exchangeStatus', 'explain',
+      'agentsStatus', 'auditProgress', 'authorizePendingJson', 'charts', 'check', 'decisions', 'exchangeNoted',
+      'exchangePull', 'exchangeRespond', 'exchangeStatus', 'explain',
       'init', 'interface', 'next', 'nextBrief', 'notifications', 'paperStatus', 'path', 'plans', 'recordPaths', 'releaseReadiness', 'report', 'researchList', 'researchMap', 'reviewImpact',
       'reviewLetter', 'reviewStatus', 'sessionHistory', 'sessionHistoryShow', 'skillsList', 'sprintList', 'sprintStatus', 'studyList', 'talkStatus', 'taskBoard',
-      'taskBrief', 'taskDone', 'taskStart', 'timeline', 'timelineEvents', 'tokensReport', 'tokensTrend', 'upgradeCheck',
+      'taskBrief', 'taskDone', 'taskStart', 'tidy', 'timeline', 'timelineEvents', 'tokensReport', 'tokensTrend', 'upgradeCheck',
       'validationList', 'validationNew', 'version',
     ]);
     for (const name of denied) {
@@ -454,7 +455,7 @@ describe('CLI layer', () => {
     answer = completed('{"schema":"steward.interface/1","commands":null}');
     assert.equal((await detector.detect({ ...runner, cliPath: '/another/steward' })).mode, 'unreadable');
     assert.deepEqual(published.capabilities, { checkReport: true, explainJson: true, digest: true,
-      initPreviewJson: true, skillsInventory: true, next: true, taskBoard: false, plans: false, pendingJson: false, decisionsJson: false,
+      initPreviewJson: true, skillsInventory: true, next: true, taskBoard: false, plans: false, pendingJson: false, authorizePrune: false, decisionsJson: false,
       timelineJson: false, sprintStatusJson: false, tokensJson: false,
       publicationPath: false, reviewImpact: false, reviewStatus: false, researchRecords: false, studies: false, recordPaths: true,
       notifications: true, upgradeCheck: true, nextBrief: true, timelineEvents: false, paperStatus: false,

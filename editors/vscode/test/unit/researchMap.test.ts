@@ -54,7 +54,8 @@ describe('N01 Research map and Charts', () => {
     const chartRows = chartNodes([{ ...first, read: { kind: 'ready', doc: charts } }, second]);
     for (const rows of [mapRows, chartRows]) {
       assert.deepEqual(rows.map(({ root, label }) => [root, label]), [[first.root, first.name], [second.root, second.name]]);
-      assert.match(rows[1].children?.map(({ label }) => label).join(' ') ?? '', /no readable answer/);
+      assert.match(rows[1].children?.map(({ label }) => label).join(' ') ?? '',
+        rows === mapRows ? /Could not read the research map/ : /Could not read charts/);
     }
   });
 

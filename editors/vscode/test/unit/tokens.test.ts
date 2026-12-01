@@ -48,7 +48,7 @@ describe('Tokens (U03)', () => {
       assert.deepEqual(rows.map((n) => n.label), json.tasks.map((t) => t.task));
       for (const [i, task] of json.tasks.entries()) {
         assert.equal(rows[i].description, `${task.tokens.toLocaleString('en-US')} tokens · ${task.status}` +
-          (task.task === 'all activity' ? ' · shared, not this project\'s alone' : ''));
+          (task.task === 'all activity' ? ' · shared across projects' : ''));
         const models = rows[i].children?.filter((n) => n.kind === 'tokens-model') ?? [];
         assert.deepEqual(models.map((n) => [n.label, n.description]), task.models.map((m) => [`${m.agent} / ${m.model}`,
           `${m.tokens.toLocaleString('en-US')} tokens · input ${m.input.toLocaleString('en-US')} · output ${m.output} · ` +
@@ -74,10 +74,10 @@ describe('Tokens (U03)', () => {
       assert.equal(setup.label, 'Agent log settings');
       assert.equal(setup.command, 'openTokenSettings');
       assert.deepEqual(setup.children?.map((n) => n.description), Object.values(SETTING_KEYS));
-      assert.match(setup.tooltip ?? '', /Nothing leaves this machine/);
+      assert.match(setup.tooltip ?? '', /Counts stay on this machine/);
       const row = nodes.find((n) => n.kind === 'tokens-task');
       assert.equal(row?.label, 'all activity');
-      assert.equal(row?.description, 'no counts · unavailable · shared, not this project\'s alone');
+      assert.equal(row?.description, 'no counts · unavailable · shared across projects');
       assert.match(row?.tooltip ?? '', /Shared activity: the agent logs are this machine's/);
       assert.deepEqual(row?.children?.map((n) => n.label), ['no usable counts matched the task window', 'Windows (1)']);
       assert.equal(nodes.find((n) => n.kind === 'tokens-total')?.description, '0 tokens · 1 task (1 without counts)');

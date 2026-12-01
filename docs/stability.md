@@ -11,13 +11,32 @@ added. Removals and renames wait for 2.0.
 Every `steward.<name>/0.1` JSON document and `steward.interface/1` keeps its existing fields,
 types and required fields. Changes may add optional fields. Clients that accept output from a
 newer 1.x CLI must ignore unrecognized optional fields at every object level, including nested
-objects and objects in arrays such as gate entries. A client validating the complete payload
+objects and objects in arrays such as gate entries. Releases may add documented enum values.
+In `steward.authorize_pending/0.1`, `unverified` marks an existing tag whose verification failed.
+The optional `reason` explains the failure, and the existing `waiting` count includes these items.
+A client validating the complete payload
 can use the schema shipped with that CLI version. A frozen schema with
 `additionalProperties: false` rejects properties added in later versions. For CycloneDX output,
 use the CycloneDX version advertised by the interface.
 
+A field with a fixed set of values (a JSON Schema `enum`, such as an agent's name) keeps every
+value it has and may gain new values in a minor release (from 1.1.0; the first is the agent
+`muse`). Clients should treat a value they do not recognise as unknown rather than as an error.
+
 A breaking change requires a new schema version, and Steward continues to emit the old
 version for existing clients through 1.x.
+
+Starting in 1.1.0, `exchange status --format json` includes optional `reply_options` on each
+item. The `next` and `notifications` JSON documents include it on exchange entries. Each option
+has a `state` to pass to `steward exchange respond ID STATE --note TEXT`, a human-readable `label`,
+a `note_required` flag for nonblank text, and a `hint` for writing the note. Always pass `--note`
+to `respond`. An empty string works when `note_required` is false.
+
+A closed item or an item outside the local inbox has an empty list. When a local release tag
+is available, `shipped` requires a note that starts with that tag. Use `--by ID` for `superseded`.
+The list covers replies that take a note alone. Refresh it after replying, because the available
+states depend on the current ledger state. Reply text still goes through the project's outbound
+checks. If `reply_options` is missing, open the exchange item to read it.
 
 ## Exit codes
 
@@ -67,6 +86,9 @@ removal in 2.0. Each emits one notice on standard error and preserves standard o
 
 Set `STEWARD_NO_DEPRECATION_NOTICE=1` to silence the `--json` notice. The interface marks
 entries with legacy JSON arguments using `"deprecated": "2.0"`.
+
+*Record — 2026-11-30 · STW-068 C2, edit-and-run · Codex CLI 0.171.0 · OpenAI · exact model ID unknown ·
+Scope is CLI JSON reply options.*
 
 *Record — 2026-11-29 · F1 implementation · Codex (harness version and exact model ID unknown) · OpenAI ·
 Scope is the CLI and report contract.*

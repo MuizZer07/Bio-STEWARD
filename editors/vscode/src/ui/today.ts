@@ -4,14 +4,18 @@
 // `next --format json`, `audit progress --format json` and `timeline --format json`.
 import { createHash } from 'node:crypto';
 import * as vscode from 'vscode';
+import { installCliArgs, INSTALL_TOOLS, pullPeerArgs, upgradeCliArgs } from '../cli/commands';
 import {
-  BRIEF_HANDOFF_LINES, orderProjects, pendingSummary, reopenDue, todayNodes, whereAmIText, type HandoffInfo,
-  type TodayInput, type WhereAmIInput,
+  BRIEF_HANDOFF_LINES, orderProjects, pendingSummary, whereAmIText, type HandoffInfo,
+  type WhereAmIInput,
 } from '../model/today';
 import type { ViewNode } from '../model/views';
 import type { Project } from '../project';
 import { copyText } from './clipboard';
-import type { NotificationsReadStore } from './notifications';
+import { type InboxEntry } from '../model/inbox';
+import { handoffRows, inboxRow, tidyRows, todaySections, unreadRows, type TodayList } from '../model/todaySections';
+import { scriptFreeStyle } from '../model/webviewStyle';
+import { escapeHtml } from './explain';
 import { NodeTree } from './tree';
 
 export const TODAY_VIEW = 'bioSteward.today';
@@ -24,85 +28,143 @@ async function handoffOf(project: Project): Promise<HandoffInfo> {
   return project.readHandoff();
 }
 
+export const OPEN_TODAY_LIST_COMMAND = 'bioSteward.today.openList';
+export const OPEN_TODAY_LIST_ROW_COMMAND = 'bioSteward.today.openListRow';
+
+export async function offerCliInstall(trusted: () => boolean, update = false): Promise<vscode.Terminal | undefined> {
+  if (!trusted()) return;
+  const redetect = { label: 'Re-detect' };
+  const verb = update ? 'Update' : 'Install';
+  const choices = INSTALL_TOOLS.map((tool) => ({ label: `${verb} with ${tool}`, tool }));
+  const choice = await vscode.window.showQuickPick([...choices, redetect], {
+    title: `${verb} the Bio-STEWARD command-line tool`,
+    placeHolder: update ? 'Choose how it was installed, or re-detect it' : 'Choose an installer or re-detect the command-line tool',
+  });
+  if (!choice || !trusted()) return;
+  const installer = choices.find((option) => option === choice);
+  if (!installer) {
+    await vscode.commands.executeCommand('bioSteward.redetect');
+    return;
+  }
+  const terminal = vscode.window.createTerminal({ name: `${verb} the command-line tool` });
+  terminal.show();
+  terminal.sendText((update ? upgradeCliArgs : installCliArgs)(installer.tool, process.platform).join(' '), false);
+  return terminal;
+}
+
+export function stagePull(project: Project, peer: string): vscode.Terminal {
+  const terminal = vscode.window.createTerminal({ name: 'Pull messages', cwd: project.root });
+  terminal.show();
+  terminal.sendText(['steward', ...pullPeerArgs(peer)].join(' '), false);
+  return terminal;
+}
+
+const LIST_TITLES: Record<TodayList, string> = { handoffs: 'Where you left off', inbox: 'Needs you', tidy: 'Tidy up' };
+
 export class TodayView implements vscode.Disposable {
   readonly tree = new NodeTree();
-  readonly #view: vscode.TreeView<ViewNode>;
-  readonly #disposables: vscode.Disposable[] = [];
-  readonly #expandedNotifications = new Set<string>();
-  #projects: readonly Project[] = [];
+  readonly #view = this.tree.createView(TODAY_VIEW);
+  readonly #panels = new Map<TodayList, vscode.WebviewPanel>();
+  #lists: Record<TodayList, readonly ViewNode[]> = { inbox: [], handoffs: [], tidy: [] };
   #trusted = false;
-  #generation = 0;
+  #inboxVersion?: string;
+  #inboxKeys?: ReadonlySet<string>;
 
-  constructor(private readonly readStore?: NotificationsReadStore,
-    private readonly exchangeRead: (root: string, id: string) => boolean = () => false) {
-    this.#view = this.tree.createView(TODAY_VIEW, { showCollapseAll: true });
-    this.#disposables.push(
-      this.#view.onDidExpandElement((event) => {
-        if (event.element.kind === 'today-notifications' && event.element.root) {
-          this.#expandedNotifications.add(event.element.root);
-          void this.#markShownNotificationsRead(event.element.root);
-        }
-      }),
-      this.#view.onDidCollapseElement((event) => {
-        if (event.element.kind === 'today-notifications' && event.element.root) {
-          this.#expandedNotifications.delete(event.element.root);
-        }
-      }),
-      this.#view.onDidChangeVisibility((event) => {
-        if (event.visible) {
-          for (const root of this.#expandedNotifications) void this.#markShownNotificationsRead(root);
-        }
-      }),
-    );
-  }
+  constructor(private readonly firstUse: () => ViewNode | undefined) {}
 
-  // Opening the Notifications list in Today marks every item it showed as read, and the unread count drops.
-  async openNotificationsList(root?: string): Promise<boolean> {
-    if (!this.#trusted) return false;
-    const targets = root ? [root] : this.#projects.map((p) => p.root);
-    let changed = false;
-    for (const targetRoot of targets) {
-      this.#expandedNotifications.add(targetRoot);
-      if (await this.#markShownNotificationsRead(targetRoot)) changed = true;
-    }
-    return changed;
-  }
-
-  async #markShownNotificationsRead(root: string): Promise<boolean> {
-    if (!this.#trusted || !this.readStore) return false;
-    const project = this.#projects.find((p) => p.root === root);
-    if (!project || !project.state.trusted || project.state.notifications?.kind !== 'ready') return false;
-    const items = project.state.notifications.document.items;
-    if (!items.length) return false;
-    return this.readStore.markRead(items.map((item) => ({ root: project.root, item })));
-  }
-
-  // Every project, in the Today order. The handoffs are read on each update (a small file each, no CLI call).
-  async update(projects: readonly Project[], trusted: boolean): Promise<void> {
-    this.#projects = projects;
+  update(projects: readonly Project[], trusted: boolean, inbox: readonly InboxEntry[]): void {
     this.#trusted = trusted;
-    const generation = ++this.#generation;
-    const emptyKey = !projects.length ? 'none' : trusted ? '' : 'untrusted';
-    void vscode.commands.executeCommand('setContext', 'bioSteward.todayEmpty', emptyKey);
-    if (!trusted || !projects.length) {
-      this.tree.set([]);
-      return;
+    if (!trusted) {
+      this.#lists = { inbox: [], handoffs: [], tidy: [] };
+      for (const panel of this.#panels.values()) panel.dispose();
     }
-    const readNotifications = this.readStore?.state ?? {};
-    const inputs = await Promise.all(projects.map(async (project): Promise<TodayInput> => ({
-      root: project.root, name: project.name, trusted: project.state.trusted,
-      audit: project.state.audit, timeline: project.state.timeline, next: project.state.next,
-      notifications: project.state.notifications ?? { kind: 'none' },
-      readNotifications,
-      handoff: project.cliPath ? await handoffOf(project) : undefined,
-      exchangeRead: (id) => this.exchangeRead(project.root, id),
-    })));
-    if (generation !== this.#generation) return;
-    this.tree.set(todayNodes(inputs));
+    const now = Date.now();
+    const available = trusted ? projects.filter((project) => project.state.trusted && project.cliPath) : [];
+    // The count names only rows Today lists, so expanding it never shows fewer.
+    const { rows: tidy } = tidyRows(available);
+    const handoffs = handoffRows(available);
+    const inboxRows = trusted ? inbox.map((entry) => inboxRow(entry, available.length > 1, now)) : [];
+    this.#lists = { handoffs, tidy, inbox: inboxRows };
+    this.tree.set(todaySections(this.firstUse(), handoffs,
+      trusted ? unreadRows(inbox, available.length > 1, now) : [], trusted && inbox.some((entry) => entry.read), tidy, tidy.length));
+    for (const [list, panel] of this.#panels) this.#render(list, panel);
+  }
+
+  async revealInbox(): Promise<void> {
+    const inbox = this.tree.nodes.find((node) => node.kind === 'today-notifications');
+    const row = inbox?.children?.[0];
+    if (row) {
+      await this.#view.reveal(inbox, { expand: true, select: false, focus: false });
+      if (this.tree.has(row)) await this.#view.reveal(row, { select: false, focus: true });
+    }
+  }
+
+  rows(list: TodayList): readonly ViewNode[] {
+    return this.#lists[list];
+  }
+
+  listRow(input: unknown): ViewNode | undefined {
+    if (!this.#trusted || !input || typeof input !== 'object') return;
+    const { list, id } = input as { list?: unknown; id?: unknown };
+    if (!this.#list(list) || typeof id !== 'string' || !this.#panels.has(list)) return;
+    return this.#shown(list).find((row) => row.id === id);
+  }
+
+  // A grouped row passes its members, so the tab lists exactly what its Record as noted covers.
+  showList(list: unknown, version?: string, keys?: readonly string[]): vscode.WebviewPanel | undefined {
+    if (!this.#trusted || !this.#list(list) || !this.#lists[list].length) return;
+    if (list === 'inbox') {
+      this.#inboxVersion = version;
+      this.#inboxKeys = version && keys?.length ? new Set(keys) : undefined;
+    }
+    const existing = this.#panels.get(list);
+    if (existing) {
+      this.#render(list, existing);
+      existing.reveal();
+      return existing;
+    }
+    const panel = vscode.window.createWebviewPanel('bioSteward.todayList', LIST_TITLES[list], vscode.ViewColumn.Active, {
+      enableCommandUris: [OPEN_TODAY_LIST_ROW_COMMAND], enableScripts: false, localResourceRoots: [],
+    });
+    this.#panels.set(list, panel);
+    panel.onDidDispose(() => this.#panels.delete(list));
+    this.#render(list, panel);
+    return panel;
+  }
+
+  #list(list: unknown): list is TodayList {
+    return typeof list === 'string' && Object.hasOwn(LIST_TITLES, list);
+  }
+
+  #shown(list: TodayList): readonly ViewNode[] {
+    const keys = this.#inboxKeys;
+    if (list === 'inbox' && keys) return this.#lists.inbox.filter((row) => keys.has(row.id));
+    return list === 'inbox' && this.#inboxVersion
+      ? this.#lists.inbox.filter((row) => row.code === this.#inboxVersion)
+      : this.#lists[list];
+  }
+
+  #render(list: TodayList, panel: vscode.WebviewPanel): void {
+    const title = list === 'inbox' && this.#inboxVersion ? `Messages about ${this.#inboxVersion}` : LIST_TITLES[list];
+    const rows = this.#shown(list).map((row) => {
+      const args = encodeURIComponent(JSON.stringify([{ list, id: row.id }]));
+      const context = [row.description, row.kind === 'notification-read' ? 'Read' : undefined].filter(Boolean).join(' · ');
+      const action = row.contexts?.includes('message-reply') ? { kind: 'reply', label: 'Reply…' }
+        : row.contexts?.includes('message-noted') ? { kind: 'noted', label: 'Record as noted' } : undefined;
+      const actionArgs = action && encodeURIComponent(JSON.stringify([{ list, id: row.id, action: action.kind }]));
+      const hint = row.tooltip ? ` title="${escapeHtml(row.tooltip)}"` : '';
+      return `<li><a href="command:${OPEN_TODAY_LIST_ROW_COMMAND}?${escapeHtml(args)}"${hint}>${escapeHtml(row.label)}</a>` +
+        (context ? ` <span>${escapeHtml(context)}</span>` : '') +
+        (action && actionArgs ? ` <a href="command:${OPEN_TODAY_LIST_ROW_COMMAND}?${escapeHtml(actionArgs)}">${action.label}</a>` : '') + '</li>';
+    });
+    const contents = rows.length ? `<ul>${rows.join('')}</ul>` : '<p>There is nothing to show right now.</p>';
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">${scriptFreeStyle()}<title>${escapeHtml(title)}</title></head>` +
+      `<body><h1>${escapeHtml(title)}</h1>${contents}</body></html>`;
+    if (panel.webview.html !== html) panel.webview.html = html;
   }
 
   dispose(): void {
-    this.#disposables.forEach((d) => d.dispose());
+    for (const panel of this.#panels.values()) panel.dispose();
     this.#view.dispose();
     this.tree.dispose();
   }
@@ -213,7 +275,7 @@ export async function copyBrief(project: Project | undefined, view: WhereAmIView
   return text;
 }
 
-// ── Shown once on reopening (bioSteward.whereAmI.showOnReopen, bioSteward.whereAmI.reopenAfterDays) ────────────
+// Last visit for the on-demand session summary.
 
 const LAST_SEEN_KEY = 'bioSteward.lastSeen';
 
@@ -264,17 +326,6 @@ export class LastSeen implements vscode.Disposable {
   dispose(): void {
     clearInterval(this.#timer);
   }
-}
-
-export function reopenSettings(): { showOnReopen: boolean; afterDays: number } {
-  const config = vscode.workspace.getConfiguration('bioSteward.whereAmI');
-  return { showOnReopen: config.get<boolean>('showOnReopen', true), afterDays: config.get<number>('reopenAfterDays', 3) };
-}
-
-// The projects opened again after more than N days, by the time recorded before this session.
-export function reopenedProjects(projects: readonly Project[], lastSeen: LastSeen, now = new Date()): Project[] {
-  const settings = reopenSettings();
-  return projects.filter((project) => reopenDue(lastSeen.before(project.root), now, settings));
 }
 
 // Wait until a project's CLI detection has ended (ready or not), at most `ms`.

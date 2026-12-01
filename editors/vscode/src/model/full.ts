@@ -30,7 +30,15 @@ const object = (required: readonly string[], properties: object) => ({ type: 'ob
 export type NextKind = 'signature' | 'decision' | 'exchange' | 'task_waiting' | 'task_failed' | 'task_done'
   | 'task_running' | 'task_ordered' | 'task_review' | 'task_limited';
 
-export interface NextEntry {
+export interface TodayFields {
+  readonly reply_options?: unknown;
+  readonly item_key?: string;
+  readonly excerpt?: string | null;
+  readonly decision?: string | null;
+  readonly action?: unknown;
+}
+
+export interface NextEntry extends TodayFields {
   readonly kind: NextKind | string;
   readonly id: string;
   readonly title: string;
@@ -57,6 +65,7 @@ export interface NextDocument {
   readonly project: string;
   readonly resume: {
     readonly path: string; readonly age_days: number | null; readonly committed: boolean;
+    readonly summary?: string | null; readonly read_first?: readonly string[];
     readonly next: readonly string[]; readonly open_decisions: readonly string[]; readonly command: string;
   } | null;
   readonly milestone: {
@@ -100,6 +109,28 @@ const validateNext = ajv.compile<NextDocument>(object(
   }));
 
 export const parseNext = (stdout: string): NextDocument | undefined => valid(stdout, validateNext);
+
+export interface TidyEntry extends TodayFields {
+  readonly id: string;
+  readonly kind: string;
+  readonly subject: string;
+  readonly message: string;
+  readonly age_days: number | null;
+}
+
+export interface TidyDocument {
+  readonly now: string;
+  readonly total: number;
+  readonly items: readonly TidyEntry[];
+}
+
+const validateTidy = ajv.compile<TidyDocument>(object(['schema', 'now', 'total', 'items'], {
+  ...tagged('steward.tidy/0.1'), now: text, total: count,
+  items: list(object(['id', 'kind', 'subject', 'message', 'age_days'], {
+    id: text, kind: text, subject: text, message: text, age_days: nullableNumber,
+  })),
+}));
+export const parseTidy = (stdout: string): TidyDocument | undefined => valid(stdout, validateTidy);
 
 // ── steward task board --format json (steward.task_board/0.1) ─────────────────────────────────────────────────
 
@@ -165,6 +196,7 @@ export interface PendingItem {
   readonly baseline: string;
   readonly state: string;
   readonly summary?: string;
+  readonly reason?: string | null;
   readonly tag: string;
   readonly path: string;
   // P03 (CLI 0.24.0): the exact `authorize sign` command bound to this item's SHA-256 (null when not waiting).
@@ -185,7 +217,7 @@ const validatePending = ajv.compile<PendingDocument>(object(['schema', 'items', 
     'budget', 'expires', 'baseline', 'state', 'tag', 'path'], {
     nonce: text, payload_sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' },
     repo_id: text, project: text, peer: nullableText, requester: nullableText, action: text, object: text, scope: text,
-    budget: text, expires: text, baseline: text, state: text, summary: text, tag: text, path: text,
+    budget: text, expires: text, baseline: text, state: text, summary: text, reason: nullableText, tag: text, path: text,
     sign_argv: { type: ['array', 'null'], maxItems: 20, items: text },
     sign_command: nullableText,
   }), 1000),
@@ -633,13 +665,13 @@ function valid<T>(stdout: string, validate: ValidateFunction<T>): T | undefined 
   return parsed.kind === 'valid' ? parsed.value : undefined;
 }
 
-// The words for a read that gave nothing to show, naming the command.
-export function fullProblem(kind: Exclude<FullRead<unknown>['kind'], 'ready'>, command: string): string {
+// The words for a read that gave nothing to show, naming the subject.
+export function fullProblem(kind: Exclude<FullRead<unknown>['kind'], 'ready'>, subject: string): string {
   switch (kind) {
     case 'none':
-    case 'loading': return `${command}: not read yet`;
-    case 'not-configured': return `${command}: not set up (no steward.toml the CLI accepts)`;
-    case 'unreadable': return `${command} gave no readable answer; see the log`;
-    case 'failed': return `${command} did not finish; see the log`;
+    case 'loading': return 'Loading…';
+    case 'not-configured': return 'This folder is not set up for Bio-STEWARD yet.';
+    case 'unreadable': return `Could not read ${subject}. Open the log for details.`;
+    case 'failed': return `Could not finish loading ${subject}. Open the log for details.`;
   }
 }

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { commands, isAllowed } from '../../src/cli/commands';
 import {
-  parsePaperStatus, parseTalkStatus, type PaperEntry, type PaperStatusDocument, type TalkStatusDocument,
+  parsePaperStatus, parsePublicationPath, parseTalkStatus, type PaperEntry, type PaperStatusDocument, type TalkStatusDocument,
 } from '../../src/model/full';
 import {
   paperRowId, papersNodes, pinKey, pinnedFirst, talkRowId, talksNodes, worstOf,
@@ -73,7 +73,7 @@ describe('Papers and Talks (W01)', () => {
     assert.equal(built.kind, 'paper');
     assert.equal(built.id, paperRowId(ROOT, 'main'));
     assert.equal(built.label, 'main · Generic preprint server (example)');
-    assert.equal(built.description, 'PDF built · readiness PASS · manifest complete');
+    assert.equal(built.description, 'PDF built · readiness Passed · manifest complete');
     assert.deepEqual(built.anchor, { path: 'paper/spec.toml' });
     assert.deepEqual(built.contexts, ['unpinned', 'pdf']);
     const children = built.children!;
@@ -83,14 +83,14 @@ describe('Papers and Talks (W01)', () => {
     assert.deepEqual(children[0].contexts, ['pdf']);
     const doc = papersDoc('toy').papers[0];
     assert.equal(children[1].children!.length, doc.readiness.results.length);
-    assert.deepEqual(children[1].children!.map((c) => c.label), doc.readiness.results.map((r) => `${r.rule} ${r.name}`),
+    assert.deepEqual(children[1].children!.map((c) => c.label), doc.readiness.results.map((r) => r.name),
       'the results keep the order the CLI evaluated them in');
     assert.deepEqual(children.slice(3).map((c) => [c.label, c.path, c.command]),
       [['Spec', 'paper/spec.toml', 'openFile'], ['Venue', 'paper/venue.toml', 'openFile']]);
 
     const [draft] = papersNodes([{ root: '/w/geo', name: 'geo', pinned: none,
       papers: { kind: 'ready', doc: papersDoc('geo') } }]);
-    assert.equal(draft.description, 'no PDF built yet · readiness PASS · manifest incomplete · 3 not present');
+    assert.equal(draft.description, 'no PDF built yet · readiness Passed · manifest incomplete · 3 not present');
     assert.deepEqual(draft.contexts, ['unpinned']);
     const manifest = draft.children!.find((c) => c.kind === 'paper-manifest')!;
     assert.deepEqual(manifest.children!.map((c) => c.label), papersDoc('geo').papers[0].readiness.submission_manifest.not_present);
@@ -118,14 +118,14 @@ describe('Papers and Talks (W01)', () => {
     const [talk] = talksNodes([{ root: ROOT, name: 'toy', talks: { kind: 'ready', doc: talksDoc('toy') } }]);
     assert.equal(talk.kind, 'talk');
     assert.equal(talk.id, talkRowId(ROOT, 'progress-update'));
-    assert.equal(talk.description, 'beamer · progress-update · technical · 10 min · stage development · export available · layout PASS');
+    assert.equal(talk.description, 'beamer · progress-update · technical · 10 min · stage development · export available · layout Passed');
     assert.deepEqual(talk.anchor, { path: 'talks/progress-update/talk.toml' });
     assert.deepEqual(talk.contexts, ['export']);
     assert.deepEqual(talk.children!.map((c) => c.kind), ['talk-plan', 'talk-export', 'talk-layout']);
     assert.deepEqual([talk.children![0].command, talk.children![0].path], ['openFile', 'talks/progress-update/talk.toml']);
     assert.equal(talk.children![1].description, 'talks/progress-update/slides.pdf');
     assert.deepEqual(talk.children![2].children!.map((c) => [c.label, c.description]),
-      [['R-28 talk.visual', 'PASS · talks/progress-update']]);
+      [['talk.visual', 'Passed · talks/progress-update']]);
     const missing = { ...talksDoc('toy').talks[0], export: { state: 'missing', path: null } };
     const [unexported] = talksNodes([{ root: ROOT, name: 'toy',
       talks: { kind: 'ready', doc: { schema: 'steward.talk_status/0.1', talks: [missing] } } }]);
@@ -144,11 +144,11 @@ describe('Papers and Talks (W01)', () => {
 
   it('says what is missing: no papers or talks, a CLI without the commands, a read that failed', () => {
     const [noTalks] = talksNodes([{ root: '/w/geo', name: 'geo', talks: { kind: 'ready', doc: talksDoc('geo') } }]);
-    assert.deepEqual([noTalks.kind, noTalks.label], ['talks-note', 'No talks: steward.toml declares no [talk.NAME] table.']);
+    assert.deepEqual([noTalks.kind, noTalks.label], ['talks-note', 'No talks are configured for this project.']);
     assert.equal(papersNodes([{ root: ROOT, name: 'toy', pinned: none, papers: { kind: 'failed' } }])[0].label,
-      'steward paper status --format json did not finish; see the log');
+      'Could not finish loading papers. Open the log for details.');
     assert.equal(talksNodes([{ root: ROOT, name: 'toy', talks: { kind: 'loading' } }])[0].label,
-      'steward talk status --format json: not read yet');
+      'Loading…');
   });
 
   it('groups by project when several are open, and never mixes their rows', () => {
@@ -166,5 +166,23 @@ describe('Papers and Talks (W01)', () => {
     ]);
     assert.deepEqual(talks.map((n) => [n.kind, n.label, n.children![0].kind]),
       [['talks-project', 'toy', 'talk'], ['talks-project', 'geo', 'talks-note']]);
+  });
+  it('shows the project-wide publication path once, after the papers, not under each paper (round 7, Q5)', () => {
+    const stage = {
+      id: 'review', label: 'Review', state: 'INCOMPLETE', summary: 'One round needs a response', next: 'Record the response.',
+      areas: ['review'], records: ['development/reviews/round-1/round.toml'], rules: [], contradictions: [],
+    };
+    const path = parsePublicationPath(JSON.stringify({ schema: 'steward.path/0.1', stages: [stage] }));
+    assert.ok(path);
+    const nodes = papersNodes([{ root: ROOT, name: 'toy', pinned: none,
+      papers: { kind: 'ready', doc: twoPapers() }, path: { kind: 'ready', doc: path } }]);
+    assert.deepEqual(nodes.map((n) => n.kind), ['paper', 'paper', 'shell-section']);
+    const section = nodes[2];
+    assert.equal(section.label, 'Publication path');
+    assert.ok(!section.expanded, 'collapsed');
+    assert.deepEqual(section.children!.map((c) => [c.kind, c.label]), [['path-stage', 'Review']]);
+    for (const paper of nodes.slice(0, 2)) assert.ok(!walk(paper).some((n) => n.kind === 'path-stage'), paper.id);
+    const ids = nodes.flatMap(walk).map((n) => n.id);
+    assert.equal(new Set(ids).size, ids.length, 'ids are unique');
   });
 });

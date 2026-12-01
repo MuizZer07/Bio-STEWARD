@@ -145,12 +145,13 @@ function logNode(root: string, log: DecisionLog, settings: DecisionsSettings, pr
     return {
       id: `${prefix}/${log.path}`, kind: 'decisions-missing', label: log.path, description: 'not found',
       tooltip: `${log.path}: no such file in the project (named by ${from}). Bio-STEWARD does not create it; ` +
-        '`steward init` writes one, or start it yourself.',
+        'Set up the project or create the file yourself. Setup command: steward init.',
       icon: { codicon: 'warning', tone: 'warning' }, root,
     };
   }
   return {
-    id: `${prefix}/${log.path}`, kind: 'decisions-log', label: log.path, description: from,
+    id: `${prefix}/${log.path}`, kind: 'decisions-log', label: log.path, description: log.pattern !== undefined || settings.source === 'integrity.decisions'
+      || settings.source === 'paths.records' ? 'Configured decisions log' : 'Default decisions log',
     tooltip: `${log.path}\nThe decisions log, named by ${from}. Open it in Markdown preview or use Open as Text to edit it; ` +
       'its entries are not read here.',
     icon: { codicon: 'book' }, command: 'openDecisionLog', path: `${root}/${log.path}`, root,
@@ -177,7 +178,7 @@ function documentNodes(input: DecisionsInput, doc: DecisionsDocument, state: Ext
   const opens = (path: string) => (logs.has(path) ? { command: 'openDecisionLog' as const, path: `${input.root}/${path}`, root: input.root } : {});
   const open: ViewNode = {
     id: `${prefix}/open`, kind: 'decisions-group', label: `Open decisions (${doc.open_decisions.length})`,
-    description: doc.open_decisions.length ? DECISIONS_COMMAND : `none · ${DECISIONS_COMMAND}`,
+    description: doc.open_decisions.length ? undefined : 'None',
     tooltip: `Questions still open in the records (the index page and the handoff), as ${DECISIONS_COMMAND} reads them.`,
     icon: { codicon: 'question', tone: doc.open_decisions.length ? 'warning' : undefined }, expanded: doc.open_decisions.length > 0,
     children: doc.open_decisions.map((item, i): ViewNode => ({
@@ -192,7 +193,7 @@ function documentNodes(input: DecisionsInput, doc: DecisionsDocument, state: Ext
   };
   const recorded: ViewNode = {
     id: `${prefix}/entries`, kind: 'decisions-group', label: `Decisions (${doc.entries.length})`,
-    description: doc.entries.length ? 'newest first' : `none · ${DECISIONS_COMMAND}`,
+    description: doc.entries.length ? 'Newest first' : 'None',
     tooltip: `Every dated decision ${DECISIONS_COMMAND} reads from the log, newest first.`, icon: { codicon: 'law' }, expanded: true,
     children: decisionsNewestFirst(doc.entries).map((entry, i): ViewNode => ({
       id: `${prefix}/entries/${i}`, kind: 'decisions-entry', label: `${entry.date}: ${entry.title}`,
@@ -223,8 +224,8 @@ function projectNodes(input: DecisionsInput, prefix: string): ViewNode[] {
       tooltip: `${pattern} ([integrity] decisions) matches no file in the project.`, icon: { codicon: 'warning', tone: 'warning' } });
   }
   if (!state.settings.patterns.length) {
-    nodes.push({ id: `${prefix}/empty`, kind: 'decisions-missing', label: 'No decisions log named',
-      description: '[integrity] decisions = []', tooltip: 'steward.toml names an empty list of decisions logs.',
+    nodes.push({ id: `${prefix}/empty`, kind: 'decisions-missing', label: 'No decisions log configured',
+      tooltip: 'steward.toml contains [integrity] decisions = [].',
       icon: { codicon: 'warning', tone: 'warning' } });
   }
   if (state.more) {
@@ -238,12 +239,12 @@ function projectNodes(input: DecisionsInput, prefix: string): ViewNode[] {
   }
   if (input.doc?.kind === 'ready') nodes.push(...documentNodes(input, input.doc.doc, state, prefix));
   else if (input.doc && input.doc.kind !== 'none' && input.doc.kind !== 'loading') {
-    nodes.push({ id: `${prefix}/doc`, kind: 'decisions-note', label: fullProblem(input.doc.kind, DECISIONS_COMMAND),
+    nodes.push({ id: `${prefix}/doc`, kind: 'decisions-note', label: fullProblem(input.doc.kind, 'decisions'),
       description: 'the entries are not listed', icon: { codicon: 'warning', tone: 'warning' } });
   }
   const first = firstLog(state);
   if (first && first.path !== primaryLog(state.settings)) {
-    nodes.push({ id: `${prefix}/policy`, kind: 'decisions-note', label: `Open DECISIONS.md opens ${first.path}`,
+    nodes.push({ id: `${prefix}/policy`, kind: 'decisions-note', label: `First available decisions log: ${first.path}`,
       description: 'the first log that exists',
       tooltip: `The extension opens the first log that exists, in the configured order. The CLI's single-path commands ` +
         `use the first configured value, ${primaryLog(state.settings)}.`, icon: { codicon: 'info', tone: 'info' } });
@@ -264,7 +265,7 @@ export function decisionsNodes(inputs: readonly DecisionsInput[]): ViewNode[] {
   const full = inputs.every((input) => input.doc?.kind === 'ready');
   const note: ViewNode = {
     id: 'decisions/source', kind: 'decisions-note', label: 'Decisions log',
-    description: full ? `named by steward.toml · ${DECISIONS_COMMAND}` : 'named by steward.toml',
+    description: 'Configured in this project',
     tooltip: full ? DECISIONS_FULL_NOTE : DECISIONS_SOURCE_NOTE, icon: { codicon: 'info', tone: 'info' },
   };
   if (inputs.length === 1) return [note, ...projectNodes(inputs[0], `decisions/${inputs[0].root}`)];

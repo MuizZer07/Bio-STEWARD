@@ -3,6 +3,17 @@
 `test/fixtures/` belongs to `scripts/fixtures.mjs` (every file there is regenerated from the pinned CLI and checked
 by `npm run fixtures -- --verify`). The files here are recorded once and kept unchanged.
 
+## `release-readiness/` (E3)
+
+The synthetic 1.1.0 checklist adds the typed file and check actions to the 1.0.0 document shape. Unit and
+host tests use it to exercise those actions with the installed CLI pinned to 1.0.0.
+
+## `today/` (E2a)
+
+Synthetic 1.1.0 documents exercise optional handoff summaries, shared inbox keys, message facts, and
+validated destinations. Host tests still run the pinned 1.0.0 CLI. They use these documents to exercise
+the fields that version does not produce.
+
 ## `research-map/` (N01)
 
 The CLI 0.26.0 release commit includes goldens for the map JSON and SVG on both worked examples and the chart

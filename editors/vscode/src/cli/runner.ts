@@ -40,6 +40,7 @@ interface RunnerOptions {
 interface RunOptions {
   signal?: AbortSignal;
   confirm?: (cli: string, args: readonly string[]) => Promise<boolean>;
+  beforeSpawn?: () => Promise<boolean>;
 }
 
 interface Request {
@@ -192,7 +193,7 @@ export class CliRunner {
     flights.delete(this.#flight);
   }
 
-  async #run(invocation: Invocation, { signal, confirm }: RunOptions): Promise<RunResult> {
+  async #run(invocation: Invocation, { signal, confirm, beforeSpawn }: RunOptions): Promise<RunResult> {
     if (!this.options.isTrusted()) return { kind: 'untrusted' };
     if (signal?.aborted) return { kind: 'cancelled' };
     const args = [...invocation.args];
@@ -225,6 +226,7 @@ export class CliRunner {
     if (this.options.program === 'git') return this.#execute(args, signal);
     if (!await acquireCliSlot(signal)) return { kind: 'cancelled' };
     try {
+      if (beforeSpawn && !await beforeSpawn()) return { kind: 'unconfirmed' };
       if (!this.options.isTrusted()) return { kind: 'untrusted' };
       if (signal?.aborted) return { kind: 'cancelled' };
       return await this.#execute(args, signal);

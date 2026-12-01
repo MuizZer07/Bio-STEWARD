@@ -1,37 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="644" viewBox="0 0 760 644" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
-<rect width="760" height="644" rx="10" fill="#1f1f1f"/>
-<rect width="760" height="562" rx="10" fill="#181818"/>
-<rect x="0" y="0" width="760" height="540" fill="#181818"/>
-<text x="8" y="17" fill="#bbbbbb" font-size="11" font-weight="700">⌄  NOW · TODAY</text>
-<text x="748" y="17" fill="#9d9d9d" font-size="12" text-anchor="end">⌖  ⎘  ⟳  ?</text>
-<text x="23" y="41.5" fill="#75beff" font-weight="700" font-size="12.5">i</text><text x="40" y="41" fill="#cccccc">Sources<tspan dx="7" fill="#9d9d9d">steward next</tspan></text>
-<text x="8" y="63" fill="#9d9d9d" font-size="12">⌄</text><text x="23" y="63.5" fill="#cca700" font-weight="700" font-size="12.5">!</text><text x="40" y="63" fill="#cccccc">Notifications (2 unread · 1 read)<tspan dx="7" fill="#9d9d9d">steward notifications</tspan></text>
-<text x="37" y="85.5" fill="#cca700" font-weight="700" font-size="12.5">✎</text><text x="54" y="85" fill="#cccccc">spend waits for a signature (expires 2099-01-01T00:00:00Z)<tspan dx="7" fill="#9d9d9d">Approval waiting · 2026-11-27 09:12Z · .…</tspan></text>
-<text x="37" y="107.5" fill="#75beff" font-weight="700" font-size="12.5">✉</text><text x="54" y="107" fill="#cccccc">request from PEER: Add a gene-set enrichment table<tspan dx="7" fill="#9d9d9d">Exchange · 2026-11-26 16:40Z · exchange/inbox/PE…</tspan></text>
-<text x="37" y="129.5" fill="#8b8b8b" font-weight="700" font-size="12.5">◷</text><text x="54" y="129" fill="#8b8b8b">sprint fixture-sprint task T1: GEO-001 waits for an order<tspan dx="7" fill="#9d9d9d">read · Task waiting · 2026-11-25 08:30Z ·…</tspan></text>
-<text x="8" y="151" fill="#9d9d9d" font-size="12">⌄</text><text x="23" y="151.5" fill="#9d9d9d" font-weight="700" font-size="12.5">↺</text><text x="40" y="151" fill="#cccccc">Resume<tspan dx="7" fill="#9d9d9d">development/HANDOFF.md · 9827.0 days old</tspan></text>
-<text x="36" y="173" fill="#cccccc">Finish GEO-001 and hand GEO-004 to review.<tspan dx="7" fill="#9d9d9d">next</tspan></text>
-<text x="8" y="195" fill="#9d9d9d" font-size="12">⌄</text><text x="23" y="195.5" fill="#9d9d9d" font-weight="700" font-size="12.5">↺</text><text x="40" y="195" fill="#cccccc">Since then (3)<tspan dx="7" fill="#9d9d9d">newest first</tspan></text>
-<text x="37" y="217.5" fill="#9d9d9d" font-weight="700" font-size="12.5">◉</text><text x="54" y="217" fill="#cccccc">fixtures: the cockpit records<tspan dx="7" fill="#9d9d9d">commit · 000000000000 · 2000-01-01</tspan></text>
-<text x="37" y="239.5" fill="#9d9d9d" font-weight="700" font-size="12.5">◉</text><text x="54" y="239" fill="#cccccc">fixtures: the internal review moves a month<tspan dx="7" fill="#9d9d9d">commit · 000000000000 · 2000-01-01</tspan></text>
-<text x="37" y="261.5" fill="#9d9d9d" font-weight="700" font-size="12.5">✉</text><text x="54" y="261" fill="#cccccc">request from PEER: Add a gene-set enrichment table<tspan dx="7" fill="#9d9d9d">exchange item · PEER-REQ-001 · 2000-01-01</tspan></text>
-<text x="23" y="283.5" fill="#9d9d9d" font-weight="700" font-size="12.5">◷</text><text x="40" y="283" fill="#cccccc">Next milestone<tspan dx="7" fill="#9d9d9d">abstract · 9675.0 days ago · DUE (RECORD ITS OUTCOME)</tspan></text>
-<text x="8" y="305" fill="#9d9d9d" font-size="12">⌄</text><text x="23" y="305.5" fill="#cca700" font-weight="700" font-size="12.5">•</text><text x="40" y="305" fill="#cccccc">Waiting on you (7)<tspan dx="7" fill="#9d9d9d">newest first</tspan></text>
-<text x="37" y="327.5" fill="#9d9d9d" font-weight="700" font-size="12.5">‖</text><text x="54" y="327" fill="#cccccc">sprint fixture-sprint task T5: GEO-006 waits for an order<tspan dx="7" fill="#9d9d9d">task waits for an order · 2099-01-05</tspan></text>
-<text x="37" y="349.5" fill="#9d9d9d" font-weight="700" font-size="12.5">‖</text><text x="54" y="349" fill="#cccccc">sprint fixture-sprint task T4: GEO-005 waits for an order<tspan dx="7" fill="#9d9d9d">task waits for an order · 2099-01-05</tspan></text>
-<text x="37" y="371.5" fill="#9d9d9d" font-weight="700" font-size="12.5">‖</text><text x="54" y="371" fill="#cccccc">sprint fixture-sprint task T3: GEO-004 waits for an order<tspan dx="7" fill="#9d9d9d">task waits for an order · 2099-01-05</tspan></text>
-<text x="37" y="393.5" fill="#9d9d9d" font-weight="700" font-size="12.5">‖</text><text x="54" y="393" fill="#cccccc">sprint fixture-sprint task T2: GEO-003 waits for an order<tspan dx="7" fill="#9d9d9d">task waits for an order · 2099-01-05</tspan></text>
-<text x="37" y="415.5" fill="#9d9d9d" font-weight="700" font-size="12.5">‖</text><text x="54" y="415" fill="#cccccc">sprint fixture-sprint task T1: GEO-001 waits for an order<tspan dx="7" fill="#9d9d9d">task waits for an order · 2099-01-05</tspan></text>
-<text x="37" y="437.5" fill="#cca700" font-weight="700" font-size="12.5">✎</text><text x="54" y="437" fill="#cccccc">spend (scope -, expires 2099-01-01T00:00:00Z)<tspan dx="7" fill="#9d9d9d">signature · 2000-01-01</tspan></text>
-<text x="37" y="459.5" fill="#9d9d9d" font-weight="700" font-size="12.5">✉</text><text x="54" y="459" fill="#cccccc">request from PEER: Add a gene-set enrichment table<tspan dx="7" fill="#9d9d9d">exchange item · 2000-01-01</tspan></text>
-<text x="23" y="481.5" fill="#9d9d9d" font-weight="700" font-size="12.5">•</text><text x="40" y="481" fill="#cccccc">Waiting on agents (0)<tspan dx="7" fill="#9d9d9d">nothing</tspan></text>
-<text x="8" y="503" fill="#9d9d9d" font-size="12">›</text><text x="23" y="503.5" fill="#9d9d9d" font-weight="700" font-size="12.5">⌫</text><text x="40" y="503" fill="#cccccc">Needs tidying (6)<tspan dx="7" fill="#9d9d9d">see steward tidy</tspan></text>
-<text x="23" y="525.5" fill="#9d9d9d" font-weight="700" font-size="12.5">i</text><text x="40" y="525" fill="#cccccc">exchange peer GONE: not checked (a peer declared by URL is read only with `steward exchange status --…<tspan dx="7" fill="#9d9d9d">…</tspan></text>
-<rect x="0" y="540" width="760" height="22" fill="#181818"/>
-<rect x="690" y="540" width="53" height="22" fill="#5a4500"/>
-<text x="700" y="555" fill="#ffffff" font-size="12">(!) 2</text>
-<text x="16" y="584" font-size="11.5" fill="#8b949e">Drawing of the Today panel and the status-bar bell on CLI 0.24, rendered by their view models (not a screenshot):</text>
-<text x="16" y="600" font-size="11.5" fill="#8b949e">Notifications at the top, unread first and the item seen once dimmed below, then the fixture's steward next output</text>
-<text x="16" y="616" font-size="11.5" fill="#8b949e">(Resume, the next milestone, what waits on you, what needs tidying). The notifications are a sample document in the</text>
-<text x="16" y="632" font-size="11.5" fill="#8b949e">CLI's shape, made from the fixture's own waiting items.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="348" viewBox="0 0 760 348" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+<rect width="760" height="348" rx="10" fill="#1f1f1f"/>
+<rect width="760" height="298" rx="10" fill="#181818"/>
+<rect x="0" y="0" width="760" height="276" fill="#181818"/>
+<text x="8" y="17" fill="#bbbbbb" font-size="11" font-weight="700">⌄  TODAY</text>
+<text x="748" y="17" fill="#9d9d9d" font-size="12" text-anchor="end">✓  ⟳  ?</text>
+<text x="8" y="41" fill="#9d9d9d" font-size="12">⌄</text><text x="22" y="41" fill="#cccccc">Getting started</text>
+<text x="36" y="63" fill="#cccccc">Run your first check<tspan dx="7" fill="#9d9d9d">Sample project</tspan></text>
+<text x="8" y="85" fill="#9d9d9d" font-size="12">⌄</text><text x="22" y="85" fill="#cccccc">Where you left off</text>
+<text x="36" y="107" fill="#cccccc">Last session 1 day ago.<tspan dx="7" fill="#9d9d9d">Next, review the notes.</tspan></text>
+<text x="8" y="129" fill="#9d9d9d" font-size="12">⌄</text><text x="22" y="129" fill="#cccccc">Needs you</text>
+<text x="36" y="151" fill="#cccccc">ZA reports a defect: The saved result opens at the wrong line.<tspan dx="7" fill="#9d9d9d">1 h ago</tspan></text>
+<text x="36" y="173" fill="#cccccc">3 projects adopted 1.0.2<tspan dx="7" fill="#9d9d9d">2 h ago</tspan></text>
+<text x="36" y="195" fill="#cccccc">Choose the paper outline.<tspan dx="7" fill="#9d9d9d">5 h ago</tspan></text>
+<text x="36" y="217" fill="#cccccc">See all…</text>
+<text x="8" y="239" fill="#9d9d9d" font-size="12">⌄</text><text x="22" y="239" fill="#cccccc">Tidy up</text>
+<text x="22" y="261" fill="#9d9d9d" font-size="12">›</text><text x="36" y="261" fill="#cccccc">2 things to tidy</text>
+<rect x="0" y="276" width="760" height="22" fill="#181818"/>
+<rect x="690" y="276" width="53" height="22" fill="none"/>
+<text x="700" y="291" fill="#ffffff" font-size="12">(!) 5</text>
+<text x="16" y="320" font-size="11.5" fill="#8b949e">A drawing of Today and the status-bar bell from the extension view models. It shows the next setup step, the last</text>
+<text x="16" y="336" font-size="11.5" fill="#8b949e">handoff, unread items and a collapsed tidy list.</text>
 </svg>

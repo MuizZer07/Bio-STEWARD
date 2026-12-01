@@ -30,7 +30,7 @@ function sampleCheck(overrides: Partial<UpgradeCheck> = {}): UpgradeCheck {
 
 describe('Upgrade CLI (E03)', () => {
   it('test_AH32_reports_no_local_release_notice', () => {
-    assert.match(localReleaseMessage(sampleCheck({ latest_version: null, upgrade_available: false })), /No local release notice/);
+    assert.match(localReleaseMessage(sampleCheck({ latest_version: null, upgrade_available: false })), /No newer version is known locally/);
     assert.match(localReleaseMessage(sampleCheck({ upgrade_available: false })), /up to date.*0.23.0/);
   });
 
@@ -114,12 +114,12 @@ describe('Upgrade CLI (E03)', () => {
         cliLine: '/bin/steward upgrade --repo /repo --to 0.23.0',
         installerCommand: ['uv', 'tool', 'install', '--upgrade', 'bio-steward==0.23.0'],
       });
-      assert.equal(dialog.title, 'Upgrade steward CLI from 0.22.0 to 0.23.0?');
+      assert.equal(dialog.title, 'Update the Bio-STEWARD command-line tool from 0.22.0 to 0.23.0?');
       const text = dialog.detail.join('\n');
       assert.ok(text.includes('/bin/steward upgrade --repo /repo --to 0.23.0'));
       assert.ok(text.includes('uv tool install --upgrade bio-steward==0.23.0'));
-      assert.ok(text.includes('[y/N]'));
-      assert.ok(text.includes('contract check'));
+      assert.ok(text.includes('asks you to confirm before updating'));
+      assert.ok(text.includes('checks that the tool can still run project checks'));
     });
 
     it('shows Upgrade CLI in Overview only when an upgrade is available', () => {
@@ -136,8 +136,8 @@ describe('Upgrade CLI (E03)', () => {
       const nodes = overviewNodes(available);
       assert.equal(nodes[0].kind, 'cli');
       assert.equal(nodes[1].kind, 'upgrade');
-      assert.equal(nodes[1].label, 'Upgrade CLI');
-      assert.equal(nodes[1].description, 'steward 0.22.0 → 0.23.0');
+      assert.equal(nodes[1].label, 'Update command-line tool');
+      assert.equal(nodes[1].description, '0.22.0 → 0.23.0');
       assert.equal(nodes[1].command, 'upgradeCli');
     });
 

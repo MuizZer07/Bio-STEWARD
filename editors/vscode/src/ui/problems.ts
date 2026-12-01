@@ -36,7 +36,7 @@ export class ProblemsView implements vscode.Disposable {
         const anchors = await resultAnchors(result, file);
         if (!anchors.length) continue;
         const tags = gateTags(loaded.report, result, loaded.partial);
-        if (loaded.freshness !== 'fresh') tags.push(`from a ${loaded.freshness === 'stale' ? 'stale' : 'freshness-unknown'} report`);
+        if (loaded.freshness !== 'fresh') tags.push(loaded.freshness === 'stale' ? 'check is out of date' : 'check may be out of date');
         const message = [result.reason, ...tags].join(' · ');
         const related: vscode.DiagnosticRelatedInformation[] = [];
         for (const evidence of result.evidence) {

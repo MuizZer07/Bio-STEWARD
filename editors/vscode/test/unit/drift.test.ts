@@ -28,18 +28,19 @@ describe('Drift (U05)', () => {
     if (state.kind !== 'ready') return;
     const nodes = driftNodes([{ root: '/p', name: 'geo-cockpit', timeline: state }]);
     assert.equal(nodes[0].label, 'Milestones and drift');
-    assert.equal(nodes[0].description, 'steward timeline · latest due first');
+    assert.equal(nodes[0].description, 'Latest due first');
     assert.equal(nodes[0].tooltip, DRIFT_FULL_NOTE);
     const rows = nodes.slice(1);
     assert.equal(rows.length, state.rows.length);
     // E01: newest first, by the due date (the CLI's JSON keeps soonest first).
     const latestFirst = [...state.rows].sort((a, b) => Date.parse(b.due) - Date.parse(a.due));
-    assert.deepEqual(rows.map((node) => node.label.split(':')[0]), latestFirst.map((r) => r.id));
-    assert.deepEqual(rows.map((node) => node.label.split(':')[0]), ['release', 'review', 'preprint', 'abstract', 'kickoff']);
+    assert.deepEqual(rows.map((node) => node.code), latestFirst.map((r) => r.id));
+    assert.deepEqual(rows.map((node) => node.code), ['release', 'review', 'preprint', 'abstract', 'kickoff']);
     rows.forEach((node, index) => {
       const milestone = latestFirst[index];
       assert.equal(node.kind, 'drift-milestone');
-      assert.equal(node.label, `${milestone.id}: ${milestone.title}`);
+      assert.equal(node.label, milestone.title);
+      assert.ok(node.tooltip?.includes(`${milestone.id}: ${milestone.title}`));
       assert.equal(node.description, `${milestone.state} · ${daysText(milestone.days_left)}`);
       assert.ok(node.tooltip?.includes(`State: ${milestone.state} (steward timeline)`), milestone.id);
       assert.equal(node.command, undefined);
@@ -67,9 +68,11 @@ describe('Drift (U05)', () => {
   it('says so, in the CLI\'s own line, when there are no milestones, and when the timeline is not read', () => {
     const empty = driftNodes([{ root: '/p', name: 'geo', timeline: timeline('geo') }]);
     assert.equal(empty[1].label, NO_MILESTONES);
-    assert.equal(NO_MILESTONES, 'No milestones. Add them to development/milestones.toml (see the guide "Plan to a deadline").');
+    assert.equal(NO_MILESTONES, 'No milestones yet');
     assert.equal(driftNodes([{ root: '/p', name: 'p' }])[1].label, 'not read yet');
-    assert.match(driftNodes([{ root: '/p', name: 'p', timeline: { kind: 'invalid' } }])[1].label, /exited 65/);
+    const invalid = driftNodes([{ root: '/p', name: 'p', timeline: { kind: 'invalid' } }])[1];
+    assert.equal(invalid.label, 'Milestones file has a format error');
+    assert.match(invalid.tooltip ?? '', /development\/milestones\.toml.*exited 65/);
   });
 
   it('with several projects: one block each, in the order given, with the count of each state, rows never mixed (AC-multi)', () => {

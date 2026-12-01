@@ -13,23 +13,16 @@ const TONE_COLOURS: Readonly<Record<Tone, string>> = Object.freeze({
   disabled: 'disabledForeground',
 });
 
-export const DIMMED_NODE_SCHEME = 'bio-steward-dimmed';
-
-// Dims tree-item labels for read notifications (alongside the "read" word and disabled icon tone).
-export class DimmedDecorationProvider implements vscode.FileDecorationProvider, vscode.Disposable {
-  readonly #registration = vscode.window.registerFileDecorationProvider(this);
-
-  provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
-    if (uri.scheme !== DIMMED_NODE_SCHEME) return undefined;
-    return { color: new vscode.ThemeColor('disabledForeground'), propagate: false };
-  }
-
-  dispose(): void {
-    this.#registration.dispose();
-  }
-}
-
 export const COMMANDS: Readonly<Record<NonNullable<ViewNode['command']>, vscode.Command>> = Object.freeze({
+  openFolder: { command: 'workbench.action.files.openFolder', title: 'Open a folder' },
+  manageTrust: { command: 'workbench.trust.manage', title: 'Manage workspace trust' },
+  redetectCli: { command: 'bioSteward.redetect', title: 'Re-detect the command-line tool' },
+  showChecks: { command: 'bioSteward.showOverview', title: 'Open Checks' },
+  todayList: { command: 'bioSteward.today.openList', title: 'See all…' },
+  pullMessages: { command: 'bioSteward.row.exchangePull', title: 'Pull messages' },
+  setupProject: { command: 'bioSteward.openInitWalkthrough', title: 'Set up this project' },
+  runFirstCheck: { command: 'bioSteward.runFirstCheck', title: 'Run your first check' },
+  installCli: { command: 'bioSteward.installCliHelp', title: 'Install the command-line tool' },
   runCheck: { command: 'bioSteward.runCheck', title: 'Run Check' },
   showLog: { command: 'bioSteward.showLog', title: 'Show Log' },
   checkSkills: { command: 'bioSteward.checkSkills', title: 'Check Skills' },
@@ -46,7 +39,7 @@ export const COMMANDS: Readonly<Record<NonNullable<ViewNode['command']>, vscode.
   startTokenWindow: { command: 'bioSteward.tokens.startWindow', title: 'Start Task Window…' },
   // E03: notification details page and Upgrade CLI modal.
   openNotification: { command: 'bioSteward.notifications.openDetails', title: 'Open Notification Details' },
-  upgradeCli: { command: 'bioSteward.upgradeCli', title: 'Upgrade CLI…' },
+  upgradeCli: { command: 'bioSteward.upgradeCli', title: 'Update Command-Line Tool…' },
 });
 
 export class NodeTree implements vscode.TreeDataProvider<ViewNode>, vscode.Disposable {
@@ -134,10 +127,7 @@ export class NodeTree implements vscode.TreeDataProvider<ViewNode>, vscode.Dispo
       item.iconPath = new vscode.ThemeIcon(node.icon.codicon,
         node.icon.tone ? new vscode.ThemeColor(TONE_COLOURS[node.icon.tone]) : undefined);
     }
-    if (node.dimmed) {
-      item.resourceUri = vscode.Uri.from({ scheme: DIMMED_NODE_SCHEME, path: `/${encodeURIComponent(node.id)}` });
-    }
-    if (node.kind === 'today-item' && node.code) item.contextValue += ` ${node.code}`;
+    if (node.kind === 'today-item' && node.nextKind) item.contextValue += ` ${node.nextKind}`;
     if (node.command && ['showLog', 'runCheck', 'checkSkills', 'installSkills', 'openTokenSettings'].includes(node.command)) {
       item.contextValue += ' next-action';
     }
@@ -148,7 +138,8 @@ export class NodeTree implements vscode.TreeDataProvider<ViewNode>, vscode.Dispo
     if ((node.kind === 'plan' || node.kind === 'paper' || node.kind === 'talk') && node.anchor?.path) {
       item.contextValue += isMarkdown(node.anchor.path) ? ' markdown-file' : ' editor-file';
     }
-    item.command = { command: OPEN_ROW_COMMAND, title: node.rerunGate ? `Rerun gate ${node.gate}` : 'Open', arguments: [node] };
+    if (!['shell-section', 'today-section', 'today-notifications', 'today-tidy', 'task-project'].includes(node.kind)
+      && (node.kind !== 'verdict' || node.command)) item.command = { command: OPEN_ROW_COMMAND, title: node.rerunGate ? `Rerun gate ${node.gate}` : 'Open', arguments: [node] };
     item.accessibilityInformation = { label: node.accessibilityLabel ?? treeAccessibilityLabel(node.label, node.description) };
     return item;
   }

@@ -23,7 +23,8 @@ if (!existsSync(compiled)) {
 const views = require(compiled);
 // The cockpit panels' view models (0.2.0) and the signing command's builder; none imports `vscode`.
 const model = (name) => require(join(here, 'out', 'src', 'model', `${name}.js`));
-const today = model('today');
+const today = model('todaySections');
+const inbox = model('inbox');
 const timeline = model('timeline');
 const tokens = model('tokens');
 const tasks = model('tasks');
@@ -32,11 +33,11 @@ const decisions = model('decisions');
 const approvals = model('approvals');
 const full = model('full');
 const notifications = model('notifications');
-const panelsModel = model('panels');
+const shell = model('cockpit');
+const findings = model('findings');
 const events = model('events');
 const plans = model('plans');
 const publication = model('publication');
-const pathReview = model('pathReview');
 const researchMap = model('researchMap');
 const agentWorkspace = model('agentWorkspace');
 const releaseReadiness = model('releaseReadiness');
@@ -85,10 +86,6 @@ const ICON = {
   // The Agents group of 0.7.0 (B01).
   notebook: '▤',
 };
-// The Approvals cards' action icons (approvals.actionIcon) are colour emoji, which rsvg-convert cannot draw; the
-// drawing uses a plain stand-in for each.
-const EMOJI = { '💳': '¤', '🔓': '⊙', '✏️': '✎', '❄️': '❄', '⚐': '⚐', '⚖️': '⚖', '⚓': '⚓', '📌': '⊥' };
-
 // The caption wraps at word boundaries to the figure's width.
 function captionLines(caption, width) {
   const max = Math.floor((width - 32) / 6.2);
@@ -113,7 +110,7 @@ ${lines.map((l, i) => `<text x="16" y="${height + 22 + i * 16}" font-size="11.5"
 }
 
 // One tree as VS Code draws it: twistie, icon, label, then the description dimmed.
-function treeRows(nodes, { x, y, width, depth = 0, expand = () => false }, out = []) {
+function treeRows(nodes, { x, y, width, depth = 0, expand = () => false, selected }, out = []) {
   for (const node of nodes) {
     const open = node.children?.length && (node.expanded || expand(node));
     const ix = x + 8 + depth * 14;
@@ -121,7 +118,8 @@ function treeRows(nodes, { x, y, width, depth = 0, expand = () => false }, out =
     const icon = node.icon ? ICON[node.icon.codicon] ?? '•' : '';
     const tone = node.icon?.tone ? C[node.icon.tone] : C.dim;
     const ry = y + out.length * 22;
-    let row = '';
+    let row = selected && node.id === selected
+      ? `<rect x="${x}" y="${ry}" width="${width}" height="22" fill="#264f78"/>` : '';
     if (twist) row += `<text x="${ix}" y="${ry + 15}" fill="${C.dim}" font-size="12">${twist}</text>`;
     let tx = ix + 14;
     if (icon) {
@@ -133,26 +131,38 @@ function treeRows(nodes, { x, y, width, depth = 0, expand = () => false }, out =
     const desc = node.description ? fit(node.description, Math.max(0, room - label.length * 6.9 - 8)) : '';
     row += `<text x="${tx}" y="${ry + 15}" fill="${node.dimmed ? C.disabled : C.text}">${esc(label)}${desc ? `<tspan dx="7" fill="${C.dim}">${esc(desc)}</tspan>` : ''}</text>`;
     out.push(row);
-    if (open) treeRows(node.children, { x, y, width, depth: depth + 1, expand }, out);
+    if (open) treeRows(node.children, { x, y, width, depth: depth + 1, expand, selected }, out);
   }
   return out;
 }
 
-function panel({ x, y, width, title, nodes, expand, actions = '▷' }) {
-  const rows = treeRows(nodes, { x, y: y + 26, width, expand });
+function panel({ x, y, width, title, nodes, expand, selected, actions = '▷', collapsed = false }) {
+  const rows = treeRows(nodes, { x, y: y + 26, width, expand, selected });
   const height = 26 + rows.length * 22 + 8;
   return {
     height,
     body: `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="${C.side}"/>
-<text x="${x + 8}" y="${y + 17}" fill="${C.head}" font-size="11" font-weight="700">⌄  ${esc(title)}</text>
+<text x="${x + 8}" y="${y + 17}" fill="${C.head}" font-size="11" font-weight="700">${collapsed ? '›' : '⌄'}  ${esc(title)}</text>
 <text x="${x + width - 12}" y="${y + 17}" fill="${C.dim}" font-size="12" text-anchor="end">${esc(actions)}</text>
 ${rows.join('\n')}`,
   };
 }
 
+function checkStatus(state) {
+  const { words, icon, tone } = shell.verdict(state);
+  return { text: `$(${icon}) ${words}`, tone };
+}
+
+function checkRows(state) {
+  const time = Date.parse(state.full.report.envelope.created) + 5 * 60_000;
+  return shell.checksNodes(state, ROOT, 'default', time);
+}
+
 function statusItem(x, y, view, { width } = {}) {
   const text = view.text.replace('$(shield)', '⛉').replace('$(sync~spin)', '↻').replace('$(watch)', '⌚')
-    .replace('$(bell-dot)', '(!)').replace('$(bell)', '( )');
+    .replace('$(bell-dot)', '(!)').replace('$(bell)', '( )').replace('$(pass)', '✓')
+    .replace('$(error)', '✗').replace('$(warning)', '⚠').replace('$(lock)', '⊘')
+    .replace('$(history)', '↻').replace('$(circle-outline)', '○');
   const w = width ?? Math.ceil(text.length * 6.6 + 20);
   const fill = view.tone === 'error' ? C.error : view.tone === 'warning' ? '#5a4500' : 'none';
   return `<rect x="${x}" y="${y}" width="${w}" height="22" fill="${fill}"/>
@@ -171,8 +181,8 @@ function activityBar(height) {
 function overview() {
   const state = views.withReport(ready(), report('geo-fail-date-symbol'));
   const width = 760;
-  const p = panel({ x: 48, y: 30, width: width - 48, title: 'QUALITY · OVERVIEW', nodes: views.overviewNodes(state), actions: '⛁  ↺  ⟳  ?' });
-  const sb = views.statusBarView(state, 'default');
+  const p = panel({ x: 48, y: 30, width: width - 48, title: 'Checks', nodes: checkRows(state), actions: '▷  …' });
+  const sb = checkStatus(state);
   const h = 30 + p.height + 22;
   const body = `${activityBar(h)}
 <text x="58" y="20" fill="${C.head}" font-size="11" font-weight="700">BIO-STEWARD</text>
@@ -180,26 +190,26 @@ ${p.body}
 <rect x="0" y="${30 + p.height}" width="${width}" height="22" fill="${C.status}"/>
 ${statusItem(56, 30 + p.height, sb)}`;
   return svg(width, h, body,
-    'Drawing of the Overview and the status bar, rendered by the extension\'s view model from the fixture report of the GEO example with a seeded fault (not a screenshot).');
+    'Drawing of Checks and the status bar, rendered by the extension\'s view model from the fixture report of the GEO example with a seeded fault (not a screenshot).');
 }
 
 function results() {
   const state = views.withReport(ready(), report('toy-unknown-contract'));
   const width = 760;
-  const expand = (node) => node.kind === 'result' && node.id.startsWith('status:FAIL');
-  const p = panel({ x: 0, y: 0, width, title: 'QUALITY · RESULTS', nodes: views.resultsNodes(state, 'status'), expand, actions: '☰  ▷  ⟳' });
+  const expand = (node) => node.kind === 'result' && node.ref?.status === 'FAIL';
+  const p = panel({ x: 0, y: 0, width, title: 'Checks', nodes: checkRows(state), expand, actions: '▷  …' });
   return svg(width, p.height, p.body.replace(`width="${width}" height="${p.height}" fill="${C.side}"`, `width="${width}" height="${p.height}" rx="10" fill="${C.side}"`),
-    'Drawing of the Results view grouped by status, rendered by the extension\'s view model from the toy benchmark\'s fixture report with seeded faults (not a screenshot).');
+    'Drawing of Checks with blockers first, rendered by the extension\'s view model from the toy benchmark\'s fixture report with seeded faults (not a screenshot).');
 }
 
 function statusBar() {
   const fail = report('geo-fail-date-symbol');
   const failState = views.withReport(ready(), fail);
   const cases = [
-    ['Right after a full run, every required result passed', views.withReport(ready(), report('geo'))],
-    ['A required result failed: the count of blocking results', failState],
+    ['Every applicable check passed', views.withReport(ready(), report('geo'))],
+    ['The last full check found problems', failState],
     ['A project file changed since the run (no check is run)', { ...failState, full: { ...failState.full, freshness: 'stale' } }],
-    ['A newer scoped run (check --rule R-83): verdict kept, stale',
+    ['A scoped run leaves the full check out of date',
       views.withReport(failState, report('geo-scoped-rule'), { scope: 'check --rule R-83' })],
     ['A report found on disk at start-up', views.withReport(ready(), fail, { freshness: 'unknown' })],
     ['No report yet', ready()],
@@ -213,7 +223,7 @@ function statusBar() {
     const y = 14 + i * 34;
     return `<text x="16" y="${y + 15}" fill="${C.text}" font-size="12.5">${esc(why)}</text>
 <rect x="${fx}" y="${y}" width="${fw}" height="22" rx="3" fill="${C.status}" stroke="${C.border}"/>
-${statusItem(fx, y, views.statusBarView(state, 'default'), { width: fw })}`;
+${statusItem(fx, y, checkStatus(state), { width: fw })}`;
   });
   const h = 14 + cases.length * 34;
   return svg(width, h, rows.join('\n'),
@@ -305,40 +315,24 @@ function wrap(text, max) {
   return lines;
 }
 
-// The notifications of the figure: a sample document in the CLI's steward.notifications/0.1 shape, made from the
-// fixture's own waiting items (its payload, its exchange request, its sprint) with the CLI's wording for each kind.
-// The live document carries file times and paths of the machine it runs on, so no fixture of it is committed (S1
-// E03); the figure says so in its caption.
-function sampleNotifications() {
-  const next = full.parseNext(cockpit('full/next/geo-cockpit.json'));
-  const [payload, exchange, task] = next.waiting_on_human;
-  return {
-    schema: 'steward.notifications/0.1', tool_version: '0.24.0', now: '2026-11-27T12:00:00Z', days: 14, notes: [],
-    items: [
-      { id: `approval:${payload.id}`, kind: 'approval', time: '2026-11-27T09:12:00Z', source: payload.source,
-        title: 'spend waits for a signature (expires 2099-01-01T00:00:00Z)', command: payload.command, urgent: true },
-      { id: `exchange:${exchange.id}`, kind: 'exchange', time: '2026-11-26T16:40:00Z', source: exchange.source,
-        title: exchange.title, command: exchange.command, urgent: false },
-      { id: `task_waiting:${task.id}`, kind: 'task_waiting', time: '2026-11-25T08:30:00Z', source: task.source,
-        title: task.title, command: task.command, urgent: false },
-    ],
-  };
+function sampleToday(checkState = ready(), showHandoff = true, keep = () => true) {
+  const sample = (name) => readFileSync(join(here, 'test', 'recorded', 'today', `${name}-v1.1.json`), 'utf8');
+  const document = notifications.parseNotifications(sample('notifications'));
+  const now = Date.parse(document.now);
+  const state = { ...checkState, next: { kind: 'ready', doc: full.parseNext(sample('next')) },
+    tidy: { kind: 'ready', doc: full.parseTidy(sample('tidy')) } };
+  const project = { root: ROOT, name: 'Sample project', state };
+  const entries = inbox.inboxEntries([{ ...project, trusted: true, state: { kind: 'ready', document }, next: state.next }], {}).filter(keep);
+  const { rows, total } = today.tidyRows([project]);
+  const nodes = today.todaySections(today.gettingStarted({ root: ROOT, state, name: showHandoff ? project.name : undefined, configured: true, gate: 'default' }, true, true, now),
+    showHandoff ? today.handoffRows([project]) : [], today.unreadRows(entries, false, now), false, rows, total);
+  return { nodes, entries };
 }
 
 function todayFigure() {
-  const document = sampleNotifications();
-  // The oldest item has been seen once (opened in the bell), so it is read: dimmed, under the unread ones.
-  const read = notifications.markNotificationsRead({}, [{ root: ROOT, item: document.items[2] }]).state;
-  const state = { kind: 'ready', document };
-  const input = {
-    root: ROOT, name: 'geo-cockpit', trusted: true, notifications: state, readNotifications: read,
-    next: { kind: 'ready', doc: full.parseNext(cockpit('full/next/geo-cockpit.json')) },
-  };
-  const nodes = today.todayNodes([input]).map((node) => (node.kind === 'today-notifications' ? { ...node, expanded: true } : node));
-  const expand = (node) => node.id.endsWith('/human') || node.kind === 'today-resume';
+  const { nodes, entries } = sampleToday();
   const width = 760;
-  const p = panel({ x: 0, y: 0, width, title: 'NOW · TODAY', nodes, expand, actions: '⌖  ⎘  ⟳  ?' });
-  const entries = notifications.collectNotifications([{ root: ROOT, name: 'geo-cockpit', trusted: true, state }], read);
+  const p = panel({ x: 0, y: 0, width, title: 'TODAY', nodes, actions: '✓  ⟳  ?' });
   const bell = notifications.bellStatusView(entries, { trusted: true, hasProjects: true, hasReady: true });
   const h = p.height + 22;
   const body = `<rect width="${width}" height="${h}" rx="10" fill="${C.side}"/>
@@ -346,42 +340,91 @@ ${p.body}
 <rect x="0" y="${p.height}" width="${width}" height="22" fill="${C.status}"/>
 ${statusItem(width - 70, p.height, bell)}`;
   return svg(width, h, body,
-    'Drawing of the Today panel and the status-bar bell on CLI 0.24, rendered by their view models (not a screenshot): Notifications at the top, unread first and the item seen once dimmed below, then the fixture\'s steward next output (Resume, the next milestone, what waits on you, what needs tidying). The notifications are a sample document in the CLI\'s shape, made from the fixture\'s own waiting items.');
+    'A drawing of Today and the status-bar bell from the extension view models. It shows the next setup step, the last handoff, unread items and a collapsed tidy list.');
 }
 
-// The panels by job, with the sentence each empty state and ? help opens with.
-const COUNT_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
-  'thirteen', 'fourteen', 'fifteen'];
-const countWord = (n) => COUNT_WORDS[n] ?? String(n);
+// Two faults from the GEO examples in one project: keep the date-symbol fixture's default gate and show the
+// accession finding outside that gate. Use the fixture's own finding rather than inventing a sidebar row.
+function sidebarReport() {
+  const seeded = report('geo-fail-date-symbol');
+  const accession = report('geo-incomplete-accession').verdict.results.find(({ rule }) => rule === 'R-85');
+  const previous = seeded.verdict.results.find(({ rule }) => rule === accession.rule);
+  const counts = seeded.verdict.summary.counts;
+  counts[previous.status]--;
+  counts[accession.status]++;
+  seeded.verdict.results = seeded.verdict.results.map((result) => result === previous ? accession : result);
+  return seeded;
+}
+
+function sidebarFigure() {
+  const state = views.withReport(ready(), sidebarReport());
+  const board = { kind: 'ready', doc: full.parseBoard(cockpit('full/task-board/geo-cockpit.json')) };
+  const work = tasks.tasksNodes([{ root: ROOT, name: 'Sample project', board }])
+    .filter(({ description }) => description !== 'no status yet').slice(0, 3);
+  const width = 610;
+  const x = 48;
+  let y = 32;
+  const panels = [
+    // A researcher's first screen: the project's own decision waits, not another team's defect report or adoptions.
+    { title: 'Today', nodes: sampleToday(state, false, (entry) => entry.item?.kind !== 'exchange').nodes,
+      actions: '✓  ⟳  …' },
+    { title: 'Checks', nodes: checkRows(state), actions: '▷' },
+    { title: 'Work', nodes: work, actions: '…' },
+    { title: 'Approvals', nodes: [], collapsed: true, actions: '' },
+    { title: 'Papers & Talks', nodes: [], collapsed: true, actions: '' },
+  ].map((input) => {
+    const rendered = panel({ x, y, width: width - x, ...input });
+    y += rendered.height + 1;
+    return rendered.body;
+  });
+  return svg(width, y + 22, `<rect width="${width}" height="${y}" rx="10" fill="${C.side}"/>
+${activityBar(y)}
+<text x="62" y="20" fill="${C.head}" font-size="11" font-weight="700">BIO-STEWARD</text>
+${panels.join('\n')}
+<rect x="0" y="${y}" width="${width}" height="22" fill="${C.status}"/>
+${statusItem(x, y, checkStatus(state))}`,
+    'After the first check: Today says what needs you, Checks names the two problems, and Work shows the tasks that are in review or blocked.');
+}
+
+async function checksFigure() {
+  const fullReport = sidebarReport();
+  const state = views.withReport(ready(), fullReport);
+  const nodes = checkRows(state);
+  const blocker = nodes.find(({ id, ref }) => id.startsWith('checks/blocker/') && ref.rule === 'R-83');
+  const result = views.gateResult(fullReport, blocker.gate, blocker.ref);
+  const [anchor] = await findings.resultAnchors(result, async (path) =>
+    existsSync(join(here, '..', '..', 'examples', 'biology-geo', path)) ? path : undefined);
+  const width = 760;
+  const split = 448;
+  const p = panel({ x: 0, y: 0, width: split, title: 'Checks', nodes, selected: blocker.id });
+  const detail = result.details.find(({ path }) => path === anchor.path);
+  const lines = wrap(detail.message, 44);
+  return svg(width, p.height, `<rect width="${width}" height="${p.height}" rx="10" fill="${C.side}"/>
+${p.body}
+<rect x="${split}" y="0" width="${width - split}" height="${p.height}" fill="${C.bar}"/>
+<text x="${split + 18}" y="25" fill="${C.head}" font-weight="700">Click it: the file opens at the line</text>
+<text x="${split + 18}" y="59" fill="${C.info}" font-family="${esc(MONO)}">${esc(anchor.path)}:${anchor.line}</text>
+${lines.map((line, i) => `<text x="${split + 18}" y="${88 + i * 19}" fill="${C.text}">${esc(line)}</text>`).join('\n')}`,
+    'A gene symbol that a spreadsheet turned into a date blocks the project. Clicking the problem opens results/top_genes.tsv at the reported line.');
+}
+
 function panelsFigure() {
-  const width = 860;
-  const out = [];
-  let y = 24;
-  const panelCount = Object.keys(panelsModel.PANELS).length;
-  const groupCount = new Set(Object.values(panelsModel.PANELS).map((p) => p.group)).size;
-  out.push(`<text x="20" y="${y}" fill="${C.head}" font-size="11" font-weight="700">BIO-STEWARD · ONE CONTAINER, ${countWord(groupCount).toUpperCase()} GROUPS, ${countWord(panelCount).toUpperCase()} PANELS</text>`);
-  y += 16;
-  const groups = [...new Set(Object.values(panelsModel.PANELS).map((p) => p.group))];
-  for (const group of groups) {
-    const rows = Object.values(panelsModel.PANELS).filter((p) => p.group === group);
-    const top = y;
-    y += 26;
-    out.push(`<text x="36" y="${y}" fill="#ffffff" font-size="14" font-weight="700">${esc(group)}</text>`);
-    for (const p of rows) {
-      y += 22;
-      out.push(`<text x="52" y="${y}" fill="${C.text}" font-size="12.5" font-weight="700">${esc(panelsModel.panelTitle(p))}</text>`);
-      out.push(`<text x="${width - 36}" y="${y}" fill="${C.dim}" font-size="12" text-anchor="end">⟳ ?</text>`);
-      wrap(p.helps, 80).forEach((line, i) => {
-        if (i) y += 17;
-        out.push(`<text x="270" y="${y}" fill="${C.dim}" font-size="12.5">${esc(line)}</text>`);
-      });
-    }
-    y += 14;
-    out.push(`<rect x="20" y="${top + 6}" width="${width - 40}" height="${y - top - 6}" rx="8" fill="none" stroke="${C.boxLine}" stroke-width="1.2"/>`);
-    y += 4;
-  }
-  return svg(width, y + 6, `<rect width="${width}" height="${y + 6}" rx="10" fill="${C.side}"/>\n${out.join('\n')}`,
-    `The ${countWord(panelCount)} panels grouped by the job they help with,` + ' each header named with its group, and the sentence each panel\'s empty state and ? help open with (from the extension\'s panel list). Every panel has a refresh button (⟳) and a ? help in its title bar.');
+  const manifest = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
+  const { views: groups } = manifest.contributes;
+  const width = 850;
+  const layout = [
+    ['Sidebar', groups.bioSteward.map(({ name }) => name), 20, 34],
+    ['Bio-STEWARD Tools', groups.bioStewardTools.map(({ name }) => name), 290, 34],
+    ['Editor tabs', ['Where am I?', 'Release Readiness'], 565, 34],
+  ];
+  const columns = layout.flatMap(([title, names, x, y]) => [
+    `<text x="${x}" y="${y}" fill="#ffffff" font-weight="700" font-size="14">${esc(title)}</text>`,
+    ...names.map((name, i) => `<text x="${x}" y="${y + 27 + 22 * i}" fill="${C.text}" font-size="13">${esc(name)}</text>`),
+  ]);
+  const height = 365;
+  return svg(width, height, `<rect width="${width}" height="${height}" rx="10" fill="${C.side}"/>
+${columns.join('\n')}`,
+    'The sidebar, tools available in the bottom Panel, and editor tabs. The sidebar shows up to five views. The Panel opens one tool at a time.');
 }
 
 function cockpitFigure() {
@@ -392,7 +435,7 @@ function cockpitFigure() {
   const tokenNodes = tokens.tokensNodes([{ root: '/home/you/geo-sprint', name: 'geo-sprint', logs,
     tokens: { kind: 'ready', report: tokens.parseTokensReport(cockpit('full/tokens-report/geo-sprint.json')) } }]);
   const panels = [
-    ['WORK · TASKS', tasks.tasksNodes([{ root: ROOT, name: 'geo-cockpit', board: { kind: 'ready', doc: full.parseBoard(cockpit('full/task-board/geo-cockpit.json')) } }]), '⟳  ?'],
+    ['Work', tasks.tasksNodes([{ root: ROOT, name: 'geo-cockpit', board: { kind: 'ready', doc: full.parseBoard(cockpit('full/task-board/geo-cockpit.json')) } }]), '⟳  ?'],
     ['WORK · TOKENS', tokenNodes, '▷  ■  ⟳  ?'],
     ['DIRECTION · DECISIONS', decisions.decisionsNodes([{ root: ROOT, name: 'geo-cockpit',
       decisions: { kind: 'ready', settings: decisionSettings, logs: [{ path: 'development/DECISIONS.md', exists: true }], unmatched: [], more: 0 },
@@ -445,56 +488,23 @@ function plansFigure() {
     'Drawing of the Plans panel with two projects open, rendered by its view model from the fixture outputs of steward plans --format json (not a screenshot): each plan with its kind, state, progress and drift in the CLI\'s order, newest first. A row opens its file at its line; Show Plan Tasks and Hand to Agent are its other actions.');
 }
 
-// W01: the Papers and Talks panels with both worked examples open, the toy paper pinned, drawn by their view models
-// from the fixture outputs of steward paper status / talk status --format json.
+// The combined Papers & Talks view with the toy example's paper and talk. As in the sidebar, show the
+// publication records under their respective sections and leave the paper readiness details folded.
 function publicationFigure() {
-  // Wider than the other panel figures, so Review Rounds' empty state reads to its end ("No review rounds recorded.").
-  const width = 1000;
-  const toy = ROOT.replace(/geo-cockpit$/, 'toy');
-  const geo = ROOT.replace(/geo-cockpit$/, 'geo');
-  const papersDoc = (name) => ({ kind: 'ready', doc: full.parsePaperStatus(cockpit(`full/paper-status/${name}.json`)) });
-  const talksDoc = (name) => ({ kind: 'ready', doc: full.parseTalkStatus(cockpit(`full/talk-status/${name}.json`)) });
-  const pinned = (key) => key === publication.pinKey(toy, 'main');
-  const papers = publication.papersNodes([
-    { root: toy, name: 'toy', supported: true, papers: papersDoc('toy'), pinned },
-    { root: geo, name: 'geo', supported: true, papers: papersDoc('geo'), pinned },
-  ]);
-  const talks = publication.talksNodes([
-    { root: toy, name: 'toy', supported: true, talks: talksDoc('toy') },
-    { root: geo, name: 'geo', supported: true, talks: talksDoc('geo') },
-  ]);
-  // W04: Path and Review Rounds from the same examples' steward path and steward review status, so the figure shows
-  // the whole group in its order.
-  const pathDoc = (name) => ({ kind: 'ready', doc: full.parsePublicationPath(cockpit(`full/path/${name}.json`)) });
-  const reviewsDoc = (name) => ({ kind: 'ready', doc: full.parseReviewRounds(cockpit(`full/review-status/${name}.json`)) });
-  const path = pathReview.pathNodes([
-    { root: toy, name: 'toy', supported: true, path: pathDoc('toy') },
-    { root: geo, name: 'geo', supported: true, path: pathDoc('geo') },
-  ]);
-  const reviews = pathReview.reviewsNodes([
-    { root: toy, name: 'toy', supported: true, impactSupported: true, reviews: reviewsDoc('toy') },
-    { root: geo, name: 'geo', supported: true, impactSupported: true, reviews: reviewsDoc('geo') },
-  ]);
-  // Open: each project, each paper and talk, the manifest and the layout checks; the readiness lists stay closed.
-  // In Path, only the toy example's Submission stage is open (its records and the rules behind it).
-  const expand = (node) => node.kind === 'path-stage' ? node.id === `${JSON.stringify([toy, 'path'])}/submission`
-    : node.kind !== 'paper-readiness';
-  const panels = [
-    ['PUBLICATION · PATH', path, '⟳  ?'],
-    ['PUBLICATION · PAPERS', papers, '⟳  ?'],
-    ['PUBLICATION · REVIEW ROUNDS', reviews, '⟳  ?'],
-    ['PUBLICATION · TALKS', talks, '⟳  ?'],
-  ];
-  let y = 0;
-  const bodies = [];
-  for (const [title, nodes, actions] of panels) {
-    const p = panel({ x: 0, y, width, title, nodes, expand, actions });
-    bodies.push(p.body);
-    y += p.height + 8;
-  }
-  const height = y - 8;
-  return svg(width, height, `<rect width="${width}" height="${height}" rx="10" fill="${C.side}"/>\n${bodies.join('\n')}`,
-    'Drawing of the Publication group with both worked examples open, rendered by its view models from the fixture outputs of steward path, steward paper status, steward review status and steward talk status --format json (not a screenshot). Path lists each stage from review back to prior work with the CLI\'s state; the toy example\'s Submission stage is open, with the records and rules behind it. The toy paper is pinned and built; the GEO paper has no PDF yet and its submission manifest names three files that are not there. Neither example records a review round. The toy talk is exported and its layout check passed; the GEO example declares no talk. Open PDF, Pin, Build Letter and Open Export are the rows\' inline actions.');
+  const width = 760;
+  const root = ROOT.replace(/geo-cockpit$/, 'toy');
+  const papers = publication.papersNodes([{ root, name: 'toy',
+    papers: { kind: 'ready', doc: full.parsePaperStatus(cockpit('full/paper-status/toy.json')) },
+    pinned: () => false,
+  }]).filter(({ kind }) => kind === 'paper');
+  const talks = publication.talksNodes([{ root, name: 'toy',
+    talks: { kind: 'ready', doc: full.parseTalkStatus(cockpit('full/talk-status/toy.json')) },
+  }]).filter(({ kind }) => kind === 'talk');
+  const nodes = [{ label: 'Papers', children: papers }, { label: 'Talks', children: talks }];
+  const expand = (node) => ['Papers', 'Talks'].includes(node.label) || ['paper', 'talk'].includes(node.kind);
+  const p = panel({ x: 0, y: 0, width, title: 'Papers & Talks', nodes, expand, actions: '⟳  ?' });
+  return svg(width, p.height, p.body,
+    'A paper and a talk are expanded to show the recorded build and export information.');
 }
 
 // N04: the Research map group (Research map, Charts, Research Records, Studies), drawn by its view models from the
@@ -570,13 +580,32 @@ function agentsFigure() {
 // B03: the Quality group's Release Readiness panel (B02), drawn by its view model from the fixture output of
 // steward release readiness --format json on a copy of the toy example whose CHANGELOG is one version behind.
 function releaseReadinessFigure() {
-  const width = 1000;
-  const one = { root: ROOT.replace(/geo-cockpit$/, 'toy'), name: 'toy', supported: true };
+  const width = 760;
+  const one = { root: ROOT.replace(/geo-cockpit$/, 'toy'), name: 'toy' };
   const nodes = releaseReadiness.releaseReadinessNodes([{ ...one,
-    read: { kind: 'ready', doc: releaseReadiness.parseReleaseReadiness(cockpit('full/release-readiness/toy.json')) } }]);
-  const p = panel({ x: 0, y: 0, width, title: 'QUALITY · RELEASE READINESS', nodes, actions: '⟳  ?' });
-  return svg(width, p.height, `<rect width="${width}" height="${p.height}" rx="10" fill="${C.side}"/>\n${p.body}`,
-    'Drawing of the Release Readiness panel on CLI 0.27, rendered by its view model (not a screenshot) from a copy of the toy example whose CHANGELOG is one version behind. The summary row names the target tag and the CLI\'s advisory state; then each checklist item in the CLI\'s fixed order with its state and, where there is one, its fix. A fix that is a file opens it (Open Fix File); one that is a command is shown in a confirmation and copied (Copy Fix Command). The panel runs no fix, never tags and never runs release publish.');
+    read: { kind: 'ready', doc: releaseReadiness.parseReleaseReadiness(
+      readFileSync(join(here, 'test', 'recorded', 'release-readiness', 'actions-v1.1.json'), 'utf8')) } }]);
+  const body = [`<rect width="${width}" height="30" fill="${C.side}"/>
+<text x="20" y="20" fill="${C.head}">Release Readiness</text>
+<text x="20" y="62" fill="${C.head}" font-size="24" font-weight="700">Release Readiness</text>`];
+  let y = 95;
+  for (const node of nodes) {
+    const heading = node.children ? `›  ${node.label}` : node.label;
+    body.push(`<text x="20" y="${y}" fill="${C.head}" font-size="15" font-weight="700">${esc(heading)}</text>`);
+    for (const line of [node.description, ...wrap(node.details ?? '', 95)].filter(Boolean)) {
+      y += 20;
+      body.push(`<text x="20" y="${y}" fill="${C.text}">${esc(line)}</text>`);
+    }
+    const action = node.contexts?.includes('open_file') ? 'Open file'
+      : node.contexts?.includes('run_check') ? 'Run check' : undefined;
+    if (action) {
+      y += 20;
+      body.push(`<text x="20" y="${y}" fill="${C.info}" text-decoration="underline">${action}</text>`);
+    }
+    y += 30;
+  }
+  return svg(width, y, body.join('\n'),
+    'Release Readiness shows what needs attention before release. Passed checks and checks that do not apply are folded.');
 }
 
 // E03: what extension 1.0 needs. On the left, the Overview and status bar on the pinned CLI (the GEO example's
@@ -589,27 +618,27 @@ function cli10Figure() {
   const minimum = READY.version;
   const parts = [MARKER];
   const heading = (x, y, text, tone) => `<text x="${x}" y="${y}" fill="${tone}" font-weight="700" font-size="13">${esc(text)}</text>`;
-  parts.push(heading(8, 20, `steward ${minimum} or newer: every panel reads the CLI`, C.passed));
-  parts.push(heading(rx + 8, 20, 'an older steward (here 0.27.0): one state everywhere', C.warning));
+  parts.push(heading(8, 20, `Command-line tool version ${minimum} or newer`, C.passed));
+  parts.push(heading(rx + 8, 20, 'The installed version is too old (0.27.0)', C.warning));
   const good = views.withReport(ready(), report('geo'));
-  const left = panel({ x: 0, y: 32, width: colW, title: 'QUALITY · OVERVIEW', nodes: views.overviewNodes(good), actions: '⛁  ↺  ⟳  ?' });
+  const left = panel({ x: 0, y: 32, width: colW, title: 'Checks', nodes: checkRows(good).slice(0, 1), actions: '▷  …' });
   parts.push(left.body);
   let ly = 32 + left.height;
   parts.push(`<rect x="0" y="${ly}" width="${colW}" height="22" fill="${C.status}" stroke="${C.border}"/>`);
-  parts.push(statusItem(0, ly, views.statusBarView(good, 'default')));
+  parts.push(statusItem(0, ly, checkStatus(good)));
   ly += 22;
   const old = { ...views.initialState(true), cli: { kind: 'too-old', version: '0.27.0', minimum } };
   const blocked = [views.upgradeRequiredNode(ROOT, minimum)];
   let ry = 32;
-  for (const title of ['QUALITY · OVERVIEW', 'WORK · TASKS', 'AGENTS · HANDOFFS', 'NOW · APPROVALS']) {
+  for (const title of ['Checks', 'Work', 'Handoffs', 'Approvals']) {
     const p = panel({ x: rx, y: ry, width: colW, title, nodes: blocked, actions: '⟳  ?' });
     parts.push(p.body);
     ry += p.height + 6;
   }
   parts.push(`<rect x="${rx}" y="${ry}" width="${colW}" height="22" fill="${C.status}" stroke="${C.border}"/>`);
-  parts.push(statusItem(rx, ry, views.statusBarView(old, 'default')));
+  parts.push(statusItem(rx, ry, checkStatus(old)));
   ry += 22;
-  parts.push(`<text x="${rx + 8}" y="${ry + 20}" fill="${C.dim}" font-size="12">Upgrade CLI shows the upgrade steps; then Re-detect CLI.</text>`);
+  parts.push(`<text x="${rx + 8}" y="${ry + 20}" fill="${C.dim}" font-size="12">Update the tool, then choose Re-detect Command-Line Tool.</text>`);
   ry += 28;
   const by = Math.max(ly, ry) + 26;
   parts.push(heading(8, by - 8, 'What the extension reads: the CLI\'s 1.0 contract, kept until 2.0', C.info));
@@ -726,16 +755,18 @@ const strip = (s) => unescape(s.replace(/<br>/g, '\n').replace(/<[^>]+>/g, ''));
 
 // The Approvals webview: the page approvalsHtml builds, its cards drawn as boxes. The fixture workspace has no
 // payload files, so the hash shown is a placeholder that says which file the panel hashes, and each card is drawn as
-// bound (its queue item matches its file, which the panel checks before it offers ✍ Sign).
+// bound (its queue item matches its file, which the panel checks before offering Sign in terminal).
 function approvalsFigure() {
   const pending = full.parsePending(cockpit('full/authorize-pending/geo-cockpit-all-projects.json'));
   const payloads = new Map(pending.items.filter((item) => item.peer === null).map((item) => [item.nonce, {
     kind: 'read', nonce: item.nonce, sha256: `‹the SHA-256 of .steward/pending/${item.nonce}.txt›`,
     binding: { kind: 'bound', item },
   }]));
+  const localWaiting = pending.items.find((item) => item.peer === null && item.state === 'waiting');
+  const now = Date.parse(localWaiting.expires) - 2 * 86_400_000;
   const html = approvals.approvalsHtml({ kind: 'ready', blocks: [{
     root: ROOT, name: 'geo-cockpit', index: 0, approvals: { kind: 'ready', doc: pending }, payloads,
-  }] });
+  }] }, 0, undefined, false, now);
   const body = html.slice(html.indexOf('<body>') + 7, html.indexOf('</body>')).trim();
   const width = 820;
   const out = [];
@@ -744,48 +775,31 @@ function approvalsFigure() {
     out.push(`<text x="${x}" y="${y}" fill="${fill}" font-size="${size}"${weight ? ` font-weight="${weight}"` : ''}` +
       `${mono ? ` font-family="${esc(MONO)}"` : ''}${underline ? ' text-decoration="underline"' : ''}>${esc(s)}</text>`);
   };
-  out.push(`<text x="20" y="${y + 4}" fill="${C.head}" font-size="11" font-weight="700">NOW · APPROVALS</text>`);
+  out.push(`<text x="20" y="${y + 4}" fill="${C.head}" font-size="11" font-weight="700">Approvals</text>`);
   out.push(`<text x="${width - 20}" y="${y + 4}" fill="${C.dim}" font-size="12" text-anchor="end">↺  ?</text>`);
   y += 30;
-  for (const chunk of body.split('\n<hr>\n')) {
-    if (chunk.startsWith('<section>')) {
-      const top = y - 6;
-      y += 18;
-      for (const line of chunk.split('\n').slice(1, -1)) {
-        if (line.startsWith('<h3>')) {
-          const [head] = strip(line).split(' · ');
-          const [icon, ...name] = head.split(' ');
-          out.push(`<text x="40" y="${y}" fill="#ffffff" font-size="15" font-weight="700"><tspan fill="${C.warning}">${esc(EMOJI[icon] ?? icon)}</tspan> ${esc(name.join(' '))}<tspan dx="8" fill="${C.dim}" font-size="12" font-weight="400">· ${esc(strip(line).slice(head.length + 3))}</tspan></text>`);
-          y += 26;
-        } else if (line.includes('<a href')) {
-          text(40, strip(line), { fill: line.includes('<b>') ? '#ffffff' : C.info, weight: line.includes('<b>') ? 700 : undefined, underline: !line.includes('<b>') });
-          if (line.includes('<b>')) out.splice(out.length - 1, 0, `<rect x="36" y="${y - 15}" width="78" height="22" rx="4" fill="${C.accent}"/>`);
-          y += 26;
-        } else if (line.startsWith('<p><small>As printed')) {
-          text(40, fit(strip(line), (width - 80) * 1.05), { fill: C.dim, size: 11, mono: true });
-          y += 20;
-        } else {
-          const [first, ...rest] = strip(line).split('\n');
-          text(40, first, { fill: line.includes('✓') ? C.passed : line.includes('Expired') ? C.warning : C.text, weight: line.includes('✓') ? 700 : undefined });
-          y += 20;
-          for (const more of rest) {
-            text(40, fit(more, (width - 80) * 0.95), { fill: C.dim, size: 11.5, mono: true });
-            y += 20;
-          }
-        }
+  for (const [, card] of body.matchAll(/<section>([\s\S]*?)<\/section>/g)) {
+    const top = y - 6;
+    y += 18;
+    for (const line of card.trim().split('\n')) {
+      if (line.startsWith('<h3>')) {
+        text(40, strip(line), { fill: C.head, size: 15, weight: 700 });
+      } else if (line.startsWith('<details>')) {
+        const label = /<summary>(.*?)<\/summary>/.exec(line)?.[1];
+        if (label) text(40, `▸ ${strip(label)}`, { fill: C.dim });
+        y += 21;
+        if (!line.includes('</details>')) break;
+        continue;
+      } else {
+        text(40, strip(line), { fill: line.includes('<a href') ? C.info : C.text, underline: line.includes('<a href') });
       }
-      out.push(`<rect x="24" y="${top}" width="${width - 48}" height="${y - top - 4}" rx="8" fill="none" stroke="${C.boxLine}" stroke-width="1.5"/>`);
-      y += 18;
-    } else {
-      for (const line of wrap(strip(chunk), 108)) {
-        text(24, line, { fill: C.dim, size: 12 });
-        y += 18;
-      }
-      y += 12;
+      y += 23;
     }
+    out.push(`<rect x="24" y="${top}" width="${width - 48}" height="${y - top - 4}" rx="8" fill="none" stroke="${C.boxLine}" stroke-width="1.5"/>`);
+    y += 18;
   }
   return svg(width, y, `<rect width="${width}" height="${y}" rx="10" fill="${C.side}"/>\n${out.join('\n')}`,
-    'Drawing of the Approvals panel: the page its view model builds from the fixture JSON of steward authorize pending --all-projects --format json, one card per queue item (not a screenshot). The baselines and the CLI\'s payload hashes are normalised to zeros in the fixture, which has no payload files, so the hash read from the file is a placeholder naming the file the panel hashes; each action\'s colour icon is drawn as a plain mark (¤ for spend). The peer\'s payload has no buttons.');
+    'Review a waiting request before signing it in a terminal. Technical details are folded.');
 }
 
 // ✍ Sign, step by step, with the modal dialog and the typed-name box as the view model words them. V04: on CLI 0.24,
@@ -803,7 +817,7 @@ function signFlowFigure() {
     sha256: item.payload_sha256, line: command.line, nonce: item.nonce, cliCommand: command.cliCommand });
   const typed = approvals.typedNamePrompt('unseal');
   const steps = [
-    ['1  ✍ Sign', ['on a waiting card; its', 'link names the nonce,', 'project and page'], C.accent],
+    ['1  Sign in terminal', ['on a waiting card; its', 'link names the nonce,', 'project and page'], C.accent],
     ['2  Read again', ['the queue and the file:', 'only if the line binds', 'to the bytes shown'], C.boxLine],
     ['3  You confirm', ['a modal dialog (below);', `for ${approvals.TYPED_NAME_ACTIONS.length} high-stakes`, 'actions, type the name'], C.warning],
     ['4  A terminal', ['runs the CLI\'s own', 'authorize sign NONCE', '--expect-sha256 HASH'], C.boxLine],
@@ -887,6 +901,7 @@ function icon() {
 
 // name → [draw, SVG path, PNG path, zoom], paths relative to the extension folder.
 const FIGURES = {
+  sidebar: [sidebarFigure], checks: [checksFigure],
   'how-it-works': [howItWorks], overview: [overview], results: [results], 'status-bar': [statusBar], freshness: [freshness],
   panels: [panelsFigure], today: [todayFigure], cockpit: [cockpitFigure], approvals: [approvalsFigure], 'sign-flow': [signFlowFigure],
   timeline: [timelineFigure], schedule: [scheduleFigure], plans: [plansFigure], publication: [publicationFigure],
@@ -900,7 +915,7 @@ mkdirSync(outDir, { recursive: true });
 let differ = 0;
 const rsvg = spawnSync('rsvg-convert', ['--version'], { encoding: 'utf8' }).status === 0;
 for (const [name, [draw, svgPath = `media/readme/${name}.svg`, pngPath = `media/readme/${name}.png`, zoom = 2]] of Object.entries(FIGURES)) {
-  const text = draw();
+  const text = await draw();
   const file = join(here, svgPath);
   if (verify) {
     const same = existsSync(file) && readFileSync(file, 'utf8') === text;

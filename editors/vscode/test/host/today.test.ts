@@ -9,9 +9,10 @@ import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { TestApi } from '../../src/extension';
 import { parseNext, type NextDocument } from '../../src/model/full';
-import { entriesNewestFirst, orderProjects, parseAuditProgress, sinceNewestFirst, type AuditProgress } from '../../src/model/today';
-import type { ViewNode } from '../../src/model/views';
-import type { Project } from '../../src/project';
+import { parseAuditProgress, type AuditProgress } from '../../src/model/today';
+import { gettingStarted, todaySections } from '../../src/model/todaySections';
+import type { ProjectState, ViewNode } from '../../src/model/views';
+import type { Report } from '../../src/model/report';
 
 const EXTENSION_ID = 'MuizZer07.bio-steward';
 const example = process.env.BIO_STEWARD_TEST_EXAMPLE;
@@ -32,9 +33,6 @@ function next(root: string): NextDocument {
   assert.ok(parsed, 'the CLI\'s next document is readable');
   return parsed;
 }
-const byId = (nodes: readonly ViewNode[], suffix: string) => nodes.find((n) => n.id.endsWith(suffix));
-const walk = (node: ViewNode): ViewNode[] => [node, ...(node.children ?? []).flatMap(walk)];
-
 describe('Today and Where am I? (U02)', () => {
   let api: TestApi | undefined;
 
@@ -47,34 +45,64 @@ describe('Today and Where am I? (U02)', () => {
     await vscode.commands.executeCommand('bioSteward.today.refresh');
   });
 
+  it('renders exactly one Getting started row for each state in priority order', () => {
+    assert.ok(api);
+    const root = api.project.root;
+    const base: ProjectState = { trusted: true, cli: { kind: 'ready', version: '1.0.0', mode: 'local',
+      newerThanTested: false }, run: 'none' };
+    const report = (name: string): Report => JSON.parse(readFileSync(
+      join(__dirname, '..', '..', '..', 'test', 'fixtures', 'reports', name + '.json'), 'utf8')) as Report;
+    const pass = report('geo');
+    const fail = report('geo-fail-date-symbol');
+    const now = Date.parse(pass.envelope.created) + 2 * 3_600_000;
+    const ready = (value: Report): ProjectState => ({ ...base, full: { report: value, freshness: 'fresh', partial: false } });
+    const cases = [
+      [false, false, false, base, 'Open a project folder to get started', 'openFolder'],
+      [true, false, false, base, 'Trust this workspace to use Bio-STEWARD', 'manageTrust'],
+      [true, true, false, { ...base, cli: { kind: 'missing' } }, 'Install the Bio-STEWARD command-line tool', 'installCli'],
+      [true, true, false, { ...base, cli: { kind: 'too-old', version: '0.19.0', minimum: '1.0.0' } },
+        'Update the Bio-STEWARD command-line tool', 'installCli'],
+      [true, true, false, base, 'Set up this project', 'setupProject'],
+      [true, true, true, base, 'Run your first check', 'runFirstCheck'],
+      [true, true, true, ready(fail), '2 check problems need attention', 'showChecks'],
+      [true, true, true, ready(pass), 'All caught up', 'showChecks'],
+    ] as const;
+    for (const [folder, trusted, configured, state, label, command] of cases) {
+      const row = gettingStarted({ root, state, configured, gate: 'default' }, folder, trusted, now);
+      const [section] = todaySections(row, [], [], false, [], 0);
+      assert.equal(section.label, command === 'showChecks' ? 'Project status' : 'Getting started');
+      assert.equal(section.children?.length, 1);
+      assert.equal(row?.label, label);
+      assert.equal(row?.command, command);
+      assert.ok(api.today.tree.getTreeItem(row).command);
+      if (label === 'All caught up') assert.equal(row.description, 'Last check passed 2 h ago');
+    }
+    // With several projects open, the row names the project it is about.
+    const named = gettingStarted({ root, state: ready(pass), configured: true, gate: 'default', name: 'Alpha' }, true, true, now);
+    assert.equal(named?.description, 'Alpha · Last check passed 2 h ago');
+  });
+
   describe('one project (geo-cockpit)', () => {
     before(function () {
       if (example !== 'cockpit') this.skip();
     });
     const root = () => vscode.workspace.workspaceFolders![0].uri.fsPath;
 
-    it('Today shows what `steward next` reports, newest first, each row with its next step (E04, full form)', () => {
+    it('shows only actionable Today sections and opens the handoff itself', async () => {
       assert.ok(api);
-      const expected = next(root());
       const nodes = api.today.tree.nodes;
-      assert.equal(nodes[0].label, 'Sources');
-      assert.equal(nodes[0].description, 'steward next');
-      const section = (key: string) => (byId(nodes, `/${key}`)?.children ?? []);
-      assert.deepEqual(section('human').map((c) => c.label), entriesNewestFirst(expected.waiting_on_human).map((e) => e.title));
-      assert.deepEqual(section('agents').map((c) => c.label), entriesNewestFirst(expected.waiting_on_agents).map((e) => e.title));
-      for (const [i, entry] of entriesNewestFirst(expected.waiting_on_human).entries()) {
-        assert.ok(section('human')[i].tooltip?.includes(`Next step: ${entry.command}`), entry.id);
-      }
-      assert.equal(byId(nodes, '/tidy')?.label, `Needs tidying (${expected.tidy.total})`);
-      assert.match(byId(nodes, '/milestone')?.description ?? '', new RegExp(`^${expected.milestone?.id ?? 'none'}`));
-      assert.equal(byId(nodes, '/resume')?.command, 'resume');
-      if (expected.since !== undefined) {
-        assert.equal(byId(nodes, '/since')?.label, `Since then (${expected.since.length})`);
-        assert.deepEqual(section('since').map((c) => c.label), sinceNewestFirst(expected.since).map((e) => e.title));
-      }
-      // audit progress is still read: it orders projects whose CLI has no steward next.
+      assert.ok(['Getting started', 'Project status'].includes(nodes[0].label), nodes[0].label);
+      assert.ok(nodes.every((node) => ['Getting started', 'Project status', 'Where you left off', 'Needs you', 'Tidy up'].includes(node.label)));
+      assert.ok(nodes.every((node) => api!.today.tree.getTreeItem(node).command === undefined));
+      const handoff = nodes.find((node) => node.label === 'Where you left off')?.children?.[0];
+      assert.ok(handoff);
+      const { command } = api.today.tree.getTreeItem(handoff);
+      assert.ok(command);
+      const opened = await vscode.commands.executeCommand<vscode.Uri>(command.command, ...command.arguments ?? []);
+      assert.equal(opened.scheme, 'file');
+      assert.equal(opened.fsPath, join(root(), next(root()).resume!.path));
       assert.ok(audit(root()).pending);
-      console.log(`    today: ${nodes.slice(1).map((n) => `${n.label}${n.description ? ` [${n.description}]` : ''}`).join(' | ')}`);
+      await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     });
 
     it('Where am I? opens a read-only page whose parts name their sources; the handoff is quoted as written', async function () {
@@ -94,13 +122,16 @@ describe('Today and Where am I? (U02)', () => {
         // Shown as a preview, not as text to edit.
         assert.notEqual(vscode.window.activeTextEditor?.document.uri.toString(), document.uri.toString());
         const page = document.getText();
-        assert.ok(page.startsWith('# Where am I? · geo-cockpit\n\nFrom steward next'));
-        assert.ok(page.includes('\n## You left off · from the session handoff (development/HANDOFF.md)\n\n> # Session handoff\n>\n' +
+        assert.ok(page.startsWith('# Where am I? · geo-cockpit\n\nThis session summary'));
+        assert.ok(page.includes('\n## You left off\n\n> # Session handoff\n>\n' +
           '> Next: run the model comparison `$(bug)` <b>not HTML</b>\n'));
         const liveNext = next(root());
-        for (const entry of liveNext.waiting_on_human) assert.ok(page.includes(`\`${entry.command}\``), entry.id);
-        if (liveNext.since !== undefined) assert.ok(page.includes('\n## Since then · from steward next\n'));
-        assert.ok(page.includes('\n## Next target · from steward timeline\n'));
+        for (const entry of liveNext.waiting_on_human) {
+          assert.ok(page.includes(entry.title), entry.id);
+          assert.ok(!page.includes(`\`${entry.command}\``), entry.id);
+        }
+        if (liveNext.since !== undefined) assert.ok(page.includes('\n## Since then\n'));
+        assert.ok(page.includes('\n## Next target\n'));
         assert.equal(readFileSync(handoff, 'utf8'), text, 'nothing written');
 
         await vscode.commands.executeCommand('bioSteward.whereAmI.copyBrief', document.uri);
@@ -108,6 +139,7 @@ describe('Today and Where am I? (U02)', () => {
         assert.ok(brief.startsWith('# Bio-STEWARD agent brief · geo-cockpit\n'));
         assert.ok(brief.includes('> Next: run the model comparison'));
         assert.ok(brief.includes('## Waiting on you · from steward next'));
+        for (const entry of liveNext.waiting_on_human) assert.ok(brief.includes(`\`${entry.command}\``), entry.id);
       } finally {
         if (original === undefined) rmSync(handoff, { force: true });
         else writeFileSync(handoff, original);
@@ -115,33 +147,21 @@ describe('Today and Where am I? (U02)', () => {
       }
     });
 
-    it('is shown once on reopening after more than N days; not sooner, not on a first open, not when switched off', async function () {
+    it('opens Where am I? on request with the previous visit', async function () {
       this.timeout(60000);
       assert.ok(api);
-      const { lastSeen, check } = api.reopen;
-      const project = api.project;
-      const day = 86_400_000;
-      const config = vscode.workspace.getConfiguration('bioSteward.whereAmI');
+      const { lastSeen, project, whereAmI } = api;
+      const original = lastSeen.before(project.root);
+      const previous = new Date(Date.now() - 10 * 86_400_000).toISOString();
       try {
-        await lastSeen.set(project.root, new Date(Date.now() - 10 * day).toISOString());
-        assert.equal(await check(), project);
-        assert.ok(api.whereAmI.document?.getText().includes('Last open in VS Code: '));
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
-
-        await lastSeen.set(project.root, new Date(Date.now() - 2 * day).toISOString());
-        assert.equal(await check(), undefined, '2 days is not more than 3');
-        await lastSeen.set(project.root, undefined);
-        assert.equal(await check(), undefined, 'a first open is not a reopening');
-
-        await lastSeen.set(project.root, new Date(Date.now() - 10 * day).toISOString());
-        await config.update('showOnReopen', false, vscode.ConfigurationTarget.Global);
-        assert.equal(await check(), undefined, 'the off switch');
-        await config.update('showOnReopen', undefined, vscode.ConfigurationTarget.Global);
-        await config.update('reopenAfterDays', 30, vscode.ConfigurationTarget.Global);
-        assert.equal(await check(), undefined, '10 days is not more than 30');
+        await lastSeen.set(project.root, previous);
+        await vscode.commands.executeCommand('bioSteward.today.refresh');
+        assert.equal(vscode.window.tabGroups.activeTabGroup.activeTab, undefined);
+        await vscode.commands.executeCommand('bioSteward.whereAmI', project.root);
+        assert.match(whereAmI.document?.getText() ?? '', /Last open in VS Code:/);
       } finally {
-        await config.update('showOnReopen', undefined, vscode.ConfigurationTarget.Global);
-        await config.update('reopenAfterDays', undefined, vscode.ConfigurationTarget.Global);
+        await lastSeen.set(project.root, original);
         await lastSeen.touch();
         await vscode.commands.executeCommand('workbench.action.closeAllEditors');
       }
@@ -168,23 +188,14 @@ describe('Today and Where am I? (U02)', () => {
       if (example !== 'multi-cockpit') this.skip();
     });
 
-    it('one block per project, ordered by what steward next reports waiting, with no row of one inside another', () => {
+    it('shows one inbox for the open projects', () => {
       assert.ok(api);
-      assert.deepEqual(api.projects.map((p) => p.name), ['geo', 'geo-cockpit-peer', 'geo-cockpit']);
-      const nexts = new Map(api.projects.map((p) => [p.root, next(p.root)]));
-      const expected = orderProjects(api.projects, () => undefined, (p) => ({ kind: 'ready', doc: nexts.get(p.root)! })).map((p) => p.name);
-      const nodes = api.today.tree.nodes;
-      assert.deepEqual(nodes.map((n) => n.label), ['Sources', ...expected]);
-      assert.equal(expected.at(-1), 'geo', 'nothing pending comes last');
-      assert.notDeepEqual(expected, api.projects.map((p) => p.name), 'the order is not the workspace order');
-      for (const block of nodes.slice(1)) {
-        const project: Project | undefined = api.projects.find((p) => p.name === block.label);
-        assert.ok(project);
-        for (const node of walk(block)) assert.ok(node.id.startsWith(block.id), node.id);
-        const human = byId(block.children ?? [], '/human')?.children?.map((c) => c.label);
-        assert.deepEqual(human, entriesNewestFirst(nexts.get(project.root)!.waiting_on_human).map((e) => e.title), project.name);
-      }
-      console.log(`    order: ${expected.join(' > ')}`);
+      const sections: readonly ViewNode[] = api.today.tree.nodes;
+      assert.equal(sections.filter(({ label }) => label === 'Needs you').length, 1);
+      const entries = api.notifications.bell.entriesOf(api.projects, true);
+      assert.ok(new Set(entries.map(({ root }) => root)).size > 1);
+      assert.equal(api.today.rows('inbox').length, entries.length);
+      assert.equal(api.today.tree.view?.badge?.value, entries.filter(({ read }) => !read).length);
     });
 
     it('Where am I? with a project named shows that project\'s page', async function () {
@@ -193,7 +204,11 @@ describe('Today and Where am I? (U02)', () => {
       const peer = api.projects[1];
       await vscode.commands.executeCommand('bioSteward.whereAmI', peer.root);
       assert.ok(api.whereAmI.document?.getText().startsWith('# Where am I? · geo-cockpit-peer\n'));
-      for (const entry of next(peer.root).waiting_on_human) assert.ok(api.whereAmI.document?.getText().includes(`\`${entry.command}\``), entry.id);
+      const page = api.whereAmI.document?.getText() ?? '';
+      for (const entry of next(peer.root).waiting_on_human) {
+        assert.ok(page.includes(entry.title), entry.id);
+        assert.ok(!page.includes(`\`${entry.command}\``), entry.id);
+      }
       await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     });
   });

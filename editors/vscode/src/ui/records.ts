@@ -1,5 +1,5 @@
+import { toolView } from '../model/cockpit';
 import * as vscode from 'vscode';
-import { PANELS } from '../model/panels';
 import { recordsNodes, type RecordsPanel } from '../model/records';
 import { orderProjects } from '../model/today';
 import type { ViewNode } from '../model/views';
@@ -11,7 +11,7 @@ export class RecordsView implements vscode.Disposable {
   readonly #view: vscode.TreeView<ViewNode>;
 
   constructor(readonly panel: RecordsPanel) {
-    this.#view = this.tree.createView(PANELS[panel].view, { showCollapseAll: true });
+    this.#view = this.tree.createView(toolView(panel), { showCollapseAll: true });
   }
 
   update(projects: readonly Project[], trusted: boolean): void {

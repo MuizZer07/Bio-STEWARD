@@ -1,3 +1,4 @@
+import { toolView } from '../model/cockpit';
 // P7 Milestones and Drift (RELEASE_vscode_0.2.0_SPEC §3): the timeline states, latest due first. Each open project's milestones,
 // each with the state `steward timeline --format json` gives it (on track, at risk, late, due, …), in the CLI's words.
 // The timeline is the one the countdown already reads (src/project.ts); this view adds no CLI command.
@@ -16,7 +17,7 @@ export class DriftView implements vscode.Disposable {
   readonly #view: vscode.TreeView<ViewNode>;
 
   constructor() {
-    this.#view = this.tree.createView(DRIFT_VIEW, { showCollapseAll: true });
+    this.#view = this.tree.createView(toolView('drift'), { showCollapseAll: true });
   }
 
   // Every project, in the Today order (one block each, never mixed).

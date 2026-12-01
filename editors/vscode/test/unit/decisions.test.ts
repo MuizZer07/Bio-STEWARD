@@ -150,7 +150,7 @@ describe('Decisions (U05)', () => {
       const state = await findDecisionLogs(scratch);
       const nodes = decisionsNodes([{ root: scratch, name: 'p', decisions: state }]).flatMap(walk);
       const policy = nodes.find((node) => node.id.endsWith('/policy'));
-      assert.equal(policy?.label, 'Open DECISIONS.md opens teams/a/DECISIONS.md');
+      assert.equal(policy?.label, 'First available decisions log: teams/a/DECISIONS.md');
       assert.match(policy?.tooltip ?? '', /The CLI's single-path commands use the first configured value, MISSING\.md/);
       assert.equal(await unlinkedFile(scratch, 'teams/a/DECISIONS.md'), join(scratch, 'teams', 'a', 'DECISIONS.md'));
       // The folder replaced by a link after the listing: the open-time check refuses it.
@@ -180,13 +180,13 @@ describe('Decisions (U05)', () => {
     it('names its source, and each log row opens that file as it is', () => {
       const nodes = decisionsNodes([{ root: '/p', name: 'p', decisions: ready([{ path: DEFAULT_DECISIONS, exists: true }]) }]);
       assert.equal(nodes[0].label, 'Decisions log');
-      assert.equal(nodes[0].description, 'named by steward.toml');
+      assert.equal(nodes[0].description, 'Configured in this project');
       assert.equal(nodes[0].tooltip, DECISIONS_SOURCE_NOTE);
       assert.match(DECISIONS_SOURCE_NOTE, /never writes a decision/);
       const [, log] = nodes;
       assert.equal(log.kind, 'decisions-log');
       assert.equal(log.label, DEFAULT_DECISIONS);
-      assert.equal(log.description, 'the CLI\'s default development/DECISIONS.md');
+      assert.equal(log.description, 'Default decisions log');
       assert.equal(log.command, 'openDecisionLog');
       assert.equal(log.path, `/p/${DEFAULT_DECISIONS}`);
       assert.equal(nodes.length, 2, 'no entry of the log is listed');

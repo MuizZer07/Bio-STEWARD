@@ -1,7 +1,7 @@
+import { toolView } from '../model/cockpit';
 import * as vscode from 'vscode';
 import { fullProblem } from '../model/full';
-import { PANELS } from '../model/panels';
-import { chartHtml, chartNodes, researchMapNodes, RESEARCH_MAP_SVG, type ChartImage } from '../model/researchMap';
+import { chartHtml, chartNodes, researchMapNodes, type ChartImage } from '../model/researchMap';
 import { orderProjects } from '../model/today';
 import type { ViewNode } from '../model/views';
 import type { Project } from '../project';
@@ -15,8 +15,8 @@ interface ImagePage {
 export class ResearchMapViews implements vscode.Disposable {
   readonly mapTree = new NodeTree();
   readonly chartsTree = new NodeTree();
-  readonly #mapView = this.mapTree.createView(PANELS.researchMap.view, { showCollapseAll: true });
-  readonly #chartsView = vscode.window.createTreeView(PANELS.charts.view, { treeDataProvider: this.chartsTree });
+  readonly #mapView = this.mapTree.createView(toolView('researchMap'), { showCollapseAll: true });
+  readonly #chartsView = this.chartsTree.createView(toolView('charts'));
   readonly #pages = new Map<Project, Map<string | undefined, ImagePage>>();
 
   update(projects: readonly Project[], trusted: boolean): void {
@@ -48,7 +48,7 @@ export class ResearchMapViews implements vscode.Disposable {
     if (!current()) return;
     const read = project.state.researchMapImage;
     if (read?.kind !== 'ready') {
-      void vscode.window.showWarningMessage(fullProblem(read?.kind ?? 'none', RESEARCH_MAP_SVG.join(' ')));
+      void vscode.window.showWarningMessage(fullProblem(read?.kind ?? 'none', 'research map image'));
       return;
     }
     return this.#show(project, undefined, read.doc, `Research map · ${project.name}`);
@@ -63,7 +63,7 @@ export class ResearchMapViews implements vscode.Disposable {
       return;
     }
     const image = await vscode.window.withProgress(
-      { location: { viewId: PANELS.charts.view }, title: 'Drawing chart' },
+      { location: { viewId: toolView('charts') }, title: 'Drawing chart' },
       () => project.readChart(chart.id),
     );
     if (!image || !current()) return;

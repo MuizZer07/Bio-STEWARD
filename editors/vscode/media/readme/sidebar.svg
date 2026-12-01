@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="610" height="609" viewBox="0 0 610 609" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+<rect width="610" height="609" rx="10" fill="#1f1f1f"/>
+<rect width="610" height="537" rx="10" fill="#181818"/>
+<rect x="0" y="0" width="48" height="537" rx="10" fill="#181818"/>
+<rect x="0" y="16" width="2" height="30" fill="#cccccc"/>
+<g transform="translate(12 19) scale(1)" fill="none" stroke="#cccccc" stroke-width="1.5" stroke-linejoin="round">
+<path d="M12 2.5 4.5 5.5v6c0 4.6 3.1 8.6 7.5 10 4.4-1.4 7.5-5.4 7.5-10v-6L12 2.5Z"/><path d="m8.5 12 2.5 2.5 4.5-5" stroke-linecap="round"/></g>
+<text x="62" y="20" fill="#bbbbbb" font-size="11" font-weight="700">BIO-STEWARD</text>
+<rect x="48" y="32" width="562" height="188" fill="#181818"/>
+<text x="56" y="49" fill="#bbbbbb" font-size="11" font-weight="700">⌄  Today</text>
+<text x="598" y="49" fill="#9d9d9d" font-size="12" text-anchor="end">✓  ⟳  …</text>
+<text x="56" y="73" fill="#9d9d9d" font-size="12">⌄</text><text x="70" y="73" fill="#cccccc">Project status</text>
+<text x="84" y="95" fill="#cccccc">2 check problems need attention</text>
+<text x="56" y="117" fill="#9d9d9d" font-size="12">⌄</text><text x="70" y="117" fill="#cccccc">Needs you</text>
+<text x="84" y="139" fill="#cccccc">Choose the paper outline.<tspan dx="7" fill="#9d9d9d">5 h ago</tspan></text>
+<text x="84" y="161" fill="#cccccc">See all…</text>
+<text x="56" y="183" fill="#9d9d9d" font-size="12">⌄</text><text x="70" y="183" fill="#cccccc">Tidy up</text>
+<text x="70" y="205" fill="#9d9d9d" font-size="12">›</text><text x="84" y="205" fill="#cccccc">2 things to tidy</text>
+<rect x="48" y="221" width="562" height="144" fill="#181818"/>
+<text x="56" y="238" fill="#bbbbbb" font-size="11" font-weight="700">⌄  Checks</text>
+<text x="598" y="238" fill="#9d9d9d" font-size="12" text-anchor="end">▷</text>
+<text x="71" y="262.5" fill="#f48771" font-weight="700" font-size="12.5">✗</text><text x="88" y="262" fill="#cccccc">2 problems block this project<tspan dx="7" fill="#9d9d9d">checked 5 minutes ago</tspan></text>
+<text x="71" y="284.5" fill="#f48771" font-weight="700" font-size="12.5">✗</text><text x="88" y="284" fill="#cccccc">Studies records<tspan dx="7" fill="#9d9d9d">Failed</tspan></text>
+<text x="71" y="306.5" fill="#f48771" font-weight="700" font-size="12.5">✗</text><text x="88" y="306" fill="#cccccc">Data contracts<tspan dx="7" fill="#9d9d9d">Failed</tspan></text>
+<text x="56" y="328" fill="#9d9d9d" font-size="12">›</text><text x="70" y="328" fill="#cccccc">Other findings</text>
+<text x="56" y="350" fill="#9d9d9d" font-size="12">›</text><text x="70" y="350" fill="#cccccc">Passed checks</text>
+<rect x="48" y="366" width="562" height="100" fill="#181818"/>
+<text x="56" y="383" fill="#bbbbbb" font-size="11" font-weight="700">⌄  Work</text>
+<text x="598" y="383" fill="#9d9d9d" font-size="12" text-anchor="end">…</text>
+<text x="71" y="407.5" fill="#9d9d9d" font-weight="700" font-size="12.5">◐</text><text x="88" y="407" fill="#cccccc">Figures<tspan dx="7" fill="#9d9d9d">in review</tspan></text>
+<text x="71" y="429.5" fill="#9d9d9d" font-weight="700" font-size="12.5">◐</text><text x="88" y="429" fill="#cccccc">Annotate<tspan dx="7" fill="#9d9d9d">blocked — waiting on the annotation release</tspan></text>
+<text x="71" y="451.5" fill="#9d9d9d" font-weight="700" font-size="12.5">☰</text><text x="88" y="451" fill="#cccccc">Methods<tspan dx="7" fill="#9d9d9d">GO recorded</tspan></text>
+<rect x="48" y="467" width="562" height="34" fill="#181818"/>
+<text x="56" y="484" fill="#bbbbbb" font-size="11" font-weight="700">›  Approvals</text>
+<text x="598" y="484" fill="#9d9d9d" font-size="12" text-anchor="end"></text>
+
+<rect x="48" y="502" width="562" height="34" fill="#181818"/>
+<text x="56" y="519" fill="#bbbbbb" font-size="11" font-weight="700">›  Papers &amp; Talks</text>
+<text x="598" y="519" fill="#9d9d9d" font-size="12" text-anchor="end"></text>
+
+<rect x="0" y="537" width="610" height="22" fill="#181818"/>
+<rect x="48" y="537" width="100" height="22" fill="#c72e0f"/>
+<text x="58" y="552" fill="#ffffff" font-size="12">✗ 2 problems</text>
+<text x="16" y="581" font-size="11.5" fill="#8b949e">After the first check: Today says what needs you, Checks names the two problems, and Work</text>
+<text x="16" y="597" font-size="11.5" fill="#8b949e">shows the tasks that are in review or blocked.</text>
+</svg>

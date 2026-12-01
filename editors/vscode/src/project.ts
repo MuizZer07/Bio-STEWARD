@@ -11,7 +11,7 @@ import { commands, isRuleId, type Area, type Invocation, type Rule, type Validat
 import { FeatureDetector } from './cli/features';
 import { reportIgnored } from './cli/git';
 import { locateCli } from './cli/locator';
-import { parseJson, readJson } from './cli/output';
+import { readJson } from './cli/output';
 import { confinedPath, unlinkedFile } from './cli/paths';
 import { CliRunner, type RunResult } from './cli/runner';
 import { downgrade, freshnessOfRun, isWatchedInput, withInputChanged } from './model/freshness';
@@ -21,7 +21,7 @@ import { taskWatchPatterns } from './model/tasks';
 import { reportValidator, type Report } from './model/report';
 import { parseTimeline, type TimelineState } from './model/timeline';
 import {
-  parseBoard, parseDecisions, parseDrift, parseNext, parsePaperStatus, parsePending, parsePlans, parseSprintStatus, parseValidations,
+  parseBoard, parseDecisions, parseDrift, parseNext, parsePaperStatus, parsePending, parsePlans, parseSprintStatus, parseTidy, parseValidations,
   parseTalkStatus, type FullRead,
   parsePublicationPath, parseReviewImpact, parseReviewRounds, type ReviewImpactDocument,
   type SprintStatusDocument,
@@ -35,10 +35,11 @@ import { parseAuditProgress, type AuditState } from './model/today';
 import { NO_LOGS, parseTokensReport, type LogSelection, type TokensState } from './model/tokens';
 import { type ApprovalsState } from './model/approvals';
 import { parseNotifications, type NotificationsState } from './model/notifications';
+import { peerSetting, parseMessageStatus, type MessageStatus } from './model/messageWrites';
 import { parseUpgradeCheck, type UpgradeState } from './model/upgrade';
 import { findDecisionLogs } from './decisionsFiles';
 import type { DecisionsState } from './model/decisions';
-import { PublishOrder, REPORT_EXITS, runReportRequest } from './reportRun';
+import { PublishOrder, runReportRequest } from './reportRun';
 import {
   initialState, withReport, withRunFailure, withRunning, type ProjectState,
 } from './model/views';
@@ -132,6 +133,7 @@ export class Project implements vscode.Disposable {
   // to see that a panel's refresh ran that panel's commands (E01).
   readonly #runs: { args: string; at: number }[] = [];
   #lastLocation: ReportLocation | undefined;
+  #authorizePrune = false;
   readonly #fullOrder = new PublishOrder();
   readonly #scopedOrder = new PublishOrder();
   readonly #lifetime = new AbortController();
@@ -217,7 +219,6 @@ export class Project implements vscode.Disposable {
     if (!input) return;
     this.#mapInputs++;
     const configChanged = path === 'steward.toml';
-    if (configChanged && this.#state.kitAreas !== undefined) void this.refreshKitAreas();
     if (configChanged || this.#taskWatchPaths.some((pattern) => pattern.test(path))) this.#scheduleTasks();
     if (configChanged || this.#decisionWatchPaths.some((pattern) => pattern.test(path))) this.#scheduleDecisions();
     this.#inputChanges.push(path);
@@ -253,12 +254,13 @@ export class Project implements vscode.Disposable {
       if (this.options.panelVisible?.('today') !== false) {
         if (this.#state.audit) void this.refreshAudit();
         if (this.#state.next) void this.refreshNext();
+        if (this.#state.tidy) void this.refreshTidy();
       }
       if (this.#state.events && this.options.panelVisible?.('timeline') !== false) void this.refreshEvents();
     }, 1000);
   }
 
-  #runnerFor(cli: string, flight?: string): CliRunner {
+  #runnerFor(cli: string, flight?: string, recordRun = true): CliRunner {
     const config = vscode.workspace.getConfiguration('bioSteward', vscode.Uri.file(this.root));
     return new CliRunner({
       cli,
@@ -272,10 +274,10 @@ export class Project implements vscode.Disposable {
       logStderr: (stderr) => {
         if (!this.#lifetime.signal.aborted) this.options.log.warn(stderr);
       },
-      onRun: (args) => {
+      onRun: recordRun ? (args) => {
         this.#runs.push({ args: args.join(' '), at: Date.now() });
         if (this.#runs.length > 200) this.#runs.splice(0, this.#runs.length - 200);
-      },
+      } : undefined,
     });
   }
 
@@ -299,7 +301,7 @@ export class Project implements vscode.Disposable {
       this.#set({ ...this.#state, trusted: false });
       return;
     }
-    this.#set({ ...this.#state, trusted: true, kitAreas: undefined, plans: undefined, validations: undefined, papers: undefined, talks: undefined,
+    this.#set({ ...this.#state, trusted: true, plans: undefined, validations: undefined, papers: undefined, talks: undefined,
       releaseReadiness: undefined, publicationPath: undefined, reviews: undefined, reviewImpacts: undefined, researchMap: undefined,
       researchMapImage: undefined, charts: undefined, researchRecords: undefined, studies: undefined, recordPaths: undefined,
       handoffs: undefined, sprintHistory: undefined, tokensTrend: undefined, tokensTrendImage: undefined,
@@ -315,7 +317,8 @@ export class Project implements vscode.Disposable {
       });
       if (!current()) return;
       if (location.kind !== 'found') {
-        log.info(location.kind === 'missing' ? 'CLI not found' : 'The configured CLI path is invalid');
+        log.info(location.kind === 'missing'
+          ? 'No steward CLI on PATH or in the pipx and uv tool folders' : 'The bioSteward.cliPath setting does not point to a program');
         this.#set({ ...this.#state, cli: { kind: location.kind === 'missing' ? 'missing' : 'invalid-setting' } });
         return;
       }
@@ -354,6 +357,7 @@ export class Project implements vscode.Disposable {
       // A report made by another CLI version is stale (design v0.1 §5.3: a tool-version change).
       const changedCli = this.#cliVersion !== undefined && this.#cliVersion !== detected.version;
       this.#cliVersion = detected.version;
+      this.#authorizePrune = detected.capabilities.authorizePrune;
       const state = changedCli ? downgrade(this.#state, 'stale') : this.#state;
       this.#set({
         ...state,
@@ -433,8 +437,8 @@ export class Project implements vscode.Disposable {
   }
 
   // Run `steward check --format json --output FILE` (M2) and show its report. Returns when the run has ended.
-  runCheck(signal?: AbortSignal, preserveExistingReport = false): Promise<CheckOutcome> {
-    return this.#check(undefined, signal, preserveExistingReport);
+  runCheck(signal?: AbortSignal, preserveExistingReport = false, gate?: string): Promise<CheckOutcome> {
+    return this.#check(undefined, signal, preserveExistingReport, gate);
   }
 
   // S8: `steward check AREA … --format json --output FILE` or `check --rule R-xx …`. The report goes to the
@@ -445,7 +449,7 @@ export class Project implements vscode.Disposable {
     return this.#check(scope, signal, false);
   }
 
-  async #check(scope: CheckScope | undefined, signal: AbortSignal | undefined, preserveExistingReport: boolean): Promise<CheckOutcome> {
+  async #check(scope: CheckScope | undefined, signal: AbortSignal | undefined, preserveExistingReport: boolean, gate?: string): Promise<CheckOutcome> {
     const runner = this.#runner;
     const paths = this.#paths;
     if (!runner || !paths || this.#state.cli.kind !== 'ready' || !this.#trusted()) return 'not-run';
@@ -475,7 +479,7 @@ export class Project implements vscode.Disposable {
         order: scope ? this.#scopedOrder : this.#fullOrder,
         validate: reportValidator(),
         execute: (output) => {
-          const invocation = commands.check({ mode: 'report', output, areas: scope?.areas, rule: scope?.rule });
+          const invocation = commands.check({ mode: 'report', output, areas: scope?.areas, rule: scope?.rule, gate });
           log.info(`steward ${invocation.args.join(' ')}`);
           return runner.run(invocation, { signal });
         },
@@ -546,6 +550,7 @@ export class Project implements vscode.Disposable {
       if (this.options.panelVisible?.('today') !== false) {
         if (this.#state.audit) void this.refreshAudit();
         if (this.#state.next) void this.refreshNext();
+        if (this.#state.tidy) void this.refreshTidy();
       }
       void this.refreshNotifications();
     }
@@ -625,14 +630,6 @@ export class Project implements vscode.Disposable {
     return read;
   }
 
-  async refreshKitAreas(): Promise<void> {
-    const read = await this.#readDocument('kit-areas', commands.check({ mode: 'json', areas: ['config'] }), (stdout) => {
-      const parsed = parseJson(stdout, reportValidator());
-      return parsed.kind === 'valid' ? parsed.value.verdict.coverage.areas?.configured ?? [] : undefined;
-    }, REPORT_EXITS, [78]);
-    if (read) this.#set({ ...this.#state, kitAreas: read.kind === 'ready' ? read.doc : [] });
-  }
-
   // P1 Today, full form (E04): `steward next --format json`, when the CLI offers it. Read-only.
   async refreshNext(): Promise<ProjectState['next']> {
     if (!this.cliPath) return this.#state.next;
@@ -640,6 +637,49 @@ export class Project implements vscode.Disposable {
     const next = await this.#readDocument('next', commands.next(), parseNext);
     if (next) this.#set({ ...this.#state, next });
     return this.#state.next;
+  }
+
+  async refreshTidy(): Promise<ProjectState['tidy']> {
+    const tidy = await this.#readDocument('tidy', commands.tidy(), parseTidy);
+    if (tidy) this.#set({ ...this.#state, tidy });
+    return this.#state.tidy;
+  }
+
+  async messageStatus(): Promise<readonly MessageStatus[] | undefined> {
+    const result = await this.#readDocument('message-status', commands.exchangeStatus(), parseMessageStatus);
+    return result?.kind === 'ready' ? result.doc : undefined;
+  }
+
+  async messageContents(path: string): Promise<string | undefined> {
+    if (!this.#trusted()) return undefined;
+    try {
+      const file = await unlinkedFile(this.root, path);
+      if (file) return await readText(file, HANDOFF_LIMIT_BYTES);
+    } catch {
+      return undefined;
+    }
+    return undefined;
+  }
+
+  async messagePeer(peer: string): Promise<ReturnType<typeof peerSetting>> {
+    if (!this.#trusted()) return;
+    try {
+      return peerSetting(await readText(join(this.root, 'steward.toml'), HANDOFF_LIMIT_BYTES), peer);
+    } catch {
+      return undefined;
+    }
+  }
+
+  async writeMessage(invocation: Invocation, current: () => boolean, checkTarget: () => Promise<boolean>): Promise<RunResult> {
+    const runner = this.#runner;
+    if (!runner || !this.#trusted() || !current()) return { kind: 'unconfirmed' };
+    const stillCurrent = () => this.#trusted() && runner === this.#runner && current();
+    // Do not retain the reply note in the recent command log.
+    return this.#runnerFor(runner.cliPath, 'message-write', false).run(invocation, {
+      signal: this.#lifetime.signal,
+      confirm: async () => stillCurrent(),
+      beforeSpawn: async () => stillCurrent() && await checkTarget() && stillCurrent(),
+    });
   }
 
   // V01: whether the research timeline reads every project the exchange names (several projects are open).
@@ -1106,6 +1146,10 @@ export class Project implements vscode.Disposable {
   }
 
   // The steward program the extension found (an absolute path), once the CLI is ready; for the signing line.
+  get canPruneApprovals(): boolean {
+    return Boolean(this.cliPath && this.#authorizePrune && this.#trusted());
+  }
+
   get cliPath(): string | undefined {
     return this.#state.cli.kind === 'ready' ? this.#runner?.cliPath : undefined;
   }

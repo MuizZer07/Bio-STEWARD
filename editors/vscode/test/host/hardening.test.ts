@@ -26,15 +26,15 @@ if (example === 'restricted') {
       assert.ok(calls && spy);
       const api = await extension().activate();
       assert.equal(api.project.state.trusted, false);
-      assert.equal(api.statusBar.view?.accessibility, 'Bio-STEWARD: Restricted Mode');
-      assert.match(api.statusBar.view?.tooltip.join(' ') ?? '', /Trust it to run checks/);
+      assert.match(api.statusBar.view?.accessibility ?? '', /^Bio-STEWARD: check unavailable,/);
+      assert.ok(api.statusBar.view?.tooltip.includes(api.project.name));
       assert.deepEqual(api.overview.tree.nodes, []);
       assert.deepEqual(api.results.tree.nodes, []);
       const { commands, viewsWelcome } = extension().packageJSON.contributes as {
         commands: { command: string; enablement?: string }[];
         viewsWelcome: { view: string; when: string; contents: string }[];
       };
-      for (const view of ['bioSteward.overview', 'bioSteward.results']) {
+      for (const view of ['bioSteward.overview']) {
         const welcome = viewsWelcome.find((item) => item.view === view && item.when === "bioSteward.empty == 'untrusted'");
         assert.match(welcome?.contents ?? '', /\[Manage Workspace Trust\]\(command:workbench\.trust\.manage\)/);
       }
@@ -62,6 +62,9 @@ if (example === 'restricted') {
       assert.equal(vscode.window.terminals.length, 0, 'no terminal was opened');
       // The panels are drawn after a short debounce (the refresh commands above return at once in Restricted Mode).
       for (let i = 0; i < 100 && !/Restricted Mode/.test(api.approvals.view.html); i++) await new Promise((done) => setTimeout(done, 50));
+      const [gettingStarted] = api.today.tree.nodes;
+      assert.equal(gettingStarted.label, 'Getting started');
+      assert.deepEqual(gettingStarted.children?.map((row) => row.command), ['manageTrust']);
       assert.match(api.approvals.view.html, /Restricted Mode/);
       assert.deepEqual(pageLinks(api.approvals.view.html), ['command:workbench.trust.manage']);
       assert.equal(api.approvals.view.webviewOptions.enableScripts, false);
@@ -210,10 +213,10 @@ if (example?.startsWith('offline-')) {
         const gate = api.overview.tree.nodes.find((node) => node.id === 'full/gate:default');
         assert.ok(gate);
         assert.match(api.overview.tree.getTreeItem(gate).accessibilityInformation?.label ?? '',
-          /^Gate default, (?:NOT )?ELIGIBLE, \d+ blocking of \d+ required$/);
-        assert.match(api.statusBar.view?.accessibility ?? '', /gate default (?:NOT )?ELIGIBLE, .*fresh/);
+          /^Gate default, (?:Passed|Blocked), \d+ blocking of \d+ required$/);
+        assert.match(api.statusBar.view?.accessibility ?? '', /(?:checks pass|problems?),/);
         await vscode.commands.executeCommand('bioSteward.explainRule', 'R-60');
-        assert.match(api.explain.html ?? '', /Copy CLI command/);
+        assert.match(api.explain.html ?? '', /Copy command/);
         await vscode.commands.executeCommand('bioSteward.researchRecords.refresh');
         await vscode.commands.executeCommand('bioSteward.studies.refresh');
         assert.equal(api.project.state.recordPaths?.kind, 'ready');

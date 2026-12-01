@@ -48,6 +48,13 @@
           "title": "Place",
           "type": "string"
         },
+        "reply_options": {
+          "items": {
+            "$ref": "#/$defs/ReplyOption"
+          },
+          "title": "Reply Options",
+          "type": "array"
+        },
         "state": {
           "title": "State",
           "type": "string"
@@ -89,6 +96,35 @@
         "evidence"
       ],
       "title": "Observation",
+      "type": "object"
+    },
+    "ReplyOption": {
+      "additionalProperties": false,
+      "properties": {
+        "hint": {
+          "title": "Hint",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "note_required": {
+          "title": "Note Required",
+          "type": "boolean"
+        },
+        "state": {
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "label",
+        "note_required",
+        "hint"
+      ],
+      "title": "ReplyOption",
       "type": "object"
     }
   },

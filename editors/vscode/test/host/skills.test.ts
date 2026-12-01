@@ -96,17 +96,18 @@ describe('Copy for agent, scoped re-check, Agent Skills (T08)', function () {
         this.timeout(60000);
         const full = api.project.state.full;
         assert.ok(full);
-        const badge = api.statusBar.view?.badge;
+        const badge = api.project.state.full?.report;
         assert.equal(await vscode.commands.executeCommand(command, arg), 'completed');
         const { partial } = api.project.state;
         assert.ok(partial?.partial);
         assert.equal(partial.scope, scope);
         assert.equal(api.project.state.full?.report, full.report, 'the full verdict is kept');
-        assert.equal(api.statusBar.view?.badge, badge, 'a scoped run never changes a gate badge');
-        assert.match(api.statusBar.text, / · stale$/);
+        assert.equal(api.project.state.full?.report, badge, 'a scoped run never changes a gate badge');
+        assert.equal(api.statusBar.text, '$(history) run a new check');
         const overview = node(api.overview.tree.nodes, 'partial');
-        assert.ok(overview?.description?.startsWith(`${scope} · `));
-        assert.ok(overview?.children?.some((n) => n.kind === 'gate' && n.description?.startsWith('– NOT EVALUATED BY THIS RUN')));
+        assert.equal(overview?.description, 'Overall status unchanged');
+        assert.ok(overview?.tooltip?.includes(`Scope: ${scope} · `));
+        assert.ok(overview?.children?.some((n) => n.kind === 'gate' && n.description?.startsWith('– Not checked in this run')));
         assert.equal(api.results.tree.nodes[0].kind, 'partial');
         assert.ok(partial.report.verdict.results.some((r) => r.rule === 'R-60'));
         assert.deepEqual(readFileSync(sharedPath), shared, 'the shared report is not rewritten');
@@ -202,9 +203,10 @@ describe('Copy for agent, scoped re-check, Agent Skills (T08)', function () {
       appendFileSync(join(root, 'steward.toml'), '\n[skills]\ncanonical = ".agents/skills"\ncopies = [".claude/skills"]\n');
       assert.equal(await vscode.commands.executeCommand('bioSteward.checkSkills'), 'completed');
       nodes = await skills();
-      assert.match(nodes[0].description ?? '', /^✓ PASS · 1 copy location\(s\) match the canonical directory · check skills · /);
+      assert.equal(nodes[0].description, 'In sync');
+      assert.match(nodes[0].tooltip ?? '', /1 copy location\(s\) match the canonical directory\nFrom the check skills/);
       const link = node(nodes, 'folder:.claude/skills');
-      assert.equal(link?.description, `copy · link → ../.agents/skills · ${readdirSync(join(root, '.agents', 'skills')).length} skill folders · R-60.linked`);
+      assert.equal(link?.description, `Linked folder · link → ../.agents/skills · ${readdirSync(join(root, '.agents', 'skills')).length} skill folders`);
 
       // 3. The folder listing equals the folders on disk (AC-5.3 for 0.20.6).
       const onDisk = readdirSync(join(root, '.agents', 'skills'), { withFileTypes: true })
@@ -222,20 +224,21 @@ describe('Copy for agent, scoped re-check, Agent Skills (T08)', function () {
       api.skillsInstall.dispose();
 
       // 5. A hand-edited copy shows the R-60 drift in the view (AC-5.2).
-      const badge = api.statusBar.view?.badge;
+      const badge = api.project.state.full?.report;
       rmSync(join(root, '.claude', 'skills'));
       cpSync(join(root, '.agents', 'skills'), join(root, '.claude', 'skills'), { recursive: true });
       const [skill] = readdirSync(join(root, '.claude', 'skills')).sort();
       appendFileSync(join(root, '.claude', 'skills', skill, 'SKILL.md'), '\nhand edit\n');
       assert.equal(await vscode.commands.executeCommand('bioSteward.checkSkills'), 'completed');
       nodes = await skills();
-      assert.match(nodes[0].description ?? '', /^✗ FAIL · a skills copy is missing, dangling or has drifted · check skills · /);
+      assert.equal(nodes[0].description, 'Out of sync');
+      assert.match(nodes[0].tooltip ?? '', /a skills copy is missing, dangling or has drifted\nFrom the check skills/);
       const copy = node(nodes, 'folder:.claude/skills');
-      assert.match(copy?.description ?? '', /^copy · \d+ skill folders · R-60\.drift$/);
+      assert.match(copy?.description ?? '', /^Linked folder · \d+ skill folders$/);
       const detail = copy?.children?.[0];
-      assert.equal(detail?.label, 'R-60.drift');
-      assert.equal(detail?.description, `differs from the canonical copy: ${skill}/SKILL.md`);
-      assert.equal(api.statusBar.view?.badge, badge, 'the drift run is partial: it never changes the gate badge');
+      assert.equal(detail?.label, `differs from the canonical copy: ${skill}/SKILL.md`);
+      assert.equal(detail?.tooltip, `R-60.drift: differs from the canonical copy: ${skill}/SKILL.md`);
+      assert.equal(api.project.state.full?.report, badge, 'the drift run is partial: it never changes the gate badge');
     });
   });
 });

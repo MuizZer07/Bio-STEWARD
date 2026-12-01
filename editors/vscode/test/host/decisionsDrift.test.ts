@@ -63,10 +63,10 @@ describe('Decisions and Drift (U05)', () => {
       const nodes = api.decisions.view.tree.nodes;
       const doc = decisions(root());
       assert.deepEqual(nodes.map((n) => [n.kind, n.label, n.description]), [
-        ['decisions-note', 'Decisions log', 'named by steward.toml · steward decisions'],
-        ['decisions-log', DEFAULT_DECISIONS, 'the CLI\'s default development/DECISIONS.md'],
-        ['decisions-group', `Open decisions (${doc.open_decisions.length})`, 'steward decisions'],
-        ['decisions-group', `Decisions (${doc.entries.length})`, 'newest first'],
+        ['decisions-note', 'Decisions log', 'Configured in this project'],
+        ['decisions-log', DEFAULT_DECISIONS, 'Default decisions log'],
+        ['decisions-group', `Open decisions (${doc.open_decisions.length})`, doc.open_decisions.length ? undefined : 'None'],
+        ['decisions-group', `Decisions (${doc.entries.length})`, doc.entries.length ? 'Newest first' : 'None'],
       ]);
       assert.deepEqual(nodes[2].children?.map((n) => n.label), doc.open_decisions.map((d) => d.question));
       assert.deepEqual(nodes[3].children?.map((n) => n.label), decisionsNewestFirst(doc.entries).map((e) => `${e.date}: ${e.title}`));
@@ -99,13 +99,13 @@ describe('Decisions and Drift (U05)', () => {
       assert.ok(api);
       const expected = timeline(root()).milestones;
       const nodes = api.drift.tree.nodes;
-      assert.deepEqual([nodes[0].label, nodes[0].description], ['Milestones and drift', 'steward timeline · latest due first']);
+      assert.deepEqual([nodes[0].label, nodes[0].description], ['Milestones and drift', 'Latest due first']);
       const rows = nodes.filter((n) => n.kind === 'drift-milestone');
       // E04: the drift fields follow the milestones, one group each.
       assert.deepEqual(nodes.filter((n) => n.kind === 'drift-group').map((n) => n.label.replace(/ \(\d+\)$/, '')),
         ['Moved dates', 'Scope', 'Order', 'Changes without a decision']);
       const latest = [...expected].sort((a, b) => Date.parse(b.due) - Date.parse(a.due));
-      assert.deepEqual(rows.map((n) => n.label), latest.map((m) => `${m.id}: ${m.title}`));
+      assert.deepEqual(rows.map((n) => n.label), latest.map((m) => m.title));
       // days_left moves with the clock; the state words and the days the extension shows come from the same output.
       const shown = api.projects[0].state.timeline;
       assert.equal(shown?.kind, 'ready');
@@ -154,7 +154,7 @@ describe('Decisions and Drift (U05)', () => {
         const expected = timeline(project.root).milestones;
         const rows: ViewNode[] = (block?.children ?? []).filter((n) => n.kind === 'drift-milestone');
         const latest = [...expected].sort((x, y) => Date.parse(y.due) - Date.parse(x.due));
-        assert.deepEqual(rows.map((n) => n.label), latest.map((m) => `${m.id}: ${m.title}`), project.name);
+        assert.deepEqual(rows.map((n) => n.label), latest.map((m) => m.title), project.name);
       }
       // Open DECISIONS.md with a project's root opens that project's log, not another's.
       const cockpit = order.find((p) => p.name === 'geo-cockpit');

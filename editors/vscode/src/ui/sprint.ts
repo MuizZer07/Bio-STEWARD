@@ -1,9 +1,6 @@
-// The live sprint view, minimal (S9; design v0.4 §1, §2, §4): a Sprint tree, the status bar item
-// `▶ T01 12 min · 1/12` and three notifications. Read-only: it watches the sprint files and the ledgers (no git,
-// T12 decision D1), and reads them again at most once a second. It starts nothing, writes nothing and calls no
-// model. In an untrusted workspace it reads nothing.
+// Reads the active sprint files and ledgers for Work, and refreshes while they change.
 import * as vscode from 'vscode';
-import { isShown, notices, orderCommand, sprintNodes, sprintStatus, type Notice, type SprintSnapshot } from '../model/sprint';
+import { isShown, notices, orderCommand, sprintNodes, type Notice, type SprintSnapshot } from '../model/sprint';
 import type { SprintStatusDocument } from '../model/full';
 import type { ViewNode } from '../model/views';
 import { SprintReader } from '../sprints';
@@ -177,54 +174,40 @@ export class LiveSprint implements vscode.Disposable {
 
 export class SprintView implements vscode.Disposable {
   readonly tree = new NodeTree();
-  readonly #view: vscode.TreeView<ViewNode>;
 
-  constructor() {
-    this.#view = this.tree.createView(SPRINT_VIEW, { showCollapseAll: true });
-  }
-
-  update(live: LiveSprint | undefined, trusted: boolean, description?: string, now = Date.now()): void {
-    this.#view.description = description;
-    const nodes = live && trusted ? sprintNodes(live.snapshots, { now, statuses: live.statuses }) : [];
-    this.tree.set(nodes, live?.root);
-    void vscode.commands.executeCommand('setContext', 'bioSteward.sprintEmpty', !trusted ? 'untrusted' : nodes.length ? '' : 'none');
+  // `projectName` is given in a multi-folder window, where Work groups tasks by project but shows the sprint of the
+  // active project only: the row names it (round 7, Q2).
+  update(live: LiveSprint | undefined, trusted: boolean, now = Date.now(), projectName?: string): void {
+    const nodes = live && trusted ? sprintNodes(live.snapshots, { now, statuses: live.statuses }).map((node): ViewNode => {
+      const sprint = live.snapshots.find(({ id }) => node.id === `sprint/${id}`);
+      if (!sprint) return node;
+      const running = [...sprint.states.values()].some(({ state }) => state === 'running' || state === 'checking');
+      const record = (row: ViewNode): ViewNode => {
+        const sprintTask = row.kind === 'sprint-task' || row.kind === 'sprint-task-waiting';
+        const label = sprintTask ? sprint.plan?.byId.get(row.code ?? '')?.title ?? row.label
+          : row.id.endsWith('/commit') ? 'Recorded commit'
+            : row.kind === 'sprint-check' ? 'Acceptance check' : row.label;
+        const technical = row.kind === 'sprint-check' || row.id.endsWith('/step') || row.id.includes('/commits');
+        return {
+          ...row, label, command: sprintTask ? undefined : 'openFile', path: sprintTask ? undefined : sprint.ledgerFile,
+          description: row.kind === 'sprint-check' ? row.label : technical ? undefined : row.description,
+          children: row.children?.map(record),
+        };
+      };
+      return {
+        ...node, label: 'Sprint activity', contexts: running ? ['running'] : undefined,
+        description: projectName ? [projectName, node.description].filter(Boolean).join(' · ') : node.description,
+        command: 'openFile', path: sprint.file, children: node.children?.map(record),
+      };
+    }) : [];
+    this.tree.set([
+      ...nodes.filter((node) => node.contexts?.includes('running')),
+      ...nodes.filter((node) => !node.contexts?.includes('running')),
+    ], live?.root);
   }
 
   dispose(): void {
-    this.#view.dispose();
     this.tree.dispose();
-  }
-}
-
-export class SprintStatusBar implements vscode.Disposable {
-  readonly #item = vscode.window.createStatusBarItem('bioSteward.sprint', vscode.StatusBarAlignment.Left, 48);
-  #text: string | undefined;
-
-  constructor() {
-    this.#item.name = 'Bio-STEWARD sprint';
-    this.#item.command = { command: SPRINT_SHOW_COMMAND, title: 'Show the sprint' };
-  }
-
-  get text(): string | undefined {
-    return this.#text;
-  }
-
-  update(snapshots: readonly SprintSnapshot[], now = Date.now()): void {
-    const status = sprintStatus(snapshots, now);
-    if (!status.visible) {
-      this.#text = undefined;
-      this.#item.hide();
-      return;
-    }
-    this.#text = status.text;
-    this.#item.text = status.text;
-    this.#item.tooltip = status.tooltip;
-    this.#item.accessibilityInformation = { label: status.accessibility };
-    this.#item.show();
-  }
-
-  dispose(): void {
-    this.#item.dispose();
   }
 }
 
@@ -238,12 +221,4 @@ export async function copyOrderCommand(live: LiveSprint | undefined, input: unkn
   const command = orderCommand(snapshot.plan.id, id[2]);
   await copyText(command);
   return command;
-}
-
-export function showNotice(notice: Notice): void {
-  const message = `Bio-STEWARD: ${notice.message}`;
-  const show = notice.level === 'warning' ? vscode.window.showWarningMessage : vscode.window.showInformationMessage;
-  void show(message, 'Show Sprint').then((action) => {
-    if (action) void vscode.commands.executeCommand(`${SPRINT_VIEW}.focus`);
-  });
 }

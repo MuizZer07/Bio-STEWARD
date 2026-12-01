@@ -1,3 +1,4 @@
+import { toolView } from '../model/cockpit';
 // P4 Tokens (RELEASE_vscode_0.2.0_SPEC §3; design v0.6 §3): `steward tokens report --format json` per task window and
 // model, with totals, for every open project; **Start Task Window…** and **Done Task Window…** run `steward task
 // start ID` / `steward task done ID` after a modal that shows the exact command line. The agent logs come from
@@ -7,7 +8,7 @@ import * as vscode from 'vscode';
 import { windowCandidates } from '../model/tasks';
 import { orderProjects } from '../model/today';
 import {
-  isWindowId, logFolderHints, SETTING_KEYS, TOKEN_AGENTS, tokensNodes, type LogSelection, type TokenAgent,
+  AGENT_NAMES, isWindowId, logFolderHints, SETTING_KEYS, TOKEN_AGENTS, tokensNodes, type LogSelection, type TokenAgent,
 } from '../model/tokens';
 import type { ProjectState, ViewNode } from '../model/views';
 import type { Project } from '../project';
@@ -49,7 +50,7 @@ export class TokensView implements vscode.Disposable {
   readonly #visibility: vscode.Disposable;
 
   constructor(private readonly projects: () => readonly Project[], private readonly trusted: () => boolean) {
-    this.#view = this.tree.createView(TOKENS_VIEW, { showCollapseAll: true });
+    this.#view = this.tree.createView(toolView('tokens'), { showCollapseAll: true });
     // The report reads the agents' logs when the panel is shown or on request.
     this.#visibility = this.#view.onDidChangeVisibility(({ visible }) => {
       if (visible) this.#readUnread();
@@ -144,18 +145,18 @@ async function pickId(project: Project, action: 'start' | 'done'): Promise<strin
   const fromTasks = windowCandidates(project.state.board, project.state.taskChanges).map((c) => ({ label: c.id, description: c.status, detail: c.path }));
   const tokens = project.state.tokens;
   const fromReport = tokens?.kind === 'ready'
-    ? tokens.report.tasks.filter((t) => isWindowId(t.task)).map((t) => ({ label: t.task, description: 'a window in steward tokens report', detail: undefined }))
+    ? tokens.report.tasks.filter((t) => isWindowId(t.task)).map((t) => ({ label: t.task, description: 'Recorded task window', detail: undefined }))
     : [];
   const items = action === 'done' ? [...fromReport, ...fromTasks.filter((c) => !fromReport.some((r) => r.label === c.label))] : fromTasks;
   const other = { label: 'Another task ID…', description: '', detail: undefined };
   const picked = await vscode.window.showQuickPick([...items, other], {
-    title: action === 'start' ? 'Bio-STEWARD: Start a task window for…' : 'Bio-STEWARD: Close the task window of…',
+    title: action === 'start' ? 'Start a task window' : 'Close a task window',
     matchOnDescription: true,
   });
   if (!picked) return undefined;
   if (picked !== other) return picked.label;
   return vscode.window.showInputBox({
-    title: 'Bio-STEWARD: Task ID', prompt: 'Letters, digits and . _ : / + - (the CLI\'s task ID characters)',
+    title: 'Bio-STEWARD: Task ID', prompt: 'Enter a task ID (letters, numbers, and . _ : / + -).',
     validateInput: (value) => (isWindowId(value) ? undefined : 'Use letters, digits and . _ : / + -, starting with a letter or digit'),
   });
 }
@@ -168,23 +169,22 @@ export async function taskWindow(action: 'start' | 'done', projects: readonly Pr
   const project = target.project ?? await pickProject(projects, `Bio-STEWARD: ${action === 'start' ? 'Start' : 'Close'} a task window in…`);
   if (!project) return undefined;
   if (project.state.cli.kind !== 'ready') {
-    void vscode.window.showWarningMessage('Bio-STEWARD: A supported steward CLI is required for task windows.');
+    void vscode.window.showWarningMessage('Bio-STEWARD: Install or update the Bio-STEWARD command-line tool first.');
     return undefined;
   }
   const id = target.id ?? await pickId(project, action);
   if (!id) return undefined;
   if (!isWindowId(id)) {
-    void vscode.window.showWarningMessage('Bio-STEWARD: That task ID has characters the CLI does not accept.');
+    void vscode.window.showWarningMessage('Bio-STEWARD: That task ID contains unsupported characters.');
     return undefined;
   }
   const result = await project.taskWindow(action, id, confirm);
   if (result.kind === 'completed') {
-    const said = (result.exitCode === 0 ? result.stdout : result.stderr).trim();
-    if (result.exitCode === 0) void vscode.window.showInformationMessage(`Bio-STEWARD: ${said || `steward task ${action} ${id}`}`);
-    else void vscode.window.showWarningMessage(`Bio-STEWARD: ${said || `steward task ${action} ${id} exited ${result.exitCode}`}`);
+    if (result.exitCode === 0) void vscode.window.showInformationMessage(`Bio-STEWARD: ${action === 'start' ? 'Started' : 'Closed'} the task window for ${id}.`);
+    else void vscode.window.showWarningMessage(`Bio-STEWARD: Could not ${action === 'start' ? 'start' : 'close'} the task window. Open the log for details.`);
     await view.refresh([project]);
   } else if (result.kind !== 'unconfirmed' && result.kind !== 'cancelled') {
-    void vscode.window.showWarningMessage(`Bio-STEWARD: steward task ${action} did not run (${result.kind}). See the Bio-STEWARD log.`);
+    void vscode.window.showWarningMessage(`Bio-STEWARD: Could not ${action === 'start' ? 'start' : 'close'} the task window. Open the log for details.`);
   }
   return result;
 }
@@ -203,7 +203,7 @@ export async function useFolder(projects: readonly Project[], view: TokensView, 
   const home = homedir();
   if (!projects.some((project) => logFolderHints(project.root, home)[key] === path) || !emptySettings().includes(key)) return false;
   await vscode.workspace.getConfiguration().update(SETTING_KEYS[key], [path], vscode.ConfigurationTarget.Global);
-  void vscode.window.showInformationMessage(`Bio-STEWARD: ${SETTING_KEYS[key]} is now [${path}] in your user settings.`);
+  void vscode.window.showInformationMessage(`Bio-STEWARD: Saved the ${AGENT_NAMES[key]} log folder in your user settings.`);
   await view.refresh();
   return true;
 }

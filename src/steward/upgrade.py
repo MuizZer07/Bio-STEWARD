@@ -138,7 +138,7 @@ def release_notices(root: Path, cfg: StewardConfig) -> dict[Version, str]:
     if cfg.exchange is None:
         return {}
     notices = {}
-    for rel, item, entries in _inbox(root, cfg)[0]:
+    for rel, item, entries, _ in _inbox(root, cfg)[0]:
         version = release_version(root, cfg, rel, item, entries)
         if version is not None:
             notices[version] = item.tag

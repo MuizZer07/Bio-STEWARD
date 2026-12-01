@@ -1,0 +1,30 @@
+{
+  "schema": "steward.tidy/0.1",
+  "tool_version": "1.1.0",
+  "now": "2026-11-30T15:00:00Z",
+  "total": 2,
+  "items": [
+    {
+      "id": "stale_page:handoff",
+      "kind": "stale_page",
+      "subject": "development/HANDOFF.md",
+      "message": "The handoff is 7 days old",
+      "age_days": 7,
+      "action": {
+        "kind": "open_file",
+        "target": "development/HANDOFF.md"
+      }
+    },
+    {
+      "id": "exchange:waiting",
+      "kind": "exchange",
+      "subject": "1 message from ZA not pulled yet",
+      "message": "A message is waiting",
+      "age_days": null,
+      "action": {
+        "kind": "pull_peer",
+        "target": "ZA"
+      }
+    }
+  ]
+}

@@ -1,15 +1,14 @@
 // Unit suite for E03 notifications (RELEASE_vscode_0.3.0_SPEC E03; design v0.9 §4):
-// schema validation, local per-machine read state keyed by ID + content hash, read-once-seen,
-// Mark read / Mark unread / Mark all read, unread above dimmed read newest first, urgent toasts with
+// schema validation, local per-machine read state keyed by ID + content hash, explicit read state,
+// Mark read / Mark unread / Mark all read, newest-first unread items, urgent toasts with
 // off setting, status-bar bell view, and details Markdown generation.
 import { strict as assert } from 'node:assert';
 import {
   bellStatusView, collectNotifications, isNotificationRead, isUrgentKind, markNotificationsRead,
-  markNotificationUnread, MAX_READ_ENTRIES, notificationContentHash, notificationDetailsMarkdown,
+  markNotificationUnread, MAX_READ_ENTRIES, notificationContentHash, notificationKey,
   orderNotifications, parseNotifications, projectNotifications, sanitizeReadState,
   URGENT_KINDS, urgentToToast, type NotificationItem, type NotificationKind, type NotificationsDocument,
 } from '../../src/model/notifications';
-import { todayNodes } from '../../src/model/today';
 
 function item(overrides: Partial<NotificationItem> = {}): NotificationItem {
   return {
@@ -88,13 +87,12 @@ describe('notifications model (E03)', () => {
       assert.equal(again.changed, false);
       assert.equal(isNotificationRead(state, '/proj/one', { ...a }), true);
 
-      // When the CLI reports any change to the item, its content hash changes and it returns as unread.
+      // A change to a content field brings the item back as unread.
       const changedVariants: NotificationItem[] = [
         { ...a, title: 'spend waits (expires 2100)' },
-        { ...a, time: '2026-11-28T00:00:00Z' },
+        { ...a, kind: 'gate' },
+        { ...a, state: 'unverified' },
         { ...a, command: 'steward authorize sign-pending --all-projects' },
-        { ...a, source: '.steward/pending/abc123-v2.txt' },
-        { ...a, urgent: false },
       ];
       for (const variant of changedVariants) {
         assert.notEqual(notificationContentHash(variant), notificationContentHash(a));
@@ -109,8 +107,30 @@ describe('notifications model (E03)', () => {
       assert.equal(markNotificationUnread(state, '/proj/one', a.id).changed, false);
     });
 
+    it('test_stw067_a1_keeps_mark_all_read_across_refreshes_and_reopens_escalations', () => {
+      const root = '/project';
+      const atRisk = item({
+        id: 'milestone:review', kind: 'milestone', title: 'Review at risk', state: 'at_risk',
+        command: 'steward timeline',
+      });
+      const initial = [atRisk, item()];
+      const { state } = markNotificationsRead({}, initial.map((entry) => ({ root, item: entry })));
+      const oldHash = 'a'.repeat(64);
+      const restored = sanitizeReadState({ ...state, [notificationKey(root, 'legacy')]: oldHash });
+      assert.deepEqual(restored, state, 'legacy entries are ignored when opening the store');
+
+      for (const time of ['2026-11-29T10:00:00Z', '2026-11-28T10:00:00Z']) {
+        const document = doc(initial.map((entry) => ({ ...entry, time, source: 'updated-source', urgent: true })));
+        const refreshed = projectNotifications({ root, name: 'Example', trusted: true, state: { kind: 'ready', document } }, restored);
+        assert.equal(refreshed.length, initial.length);
+        assert.ok(refreshed.every((entry) => entry.read));
+      }
+      assert.equal(isNotificationRead(restored, root, { ...atRisk, state: 'late' }), false);
+      assert.equal(isNotificationRead(restored, root, { ...atRisk, title: 'Review late' }), false);
+    });
+
     it('sanitizes malformed stored entries and caps read-state size', () => {
-      const validHash = 'a'.repeat(64);
+      const validHash = notificationContentHash(item());
       const cleaned = sanitizeReadState({ good: validHash, bad: 'not-a-hash', num: 42 });
       assert.deepEqual(cleaned, { good: validHash });
       assert.deepEqual(sanitizeReadState(null), {});
@@ -125,8 +145,8 @@ describe('notifications model (E03)', () => {
     });
   });
 
-  describe('ordering, dimming, Today section and status-bar bell', () => {
-    it('places unread newest first above read dimmed newest first, and drops unread count once read', () => {
+  describe('ordering, Today section and status-bar bell', () => {
+    it('test_stw067_a2_lists_only_unread_items_in_today_and_retains_bell_history', () => {
       const oldUnread = item({ id: 'exchange:EX-2', time: '2026-11-25T10:00:00Z', title: 'older unread' });
       const newUnread = item({ id: 'exchange:EX-10', time: '2026-11-27T10:00:00Z', title: 'newer unread' });
       const undatedUnread = item({ id: 'milestone:m1:late', kind: 'milestone', time: null, title: 'undated unread' });
@@ -149,41 +169,22 @@ describe('notifications model (E03)', () => {
         ['task_finished:s1/T1', true],
       ]);
 
-      // Today panel: Notifications sits right after Sources (above Resume), collapsed by default, read rows dimmed.
-      const nodes = todayNodes([{
-        root: '/p', name: 'proj', trusted: true,
-        notifications: { kind: 'ready', document },
-        readNotifications: read,
-      }]);
-      assert.equal(nodes[0].label, 'Sources');
-      assert.equal(nodes[1].kind, 'today-notifications');
-      assert.equal(nodes[1].label, 'Notifications (3 unread · 2 read)');
-      assert.equal(nodes[1].expanded, false);
-      const children = nodes[1].children ?? [];
-      assert.deepEqual(children.map((c) => [c.notificationId, c.kind, c.dimmed]), [
-        ['exchange:EX-10', 'notification-unread', false],
-        ['exchange:EX-2', 'notification-unread', false],
-        ['milestone:m1:late', 'notification-unread', false],
-        ['approval:aaa', 'notification-read', true],
-        ['task_finished:s1/T1', 'notification-read', true],
-      ]);
-      assert.equal(children[3].icon?.tone, 'disabled');
-      assert.match(children[3].description ?? '', /^read · /);
-
       // Bell counts only unread items; read urgent item does not count or trigger warning tone.
       const bell = bellStatusView(entries, { trusted: true, hasProjects: true, hasReady: true });
       assert.equal(bell.visible, true);
       assert.equal(bell.unread, 3);
+      assert.equal(bell.accessibility, '3 unread Bio-STEWARD items');
       assert.equal(bell.urgentUnread, 0);
       assert.equal(bell.text, '$(bell-dot) 3');
       assert.equal(bell.tone, undefined);
 
-      // Marking all read drops unread count to 0; bell shows $(bell) with no count.
+      // Marking all read drops unread count to 0; the bell is hidden.
       const allRead = markNotificationsRead(read, document.items.map((it) => ({ root: '/p', item: it }))).state;
       const entriesAfter = collectNotifications([{ root: '/p', name: 'proj', trusted: true, state: { kind: 'ready', document } }], allRead);
       const bellAfter = bellStatusView(entriesAfter, { trusted: true, hasProjects: true, hasReady: true });
       assert.equal(bellAfter.unread, 0);
-      assert.equal(bellAfter.text, '$(bell)');
+      assert.equal(bellAfter.visible, false);
+      assert.equal(bellAfter.text, '');
     });
 
   });
@@ -228,26 +229,4 @@ describe('notifications model (E03)', () => {
     });
   });
 
-  describe('details page markdown', () => {
-    it('shows what the item is, where it comes from, what it means, and the next command while escaping hostile text', () => {
-      const hostile = item({
-        id: 'upgrade:U1',
-        kind: 'upgrade',
-        title: 'CLI 0.23.0 <script>alert(1)</script>',
-        command: 'steward exchange status',
-      });
-      const [entry] = projectNotifications({
-        root: '/p', name: 'geo', trusted: true, state: { kind: 'ready', document: doc([hostile]) },
-      }, {});
-      const md = notificationDetailsMarkdown(entry);
-      assert.ok(md.includes('# CLI upgrade · geo'));
-      assert.ok(md.includes('## What it is'));
-      assert.ok(md.includes('## Where it comes from'));
-      assert.ok(md.includes('## What it means'));
-      assert.ok(md.includes('## Next step'));
-      assert.ok(md.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
-      assert.doesNotMatch(md, /<script>/);
-      assert.ok(md.includes('Bio-STEWARD: Upgrade CLI…'));
-    });
-  });
 });

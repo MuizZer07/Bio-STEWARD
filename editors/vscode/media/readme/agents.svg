@@ -11,8 +11,8 @@
 <text x="22" y="129" fill="#9d9d9d" font-size="12">›</text><text x="36" y="129" fill="#cccccc">Open decisions<tspan dx="7" fill="#9d9d9d">1</tspan></text>
 <text x="22" y="151" fill="#9d9d9d" font-size="12">⌄</text><text x="36" y="151" fill="#cccccc">Since then<tspan dx="7" fill="#9d9d9d">2 commits · 1 task record · 0 decision records</tspan></text>
 <text x="50" y="173" fill="#cccccc">development/tasks/GEO-002-normalise.md</text>
-<text x="8" y="195" fill="#9d9d9d" font-size="12">›</text><text x="23" y="195.5" fill="#9d9d9d" font-weight="700" font-size="12.5">◉</text><text x="40" y="195" fill="#cccccc">2026-11-26<tspan dx="7" fill="#9d9d9d">Second session · 2222222</tspan></text>
-<text x="8" y="217" fill="#9d9d9d" font-size="12">›</text><text x="23" y="217.5" fill="#9d9d9d" font-weight="700" font-size="12.5">◉</text><text x="40" y="217" fill="#cccccc">2026-11-25<tspan dx="7" fill="#9d9d9d">First session · 3333333</tspan></text>
+<text x="8" y="195" fill="#9d9d9d" font-size="12">›</text><text x="23" y="195.5" fill="#9d9d9d" font-weight="700" font-size="12.5">◉</text><text x="40" y="195" fill="#cccccc">2026-11-26<tspan dx="7" fill="#9d9d9d">Second session</tspan></text>
+<text x="8" y="217" fill="#9d9d9d" font-size="12">›</text><text x="23" y="217.5" fill="#9d9d9d" font-weight="700" font-size="12.5">◉</text><text x="40" y="217" fill="#cccccc">2026-11-25<tspan dx="7" fill="#9d9d9d">First session</tspan></text>
 <rect x="0" y="240" width="1000" height="166" fill="#181818"/>
 <text x="8" y="257" fill="#bbbbbb" font-size="11" font-weight="700">⌄  AGENTS · SPRINT HISTORY</text>
 <text x="988" y="257" fill="#9d9d9d" font-size="12" text-anchor="end">⟳  ?</text>
@@ -26,7 +26,7 @@
 <text x="8" y="431" fill="#bbbbbb" font-size="11" font-weight="700">⌄  AGENTS · TOKEN TRENDS</text>
 <text x="988" y="431" fill="#9d9d9d" font-size="12" text-anchor="end">≔  ⟳  ?</text>
 <text x="23" y="455.5" fill="#9d9d9d" font-weight="700" font-size="12.5">Σ</text><text x="40" y="455" fill="#cccccc">Open Token Trend Chart<tspan dx="7" fill="#9d9d9d">By sprint</tspan></text>
-<text x="23" y="477.5" fill="#9d9d9d" font-weight="700" font-size="12.5">▫</text><text x="40" y="477" fill="#cccccc">Agent logs: as steward.toml [tokens] names them (no machine setting is set)</text>
+<text x="23" y="477.5" fill="#9d9d9d" font-weight="700" font-size="12.5">▫</text><text x="40" y="477" fill="#cccccc">Agent logs: from project configuration</text>
 <text x="8" y="499" fill="#9d9d9d" font-size="12">›</text><text x="23" y="499.5" fill="#9d9d9d" font-weight="700" font-size="12.5">#</text><text x="40" y="499" fill="#cccccc">Total<tspan dx="7" fill="#9d9d9d">53,510 tokens · 3 tasks · reasoning unavailable</tspan></text>
 <text x="8" y="521" fill="#9d9d9d" font-size="12">⌄</text><text x="23" y="521.5" fill="#9d9d9d" font-weight="700" font-size="12.5">∿</text><text x="40" y="521" fill="#cccccc">2026-11-27-vscode-0.1<tspan dx="7" fill="#9d9d9d">53,510 tokens · 3 tasks · reasoning unavailable</tspan></text>
 <text x="36" y="543" fill="#cccccc">Tokens: 53,510</text>

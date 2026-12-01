@@ -2,7 +2,7 @@
 
 A task (the task template's Markdown) already names its goal, scope, rules and acceptance criteria. `steward task
 brief TASK --for AGENT` assembles them, with the repository state and the agent's own conventions, into one prompt
-that can be pasted or piped to Codex, Gemini, Claude or any agent. The brief is generated from the record, so the
+that can be pasted or piped to Codex, Gemini, Claude, Muse Code or any agent. The brief is generated from the record, so the
 record stays the source of truth and the brief can be regenerated at any time."""
 
 from __future__ import annotations
@@ -20,6 +20,9 @@ AGENTS: dict[str, dict[str, str]] = {
                "note": "Read files from the repository; do not change any file unless the brief asks for it."},
     "claude": {"name": "Claude", "run": "claude -p \"$(cat BRIEF.md)\" (or paste it into a session at the repository)",
                "note": "Follow the repository's AGENTS.md and CLAUDE.md; do not change files outside the brief's scope."},
+    "muse": {"name": "Muse Code (beta)", "run": 'muse exec --disable-write --no-foreign-personal-context -- "$(cat BRIEF.md)" < /dev/null',
+             "note": "Your sandbox has no write access for a review: print your result as your answer; the human saves it to "
+                     "the path the acceptance criteria name."},
     "generic": {"name": "the agent", "run": "give the brief to the agent at the repository",
                 "note": "Work only within the scope below and say plainly what you could not check."},
 }

@@ -789,8 +789,8 @@ class AgentsSection(Strict):
     may_score: dict[str, list[str]] | None = None
 
 
-DELEGATION_AGENTS = ("claude-code", "codex", "antigravity")
-DelegationAgent = Literal["claude-code", "codex", "antigravity"]
+DELEGATION_AGENTS = ("claude-code", "codex", "antigravity", "muse")
+DelegationAgent = Literal["claude-code", "codex", "antigravity", "muse"]
 
 
 class DelegationSection(Strict):

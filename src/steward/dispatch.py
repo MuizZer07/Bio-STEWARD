@@ -9,6 +9,10 @@ rediscover how each agent behaves without a human at the keyboard:
   that is not allowed beforehand and may print nothing at all. A dispatch passes `--sandbox` and a session-only
   allow-list of read-only commands (`--settings`), never `--dangerously-skip-permissions`; when the agent still
   produces nothing, the dispatch says so and points to `--inline`.
+- **Muse Code** (`muse exec`, STW-069): its own approval and OS sandbox stay on (never `--yolo` or
+  `--disable-sandbox`). A review adds `--disable-write`; network is `restricted` and its web tools are off unless a
+  task needs network. `--no-foreign-personal-context` keeps another agent's personal rules (it otherwise loads
+  Claude Code's) out of the run, and `--disable-request-user-input` keeps it from waiting for a human.
 - **`--inline`** (any agent): the documents the task names (its `git diff A..B` range and the files in its Scope)
   are put in the prompt itself, and the agent is asked to answer in text only. It needs no tool at all, so it works
   where commands are refused.
@@ -75,6 +79,31 @@ def agy_path() -> str | None:
         return found
     home = Path(os.path.expanduser("~/.gemini/bin/agy"))
     return str(home) if home.is_file() and os.access(home, os.X_OK) else None
+
+
+def muse_path() -> str | None:
+    """Muse Code's CLI: on PATH, or where its installer puts it (`~/.local/bin/muse`)."""
+    from .delegation import locate
+
+    return locate("muse")[0]
+
+
+def muse_argv(exe: str, prompt: str, *, write: bool, network: bool = False, model: str | None = None,
+              events: bool = False) -> list[str]:
+    """`muse exec` for a headless run (STW-069). The sandbox and approval stay at Muse's defaults (on); `write`
+    False adds `--disable-write`; without `network` the sandbox network is `restricted` and web tools are off.
+    `events` asks for its JSON-lines events (a sprint's task log)."""
+    argv = [exe, "exec", "--no-foreign-personal-context", "--disable-request-user-input",
+            "--sandbox-network", "enabled" if network else "restricted"]
+    if not network:
+        argv.append("--disable-web-tools")
+    if not write:
+        argv.append("--disable-write")
+    if events:
+        argv.append("--json")
+    if model:
+        argv += ["--model", model]
+    return argv + ["--", prompt]
 
 
 def agy_settings(root: Path, implement: bool = False) -> Path:
@@ -149,6 +178,11 @@ def command(agent: str, prompt: str, cwd: Path, root: Path, implement: bool, mod
         if not inline:
             cmd += ["--settings", str(agy_settings(root, implement))]
         return cmd
+    if agent == "muse":
+        exe = muse_path()
+        if exe is None:
+            raise FileNotFoundError("Muse Code's CLI (muse) is not installed (curl -fsSL https://dev.meta.ai/install.sh | sh)")
+        return muse_argv(exe, prompt, write=implement, model=model)
     raise ValueError(f"no headless dispatch for {agent}; use steward task brief --for {agent} and paste it")
 
 

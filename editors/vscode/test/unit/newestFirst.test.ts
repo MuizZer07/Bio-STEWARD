@@ -10,8 +10,7 @@ import { driftNodes, milestonesLatestFirst } from '../../src/model/drift';
 import { compareIds, highestFirst, newestFirst, whenMs } from '../../src/model/order';
 import { snapshotOf, sprintNodes, sprintsNewestFirst, tasksNewestFirst } from '../../src/model/sprint';
 import { countdownView, parseTimeline, type MilestoneRow } from '../../src/model/timeline';
-import { sinceNewestFirst, todayNodes } from '../../src/model/today';
-import { markNotificationsRead, parseNotifications } from '../../src/model/notifications';
+import { sinceNewestFirst } from '../../src/model/today';
 import { parseTokensReport, tokensNodes, type TokenTask } from '../../src/model/tokens';
 
 const extensionRoot = join(__dirname, '..', '..', '..');
@@ -43,42 +42,6 @@ describe('newest first (E01)', () => {
   });
 
   describe('Now · Today', () => {
-
-    it('lists Notifications at the top of Today: unread newest first, then read dimmed newest first (E03)', () => {
-      const document = parseNotifications(JSON.stringify({
-        schema: 'steward.notifications/0.1',
-        tool_version: '0.22.0',
-        now: '2026-11-27T12:00:00Z',
-        days: 14,
-        notes: [],
-        items: [
-          { id: 'exchange:EX-2', kind: 'exchange', time: '2026-11-25T10:00:00Z', source: 'exchange/inbox/EX-2.md', title: 'older unread', command: 'steward exchange status', urgent: false },
-          { id: 'exchange:EX-10', kind: 'exchange', time: '2026-11-25T10:00:00Z', source: 'exchange/inbox/EX-10.md', title: 'same time higher ID unread', command: 'steward exchange status', urgent: false },
-          { id: 'approval:aaa', kind: 'approval', time: '2026-11-27T09:00:00Z', source: '.steward/pending/aaa.txt', title: 'newest read', command: 'steward authorize sign-pending', urgent: true },
-          { id: 'milestone:m1:late', kind: 'milestone', time: '2026-11-26T08:00:00Z', source: 'development/milestones.toml', title: 'older read', command: 'steward next', urgent: false },
-        ],
-      }));
-      assert.ok(document);
-      const { state: readNotifications } = markNotificationsRead({}, [
-        { root: '/p', item: document.items[2] },
-        { root: '/p', item: document.items[3] },
-      ]);
-      const nodes = todayNodes([{
-        root: '/p', name: 'p', trusted: true,
-        notifications: { kind: 'ready', document },
-        readNotifications,
-      }]);
-      assert.equal(nodes[1].kind, 'today-notifications', 'Notifications sits at the top of Today');
-      assert.deepEqual(
-        nodes[1].children?.map((n) => [n.notificationId, n.kind]),
-        [
-          ['exchange:EX-10', 'notification-unread'],
-          ['exchange:EX-2', 'notification-unread'],
-          ['approval:aaa', 'notification-read'],
-          ['milestone:m1:late', 'notification-read'],
-        ],
-      );
-    });
 
     it('lists Since then newest first by time, then ID highest first, undated last (V03)', () => {
       const ordered = sinceNewestFirst([
@@ -139,7 +102,7 @@ describe('newest first (E01)', () => {
       const rows: readonly MilestoneRow[] = parsed.milestones;
       assert.deepEqual(milestonesLatestFirst(rows).map((r) => r.id), ['release', 'review', 'preprint', 'abstract', 'kickoff']);
       const nodes = driftNodes([{ root: '/p', name: 'p', timeline: { kind: 'ready', rows } }]);
-      assert.deepEqual(nodes.slice(1).map((n) => n.label.split(':')[0]), ['release', 'review', 'preprint', 'abstract', 'kickoff']);
+      assert.deepEqual(nodes.slice(1).map((n) => n.code), ['release', 'review', 'preprint', 'abstract', 'kickoff']);
       const countdown = countdownView({ kind: 'ready', rows });
       assert.ok(countdown.visible);
       assert.match(countdown.text, /abstract/, 'the nearest milestone without an outcome');

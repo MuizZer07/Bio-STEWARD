@@ -20,14 +20,17 @@ import datetime as dt
 import hashlib
 import os
 import re
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from .cockpit_actions import action, project_path
 from .fsutil import git_run
 
 TOOLKIT_CODE = "STW"  # the exchange code of Bio-STEWARD itself: its release notices name a newer CLI
 SETTLED = {"shipped", "adopted", "closed", "merged", "declined", "noted", "superseded", "withdrawn"}
 UNDECIDED = {None, "filed", "acknowledged"}
+RESPONSE_AGE = dt.timedelta(days=14)
 VERSION = re.compile(r"(?<![\w.])v?(\d+)\.(\d+)\.(\d+)(?![\w.]*\d)")
 MEMORY_MAX = 500  # entries read per memory folder
 
@@ -357,8 +360,8 @@ def _run_labels(root: Path, cfg: Any) -> dict[str, dt.datetime]:
     return out
 
 
-def _inbox(root: Path, cfg: Any) -> tuple[list[tuple[str, Any, list[dict[str, Any]]]], dict[str, list[dict[str, Any]]]]:
-    """Valid inbox items: (rel, item, its ledger entries); and the whole state history."""
+def _inbox(root: Path, cfg: Any) -> tuple[list[tuple[str, Any, list[dict[str, Any]], str]], dict[str, list[dict[str, Any]]]]:
+    """Valid inbox items: (rel, item, its ledger entries, body); and the whole state history."""
     from . import exchange as xc
 
     if cfg.exchange is None or not xc.folder(root).is_dir():
@@ -367,11 +370,12 @@ def _inbox(root: Path, cfg: Any) -> tuple[list[tuple[str, Any, list[dict[str, An
     out = []
     for rel, text in xc.items(root).get("inbox", []):
         try:
-            it = xc.Item.model_validate(xc.parse(text)[0])
+            fields, body = xc.parse(text)
+            it = xc.Item.model_validate(fields)
         except Exception:  # noqa: BLE001 - an invalid item is R-53's to report
             continue
         if it.id == Path(rel).stem:
-            out.append((rel, it, hist.get(it.id, [])))
+            out.append((rel, it, hist.get(it.id, []), body))
     return out, hist
 
 
@@ -403,6 +407,7 @@ def tidy(root: Path, cfg: Any, now: dt.datetime, *, memory: bool = True, peers: 
     th = thresholds(cfg)
     git = _Git(root)
     items: list[dict[str, Any]] = []
+    peer_outbox_dates: dict[str, dt.date] = {}
     notes: list[str] = []
     tasks = board_tasks(root, cfg)
     sps, sp_notes = sprints(root)
@@ -449,7 +454,7 @@ def tidy(root: Path, cfg: Any, now: dt.datetime, *, memory: bool = True, peers: 
         from . import exchange as xc
 
         inbox, hist = _inbox(root, cfg)
-        answered = {it.responds_to for _, it, _ in inbox if it.kind == "response" and it.responds_to}
+        answered = {it.responds_to for _, it, _, _ in inbox if it.kind == "response" and it.responds_to}
         for rel, text in xc.items(root).get("outbox", []):
             iid = Path(rel).stem
             try:
@@ -460,7 +465,7 @@ def tidy(root: Path, cfg: Any, now: dt.datetime, *, memory: bool = True, peers: 
                 items.append(_item("contradiction", iid, rel,
                                    f"open here ({xc.current(hist.get(iid, [])) or 'no state'}); its response is filed",
                                    None, f"steward exchange state {iid} closed"))
-        for rel, it, entries in inbox:
+        for rel, it, entries, _ in inbox:
             if not entries and (now.date() - it.filed).days > cfg.exchange.ack_days:
                 items.append(_item("exchange", it.id, rel, f"received and not acknowledged for over "
                                    f"{cfg.exchange.ack_days} days", None, f"steward exchange state {it.id} acknowledged"))
@@ -477,11 +482,16 @@ def tidy(root: Path, cfg: Any, now: dt.datetime, *, memory: bool = True, peers: 
                                    f"not received by {d.item.to} after {(now.date() - d.item.filed).days} days"
                                    + (" (its ledger could not be checked)" if d.state == "unchecked" else ""),
                                    None, "steward exchange status"))
-        for d in (ds.incoming if ds else []):
-            if d.state == "waiting":
-                items.append(_item("exchange", d.item.id, f"{d.item.from_} outbox",
-                                   f"in {d.item.from_}'s committed outbox, not received here", None,
-                                   f"steward exchange pull {d.item.from_}"))
+        incoming = [d.item for d in (ds.incoming if ds else []) if d.state == "waiting"]
+        by_peer = Counter(it.from_ for it in incoming)
+        for it in incoming:
+            count = by_peer[it.from_]
+            noun = "message" if count == 1 else "messages"
+            row = _item("exchange", it.id, f"{count} {noun} from {it.from_} not pulled yet",
+                        f"{it.id} ({it.kind}) — {it.title}", None, f"steward exchange pull {it.from_}")
+            row.update(action(root, "pull_peer", it.from_))
+            items.append(row)
+            peer_outbox_dates[row["id"]] = it.filed
         for peer in sorted(ds.unavailable if ds else []):
             notes.append(f"exchange peer {peer}: not checked (a peer declared by URL is read only with "
                          "`steward exchange status --fetch`)")
@@ -517,8 +527,16 @@ def tidy(root: Path, cfg: Any, now: dt.datetime, *, memory: bool = True, peers: 
     if memory:
         for folder in folders:
             items += _memory(root, folder, now, th.memory_days, notes)
-    items.sort(key=lambda i: (KINDS.index(i["kind"]), not i["id"].startswith("leftover:worktree:"), i["id"]))  # a
-    # worktree is removed before its branch can be deleted
+    # A worktree is removed before its branch can be deleted. Show incoming peer messages newest first.
+    items.sort(key=lambda i: (KINDS.index(i["kind"]), not i["id"].startswith("leftover:worktree:"),
+                              -peer_outbox_dates.get(i["id"], dt.date.min).toordinal(), i["id"]))
+    for row in items:
+        if "action" not in row:
+            subject = row["subject"]
+            if row["kind"] in {"exchange", "contradiction"} and subject.startswith("exchange/"):
+                row.update(action(root, "open_message", Path(subject).stem))
+            elif row["kind"] != "leftover":
+                row.update(action(root, "open_file", subject))
     counts = {k: sum(1 for i in items if i["kind"] == k) for k in KINDS}
     return {"now": iso(now), "thresholds": {"stale_days": th.stale_days, "handoff_days": th.handoff_days,
                                             "memory_days": th.memory_days, "archive": th.archive,
@@ -672,6 +690,7 @@ def _entry(kind: str, iid: str, title: str, source: str, command: str, time: dt.
 
 def _resume(root: Path, cfg: Any, now: dt.datetime, git: _Git) -> dict[str, Any] | None:
     from . import session as ss
+    from .exchange import plain_markdown
 
     rel = _handoff_rel(root, cfg)
     if rel is None:
@@ -685,11 +704,30 @@ def _resume(root: Path, cfg: Any, now: dt.datetime, git: _Git) -> dict[str, Any]
             if m and m.group(1).lower() not in ("none", "(none given)"):
                 out.append(m.group(1))
         return out
+    steps = bullets("Next")
+    summary = plain_markdown(sec.get("Where things stand", ""))
+    if not summary:
+        state = sec.get("State", "")
+        tests = re.search(r"^- Tests \(as reported\): (.*)$", state, re.M)
+        dirty = re.search(r"^- Uncommitted process records: (.*)$", state, re.M)
+        recorded_state = next(iter(bullets("State")), state)
+        summary = ss.handoff_summary(tests[1] if tests else None, next(iter(steps), None),
+                                     dirty=dirty[1] != "none." if dirty else None,
+                                     recorded_state=recorded_state)
+    read_first = []
+    for line in bullets("Read first"):
+        link = re.fullmatch(r"\[[^\]]+\]\(([^)]+)\)", line)
+        path = Path(link[1] if link else line.strip("`")).as_posix()
+        if path.lower() not in {"the links above", "none recorded"} and project_path(root, path):
+            read_first.append(path)
     return {"path": rel, "age_days": _age(now, git.last_activity(rel)), "committed": git.commit_time(rel) is not None,
-            "next": bullets("Next"), "open_decisions": bullets("Open decisions"), "command": "steward session start"}
+            "next": steps, "open_decisions": bullets("Open decisions"), "command": "steward session start",
+            "summary": summary, "read_first": read_first}
 
 
-def _milestone(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+def _milestone(root: Path, rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+    from .milestones import FILE
+
     row = next((r for r in rows if "outcome" not in r), None)
     if row is None:
         return None
@@ -704,9 +742,11 @@ def _milestone(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
     i = p.get("items") or {}
     blockers += [{"kind": "exchange", "id": x, "command": "steward exchange status"} for x in i.get("waiting", [])]
     s = p.get("signatures") or {}
-    blockers += [{"kind": "signature", "id": x, "command": "steward authorize sign-pending"} for x in s.get("waiting", [])]
+    blockers += [{"kind": "signature", "id": x, "command": "steward authorize pending" if x in s.get("unverified", [])
+                  else "steward authorize sign-pending"} for x in s.get("waiting", [])]
     return {"id": row["id"], "title": row["title"], "kind": row["kind"], "due": row["due"], "days_left": row["days_left"],
-            "state": row["state"], "open_work": row["open_work"], "blockers": blockers, "command": "steward timeline"}
+            "state": row["state"], "open_work": row["open_work"], "blockers": blockers, "command": "steward timeline",
+            "item_key": f"milestone:{row['id']}", **action(root, "open_file", FILE)}
 
 
 def _waiting_since(s: dict[str, Any], t: Any) -> dt.datetime:
@@ -723,6 +763,33 @@ def _exchange_command(it: Any) -> str:
     return f"steward exchange respond {it.id} STATE --note \"…\""
 
 
+def _message_fields(root: Path, item: Any, body: str, state: str | None, *,
+                    can_reply: bool | None) -> dict[str, Any]:
+    from .exchange import display_facts, reply_options
+
+    kind = "open_message"
+    if item.kind == "response" and state == "acknowledged":
+        kind = "record_noted"
+    elif item.kind not in ("response", "release") and state in UNDECIDED:
+        kind = "reply"
+    fields = {"item_key": f"exchange:{item.id}", **display_facts(body, item.kind), **action(root, kind, item.id)}
+    if can_reply is not None:
+        fields["reply_options"] = reply_options(root, item.id, "inbox", state) if can_reply else []
+    return fields
+
+
+def _record_fields(root: Path, row: dict[str, Any], iid: str) -> dict[str, Any]:
+    kind, source = row["kind"], row["source"]
+    namespace, target, verb = kind, source, "open_file"
+    if kind.startswith("task_"):
+        namespace, target, verb = "task", iid, "open_sprint"
+    elif kind in ("approval", "signature"):
+        namespace, target, verb = "approval", iid, "review_approval"
+    elif kind == "milestone":
+        iid = iid.rsplit(":", 1)[0]
+    return {"item_key": f"{namespace}:{iid}", **action(root, verb, target)}
+
+
 SINCE_COMMITS_MAX = 50
 _RELEASE_TAG = re.compile(r"^v\d+\.\d+\.\d+")
 
@@ -732,8 +799,8 @@ def _since_entry(kind: str, iid: str, title: str, source: str, time: dt.datetime
     return {"kind": kind, "id": iid, "title": title, "source": source, "line": line, "time": iso(time)}
 
 
-def _since(root: Path, cfg: Any, git: _Git, inbox: list[tuple[str, Any, list[dict[str, Any]]]],
-           sps: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _since(root: Path, cfg: Any, git: _Git, inbox: list[tuple[str, Any, list[dict[str, Any]], str]],
+           sps: list[dict[str, Any]], *, can_reply: bool) -> list[dict[str, Any]]:
     """P03: what changed since the last session handoff: commits, decisions, exchange items received, sprint events
     and releases, newest first, each with its source."""
     from . import decisions as dc
@@ -798,14 +865,16 @@ def _since(root: Path, cfg: Any, git: _Git, inbox: list[tuple[str, Any, list[dic
                                       entry["path"], _day(day), line=entry["line"]))
 
     # 3. Exchange items received since the handoff
-    for rel_x, it, entries in inbox:
+    for rel_x, it, entries, body in inbox:
         when = _received_at(it, entries)
         has_ts = any("received" in e and _parse_time(e.get("time")) for e in entries)
         is_new = when > ref_time
         if not is_new and not has_ts and clean_commit and it.filed >= ref_time.date():
             is_new = git_run(root, "cat-file", "-e", f"{clean_commit}:{rel_x}").returncode != 0
         if is_new:
-            items.append(_since_entry("exchange", it.id, f"{it.kind} from {it.from_}: {it.title}", rel_x, when))
+            row = _since_entry("exchange", it.id, f"{it.kind} from {it.from_}: {it.title}", rel_x, when)
+            row.update(_message_fields(root, it, body, entries[-1]["state"] if entries else None, can_reply=can_reply))
+            items.append(row)
 
     # 4. Sprint events since the handoff
     for s in sps:
@@ -833,7 +902,10 @@ def _since(root: Path, cfg: Any, git: _Git, inbox: list[tuple[str, Any, list[dic
                 title = f"sprint {sid} reloaded"
             else:
                 title = f"sprint {sid}" + (f" task {task}" if task else "") + f": {ekind}"
-            items.append(_since_entry("sprint", eid, title, ledger_rel, t))
+            row = _since_entry("sprint", eid, title, ledger_rel, t)
+            row.update(item_key=f"task:{sid}/{task}" if task else f"sprint:{eid}",
+                       **action(root, "open_sprint", f"{sid}/{task}" if task else sid))
+            items.append(row)
 
     # 5. Releases (version tags) since the handoff
     if git.ok:
@@ -856,37 +928,50 @@ def _since(root: Path, cfg: Any, git: _Git, inbox: list[tuple[str, Any, list[dic
                     title = f"release {tag}" + (f": {subj}" if subj and subj != tag else "")
                     items.append(_since_entry("release", tag, title, f"refs/tags/{tag}", when))
 
+    for row in items:
+        if "item_key" not in row:
+            row.update(_record_fields(root, row, row["id"]))
     return newest_first(items, lambda e: e["time"], lambda e: e["id"])
 
 
 def next_doc(root: Path, cfg: Any, now: dt.datetime) -> dict[str, Any]:
     from . import authorize as az
+    from .exchange import reply_writes_available
     from . import milestones as ms
+    from . import sprint as sp
 
     git = _Git(root)
     notes: list[str] = []
     resume = _resume(root, cfg, now, git)
-    milestone = _milestone(ms.timeline(root, cfg, now=now))
+    milestone = _milestone(root, ms.timeline(root, cfg, now=now))
     human: list[dict[str, Any]] = []
     agents: list[dict[str, Any]] = []
     for q in az.pending(root, now=now, repo_id=cfg.steward.repo_id):  # W12 F1: a foreign payload is not waiting
         if q["state"] == "waiting":
             human.append(_entry("signature", q["nonce"], f"{q['action']} (scope {q.get('scope', '-')}, expires "
                                 f"{q['expires']})", q["path"], "steward authorize sign-pending", _mtime(root / q["path"])))
+        elif q["state"] == "unverified":
+            human.append(_entry("signature", q["nonce"], _unverified_title(q), q["path"],
+                                "steward authorize pending", _mtime(root / q["path"])))
     for d in (resume or {}).get("open_decisions", []):
         human.append(_entry("decision", hashlib.sha256(d.encode()).hexdigest()[:12], d, resume["path"],
                             "steward session start"))
     inbox, _ = _inbox(root, cfg)
-    for rel, it, entries in inbox:
+    can_reply = bool(inbox) and reply_writes_available(root)
+    for rel, it, entries, body in inbox:
         st = entries[-1]["state"] if entries else None
         if st in UNDECIDED:
             human.append(_entry("exchange", it.id, f"{it.kind} from {it.from_}: {it.title}", rel, _exchange_command(it),
                                 _received_at(it, entries)))
+            human[-1].update(_message_fields(root, it, body, st, can_reply=can_reply))
     sps, notes_ = sprints(root)
     notes += notes_
     main = git.main_branch(cfg)
     for s in sps:
+        if sp.closed(s["events"], s["states"]):
+            continue
         sf, sid = s["sf"], s["sf"].sprint.id
+        outcomes = {e.get("task"): e for e in s["events"] if e.get("kind") == "state"}
         for t in sf.task:
             st, when = s["states"][t.id], s["times"].get(t.id)
             label = f"sprint {sid} task {t.id}: {t.title}"
@@ -914,10 +999,14 @@ def next_doc(root: Path, cfg: Any, now: dt.datetime) -> dict[str, Any]:
             elif st["state"] == "failed":
                 human.append(_entry("task_failed", f"{sid}/{t.id}", f"{label} failed" + (f": {st['note']}" if st.get("note") else ""),
                                     s["ledger"], f"steward sprint go {sid} {t.id} --retry", when))
-            elif st["state"] == "done" and st.get("branch") and main and not git.merged(st["branch"], main):
+            elif (st["state"] == "done" and not outcomes.get(t.id, {}).get("accepted") and st.get("branch")
+                  and main and not git.merged(st["branch"], main)):
                 human.append(_entry("task_done", f"{sid}/{t.id}", f"{label} is done; branch {st['branch']} waits for "
                                     "your review", s["ledger"], f"steward sprint report {sid}", when))
-    since = _since(root, cfg, git, inbox, sps)
+    for row in human + agents:
+        if "item_key" not in row:
+            row.update(_record_fields(root, row, row["id"]))
+    since = _since(root, cfg, git, inbox, sps, can_reply=can_reply)
     td = tidy(root, cfg, now)
     return {"now": iso(now), "project": cfg.steward.project, "resume": resume, "milestone": milestone,
             "waiting_on_human": human, "waiting_on_agents": agents, "since": since,
@@ -979,11 +1068,16 @@ def _note(kind: str, iid: str, time: dt.datetime | None, source: str, title: str
             "command": command, "urgent": kind in URGENT}
 
 
+def _unverified_title(q: dict[str, str]) -> str:
+    return f"{q['action']} authorization could not be verified ({q['reason']})"
+
+
 def notifications(root: Path, cfg: Any, now: dt.datetime, days: int = 14,
                   against: dict[str, Any] | None = None, against_name: str | None = None) -> dict[str, Any]:
     from . import __version__
     from . import authorize as az
     from . import milestones as ms
+    from .exchange import reply_writes_available
 
     items: list[dict[str, Any]] = []
     notes: list[str] = []
@@ -995,7 +1089,8 @@ def notifications(root: Path, cfg: Any, now: dt.datetime, days: int = 14,
     except ValueError:
         installed = None
     inbox, _ = _inbox(root, cfg)
-    for rel, it, entries in inbox:
+    can_reply = bool(inbox) and reply_writes_available(root)
+    for rel, it, entries, body in inbox:
         st = entries[-1]["state"] if entries else None
         when = _received_at(it, entries)
         announced = release_version(root, cfg, rel, it, entries) if installed is not None else None
@@ -1003,9 +1098,13 @@ def notifications(root: Path, cfg: Any, now: dt.datetime, days: int = 14,
         if newer and st not in ("declined", "closed"):
             items.append(_note("upgrade", it.id, when, rel, f"Bio-STEWARD {it.version} is released, newer than this "
                                "CLI (steward --version)", "steward exchange status"))
-        elif st in UNDECIDED:
+        elif st in UNDECIDED and (it.kind != "response" or when > now - RESPONSE_AGE):
             items.append(_note("exchange", it.id, when, rel, f"{it.kind} from {it.from_}: {it.title}",
                                _exchange_command(it)))
+        else:
+            continue
+        items[-1].update(_message_fields(root, it, body, st,
+                                         can_reply=can_reply if items[-1]["kind"] == "exchange" else None))
     sps, sp_notes = sprints(root)
     notes += sp_notes
     for s in sps:
@@ -1027,11 +1126,14 @@ def notifications(root: Path, cfg: Any, now: dt.datetime, days: int = 14,
             items.append(_note("approval", q["nonce"], _mtime(root / q["path"]), q["path"],
                                f"{q['action']} waits for a signature (expires {q['expires']})",
                                "steward authorize sign-pending"))
+        elif q["state"] == "unverified":
+            items.append(_note("approval", q["nonce"], _mtime(root / q["path"]), q["path"],
+                               _unverified_title(q), "steward authorize pending"))
     for row in ms.timeline(root, cfg, now=now):
         if row["state"] in ("at risk", "late"):
             due = _parse_time(row["due"])
-            internal = _parse_time(row["internal"])
-            when = due if row["state"] == "late" else internal if internal and internal <= now else now
+            internal = _parse_time(row.get("internal"))
+            when = due if row["state"] == "late" else internal
             items.append(_note("milestone", f"{row['id']}:{row['state'].replace(' ', '-')}", when, ms.FILE,
                                f"{row['id']} \"{row['title']}\" is {row['state']} ({row['open_work']} open)",
                                "steward next"))
@@ -1050,6 +1152,10 @@ def notifications(root: Path, cfg: Any, now: dt.datetime, days: int = 14,
                 items.append(_note("gate", f"{g['name']}:{digest}", now, against_name or "report",
                                    f"gate {g['name']} turned not eligible (blocking {', '.join(map(str, blocking[:6]))})",
                                    f"steward check --summary --gate {g['name']}"))
+                items[-1].update(item_key=f"gate:{g['name']}", **action(root, "run_check", g["name"]))
+    for row in items:
+        if "item_key" not in row:
+            row.update(_record_fields(root, row, row["id"].split(":", 1)[1]))
     items.sort(key=lambda i: (i["time"] or "", i["id"]), reverse=True)
     return {"now": iso(now), "days": days, "items": items, "notes": notes}
 

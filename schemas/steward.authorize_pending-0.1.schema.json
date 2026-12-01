@@ -51,6 +51,11 @@
           "title": "Project",
           "type": "string"
         },
+        "reason": {
+          "description": "Verification failure for an unverified tag.",
+          "title": "Reason",
+          "type": "string"
+        },
         "repo_id": {
           "title": "Repo Id",
           "type": "string"
@@ -100,7 +105,8 @@
             "waiting",
             "signed",
             "expired",
-            "foreign"
+            "foreign",
+            "unverified"
           ],
           "title": "State",
           "type": "string"
@@ -162,7 +168,7 @@
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Order: this project's queue first, then each peer's (by peer code); within one, by nonce (A to Z). `skipped` by peer code. The text view prints the newest entry first.",
+  "description": "`waiting` counts unsigned queued items and existing tags with state `unverified`. An unverified item carries a `reason`. Order: this project's queue first, then each peer's (by peer code); within one, by nonce (A to Z). `skipped` by peer code. The text view prints the newest entry first.",
   "properties": {
     "items": {
       "items": {

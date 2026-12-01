@@ -1,22 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="358" viewBox="0 0 1000 358" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
-<rect width="1000" height="358" rx="10" fill="#1f1f1f"/>
-<rect width="1000" height="276" rx="10" fill="#181818"/>
-<rect x="0" y="0" width="1000" height="276" fill="#181818"/>
-<text x="8" y="17" fill="#bbbbbb" font-size="11" font-weight="700">⌄  QUALITY · RELEASE READINESS</text>
-<text x="988" y="17" fill="#9d9d9d" font-size="12" text-anchor="end">⟳  ?</text>
-<text x="22" y="41" fill="#cccccc">v1.0.0<tspan dx="7" fill="#9d9d9d">not ready</tspan></text>
-<text x="22" y="63" fill="#cccccc">The version is the same in every place the project writes it<tspan dx="7" fill="#9d9d9d">pass</tspan></text>
-<text x="22" y="85" fill="#cccccc">The CHANGELOG has an entry for this version on top<tspan dx="7" fill="#9d9d9d">fail · CHANGELOG.md</tspan></text>
-<text x="22" y="107" fill="#cccccc">The default gate is ELIGIBLE<tspan dx="7" fill="#9d9d9d">pass</tspan></text>
-<text x="22" y="129" fill="#cccccc">The schemas are current<tspan dx="7" fill="#9d9d9d">not applicable</tspan></text>
-<text x="22" y="151" fill="#cccccc">No sprint task running or failed in a sprint whose window is open<tspan dx="7" fill="#9d9d9d">not applicable</tspan></text>
-<text x="22" y="173" fill="#cccccc">No finding open at high severity<tspan dx="7" fill="#9d9d9d">not applicable</tspan></text>
-<text x="22" y="195" fill="#cccccc">The working tree is clean, apart from the process ledgers<tspan dx="7" fill="#9d9d9d">pass</tspan></text>
-<text x="22" y="217" fill="#cccccc">No tag for this version exists yet<tspan dx="7" fill="#9d9d9d">pass</tspan></text>
-<text x="22" y="239" fill="#cccccc">The last release is public (release status)<tspan dx="7" fill="#9d9d9d">not applicable</tspan></text>
-<text x="22" y="261" fill="#cccccc">The release notices for the previous tag are filed (exchange status)<tspan dx="7" fill="#9d9d9d">not applicable</tspan></text>
-<text x="16" y="298" font-size="11.5" fill="#8b949e">Drawing of the Release Readiness panel on CLI 0.27, rendered by its view model (not a screenshot) from a copy of the toy example whose CHANGELOG is one</text>
-<text x="16" y="314" font-size="11.5" fill="#8b949e">version behind. The summary row names the target tag and the CLI's advisory state; then each checklist item in the CLI's fixed order with its state and,</text>
-<text x="16" y="330" font-size="11.5" fill="#8b949e">where there is one, its fix. A fix that is a file opens it (Open Fix File); one that is a command is shown in a confirmation and copied (Copy Fix Command).</text>
-<text x="16" y="346" font-size="11.5" fill="#8b949e">The panel runs no fix, never tags and never runs release publish.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="469" viewBox="0 0 760 469" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+<rect width="760" height="469" rx="10" fill="#1f1f1f"/>
+<rect width="760" height="30" fill="#181818"/>
+<text x="20" y="20" fill="#bbbbbb">Release Readiness</text>
+<text x="20" y="62" fill="#bbbbbb" font-size="24" font-weight="700">Release Readiness</text>
+<text x="20" y="95" fill="#bbbbbb" font-size="15" font-weight="700">1.0.3 · 2 blockers · 1 unknown</text>
+<text x="20" y="125" fill="#bbbbbb" font-size="15" font-weight="700">Changelog</text>
+<text x="20" y="145" fill="#cccccc">Needs attention</text>
+<text x="20" y="165" fill="#cccccc">The latest changelog entry is for 1.0.2.</text>
+<text x="20" y="185" fill="#75beff" text-decoration="underline">Open file</text>
+<text x="20" y="215" fill="#bbbbbb" font-size="15" font-weight="700">Project checks</text>
+<text x="20" y="235" fill="#cccccc">Needs attention</text>
+<text x="20" y="255" fill="#cccccc">One required check failed.</text>
+<text x="20" y="275" fill="#75beff" text-decoration="underline">Run check</text>
+<text x="20" y="305" fill="#bbbbbb" font-size="15" font-weight="700">Working tree</text>
+<text x="20" y="325" fill="#cccccc">Unknown</text>
+<text x="20" y="345" fill="#cccccc">The working tree could not be inspected.</text>
+<text x="20" y="375" fill="#bbbbbb" font-size="15" font-weight="700">›  Passed (2)</text>
+<text x="20" y="405" fill="#bbbbbb" font-size="15" font-weight="700">›  Does not apply (5)</text>
+<text x="16" y="457" font-size="11.5" fill="#8b949e">Release Readiness shows what needs attention before release. Passed checks and checks that do not apply are folded.</text>
 </svg>

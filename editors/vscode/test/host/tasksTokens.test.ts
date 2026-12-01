@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { TestApi } from '../../src/extension';
 import { parseBoard, type BoardDocument } from '../../src/model/full';
-import { boardTaskDescription } from '../../src/model/tasks';
+import { priorityTask } from '../../src/model/tasks';
 import { orderProjects } from '../../src/model/today';
 import { EMPTY_SENTENCES, logFolderHints, parseTokensReport, SETTING_KEYS, type TokensReport } from '../../src/model/tokens';
 import { homedir } from 'node:os';
@@ -64,32 +64,25 @@ describe('Tasks and Tokens (U03)', () => {
       await vscode.workspace.getConfiguration().update('bioSteward.tokens.claudeLogs', undefined, vscode.ConfigurationTarget.Global);
     });
 
-    it('Tasks lists every task of steward task board with the CLI\'s status, open first, closed after (E04, full form)', () => {
+    it('Work shows open tasks and puts blocked and review-ready work ahead of other work', () => {
       assert.ok(api);
-      const nodes = api.tasks.tree.nodes;
-      assert.equal(nodes[0].label, 'Tasks');
-      const expected = board(root());
-      const files = nodes.flatMap(walk).filter((n) => n.kind === 'task-file');
-      assert.equal(files.length, expected.tasks.length);
-      for (const task of expected.tasks) {
-        const node = files.find((n) => n.path === join(root(), task.path));
+      const files = api.work.tree.nodes.flatMap(walk).filter((node) => node.kind === 'task-file');
+      const expected = board(root()).tasks.filter((task) => !task.closed && !task.archived);
+      assert.equal(files.length, expected.length);
+      assert.deepEqual(files.slice(0, expected.filter(priorityTask).length).map(({ code }) => code).sort(),
+        expected.filter(priorityTask).map(({ id }) => id).sort());
+      for (const task of expected) {
+        const node = files.find((row) => row.path === join(root(), task.path));
         assert.ok(node, task.path);
-        assert.equal(node.description, boardTaskDescription(task), task.path);
-        if (task.owner) assert.match(node.tooltip ?? '', new RegExp(`Owner: ${task.owner}`));
-        if (task.implementer) assert.match(node.tooltip ?? '', new RegExp(`Implementer: ${task.implementer}`));
-        if (task.stale) {
-          assert.ok(node.description?.includes('stale'), task.path);
-          assert.match(node.tooltip ?? '', /Stale: /);
-        }
+        assert.equal(node.description, task.status === '(none)' ? 'no status yet' : task.status);
+        assert.ok(!node.label.includes(task.id));
+        if (task.owner) assert.match(node.tooltip ?? '', /Owner: /);
       }
-      const closed = nodes.find((n) => n.kind === 'task-group');
-      assert.deepEqual(closed?.children?.map((n) => n.label), ['GEO-002 · GEO-002-normalise.md'], 'open first, closed after');
-      console.log(`    tasks: ${files.map((n) => `${n.label}${n.description ? ` [${n.description}]` : ''}`).join(' | ')}`);
     });
 
     it('a Tasks row opens its file, and offers its ID line for a task window', async () => {
       assert.ok(api);
-      const node = api.tasks.tree.nodes.flatMap(walk).find((n) => n.label === 'GEO-003 · GEO-003-annotate.md');
+      const node = api.tasks.tree.nodes.flatMap(walk).find((n) => n.label === 'Annotate');
       assert.ok(node);
       const item = api.tasks.tree.getTreeItem(node);
       // The row's command checks the file again when it is clicked (U09).
@@ -120,11 +113,13 @@ describe('Tasks and Tokens (U03)', () => {
       const nodes = api.tokens.view.tree.nodes;
       assert.equal(nodes.find((n) => n.kind === 'tokens-setup')?.label, 'Agent log settings');
       // E04: no log and no window: one sentence, and Use this folder for every agent whose setting is empty.
-      assert.equal(nodes.find((n) => n.kind === 'tokens-empty')?.label, EMPTY_SENTENCES.both);
+      const empty = nodes.find((n) => n.kind === 'tokens-empty');
+      assert.equal(empty?.label, 'Select an agent log folder and start a task window');
+      assert.equal(empty?.tooltip, EMPTY_SENTENCES.both);
       const hints = logFolderHints(project.root, homedir());
       assert.deepEqual(nodes.filter((n) => n.kind === 'tokens-use-folder').map((n) => [n.code, n.path]),
         [['claude', hints.claude], ['codex', hints.codex], ['gemini', hints.gemini]]);
-      assert.deepEqual(rowsOf(nodes).map((n) => [n.label, n.description]), [['all activity', 'no counts · unavailable · shared, not this project\'s alone']]);
+      assert.deepEqual(rowsOf(nodes).map((n) => [n.label, n.description]), [['all activity', 'no counts · unavailable · shared across projects']]);
     });
 
     it('Use this folder writes only that agent\'s machine setting, only to the folder it names, then reads the report (E04)', async function () {
@@ -170,7 +165,7 @@ describe('Tasks and Tokens (U03)', () => {
       const rows = rowsOf(nodes);
       assert.deepEqual(rows.map((n) => n.label), expected.tasks.map((t) => t.task));
       assert.equal(rows[0].description, `${expected.tasks[0].tokens?.toLocaleString('en-US')} tokens · ${expected.tasks[0].status}` +
-        (expected.tasks[0].task === 'all activity' ? ' · shared, not this project\'s alone' : ''));
+        (expected.tasks[0].task === 'all activity' ? ' · shared across projects' : ''));
       assert.deepEqual(rows[0].children?.filter((n) => n.kind === 'tokens-model').map((n) => n.label),
         expected.tasks[0].models.map((m) => `${m.agent} / ${m.model}`));
       console.log(`    tokens: ${nodes.slice(1).map((n) => `${n.label} [${n.description ?? ''}]`).join(' | ')}`);
@@ -226,17 +221,21 @@ describe('Tasks and Tokens (U03)', () => {
       if (example !== 'multi-cockpit') this.skip();
     });
 
-    it('Tasks and Tokens show one block per project, in the Today order, with no row of one inside another', async function () {
+    it('keeps each Work row under the project that owns its task record', async function () {
       this.timeout(60000);
       assert.ok(api);
-      await vscode.commands.executeCommand('bioSteward.tokens.refresh');
-      const order = orderProjects(api.projects, (p) => p.state.audit, (p) => p.state.next).map((p) => p.name);
-      for (const tree of [api.tasks.tree, api.tokens.view.tree]) {
-        const blocks = tree.nodes.slice(1);
-        assert.deepEqual(blocks.map((n) => n.label), order);
-        for (const block of blocks) for (const node of walk(block).slice(1)) assert.ok(node.id.startsWith(`${block.id}/`), node.id);
+      await vscode.commands.executeCommand('bioSteward.tasks.refresh');
+      const ordered = orderProjects(api.projects, (p) => p.state.audit, (p) => p.state.next);
+      const withTasks = ordered.filter(({ state }) => state.board?.kind === 'ready' &&
+        state.board.doc.tasks.some((task) => !task.closed && !task.archived));
+      const blocks = api.tasks.tree.nodes;
+      assert.deepEqual(blocks.map(({ label }) => label), withTasks.map(({ name }) => name));
+      for (const block of blocks) {
+        assert.ok(block.children?.every((node) => node.root === block.root && node.id.startsWith(`${block.id}/`)));
       }
-      console.log(`    order: ${order.join(' > ')}`);
+
+      await vscode.commands.executeCommand('bioSteward.tokens.refresh');
+      assert.deepEqual(api.tokens.view.tree.nodes.slice(1).map(({ label }) => label), ordered.map(({ name }) => name));
     });
   });
 });

@@ -14,9 +14,9 @@ import {
   type DecisionsDocument, type NextDocument, type SprintStatusDocument,
 } from '../../src/model/full';
 import { snapshotOf, sprintNodes } from '../../src/model/sprint';
-import { boardTaskDescription, orderBoard, tasksNodes } from '../../src/model/tasks';
+import { orderBoard, priorityTask, tasksNodes } from '../../src/model/tasks';
 import { parseTimeline } from '../../src/model/timeline';
-import { entriesNewestFirst, orderProjects, sinceNewestFirst, todayNodes, whereAmIText, type TodayInput } from '../../src/model/today';
+import { entriesNewestFirst, orderProjects, sinceNewestFirst, whereAmIText, type TodayInput } from '../../src/model/today';
 import {
   EMPTY_SENTENCES, logFolderHints, modelText, NO_LOGS, parseTokensReport, tasksNewestFirst, tokensNodes, totals,
   type LogSelection, type TokensInput, type TokensReport,
@@ -78,26 +78,6 @@ describe('the full forms on the pinned CLI (E04)', () => {
     const next = must(parseNext(raw('next/geo-cockpit')), 'next');
     const input: TodayInput = { root: ROOT, name: 'geo-cockpit', trusted: true, next: { kind: 'ready', doc: next } };
 
-    it('shows the resume pointer, the next milestone, what waits on you and on agents, and what needs tidying', () => {
-      const nodes = todayNodes([input]);
-      assert.equal(nodes[0].description, 'steward next');
-      const resume = nodes.find((n) => n.kind === 'today-resume');
-      assert.equal(resume?.description, `${next.resume?.path} · ${next.resume?.age_days?.toFixed(1)} days old`);
-      assert.deepEqual(resume?.children?.map((n) => n.label), next.resume?.next);
-      assert.match(nodes.find((n) => n.kind === 'today-milestone')?.description ?? '', new RegExp(`^${next.milestone?.id} · `));
-      const human = nodes.find((n) => n.id.endsWith('/human'));
-      assert.equal(human?.label, `Waiting on you (${next.waiting_on_human.length})`);
-      // Every entry, as the CLI wrote it, with its next step.
-      const shown = human?.children ?? [];
-      assert.deepEqual(new Set(shown.map((n) => n.label)), new Set(next.waiting_on_human.map((e) => e.title)));
-      for (const entry of next.waiting_on_human) {
-        assert.ok(shown.some((n) => n.label === entry.title && n.tooltip?.includes(`Next step: ${entry.command}`)), entry.id);
-      }
-      const tidy = nodes.find((n) => n.id.endsWith('/tidy'));
-      assert.equal(tidy?.label, `Needs tidying (${next.tidy.total})`);
-      assert.ok(nodes.some((n) => n.label === next.notes[0]), 'the CLI\'s notes are shown');
-    });
-
     it('lists what waits newest first: by time, then by ID, highest first', () => {
       const shown = entriesNewestFirst(next.waiting_on_human);
       const times = shown.map((e) => Date.parse(e.time ?? ''));
@@ -115,13 +95,18 @@ describe('the full forms on the pinned CLI (E04)', () => {
 
     it('fills "Where am I?" from steward next', () => {
       const page = whereAmIText({ ...input, gate: 'default', now: new Date('2026-11-27T00:00:00Z') });
-      assert.ok(page.includes('## Waiting on you · from steward next'));
-      assert.ok(page.includes('## Needs tidying · from steward next'));
+      assert.ok(page.includes('## Waiting on you'));
+      assert.ok(page.includes('## Needs tidying'));
       assert.ok(!page.includes('Not on this page yet'));
-      for (const entry of next.waiting_on_human) assert.ok(page.includes(`\`${entry.command}\``), entry.id);
+      const brief = whereAmIText({ ...input, gate: 'default', now: new Date('2026-11-27T00:00:00Z') }, { brief: true });
+      for (const entry of next.waiting_on_human) {
+        assert.ok(page.includes(entry.title), entry.id);
+        assert.ok(!page.includes(`\`${entry.command}\``), entry.id);
+        assert.ok(brief.includes(`\`${entry.command}\``), entry.id);
+      }
     });
 
-    it('shows Since then from steward next newest first, opening file sources at their line and git events as details (V03)', () => {
+    it('shows what changed since the last session on the Where am I? page', () => {
       const withSince: NextDocument = {
         ...next,
         since: [
@@ -133,58 +118,31 @@ describe('the full forms on the pinned CLI (E04)', () => {
       };
       const parsed = must(parseNext(JSON.stringify(withSince)), 'next with since');
       assert.equal(parsed.since?.length, 4);
-      const nodes = todayNodes([{ ...input, next: { kind: 'ready', doc: parsed } }]);
-      const since = nodes.find((n) => n.id.endsWith('/since'));
-      assert.equal(since?.label, 'Since then (4)');
-      assert.equal(since?.expanded, true);
-      assert.deepEqual(since?.children?.map((n) => n.label), [
-        'v0.24.0',
-        'request from PEER: add table',
-        '2026-11-27: Pin baseline',
-        'older commit',
+      assert.deepEqual(sinceNewestFirst(withSince.since!).map((e) => e.title), [
+        'v0.24.0', 'request from PEER: add table', '2026-11-27: Pin baseline', 'older commit',
       ]);
-      assert.deepEqual(sinceNewestFirst(withSince.since!).map((e) => e.id), ['v0.24.0', 'EX-009', 'development/DECISIONS.md:14', 'abcdef123456']);
-      const decisionRow = since?.children?.[2];
-      assert.equal(decisionRow?.command, 'openFile');
-      assert.equal(decisionRow?.path, `${ROOT}/development/DECISIONS.md`);
-      assert.deepEqual(decisionRow?.anchor, { path: 'development/DECISIONS.md', line: 14 });
-      const releaseRow = since?.children?.[0];
-      assert.equal(releaseRow?.command, undefined);
-      assert.equal(releaseRow?.path, undefined);
-      // A release names its tag (`refs/tags/…`), not a file of the project.
-      assert.match(releaseRow?.tooltip ?? '', /From refs\/tags\/v0\.24\.0/);
-      const commitRow = since?.children?.[3];
-      assert.equal(commitRow?.command, undefined);
 
       const page = whereAmIText({ ...input, next: { kind: 'ready', doc: parsed }, gate: 'default', now: new Date('2026-11-28T00:00:00Z') });
-      assert.ok(page.includes('## Since then · from steward next'));
+      assert.ok(page.includes('## Since then'));
       assert.ok(page.includes('2026-11-27: Pin baseline (decision, 2026-11-27T00:00:00Z; development/DECISIONS.md:14)'));
 
-      // Empty since array on CLI 0.24.0 still shows the section.
-      const emptySince = todayNodes([{ ...input, next: { kind: 'ready', doc: { ...next, since: [] } } }]);
-      const emptyNode = emptySince.find((n) => n.id.endsWith('/since'));
-      assert.equal(emptyNode?.label, 'Since then (0)');
-      assert.equal(emptyNode?.description, 'nothing since the last handoff');
-      assert.equal(emptyNode?.expanded, false);
+      const empty = whereAmIText({ ...input, next: { kind: 'ready', doc: { ...next, since: [] } },
+        gate: 'default', now: new Date('2026-11-28T00:00:00Z') });
+      assert.match(empty, /## Since then\n\n- nothing since the last handoff/);
     });
   });
 
   describe('Tasks: steward task board', () => {
     const board = must(parseBoard(raw('task-board/geo-cockpit')), 'board');
 
-    it('shows every task with the CLI\'s status, open first and closed in their own group', () => {
-      const nodes = tasksNodes([{ root: ROOT, name: 'geo-cockpit', board: { kind: 'ready', doc: board } }]);
-      assert.equal(nodes[0].description, 'steward task board · latest change first');
-      const rows = all(nodes).filter((n) => n.kind === 'task-file');
-      assert.equal(rows.length, board.tasks.length);
-      for (const task of board.tasks) {
-        const row = rows.find((n) => n.code === task.id);
-        assert.ok(row?.description?.startsWith(task.status), task.id);
-        assert.equal(row?.path, `${ROOT}/${task.path}`);
-        assert.equal(row?.command, 'openTaskFile');
-      }
-      const closed = nodes.find((n) => n.label.startsWith('Closed'));
-      assert.deepEqual(closed?.children?.map((n) => n.code), board.tasks.filter((t) => t.closed).map((t) => t.id));
+    it('shows blocked and review-ready work first, newest first within each tier', () => {
+      const changes = new Map([[board.tasks[0].path, '2026-11-20T00:00:00Z'], [board.tasks[2].path, '2026-11-18T00:00:00Z']]);
+      const nodes = tasksNodes([{ root: ROOT, name: 'Example', taskChanges: changes, board: { kind: 'ready', doc: board } }]);
+      const { open } = orderBoard(board, changes);
+      const expected = [...open.filter(priorityTask), ...open.filter((task) => !priorityTask(task))];
+      assert.deepEqual(nodes.map((row) => [row.code, row.path, row.description, row.command]),
+        expected.map((task) => [task.id, `${ROOT}/${task.path}`, task.status === '(none)' ? 'no status yet' : task.status, 'openTaskFile']));
+      assert.ok(nodes.every((row) => !row.label.includes(row.code ?? '')));
     });
 
     it('orders by the task file\'s latest change, then by ID, highest first', () => {
@@ -220,22 +178,18 @@ describe('the full forms on the pinned CLI (E04)', () => {
       const parsed = must(parseBoard(JSON.stringify(rich)), 'rich board');
       const nodes = tasksNodes([{ root: ROOT, name: 'geo-cockpit', board: { kind: 'ready', doc: parsed } }]);
       const openRow = all(nodes).find((n) => n.code === 'GEO-001');
-      assert.equal(openRow?.description, boardTaskDescription(rich.tasks[0]));
-      assert.equal(openRow?.description, 'in progress · stale · owner Muiz · implementer agent · window open');
-      assert.deepEqual(openRow?.icon, { codicon: 'warning', tone: 'warning' });
+      assert.equal(openRow?.description, 'in progress');
       assert.match(openRow?.tooltip ?? '', /Owner: Muiz/);
       assert.match(openRow?.tooltip ?? '', /Implementer: agent/);
       assert.match(openRow?.tooltip ?? '', /Stale: in progress; untouched for 21 days/);
-      assert.match(openRow?.tooltip ?? '', /Window: open \(task-tokens/);
+      assert.match(openRow?.tooltip ?? '', /Time window: open \(task window log\)\nSource record: task-tokens/);
       const closedRow = all(nodes).find((n) => n.code === 'GEO-002');
-      assert.equal(closedRow?.description, 'done · closed · owner Muiz');
-      assert.deepEqual(closedRow?.icon, { codicon: 'pass', tone: 'passed' });
-      // Multi-project summary counts stale open tasks.
+      assert.equal(closedRow, undefined);
       const multi = tasksNodes([
         { root: ROOT, name: 'geo-cockpit', board: { kind: 'ready', doc: parsed } },
         { root: '/w/other', name: 'other', board: { kind: 'ready', doc: { schema: 'steward.task_board/0.1', board: null, tasks: [] } } },
       ]);
-      assert.equal(multi[1].description, '1 open (1 stale) · 1 closed');
+      assert.deepEqual(multi.map((node) => node.label), ['geo-cockpit']);
       // Invalid stale type is rejected.
       assert.equal(parseBoard(JSON.stringify({ ...rich, tasks: [{ ...rich.tasks[0], stale: 'yes' }] })), undefined);
     });
@@ -266,7 +220,7 @@ describe('the full forms on the pinned CLI (E04)', () => {
     it('refuses a document that is not the decisions document', () => {
       assert.equal(parseDecisions(raw('task-board/geo-cockpit')), undefined);
       const nodes = decisionsNodes([{ root: ROOT, name: 'geo-cockpit', decisions, doc: { kind: 'unreadable' } }]);
-      assert.ok(nodes.some((n) => n.label === 'steward decisions gave no readable answer; see the log'));
+      assert.ok(nodes.some((n) => n.label === 'Could not read decisions. Open the log for details.'));
     });
   });
 
@@ -306,11 +260,12 @@ describe('the full forms on the pinned CLI (E04)', () => {
       const nodes = sprintNodes([snapshot], { now, statuses: new Map([[doc.id, rich]]) });
       const task = all(nodes).find((n) => n.id === `sprint/${doc.id}/task/T01`);
       const child = (suffix: string) => task?.children?.find((n) => n.id.endsWith(suffix));
-      assert.deepEqual(child('/commits')?.children?.map((n) => n.description), ['second', 'first']);
+      assert.deepEqual(child('/commits')?.children?.map((n) => n.label), ['second', 'first']);
       assert.deepEqual(child('/changed')?.children?.map((n) => n.label), ['editors/vscode/package.json']);
       assert.deepEqual(child('/uncommitted')?.children?.map((n) => n.label), [' M x']);
       assert.equal(child('/run-log')?.label, 'run log: .steward/runs/r1.log');
-      assert.equal(child('/step')?.description, 'npm run check');
+      assert.equal(child('/step')?.label, 'Current step: Bash');
+      assert.match(child('/step')?.tooltip ?? '', /Bash: npm run check/);
       // Without the document, the view is what the ledger alone gives.
       const plain = all(sprintNodes([snapshot], { now })).find((n) => n.id === `sprint/${doc.id}/task/T01`);
       assert.equal(plain?.children?.some((n) => n.id.endsWith('/commits')), false);
@@ -387,14 +342,14 @@ describe('token counts that work (E04, roadmap §3)', () => {
 
   it('says in one sentence which input is missing, with the button that fixes it', () => {
     const logsMissing = tokensNodes([input(bare, NO_LOGS)]).find((n) => n.kind === 'tokens-empty');
-    assert.equal(logsMissing?.label, EMPTY_SENTENCES.logs);
+    assert.equal(logsMissing?.label, 'Select an agent log folder to count tokens');
     assert.equal(logsMissing?.command, 'openTokenSettings');
     const allActivity = must(parseTokensReport(readFileSync(join(fixtures, 'cockpit', 'tokens-report', 'claude-session.json'), 'utf8')), 'all activity');
     const windowsMissing = tokensNodes([input(allActivity, claude)]).find((n) => n.kind === 'tokens-empty');
-    assert.equal(windowsMissing?.label, EMPTY_SENTENCES.windows);
+    assert.equal(windowsMissing?.label, 'Start a task window to split usage by task');
     assert.equal(windowsMissing?.command, 'startTokenWindow');
     const noSource = must(parseTokensReport(readFileSync(join(fixtures, 'cockpit', 'tokens-report', 'no-source.json'), 'utf8')), 'no source');
-    assert.equal(tokensNodes([input(noSource, NO_LOGS)]).find((n) => n.kind === 'tokens-empty')?.label, EMPTY_SENTENCES.both);
+    assert.equal(tokensNodes([input(noSource, NO_LOGS)]).find((n) => n.kind === 'tokens-empty')?.label, 'Select an agent log folder and start a task window');
     for (const sentence of Object.values(EMPTY_SENTENCES)) assert.equal(sentence.split(/[.!?](\s|$)/).filter((s) => s.trim()).length, 1, sentence);
   });
 
@@ -411,7 +366,7 @@ describe('token counts that work (E04, roadmap §3)', () => {
     const offers = nodes.filter((n) => n.kind === 'tokens-use-folder');
     assert.deepEqual(offers.map((n) => [n.code, n.path, n.command]), [['claude', hints.claude, 'useTokenFolder'],
       ['gemini', hints.gemini, 'useTokenFolder']]);
-    assert.match(offers[0].tooltip ?? '', /Nothing is read before you click/);
+    assert.match(offers[0].tooltip ?? '', /Bio-STEWARD reads this folder after you choose it/);
     assert.equal(tokensNodes([input(bare, claude, { root, empty: [], hints })]).some((n) => n.kind === 'tokens-use-folder'), false);
   });
 

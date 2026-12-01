@@ -56,8 +56,10 @@ Needs tidying (2): 1 stale task, 1 stale page -> steward tidy
   When the handoff is committed and unchanged, "after" means after its commit; otherwise after its file's time.
 - **Next milestone** is the soonest milestone without an outcome, with what blocks it: the gate's blocking rules,
   open tasks, exchange items and signatures that wait (the same reading as `steward timeline`).
-- **Waiting on you:** signatures in the queue, the open decisions the handoff lists, received exchange items with no
-  decision yet, sprint tasks waiting for your order, failed sprint tasks, and done tasks whose branch is not merged.
+- **Waiting on you** includes queued signatures and unverified authorizations, open decisions in the handoff,
+  exchange items awaiting a decision, and sprint tasks awaiting an order, retry or review. An accepted task or a
+  task in a closed sprint leaves this queue. An unverified authorization shows the reason and points to
+  `steward authorize pending`.
 - **Waiting on agents:** sprint tasks running, checking, or ordered and not yet started.
 - **Needs tidying:** the counts of `steward tidy`.
 
@@ -90,6 +92,9 @@ time, so a state (a milestone at risk) can be reproduced; `steward timeline --no
 | Exchange | received and not acknowledged in time; not received by the peer in time; in a local peer's outbox, not received here |
 | Leftover | a sprint branch merged into the main branch, and its worktree |
 | Memory | in each folder of `[tidy] memory`: entries not changed for `memory_days`, entries naming paths that no longer exist here, duplicates |
+
+Unpulled messages in a local peer's outbox appear newest first by filing date. Each finding shows the peer's
+unpulled message count, the item ID, kind and title, and the command to pull from that peer.
 
 Nothing is changed. Thresholds are per project:
 
@@ -127,15 +132,45 @@ its `source` record, a `title`, its next `command`, and `urgent`:
 | Kind | When | Urgent |
 |---|---|---|
 | `upgrade` | a received Bio-STEWARD release notice names a version newer than this CLI (the same test as `steward upgrade --check`, prereleases included) | no |
-| `exchange` | a received item has no decision yet | no |
+| `exchange` | a received item has no decision yet. Routine responses appear for 14 days after receipt | no |
 | `task_finished`, `task_failed` | a sprint task ended in the last `--days` days (default 14) | failed: yes |
 | `task_waiting` | a sprint task is ready and waits for its order | no |
-| `approval` | a prepared authorization waits for its signature | yes |
+| `approval` | a prepared authorization waits for a signature or an existing tag needs attention after verification failed | yes |
 | `gate` | a gate eligible in the report given with `--against` is not eligible now (this runs a check) | yes |
-| `milestone` | a milestone is at risk or late | no |
+| `milestone` | a milestone is at risk or late. At risk uses the internal date, or null when unknown. Late uses the due date and has a distinct ID | no |
+
+Older routine responses remain in the inbox. Unresolved requests and defects stay in the feed at any age.
+`--days` sets the sprint completion and failure window.
 
 The feed decides nothing for you and keeps no state: which items you have read is the reader's to keep.
 
 `--against` takes a report written by `steward check --format json`. A file that is not such a report (no
 `verdict` object, or `gates` that is not a list) exits 65; with `--format json`, stdout holds a `steward.error/0.1`
 document with the code `invalid_input`.
+
+## JSON for cockpit clients
+
+`next.resume.summary` gives a brief account of where the last session stopped and its first next step. The
+`read_first` array contains the handoff's reading list as project-relative paths. On received messages,
+`excerpt` contains the first sentence of the Decision or Need section, capped at 200 characters. `decision`
+contains the first word of a response's Decision section, in lowercase. Either value can be null when the
+source does not supply it.
+
+Use `item_key` to recognize the same record in `next` and `notifications`, including a release notice that
+appears as an upgrade notification. Use the existing notification `id` to track changes in the feed.
+
+An optional `action` describes a destination or a specific operation. Its `kind` and `target` belong together.
+
+| Kind | Target |
+|---|---|
+| `open_file` | Project-relative file path |
+| `open_message`, `reply`, `record_noted` | Message ID |
+| `run_check` | Check gate name, such as `default` |
+| `pull_peer` | Peer code |
+| `review_approval` | Approval nonce |
+| `open_sprint` | Sprint ID or `sprint/task` |
+
+Some records, such as a merged branch in Tidy or a release tag in Readiness, have no destination in this
+set. The new fields are optional under the [1.x stability contract](../stability.md). Existing command and fix
+strings remain available as display text. Clients should build arguments from the typed action and ask before
+writing records.

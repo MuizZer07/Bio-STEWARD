@@ -7,6 +7,7 @@ import * as vscode from 'vscode';
 import { FeatureDetector } from '../../src/cli/features';
 import { Project } from '../../src/project';
 import type { TestApi } from '../../src/extension';
+import { sidebarFiles } from '../../src/ui/cockpit';
 
 describe('Project detection without visible panels', function () {
   let scratch: string;
@@ -43,16 +44,16 @@ describe('Project detection without visible panels', function () {
     assert.equal((await project.refreshAudit())?.kind, 'not-configured');
   });
 
-  it('test_AH24_publication_visibility_uses_the_cli_configured_areas', async () => {
-    await project.refreshKitAreas();
-    assert.equal(project.state.kitAreas?.length, 0);
-    const fixture = await vscode.extensions.getExtension<TestApi>('MuizZer07.bio-steward')?.activate();
-    assert.ok(fixture);
-    const toyConfig = await vscode.workspace.fs.readFile(vscode.Uri.joinPath(vscode.Uri.file(fixture.project.root), 'steward.toml'));
-    await writeFile(join(project.root, 'steward.toml'), toyConfig);
-    await project.refreshKitAreas();
-    assert.ok(project.state.kitAreas?.includes('paper'));
-    assert.ok(project.state.kitAreas?.includes('talk'));
+  it('uses local paper and talk declarations for sidebar visibility without a CLI read', async () => {
+    const runs = project.recentRuns.length;
+    assert.equal((await sidebarFiles(project.root, true)).project, false);
+    await writeFile(join(project.root, 'steward.toml'), [
+      '[steward]', 'project = "notes"', '[paper.main]', 'format = "markdown"', '[talk.preview]', 'format = "quarto"',
+    ].join('\n'));
+    const { paper, talk } = await sidebarFiles(project.root, true);
+    assert.equal(paper, true);
+    assert.equal(talk, true);
+    assert.equal(project.recentRuns.length, runs);
     assert.equal(project.state.full, undefined);
   });
 

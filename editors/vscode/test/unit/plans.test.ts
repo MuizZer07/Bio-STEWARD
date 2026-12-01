@@ -23,7 +23,7 @@ describe('V02 Plans model', () => {
     const doc = parsePlans(raw());
     assert.ok(doc);
     const nodes = plansNodes([{ root: '/project', name: 'Project', plans: { kind: 'ready', doc } }]);
-    assert.deepEqual(nodes.map((row) => row.label), stored.map((plan) => `${plan.id} · ${plan.title}`));
+    assert.deepEqual(nodes.map((row) => row.label), stored.map((plan) => plan.title));
     for (const [index, row] of nodes.entries()) {
       const plan = stored[index];
       assert.deepEqual(row.anchor, { path: plan.path, line: plan.line });
@@ -49,7 +49,7 @@ describe('V02 Plans model', () => {
     const [sprint, milestone, release] = doc.plans;
     assert.equal(planTasks(sprint), '1/2 tasks done\nT2 · done\nT10 · ready');
     assert.equal(planTasks(milestone), '3/6 tasks done\nT10 · open\nT9 · unknown\nT2 · open');
-    assert.match(planTasks(release), /no task entries/);
+    assert.match(planTasks(release), /no linked tasks/);
   });
 
 

@@ -39,7 +39,7 @@ function parseVersion(value: string) {
   return match && { numbers: match.slice(1, 4).map(Number), prerelease: match[4] };
 }
 
-function compareVersions(left: string, right: string): number {
+export function compareVersions(left: string, right: string): number {
   const a = parseVersion(left);
   const b = parseVersion(right);
   if (!a || !b) throw new Error('Invalid CLI version');
@@ -78,6 +78,7 @@ type Capabilities = {
   readonly reviewStatus: boolean;
   readonly reviewImpact: boolean;
   readonly pendingJson: boolean;
+  readonly authorizePrune: boolean;
   readonly decisionsJson: boolean;
   readonly timelineJson: boolean;
   readonly sprintStatusJson: boolean;
@@ -177,6 +178,8 @@ export class FeatureDetector {
             publicationPath: offers('path', '--format', 'json'),
             reviewStatus: offers('review', 'status', '--format', 'json'),
             reviewImpact: offers('review', 'impact', 'ROUND', '--format', 'json'),
+            // The published interface enumerates JSON commands. Prune is terminal-only.
+            authorizePrune: offers('authorize', 'prune') || compareVersions(version, '1.1.0') >= 0,
             pendingJson: offers('authorize', 'pending', '--format', 'json'),
             decisionsJson: offers('decisions', '--format', 'json'),
             timelineJson: offers('timeline', '--format', 'json'),

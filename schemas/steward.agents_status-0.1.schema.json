@@ -7,7 +7,8 @@
           "enum": [
             "claude-code",
             "codex",
-            "antigravity"
+            "antigravity",
+            "muse"
           ],
           "title": "Agent",
           "type": "string"
@@ -249,7 +250,7 @@
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "The delegation ([delegation] in steward.toml) and each agent's availability: missing when its CLI is not on\nPATH or in its install folder; limited until `until` when the availability ledger's newest record for it is a\nlimit whose reset has not passed (`reset_known` false: no reset time was printed, so it counts for an hour from\nthe record); signed out when that record says so; otherwise available. `last` is that newest record; `version`\nand `signed_in` come from the newest record `steward agents setup` made. Order: the master, then the workers in\ntheir order, then the other agents in a fixed order (claude-code, codex, antigravity). Nothing is run.",
+  "description": "The delegation ([delegation] in steward.toml) and each agent's availability: missing when its CLI is not on\nPATH or in its install folder; limited until `until` when the availability ledger's newest record for it is a\nlimit whose reset has not passed (`reset_known` false: no reset time was printed, so it counts for an hour from\nthe record); signed out when that record says so; otherwise available. `last` is that newest record; `version`\nand `signed_in` come from the newest record `steward agents setup` made. Order: the master, then the workers in\ntheir order, then the other agents in a fixed order (claude-code, codex, antigravity, muse). Nothing is run.",
   "properties": {
     "agents": {
       "items": {

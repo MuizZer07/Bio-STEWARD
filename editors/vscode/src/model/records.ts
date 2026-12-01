@@ -1,5 +1,7 @@
 import Ajv, { type ValidateFunction } from 'ajv';
 import { parseJson } from '../cli/output';
+import { findingText } from './cockpit';
+import type { Status } from './report';
 import { fullProblem, type FullRead } from './full';
 import { highestFirst, newestFirst } from './order';
 import { PANELS } from './panels';
@@ -93,24 +95,28 @@ interface RecordsInput {
   readonly recordPaths?: FullRead<RecordPaths>;
 }
 
+function checkText(check: string | null): string {
+  if (!check) return 'Could not be checked';
+  return Object.hasOwn(findingText, check) ? findingText[check as Status] : check;
+}
+
 function listRows(panel: RecordsPanel, input: RecordsInput): ViewNode[] {
   const { root, recordPaths } = input;
   const { helps } = PANELS[panel];
   const source = RECORD_SOURCES[panel];
   const note = (message: string): ViewNode => ({
-    id: JSON.stringify([root, panel, 'note']), kind: 'records-note', root, label: `${helps} ${message}`,
+    id: JSON.stringify([root, panel, 'note']), kind: 'records-note', root, label: message, tooltip: `${helps}\nSource: ${source}`,
   });
   const current = input[panel];
   if (current?.kind !== 'ready') {
-    const setting = panel === 'researchRecords' ? 'research' : 'studies';
-    return [note(current?.kind === 'not-configured' ? `Check the [${setting}] table in steward.toml.`
-      : fullProblem(current?.kind ?? 'none', source))];
+    return [note(current?.kind === 'not-configured' ? `No ${panel === 'researchRecords' ? 'research records' : 'studies'} are configured for this project.`
+      : fullProblem(current?.kind ?? 'none', panel === 'studies' ? 'studies' : 'research records'))];
   }
   const paths = recordPaths?.kind === 'ready' ? recordPaths.doc : undefined;
   const row = (id: string, label: string, description: string, path: string | undefined, attention = false): ViewNode => ({
     id: JSON.stringify([root, panel, id]), kind: 'records-file', root, label,
     description: path ? description : `${description} · File unavailable`,
-    tooltip: path, source, path, command: path ? 'openFile' : undefined,
+    tooltip: [`Record ID: ${id}`, path].filter(Boolean).join('\n'), source, path, command: path ? 'openFile' : undefined,
     icon: attention ? { codicon: 'warning', tone: 'warning' } : undefined,
   });
   const researchDoc = input.researchRecords?.kind === 'ready' ? input.researchRecords.doc : undefined;
@@ -118,11 +124,10 @@ function listRows(panel: RecordsPanel, input: RecordsInput): ViewNode[] {
   const rows = panel === 'researchRecords'
     ? newestFirst(researchDoc?.records ?? [], (item) => item.date, (item) => item.id).map((item) => {
       const needsAttention = item.check === 'INCOMPLETE' || item.check === 'FAIL' || item.check === 'UNKNOWN';
-      return row(item.id, item.title, [item.date, item.kind, item.id, item.check,
-        ...(needsAttention ? ['Needs attention'] : [])].join(' · '), paths?.get(`research record:${item.id}`), needsAttention);
+      return row(item.id, item.title, [item.date, item.kind, checkText(item.check)].join(' · '), paths?.get(`research record:${item.id}`), needsAttention);
     })
     : highestFirst(studiesDoc?.studies ?? [], (item) => item.id).map((item) =>
-      row(item.id, item.title, [item.id, item.kind, item.status, `Fingerprint: ${item.check ?? 'unavailable'}`].join(' · '),
+      row(item.id, item.title, [item.kind, item.status, `Inputs: ${checkText(item.check)}`].join(' · '),
         paths?.get(`study:${item.id}`)));
   // The CLI supplies no date for an invalid entry. Use the file name as its ID for presentation.
   const invalid = highestFirst(current.doc.invalid, (path) => path.split('/').at(-1));

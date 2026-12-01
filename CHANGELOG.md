@@ -3,6 +3,49 @@
 Stable from 1.0.0: what 1.0 keeps fixed until 2.0 is on [the stability page](docs/stability.md). On PyPI from 1.0.1
 (`bio-steward`). Versions follow semantic versioning.
 
+## 1.1.0 (2026-12-01)
+- **Reply options on each message** (STW-068 C2). `exchange status --format json`, `next` and `notifications` give
+ each inbox message an optional `reply_options` list: the states `exchange respond` can record for it now, a plain
+ label, whether a note is required and a hint. `shipped` is offered only when this project has a release tag.
+- **Facts for people, the layout left to clients** (STW-068 C1). Optional fields in `next`, `notifications`, `tidy`
+ and `release readiness`: `summary` and `read_first` on the resume, `excerpt` and `decision` on messages, an
+ `item_key` shared by `next` and `notifications`, and a typed `action` (one of eight kinds, with a checked target;
+ no command line travels in JSON). `session close` starts the handoff with a two-sentence "Where things stand" and
+ lists messages as counts plus the five newest. `exchange state` takes several IDs.
+- **`steward authorize prune`** (STW-068 C1) lists the local history in the approval queue (expired and signed
+ requests; `--expired` or `--signed` narrows it) and removes it after asking. It never removes a request that waits.
+ `authorize pending --waiting-only` shows only what needs a person.
+- **Fixed** (STW-067): `authorize pending` reports `signed` only when the tag verifies, and a new `unverified` state
+ names the reason (a consumer defect); a reply's title is always `Re: <ID>`, so a peer's title can no longer make
+ every reply impossible (a consumer defect); tasks of accepted or closed sprints no longer wait for review; tidy
+ rows name the peer and the count; a routine response leaves notifications after 14 days; an at-risk milestone
+ keeps a stable time, so "mark all read" holds.
+- **Muse Code as a third worker, in beta** (STW-069). Meta's terminal coding agent (`muse`) joins Codex and Antigravity:
+ `[delegation] workers` may name `muse`, `steward task dispatch --to muse` and `steward task brief --for muse` run
+ or write its brief, and sprint tasks take `agent = "muse"`. Steward runs `muse exec` with Muse's sandbox and
+ approval check on, read-only for a review, network `restricted` unless a task requires it, and with another
+ agent's personal rules left out; a writing sprint task is committed by the sprint after Muse exits. A signed-out
+ Muse is recorded and the task moves to the next worker. Its usage-limit text is not recorded yet: until then a
+ Muse limit ends the task as a failure. The extension offers Muse Code (beta) in its brief and dispatch pickers.
+ Beta: checked against Muse Code 1.4.25 with its offline `echo` provider only, not yet on real model runs; its
+ flags, endings and sandbox behaviour may change before it leaves beta, and `task dispatch --to muse` says so.
+
+### Upgrade notes (from 1.0.x)
+- **Update the command-line tool from PyPI** (`bio-steward`), with the installer you used:
+ `uv tool upgrade bio-steward`, `pipx upgrade bio-steward`, or `python3 -m pip install --upgrade bio-steward`.
+ If you installed it from a git tag or a local checkout (`uv tool install "git+https://…@v1.0.x"`), switch to PyPI
+ once: `uv tool install --force bio-steward` (or `pipx install --force bio-steward`). Then `steward --version` prints
+ `steward 1.1.0`. In a project that runs the tool from its own environment, set `bio-steward>=1.1.0` there.
+- **Update the VS Code extension from the Marketplace** (`MuizZer07.bio-steward`): in VS Code, open Extensions,
+ find Bio-STEWARD and choose Update, or run `code --install-extension MuizZer07.bio-steward --force`. If you
+ installed a `.vsix` pilot build, this replaces it with the Marketplace build, which then updates by itself.
+ The extension works with `bio-steward` 1.0.0 or newer; with 1.1.0 it can offer reply choices and approval cleanup.
+- Every new JSON field is optional; a 1.0 client keeps working. `unverified` is a new value of the approval state:
+ treat it like `waiting` (it needs a person) but never sign it.
+- `muse` is a new value of existing fields: `agent` in `steward.agents_status/0.1`, `steward.sprint/0.1` and
+ `steward.sprint_status/0.1`, and `[delegation]` names in `steward.toml`. Nothing is removed or retyped; a client
+ that checks these values against a fixed list should accept `muse`.
+
 ## 1.0.2 (2026-11-29): where to get each piece
 Documentation only: no command, check or output changes. Bio-STEWARD is now on PyPI and the VS Code Marketplace, and
 every piece names the others:

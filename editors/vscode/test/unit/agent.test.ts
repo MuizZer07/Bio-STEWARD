@@ -97,12 +97,15 @@ it('test_AH26_offers_supported_agents_with_the_first_delegated_worker_first', ()
     JSON.stringify({ schema: 'steward.agents_status/0.1', configured: true, workers, master });
   assert.deepEqual(commands.agentsStatus().args, ['agents', 'status', '--format', 'json']);
   const brief = taskAgentOptions('brief', configured(['antigravity', 'codex']));
-  assert.deepEqual(brief.map(({ agent }) => agent), ['gemini', 'generic', 'codex', 'claude']);
+  assert.deepEqual(brief.map(({ agent }) => agent), ['gemini', 'generic', 'codex', 'claude', 'muse']);
   assert.deepEqual(commands.taskBrief('development/tasks/task.md', 'gemini').args.slice(-2), ['--for', 'gemini']);
   assert.deepEqual(taskAgentOptions('dispatch', configured(['antigravity', 'codex'])).map(({ agent }) => agent),
-    ['antigravity', 'auto', 'codex']);
+    ['antigravity', 'auto', 'codex', 'muse']);
   assert.deepEqual(taskAgentOptions('dispatch', configured(['claude-code'], 'codex')).map(({ agent }) => agent),
-    ['codex', 'auto', 'antigravity']);
+    ['codex', 'auto', 'antigravity', 'muse']);
+  assert.deepEqual(taskAgentOptions('dispatch', configured(['muse', 'codex'])).map(({ agent, label }) => [agent, label])[0],
+    ['muse', 'Muse Code (beta)']);
+  assert.equal(taskAgentOptions('brief', configured(['muse']))[0].agent, 'muse');
   assert.equal(taskAgentOptions('brief', configured([]))[0].agent, 'claude');
   assert.equal(taskAgentOptions('dispatch', 'unreadable')[0].agent, 'auto');
 });

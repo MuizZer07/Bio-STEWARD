@@ -1,13 +1,4 @@
-// The panels by job (design v0.9 §3; RELEASE_vscode_0.3.0_SPEC E01; Timeline and Plans: RELEASE_v0.24.0_SPEC V01, V02;
-// Papers and Talks: RELEASE_v0.25.0_SPEC W01), in one activity-bar container: each
-// panel's view, group, name, refresh command and the one sentence on how it helps when developing with agents.
-// Pure: no `vscode` import (the approvals page and the unit tests read it).
-//
-// W01 adds a sixth group, Publication. Design v0.9 §3 groups the panels by the developer's job and the question each
-// group answers. Quality answers "is this project's work checkable and eligible to move on?" for the whole project;
-// Papers and Talks answer another job's question, "is this paper or talk ready to submit or give, and where is it?",
-// and the rest of S4 (path to publication, review rounds) belongs with them, not with the check verdict.
-
+// Panel data sources and legacy command IDs.
 export type PanelGroup = 'Now' | 'Quality' | 'Work' | 'Direction' | 'Publication' | 'Research' | 'Agents';
 
 export interface Panel {
@@ -20,7 +11,6 @@ export interface Panel {
   readonly helps: string;
 }
 
-// In the order of the activity-bar container (package.json contributes.views keeps the same order).
 export const PANELS = Object.freeze({
   today: {
     view: 'bioSteward.today', group: 'Now', name: 'Today', refresh: 'bioSteward.today.refresh',
@@ -36,16 +26,16 @@ export const PANELS = Object.freeze({
     helps: 'Release Readiness shows what you and your agents still need to address before the next release.',
   },
   overview: {
-    view: 'bioSteward.overview', group: 'Quality', name: 'Overview', refresh: 'bioSteward.overview.refresh',
-    helps: 'Overview shows whether your agents\' work passes this project\'s checks and may move on.',
+    view: 'bioSteward.overview', group: 'Quality', name: 'Checks', refresh: 'bioSteward.overview.refresh',
+    helps: 'Checks shows what passed and what needs attention.',
   },
   results: {
-    view: 'bioSteward.results', group: 'Quality', name: 'Results', refresh: 'bioSteward.results.refresh',
-    helps: 'Results lists every check result, so you can hand one problem at a time to an agent.',
+    view: 'bioSteward.results', group: 'Quality', name: 'Checks', refresh: 'bioSteward.results.refresh',
+    helps: 'Checks lists findings you can open, explain, or hand to an agent.',
   },
   tasks: {
-    view: 'bioSteward.tasks', group: 'Work', name: 'Tasks', refresh: 'bioSteward.tasks.refresh',
-    helps: 'Tasks lists every task your agents work on, the latest change first.',
+    view: 'bioSteward.tasks', group: 'Work', name: 'Work', refresh: 'bioSteward.tasks.refresh',
+    helps: 'Work shows what is blocked, ready for review, or still open.',
   },
   sprint: {
     view: 'bioSteward.sprint', group: 'Work', name: 'Sprint', refresh: 'bioSteward.sprint.refresh',
@@ -80,8 +70,8 @@ export const PANELS = Object.freeze({
     helps: 'Path shows which records and checks support each publication stage so you can direct your agents to the next step.',
   },
   papers: {
-    view: 'bioSteward.papers', group: 'Publication', name: 'Papers', refresh: 'bioSteward.papers.refresh',
-    helps: 'Papers shows whether each paper your agents write is built and ready to submit, with its PDF one click away.',
+    view: 'bioSteward.papers', group: 'Publication', name: 'Papers & Talks', refresh: 'bioSteward.papers.refresh',
+    helps: 'Papers & Talks shows what is ready to submit or present.',
   },
   reviews: {
     view: 'bioSteward.reviews', group: 'Publication', name: 'Review Rounds', refresh: 'bioSteward.reviews.refresh',
@@ -105,7 +95,7 @@ export const PANELS = Object.freeze({
   },
   studies: {
     view: 'bioSteward.studies', group: 'Research', name: 'Studies', refresh: 'bioSteward.studies.refresh',
-    helps: 'Studies shows the CLI fingerprint verdict for each study so you and your agents can check its recorded inputs.',
+    helps: 'Studies shows whether each study’s recorded inputs still match.',
   },
   skills: {
     view: 'bioSteward.skills', group: 'Agents', name: 'Agent Skills', refresh: 'bioSteward.refreshSkills',
@@ -128,10 +118,9 @@ export const PANELS = Object.freeze({
 
 export type PanelId = keyof typeof PANELS;
 
-// The name a panel shows in its header: its group, then its own name ("Work · Tasks").
-export const panelTitle = (panel: Panel) => `${panel.group} · ${panel.name}`;
+export const panelTitle = (panel: Panel) => panel.name;
 
-// These panels need a named paper or talk in the CLI's configured areas.
+// These reads need a paper or talk configured in the project.
 export const PANEL_KIT_AREAS: Partial<Record<PanelId, 'paper' | 'talk'>> = {
   path: 'paper', papers: 'paper', reviews: 'paper', talks: 'talk',
 };

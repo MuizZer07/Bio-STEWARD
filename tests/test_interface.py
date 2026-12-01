@@ -118,6 +118,9 @@ artifact = "fixture.whl"
     monkeypatch.setattr(tokens, "now", lambda: instant)
     original_timeline = milestones.timeline
     monkeypatch.setattr(milestones, "timeline", lambda root, cfg: original_timeline(root, cfg, now=instant))
+    # R-70 marks a milestone past due by the clock; pin it too, or the goldens change once the due date passes.
+    original_check = milestones.check
+    monkeypatch.setattr(milestones, "check", lambda root, cfg: original_check(root, cfg, now=instant))
     (root / milestones.FILE).write_text(
         'schema = "steward.milestones/0.1"\n[[milestone]]\nid = "review"\n'
         'title = "Review the example"\ndue = 2026-12-01T00:00:00Z\n',

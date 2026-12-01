@@ -1,12 +1,12 @@
 import { TASK_BRIEF_AGENTS, type TaskBriefAgent } from '../cli/commands';
 
-const DISPATCH_AGENTS = ['auto', 'codex', 'antigravity'] as const;
+const DISPATCH_AGENTS = ['auto', 'codex', 'antigravity', 'muse'] as const;
 export type DispatchAgent = typeof DISPATCH_AGENTS[number];
 type Agent = TaskBriefAgent | DispatchAgent;
 
 const LABELS: Record<Agent, string> = {
   generic: 'Generic', codex: 'Codex', gemini: 'Gemini / Antigravity', claude: 'Claude Code',
-  auto: 'Auto', antigravity: 'Antigravity',
+  auto: 'Auto', antigravity: 'Antigravity', muse: 'Muse Code (beta)',
 };
 
 function delegation(stdout?: string): unknown[] {
@@ -29,6 +29,6 @@ export function taskAgentOptions(mode: 'brief' | 'dispatch', stdout?: string) {
   }).find((agent): agent is Agent => choices.some((choice) => choice === agent));
   return [...new Set(preferred ? [preferred, ...choices] : choices)].map((agent) => ({
     agent, label: LABELS[agent],
-    description: agent === preferred ? 'Project delegation' : agent === 'auto' ? 'Use the CLI’s worker availability and order' : undefined,
+    description: agent === preferred ? 'Project delegation' : agent === 'auto' ? 'Pick the first available agent automatically' : undefined,
   }));
 }

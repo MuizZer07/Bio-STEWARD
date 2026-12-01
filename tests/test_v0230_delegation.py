@@ -113,6 +113,9 @@ def toml(root) -> str:
     ("antigravity", "antigravity-sandbox.txt", "sandbox", None),
     ("antigravity", "antigravity-missing.txt", "missing", None),
     ("antigravity", "antigravity-refused.txt", "refused", None),  # 0.25.0, Q06
+    ("muse", "muse-signed-out.txt", "signed_out", None),  # STW-069, real (Muse Code 1.4.25)
+    ("muse", "muse-usage-signed-out.txt", "signed_out", None),
+    ("muse", "muse-missing.txt", "missing", None),
 ])
 def test_D01_each_ending_is_recognised_with_its_reset_time(agent, fixture, kind, reset):
     from steward import delegation as dg
@@ -136,11 +139,14 @@ def test_D01_a_task_failure_is_not_a_cannot_run_ending(agent, fixture):
 def test_D01_every_agent_has_its_own_table_and_every_fixture_is_listed():
     from steward import delegation as dg
 
-    assert set(dg.ENDINGS) == set(dg.AGENTS) == {"claude-code", "codex", "antigravity"}
+    assert set(dg.ENDINGS) == set(dg.AGENTS) == {"claude-code", "codex", "antigravity", "muse"}
     for name in dg.AGENTS:
         kinds = {k for k, _ in dg._COMPILED[name]}
         # 0.25.0 (Q06): "refused" is Antigravity's headless permission ending; the other agents print no such line
-        assert kinds == set(dg.KINDS) - ({"refused"} if name != "antigravity" else set()), name
+        expected = set(dg.KINDS) - ({"refused"} if name != "antigravity" else set())
+        if name == "muse":  # STW-069: its limit text is recorded from a real run once there is a subscription
+            expected -= {"limited"}
+        assert kinds == expected, name
     listed = (FIXTURES / "SOURCES.txt").read_text(encoding="utf-8")
     for f in FIXTURES.iterdir():
         assert f.name == "SOURCES.txt" or f.name in listed, f.name
@@ -294,7 +300,7 @@ def test_D01_status_from_the_ledger(proj, cli):
     assert s["claude-code"]["state"] == "signed_out" and s["claude-code"]["role"] == "master"
     assert s["antigravity"]["state"] == "missing" and s["antigravity"]["role"] == "unassigned"
     assert s["codex"]["version"] == "0.125.0" and s["codex"]["last"]["source"] == ".steward/sprints/s/T.log"
-    assert list(s) == ["claude-code", "codex", "antigravity"]
+    assert list(s) == ["claude-code", "codex", "antigravity", "muse"]
     assert status("2026-11-21T00:00:00Z")["codex"]["state"] == "available"  # the reset time has passed
     code, out, _ = cli("agents", "status", "--now", "2026-11-18T16:00:00Z")
     assert code == 0 and "master claude-code · workers codex" in out
@@ -332,7 +338,7 @@ def test_D01_status_without_delegation(proj, cli):
     code, out, _ = cli("agents", "status", "--format", "json")
     doc = _valid(json.loads(out))
     assert code == 0 and doc["configured"] is False and doc["master"] is None
-    assert [a["state"] for a in doc["agents"]] == ["missing"] * 3
+    assert [a["state"] for a in doc["agents"]] == ["missing"] * 4
 
 
 # ---------------------------------------------------------------- R-89 and the init offer

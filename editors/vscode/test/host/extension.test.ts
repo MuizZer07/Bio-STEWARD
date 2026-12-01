@@ -66,7 +66,7 @@ describe('extension in the test host', () => {
       // The CLI the tests run on: the manifest's testedWithCli (rule G2).
       assert.equal(cli.kind === 'ready' && cli.version, vscode.extensions.getExtension(EXTENSION_ID)?.packageJSON.bioSteward.testedWithCli);
       console.log(`    Host tests use steward ${cli.kind === 'ready' ? cli.version : '?'} (${cli.kind === 'ready' ? cli.mode : ''} mode)`);
-      assert.equal(api.statusBar.text, '$(shield) default ? · no report');
+      assert.equal(api.statusBar.text, '$(circle-outline) no check yet');
       assert.equal(api.overview.tree.nodes.length, 0);
     });
 
@@ -84,11 +84,11 @@ describe('extension in the test host', () => {
       assert.deepEqual(verdict.gates.map(({ name, evaluated, eligible }) => ({ name, evaluated, eligible })),
         fixture.verdict.gates.map(({ name, evaluated, eligible }) => ({ name, evaluated, eligible })));
 
-      assert.equal(api.statusBar.text, '$(shield) default ✓ ELIGIBLE · fresh');
+      assert.equal(api.statusBar.text, '$(pass) all checks pass');
       const gate = find(api.overview.tree.nodes, 'full/gate:default');
       assert.ok(gate);
       const required = verdict.gates[0].required_count;
-      assert.equal(gate.description, `✓ ELIGIBLE · 0 blocking of ${required} required`);
+      assert.equal(gate.description, `✓ Passed · 0 blocking of ${required} required`);
       const counts = find(api.overview.tree.nodes, 'full/counts');
       assert.ok(counts);
       assert.equal(counts.description, `${verdict.summary.counts.PASS} pass · 0 fail · 0 inc · 0 unk · ${verdict.summary.counts.NOT_APPLICABLE} n/a`);
@@ -119,24 +119,25 @@ describe('extension in the test host', () => {
 
     it('a scoped report never changes the gate badge; the verdict is kept, marked stale', async () => {
       assert.ok(api);
-      const before = api.statusBar.view?.badge;
-      assert.equal(before, '✓ ELIGIBLE');
+      const before = api.project.state.full?.report;
+      assert.ok(before);
       assert.equal(await api.project.showReportFile(join(fixtures, 'geo-scoped-data.json')), true);
-      assert.equal(api.statusBar.view?.badge, before);
-      assert.equal(api.statusBar.text, '$(shield) default ✓ ELIGIBLE · stale');
+      assert.equal(api.project.state.full?.report, before);
+      assert.equal(api.statusBar.text, '$(history) run a new check');
       const partial = find(api.overview.tree.nodes, 'partial');
-      assert.ok(partial?.children?.some((n) => n.kind === 'gate' && n.description?.startsWith('– NOT EVALUATED BY THIS RUN')));
-      assert.equal(find(api.overview.tree.nodes, 'full/gate:default')?.description?.split(' · ')[0], '✓ ELIGIBLE');
+      assert.ok(partial?.children?.some((n) => n.kind === 'gate' && n.description?.startsWith('– Not checked in this run')));
+      assert.equal(find(api.overview.tree.nodes, 'full/gate:default')?.description?.split(' · ')[0], '✓ Passed');
       assert.equal(api.results.tree.nodes[0].kind, 'partial');
     });
 
-    it('follows bioSteward.gate', async () => {
+    it('shows the last full check in plain words when a different gate is selected', async () => {
       assert.ok(api);
       const config = vscode.workspace.getConfiguration('bioSteward');
+      const before = api.statusBar.text;
       await config.update('gate', 'submission', vscode.ConfigurationTarget.Workspace);
       try {
-        await until(() => api?.statusBar.text.startsWith('$(shield) submission') ?? false, 'the gate setting');
-        assert.equal(api.statusBar.text, '$(shield) submission ? · not in report · stale');
+        assert.equal(api.statusBar.text, before);
+        assert.ok(api.statusBar.view?.tooltip.includes(api.project.name));
       } finally {
         await config.update('gate', undefined, vscode.ConfigurationTarget.Workspace);
       }
@@ -147,8 +148,8 @@ describe('extension in the test host', () => {
       const derived = join(__dirname, '..', '..', '..', 'test', 'fixtures', 'derived', 'invalid-json.json');
       assert.equal(await api.project.showReportFile(derived), false);
       assert.equal(api.project.state.run, 'unreadable');
-      assert.equal(find(api.overview.tree.nodes, 'run')?.label, 'Last run: output unreadable');
-      assert.match(api.statusBar.text, /✓ ELIGIBLE · stale$/);
+      assert.equal(find(api.overview.tree.nodes, 'run')?.label, 'Could not read the check results');
+      assert.equal(api.statusBar.text, '$(history) run a new check');
     });
   });
 
@@ -212,6 +213,12 @@ describe('extension in the test host', () => {
           assert.ok(diagnostic);
           assert.equal(diagnostic.range.start.line, 0);
           assert.equal(diagnostic.severity, example === 'geo' ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Error);
+          const blocker = api.checks.tree.nodes.find((node) => node.kind === 'result' && node.ref?.rule === code.split('.')[0]);
+          assert.ok(blocker, 'the failure is a top-level blocker in Checks');
+          const command = api.checks.tree.getTreeItem(blocker).command!;
+          const opened = await vscode.commands.executeCommand<vscode.Uri>(command.command, ...command.arguments ?? []);
+          assert.equal(opened?.fsPath, uri.fsPath);
+          assert.equal(vscode.window.activeTextEditor?.selection.active.line, diagnostic.range.start.line);
           if (example === 'geo') {
             assert.ok(typeof diagnostic.code === 'object');
             assert.equal(diagnostic.code.target.scheme, 'command');
@@ -356,16 +363,16 @@ describe('extension in the test host', () => {
           assert.equal(details.scheme, 'bio-steward-details');
           const markdown = (await vscode.workspace.openTextDocument(details)).getText();
           assert.ok(markdown.includes(`    ${reason}`), 'CLI text is in a literal Markdown block');
-          assert.match(markdown, /## Source\n\n {4}steward check/);
+          assert.match(markdown, /## Source\n\n {4}Project checks\n {4}steward check/);
           assert.match(item.message, /waived in gate default/);
           assert.match(item.message, /blocks gate submission/);
           assert.deepEqual(item.relatedInformation?.map((info) => info.location.uri.fsPath), [join(root.fsPath, 'steward.toml')]);
           assert.equal(await api.project.showReportFile(join(fixtures, 'geo-scoped-data.json')), true);
-          await until(() => !!findDiagnostic()?.message.includes('from a stale report'), 'the stale tag');
+          await until(() => !!findDiagnostic()?.message.includes('check is out of date'), 'the stale tag');
           assert.ok(!diagnostics(vscode.Uri.joinPath(root, 'results/top_genes.tsv')).some((d) => diagnosticCode(d) === 'R-83.excel_date'));
           writeFileSync(scratch, '{');
           assert.equal(await api.project.showReportFile(scratch), false);
-          assert.ok(findDiagnostic()?.message.includes('from a stale report'));
+          assert.ok(findDiagnostic()?.message.includes('check is out of date'));
         } finally {
           rmSync(scratch, { force: true });
           await vscode.commands.executeCommand('bioSteward.runCheck');
@@ -439,7 +446,7 @@ describe('extension in the test host', () => {
       assert.ok(api);
       assert.equal(await api.project.showReportFile(join(fixtures, `${example}.json`)), true);
       assert.equal(api.project.state.full?.freshness, 'unknown');
-      assert.match(api.statusBar.text, / · unknown$/);
+      assert.equal(api.statusBar.text, '$(history) run a new check');
     });
 
     it('Resume shows the handoff file\'s text unchanged, read-only (S4, AC-S4)', async () => {
@@ -462,7 +469,7 @@ describe('extension in the test host', () => {
       }
     });
 
-    it('the countdown equals `steward timeline --format json` (S3, AC-S3)', async function () {
+    it('Work shows the next milestone from `steward timeline --format json` (S3, AC-S3)', async function () {
       this.timeout(60000);
       assert.ok(api);
       const file = join(root(), 'development', 'milestones.toml');
@@ -477,19 +484,26 @@ describe('extension in the test host', () => {
         await until(() => api?.project.state.timeline?.kind === 'ready', 'the timeline after the milestones file changed', 15000);
         const stdout = execFileSync(cli(), ['timeline', '--repo', root(), '--format', 'json'], { encoding: 'utf8',
           env: { ...process.env, STEWARD_NO_REGISTRY: '1' } });
-        const next = (JSON.parse(stdout) as { milestones: { id: string; days_left: number; state: string; outcome?: unknown }[] })
+        const next = (JSON.parse(stdout) as { milestones: { title: string; days_left: number; open_work: number; outcome?: unknown }[] })
           .milestones.find((m) => !m.outcome);
         assert.ok(next);
         await api.project.refreshTimeline();
         const days = `${Math.abs(next.days_left).toFixed(1)} days ${next.days_left >= 0 ? 'left' : 'ago'}`;
-        assert.equal(api.countdown.text, `$(watch) ${next.id} · ${days} · ${next.state.toUpperCase()}`);
-        console.log(`    countdown: ${api.countdown.text}`);
+        const milestone = api.work.tree.nodes.find((node) => node.id === 'work/next-milestone');
+        if (next.open_work > 0) {
+          assert.equal(milestone?.label, next.title);
+          const named = api.projects.length > 1 ? `${api.project.name} · ` : '';
+          assert.equal(milestone?.description, `${named}${next.open_work} open · ${days}`);
+          assert.equal(milestone?.path, 'development/milestones.toml');
+        } else {
+          assert.equal(milestone, undefined);
+        }
       } finally {
         rmSync(file, { force: true });
       }
       await api.project.refreshTimeline();
       assert.equal(api.project.state.timeline?.kind, 'none');
-      assert.equal(api.countdown.text, undefined, 'hidden without milestones');
+      assert.ok(!api.work.tree.nodes.some((node) => node.id === 'work/next-milestone'));
     });
   });
 
@@ -509,7 +523,7 @@ describe('extension in the test host', () => {
       await vscode.commands.executeCommand('bioSteward.runCheck');
       assert.equal(api.project.state.run, 'completed');
       assert.equal(api.project.state.full?.freshness, 'fresh');
-      assert.match(api.statusBar.text, / · fresh$/);
+      assert.match(api.statusBar.text, /checks pass$|problems?$/);
       const report = api.project.state.full?.report;
 
       // Not a project input: the test waits until the watcher has delivered this very file's event.
@@ -528,7 +542,7 @@ describe('extension in the test host', () => {
         await until(() => api?.project.state.full?.freshness === 'stale' &&
           api.project.recentInputChanges.includes('freshness-note.txt'), 'stale from the edited file', 2000);
         console.log(`    stale after ${Date.now() - started} ms`);
-        assert.match(api.statusBar.text, / · stale$/);
+        assert.equal(api.statusBar.text, '$(history) run a new check');
         assert.equal(api.project.state.run, 'completed', 'no check ran');
         assert.equal(api.project.state.full?.report, report, 'the verdict is kept, only marked stale');
       } finally {
@@ -603,7 +617,7 @@ describe('extension in the test host', () => {
       await until(() => api?.projects.every((p) => p.state.cli.kind === 'ready') ?? false, 'CLI detection in both');
       const [geo, toy] = api.projects;
       assert.equal(api.project, geo, 'the first project is active at first');
-      assert.match(api.statusBar.text, /^\$\(shield\) geo · default \? · no report$/);
+      assert.ok(api.statusBar.view?.tooltip.includes(geo.name));
 
       await vscode.commands.executeCommand('bioSteward.runCheck');
       assert.ok(geo.state.full, 'geo has a report');
@@ -612,14 +626,14 @@ describe('extension in the test host', () => {
 
       await vscode.window.showTextDocument(vscode.Uri.file(join(toy.root, 'steward.toml')));
       await until(() => api?.project === toy, 'the active editor\'s project');
-      assert.match(api.statusBar.text, /^\$\(shield\) toy · default \? · no report$/);
+      assert.ok(api.statusBar.view?.tooltip.includes(toy.name));
       await vscode.commands.executeCommand('bioSteward.runCheck');
       // Read through a call: the state changes behind awaits, which TypeScript's narrowing does not see.
       const toyFull = ((p: typeof toy) => p.state.full)(toy);
       assert.ok(toyFull);
       assert.notEqual(toyFull.report.verdict.project, geoReport.verdict.project);
       assert.equal(geo.state.full?.report, geoReport, 'running toy left geo\'s report alone');
-      assert.match(api.statusBar.text, /^\$\(shield\) toy · default /);
+      assert.ok(api.statusBar.view?.tooltip.includes(toy.name));
       assert.notEqual(toy.lastReportLocation?.path, geo.lastReportLocation?.path, 'each project has its own report');
 
       // A change in one project leaves the other fresh.
@@ -634,7 +648,7 @@ describe('extension in the test host', () => {
 
       await vscode.window.showTextDocument(vscode.Uri.file(join(geo.root, 'steward.toml')));
       await until(() => api?.project === geo, 'back to geo');
-      assert.match(api.statusBar.text, /^\$\(shield\) geo · default ✓ ELIGIBLE · fresh$/);
+      assert.ok(api.statusBar.view?.tooltip.includes(geo.name));
       const results = api.results.tree.nodes;
       assert.equal(results.find((n) => n.label === '✓ PASS')?.children?.length, geo.state.full.report.verdict.summary.counts.PASS);
 

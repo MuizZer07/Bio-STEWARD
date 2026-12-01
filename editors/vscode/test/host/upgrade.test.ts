@@ -91,10 +91,10 @@ if (args[0] === 'upgrade' && args.includes('--check')) {
 }
 if (args[0] === 'notifications') {
   const items = state.upgradeAvailable ? [{
-    id: 'upgrade:REL-001',
+    id: 'upgrade:ZA-REL-001',
     kind: 'upgrade',
     time: '2026-11-27T10:00:00Z',
-    source: 'exchange/inbox/REL-001.md',
+    source: 'exchange/inbox/ZA-REL-001.md',
     title: 'Bio-STEWARD ' + state.latest + ' is released, newer than this CLI (steward --version)',
     command: 'steward exchange status',
     urgent: false,
@@ -171,13 +171,15 @@ describe('Upgrade CLI from the extension (E03)', () => {
       const runsBefore = new Set(api.project.recentRuns); // the pinned CLI's earlier runs stay in the list
       await config.update('cliPath', stubCli, vscode.ConfigurationTarget.Global);
       const minimum = vscode.extensions.getExtension(EXTENSION_ID)?.packageJSON.bioSteward.minimumCli as string;
-      const message = `Bio-STEWARD for VS Code 1.0 needs steward ${minimum} or newer`;
+      const message = `Bio-STEWARD needs command-line tool version ${minimum} or newer`;
       await until(() => api!.project.state.cli.kind === 'too-old' && api!.approvals.view.html.includes(message),
         'shared upgrade state', 30000);
-      for (const tree of [api.overview.tree, api.results.tree, api.today.tree, api.tasks.tree, api.tokens.view.tree]) {
+      for (const tree of [api.overview.tree, api.results.tree, api.tasks.tree, api.tokens.view.tree]) {
         assert.deepEqual(tree.nodes.map(({ label, description, command }) => [label, description, command]),
-          [[message, 'Upgrade CLI', 'upgradeCli']]);
+          [[message, 'Update', 'upgradeCli']]);
       }
+      const start = api.today.tree.nodes.find((node) => node.label === 'Getting started');
+      assert.equal(start?.children?.[0]?.command, 'installCli');
       assert.equal(api.project.recentRuns.some((run) => !runsBefore.has(run) && run.args.startsWith('interface')), false,
         'a CLI below the minimum is never asked for its interface');
       assert.match(api.approvals.view.html, /command:bioSteward.upgradeCli/);
@@ -196,8 +198,8 @@ describe('Upgrade CLI from the extension (E03)', () => {
       // Overview shows Upgrade CLI and the bell shows the upgrade notification (without toasting).
       const upgradeRow = api.overview.tree.nodes.find((n) => n.kind === 'upgrade');
       assert.ok(upgradeRow, 'Upgrade CLI row shown in Overview');
-      assert.equal(upgradeRow.label, 'Upgrade CLI');
-      assert.equal(upgradeRow.description, `steward ${BEFORE} → ${AFTER}`);
+      assert.equal(upgradeRow.label, 'Update command-line tool');
+      assert.equal(upgradeRow.description, `${BEFORE} → ${AFTER}`);
       assert.equal(api.notifications.bell.view.unread, 1);
       // The upgrade notice itself never toasts. (Another project's urgent item, such as an approval read late after the
       // reset above, may toast; that is the bell working, not this notice.)

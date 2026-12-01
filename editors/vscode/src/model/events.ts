@@ -209,17 +209,17 @@ function eventNode(placed: Placed, id: string, several: boolean): ViewNode {
     code: event.kind,
     ...(opens ? { command: 'openFile' as const, path: join(owner.root, event.path!), ...(event.line ? { line: event.line } : {}) } : {}),
     next: opens ? 'Open the source to read the record at its line.'
-      : event.path === null ? 'A tag has no file; `git show` the tag in the project to read it.'
+      : event.path === null ? 'This release is a Git tag. Use `git show` in the project to read it.'
         : `Open ${owner.label} in this window to open ${event.path}.`,
   };
 }
 
 const PROBLEMS = Object.freeze({
   none: 'not read yet',
-  loading: 'reading steward timeline --events…',
-  'not-configured': 'not set up: the CLI found no steward.toml it accepts',
-  unreadable: 'the output of steward timeline --events was unreadable; see the log',
-  failed: 'steward timeline --events did not finish; see the log',
+  loading: 'Loading timeline…',
+  'not-configured': 'This folder is not set up for Bio-STEWARD yet.',
+  unreadable: 'Could not read the timeline. Open the log for details.',
+  failed: 'Could not finish loading the timeline. Open the log for details.',
 });
 
 // Each open project's events placed at their source, then one list, newest first. Within one document the CLI's
@@ -274,7 +274,7 @@ export function timelineNodes(inputs: readonly EventsInput[], options: EventsOpt
   const several = inputs.length > 1;
   const note: ViewNode = {
     id: 'timeline/source', kind: 'timeline-note', label: several ? 'Research timeline across the open projects' : 'Research timeline',
-    description: `${TIMELINE_SOURCE}${several ? ' --all-projects' : ''} · newest first`, tooltip: TIMELINE_NOTE,
+    description: 'Newest first', tooltip: TIMELINE_NOTE,
     icon: { codicon: 'info', tone: 'info' },
   };
   const problems: ViewNode[] = inputs.flatMap((input): ViewNode[] => {
@@ -285,11 +285,11 @@ export function timelineNodes(inputs: readonly EventsInput[], options: EventsOpt
   });
   const notes: ViewNode[] = inputs.flatMap((input) => input.read?.kind === 'ready'
     ? [...input.read.doc.notes.map((text, i): ViewNode => ({ id: `timeline/note/${input.root}/${i}`, kind: 'timeline-note',
-      label: several ? `${input.name}: ${text}` : text, description: 'steward timeline --events', icon: { codicon: 'info' }, root: input.root })),
+      label: several ? `${input.name}: ${text}` : text, tooltip: 'Source: steward timeline --events', icon: { codicon: 'info' }, root: input.root })),
     ...input.read.doc.projects.filter((project) => !project.reachable).map((project, i): ViewNode => ({
       id: `timeline/unreachable/${input.root}/${i}`, kind: 'timeline-note',
       label: `${project.code ?? 'a project'}: ${project.note ?? 'not read'}`,
-      description: several ? `named by ${input.name}` : 'named by the exchange', icon: { codicon: 'info' }, root: input.root,
+      description: several ? `named by ${input.name}` : 'Linked project', icon: { codicon: 'info' }, root: input.root,
       tooltip: `steward timeline --events --all-projects could not read ${project.code ?? 'this project'}: ${project.note ?? 'not read'}.`,
     }))] : []);
   const placed = placeEvents(inputs, options);
@@ -364,12 +364,13 @@ ${scriptFreeStyle(true)}
 </head>
 <body>
 <h1>${escapeHtml(`Schedule: ${options.project}`)}</h1>
-<p>Drawn by <code>${escapeHtml(options.command)}</code>: deadlines, buffers, moved dates (the old date faint), sprint windows and today. The image is the CLI's own; the text below is its text alternative.</p>
+<p>The schedule shows deadlines, buffers, moved dates, sprint windows, and today. Previous dates appear faintly. A text summary follows.</p>
 <img src="${image}" width="100%" alt="${escapeHtml(`${schedule.title}. ${schedule.description}`)}">
 <h2>Text alternative</h2>
 <p><strong>${escapeHtml(schedule.title)}</strong></p>
 <p>${escapeHtml(summary)}</p>
 ${items}
+<details><summary>Technical details</summary><p>Source: <code>${escapeHtml(options.command)}</code></p></details>
 </body>
 </html>
 `;

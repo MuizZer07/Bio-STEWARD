@@ -53,9 +53,11 @@ describe('Records explorer (N02)', () => {
       const item: ResearchRecordsDocument['records'][number] | undefined = doc.records.find((record) => record.id === id);
       assert.ok(item);
       assert.equal(nodes[index].label, item.title);
-      assert.ok(nodes[index].description?.startsWith([item.date, item.kind, item.id, item.check].join(' · ')));
+      assert.equal(nodes[index].description, [item.date, item.kind,
+        ({ INCOMPLETE: 'Needs more information', PASS: 'Passed' } as Record<string, string>)[item.check]].join(' · '));
+      assert.ok(nodes[index].tooltip?.includes(`Record ID: ${item.id}`));
     }
-    assert.deepEqual(nodes.map((node) => node.description?.includes('Needs attention')), [true, false, false, true]);
+    assert.deepEqual(nodes.map((node) => node.icon?.tone === 'warning'), [true, false, false, true]);
     assert.ok(nodes.every(({ command }) => command === 'openFile'));
   });
 
@@ -73,7 +75,7 @@ describe('Records explorer (N02)', () => {
       for (const node of group.children ?? []) {
         const study: StudiesDocument['studies'][number] | undefined = doc.studies.find(({ title }) => title === node.label);
         assert.ok(study);
-        assert.equal(node.description, `${study.id} · ${study.kind} · ${study.status} · Fingerprint: ${study.check ?? 'unavailable'}`);
+        assert.equal(node.description, `${study.kind} · ${study.status} · Inputs: ${study.check === 'PASS' ? 'Passed' : 'Failed'}`);
         assert.equal(node.root, group.root);
       }
     }
@@ -84,7 +86,7 @@ describe('Records explorer (N02)', () => {
     const doc = parseStudies(JSON.stringify({ schema: 'steward.study_list/0.1', studies: [study], invalid: [] }));
     assert.ok(doc);
     const [row] = recordsNodes('studies', [{ ...project, studies: { kind: 'ready', doc } }]);
-    assert.match(row.description ?? '', /Fingerprint: unavailable · File unavailable/);
+    assert.match(row.description ?? '', /Inputs: Could not be checked · File unavailable/);
     assert.equal(row.command, undefined);
     assert.equal(parseStudies(JSON.stringify({ schema: 'steward.study_list/0.1', studies: [{ ...study, check: 3 }], invalid: [] })), undefined);
     assert.equal(parseResearchRecords('{"schema":"steward.research_list/0.1","records":[]}'), undefined);

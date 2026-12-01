@@ -8,7 +8,8 @@ import { boundSigningArgs, boundSigningCommand, expectedCliSignArgv, matchesCliS
 import {
   APPROVAL_DETAILS_COMMAND, approvalsHtml, bindJsonCard, pageLinks, SIGN_COMMAND, signDialog, VIEW_PAYLOAD_COMMAND,
 } from '../../src/model/approvals';
-import type { PendingDocument, PendingItem } from '../../src/model/full';
+import { hasActionableApprovals } from '../../src/model/cockpit';
+import { parsePending, type PendingDocument, type PendingItem } from '../../src/model/full';
 import { PAYLOAD_LIMIT_BYTES, pendingNames, readPendingPayload } from '../../src/pendingPayload';
 
 // P5 Approvals as cards (task U04b, design v0.8): the text of `steward authorize pending --all-projects` of CLI
@@ -35,6 +36,22 @@ function files(dir: string, ext: RegExp): string[] {
 }
 
 describe('Approvals (U04b, cards)', () => {
+  it('opens the sidebar only for CLI items waiting for review or with an unverified signature', () => {
+    const path = join(extensionRoot, 'test', 'recorded', 'approvals', 'unverified.json');
+    const queue = parsePending(readFileSync(path, 'utf8'));
+    assert.ok(queue);
+    assert.equal(hasActionableApprovals(undefined), false);
+    assert.equal(hasActionableApprovals({ kind: 'loading' }), false);
+    assert.equal(hasActionableApprovals({ kind: 'ready', doc: queue }), true);
+    const withState = (state: string) => ({
+      ...queue, items: [{ ...queue.items[0], state }], waiting: state === 'waiting' ? 1 : 0,
+    });
+    assert.equal(hasActionableApprovals({ kind: 'ready', doc: withState('waiting') }), true);
+    for (const state of ['signed', 'expired']) {
+      assert.equal(hasActionableApprovals({ kind: 'ready', doc: withState(state) }), false, state);
+    }
+  });
+
   describe('the payload read (.steward/pending/<nonce>.txt)', () => {
     let root: string;
     const pending = () => join(root, '.steward', 'pending');
@@ -151,7 +168,7 @@ describe('Approvals (U04b, cards)', () => {
       }
     });
 
-    it('the source and bundle never hold the skip flag; nothing types into a terminal; one path builds and runs the command', () => {
+    it('signing keeps its single terminal path and staged commands wait for Enter', () => {
       const sources = files(join(extensionRoot, 'src'), /\.ts$/);
       const bundle = join(extensionRoot, 'dist', 'extension.js');
       assert.ok(sources.length > 20);
@@ -160,9 +177,15 @@ describe('Approvals (U04b, cards)', () => {
       }
       const rel = (file: string) => file.slice(extensionRoot.length);
       const holding = (pattern: RegExp) => sources.filter((file) => pattern.test(readFileSync(file, 'utf8'))).map(rel).sort();
-      assert.deepEqual(holding(/\.sendText\(/), [], 'the old "type without Enter" path is gone');
-      // Only Approvals (sign-pending) and Upgrade CLI (upgrade --to, E03) open a dedicated visible terminal with strictEnv.
-      assert.deepEqual(holding(/createTerminal\(/), ['/src/ui/approvals.ts', '/src/ui/upgrade.ts']);
+      assert.deepEqual(holding(/\.sendText\(/), ['/src/extension.ts', '/src/ui/today.ts']);
+      const staged = (file: string) => readFileSync(join(extensionRoot, 'src', file), 'utf8').split('\n')
+        .filter((line) => line.includes('.sendText(')).map((line) => line.trim());
+      assert.deepEqual(staged('extension.ts'), ["terminal.sendText(['steward', ...sessionCloseArgs()].join(' '), false);"]);
+      assert.deepEqual(staged('ui/today.ts'), [
+        "terminal.sendText((update ? upgradeCliArgs : installCliArgs)(installer.tool, process.platform).join(' '), false);",
+        "terminal.sendText(['steward', ...pullPeerArgs(peer)].join(' '), false);",
+      ]);
+      assert.deepEqual(holding(/createTerminal\(/), ['/src/extension.ts', '/src/ui/approvals.ts', '/src/ui/today.ts', '/src/ui/upgrade.ts']);
       assert.deepEqual(holding(/boundSigningCommand\(/), ['/src/cli/signing.ts', '/src/ui/approvals.ts']);
       assert.deepEqual(holding(/--expect-sha256/), ['/src/cli/signing.ts', '/src/model/approvals.ts']);
       assert.deepEqual(holding(/shellPath/), ['/src/ui/approvals.ts', '/src/ui/upgrade.ts']);
@@ -216,7 +239,28 @@ describe('Approvals (U04b, cards)', () => {
         assert.ok(pageLinks(html).some((link) => link.startsWith(`command:${command}?`)));
       }
       assert.ok(html.includes(sha));
-      assert.ok(html.includes('1 waiting'));
+      assert.ok(html.includes('1 needs action'));
+    });
+
+    it('test_stw067_a7_shows_cli_unverified_reason_and_action_count_without_sign', () => {
+      const path = join(extensionRoot, 'test', 'recorded', 'approvals', 'unverified.json');
+      const queue = parsePending(readFileSync(path, 'utf8'));
+      assert.ok(queue);
+      assert.equal(queue.items[0].state, 'unverified');
+      const nonce = queue.items[0].nonce;
+      const payload = payloadText(nonce);
+      const hash = createHash('sha256').update(payload).digest('hex');
+      const binding = bindJsonCard(queue, queue.items[0].project, nonce, hash, payload);
+      assert.deepEqual(binding, { kind: 'display-only', reason: 'the queue item is unverified, not waiting',
+        explanation: 'the approval is no longer waiting for a signature' });
+      const html = approvalsHtml({ kind: 'ready', blocks: [{
+        root: '/project', name: 'Example', index: 0, approvals: { kind: 'ready', doc: queue },
+        payloads: new Map([[nonce, { kind: 'read', nonce, sha256: hash, binding }]]),
+      }] }, 2);
+      assert.match(html, /The signature on this approval could not be verified\. The tag has no signature\./);
+      assert.match(html, /1 needs action/);
+      assert.ok(pageLinks(html).some((link) => link.startsWith(`command:${VIEW_PAYLOAD_COMMAND}?`)));
+      assert.ok(pageLinks(html).every((link) => !link.startsWith(`command:${SIGN_COMMAND}?`)));
     });
 
     it('builds the hash-bound authorize sign command without a shell or skip flag, and validates the CLI command', () => {
@@ -301,7 +345,7 @@ describe('Approvals (U04b, cards)', () => {
       });
       assert.equal(dialog.title, 'Sign spend in geo?');
       assert.ok(dialog.detail.includes(`Nonce: ${FULL}`));
-      assert.ok(dialog.detail.includes(`Payload SHA-256 (verified against steward authorize pending): ${sha}`));
+      assert.ok(dialog.detail.includes(`Request SHA-256 (verified against the approvals list): ${sha}`));
       assert.ok(dialog.detail.includes(`  ${command.line}`));
       assert.match(dialog.detail.join('\n'), /--expect-sha256/);
       assert.match(dialog.detail.join('\n'), /Your key's own prompt/);

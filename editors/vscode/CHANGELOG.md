@@ -4,6 +4,40 @@ The extension has its own version numbers and tags (`vscode-vX.Y.Z`). The builds
 numbered 0.0.x. Since then each extension version names the CLI it was tested with and is built as a `.vsix` that is
 sideloaded in the adopting projects; it goes to the Marketplace only after v1.0. Newest first.
 
+## 1.1.0 (2026-12-01): the human-first cockpit
+
+Built from a long review by a person using the extension in another project. Everything is quieter, in plain
+sentences, and each row opens something real or does something. It requires `bio-steward` 1.0.0 or newer; 1.1.0 adds
+the reply choices and approval cleanup it can use. **Update:** from the Marketplace (Extensions, Bio-STEWARD,
+Update, or `code --install-extension MuizZer07.bio-steward --force`; this also replaces a `.vsix` pilot build), and
+the command-line tool from PyPI (`uv tool upgrade bio-steward`, `pipx upgrade bio-steward`, or
+`python3 -m pip install --upgrade bio-steward`).
+
+- **Five views, plain names.** Today, Checks, Work, Approvals and Papers & Talks, each shown only when it has something
+  to show. The other twenty tools move to a **Bio-STEWARD Tools** panel at the bottom, one at a time, opened from
+  **More tools…**. Release Readiness and Where am I? open as editor tabs.
+- **Today** answers "what needs me?": one Getting started row by state (install, set up, first check, all caught up),
+  where you left off in a sentence, one inbox (**Needs you**, three rows and See all) and Tidy up.
+- **Actions run, not copied.** **Reply…** picks from the replies the CLI allows and asks for the note, **Record as
+  noted** clears routine responses (a group in one go), **Pull messages** brings a local peer's messages in. Each asks
+  first, and the CLI writes.
+- **Checks** starts with the verdict in a sentence, then blockers that open at their line. **Work** puts blocked and
+  review-ready work first. **Approvals** shows only what waits, with **Clean up** for history. An unverified approval
+  says why and is never offered for signing.
+- **A targeted check is shown, not hidden.** Running one rule or area adds a **Latest targeted check** section to
+  Checks; it never replaces the verdict, and the next full check clears it.
+- **Papers & Talks** shows the publication path once per project, not again under every paper. In a window with
+  several projects, Work names the project on the sprint and milestone rows, and **Clean up** asks which project.
+- **One status-bar item** in words ("Bio-STEWARD: 2 problems"); the bell appears only with unread items; nothing opens
+  or takes focus by itself, and nothing pops up on a first visit.
+- **A new Marketplace page**: what it catches, three steps to a first check, and figures of the 1.1 sidebar; the full
+  reference moves to docs/guides/vscode.md. Today's first section reads **Project status** once a check has run, and
+  two Checks rows with the same name say which file each is about.
+- **Plain words everywhere.** Labels, titles, empty states and messages read as sentences: no command lines, rule IDs,
+  hashes or settings syntax in a first line (they stay in tooltips, details and the log). One set of status words
+  (Passed, Failed, Needs more information, Could not be checked, Does not apply), and "command-line tool" for the CLI.
+- **Fixed:** "Mark all read" holds after a refresh; Today's buttons appear and work; a message row opens the message; the copy message for a diff command no longer shows a local path.
+
 ## 1.0.3 (2026-11-29): where to get each piece
 
 Documentation only. The README (the Marketplace page) names every piece and links each: the CLI on PyPI

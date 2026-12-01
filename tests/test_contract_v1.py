@@ -48,6 +48,11 @@ def _check_schema(old, new, path):
                 _check_schema(before, after, f"{location}/{index}")
         elif keyword in SUBSCHEMAS and keyword in old and keyword in new:
             _check_schema(old[keyword], new[keyword], location)
+        elif keyword == "enum" and keyword in old and keyword in new:
+            # 1.1.0 (STW-069, Muiz 2026-11-30): a field with a fixed set of values may gain values in a minor release
+            # (docs/stability.md); every value it had stays
+            missing = [v for v in old[keyword] if v not in new[keyword]]
+            assert not missing, f"{location}: removed values {missing}"
         else:
             assert keyword in old and keyword in new and old[keyword] == new[keyword], location
 
@@ -136,6 +141,16 @@ def test_optional_schema_field_can_be_added():
     new = {"items": {"properties": {"label": {"type": "string"}, "extra": {"type": "integer"}},
                      "required": ["label"]}, "type": "array"}
     _check_schema(old, new, "example")
+
+
+def test_an_enum_may_gain_values_but_never_lose_one():
+    old = {"properties": {"agent": {"enum": ["codex", "antigravity"], "type": "string"}}, "type": "object"}
+    new = json.loads(json.dumps(old))
+    new["properties"]["agent"]["enum"].append("muse")
+    _check_schema(old, new, "example")
+    new["properties"]["agent"]["enum"].remove("antigravity")
+    with pytest.raises(AssertionError, match=r"agent/enum: removed values \['antigravity'\]"):
+        _check_schema(old, new, "example")
 
 
 def test_removed_schema_is_rejected():

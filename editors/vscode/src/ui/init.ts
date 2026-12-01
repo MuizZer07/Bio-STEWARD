@@ -69,9 +69,9 @@ async function initRoot(project: Project): Promise<string | undefined> {
 }
 
 async function planBlockReason(root: string, stdout: string): Promise<string | undefined> {
-  if (/^would update\s/m.test(stdout)) return 'This plan would change an existing file. Guided init preserves existing files.';
-  const destinations = [...stdout.matchAll(/^would create {3}(.+?)(?: {2}\(.*\))?$/gm)].map((match) => match[1]);
-  if (!destinations.includes('steward.toml')) return 'The CLI did not show a plan to create steward.toml.';
+  if (/^would update\s/m.test(stdout)) return 'This plan would change an existing file. Project setup preserves existing files.';
+  const destinations = plannedFiles(stdout);
+  if (!destinations.includes('steward.toml')) return 'The setup preview did not include a project configuration file (steward.toml).';
   for (const path of destinations) {
     const target = resolve(root, path);
     if (await confinedPath(root, path, true) !== target) {
@@ -83,18 +83,25 @@ async function planBlockReason(root: string, stdout: string): Promise<string | u
   return undefined;
 }
 
-export function previewHtml(stdout: string, blocked: string | undefined): string {
+function plannedFiles(stdout: string): string[] {
+  return [...stdout.matchAll(/^would create {3}(.+?)(?: {2}\(.*\))?$/gm)].map((match) => match[1]);
+}
+
+export function previewHtml(stdout: string, blocked: string | undefined, quick = false): string {
+  const plan = quick
+    ? `<p>Quick setup creates these files.</p><ul>${plannedFiles(stdout).map((path) => `<li>${escapeHtml(path)}</li>`).join('')}</ul>`
+    : `<pre><span>${escapeHtml(stdout)}</span></pre>`;
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 ${scriptFreeStyle()}
-<title>Bio-STEWARD Init Preview</title>
+<title>${quick ? 'Quick setup' : 'Project setup preview'}</title>
 </head>
 <body>
-<h1>Initialization preview</h1>
-${blocked ? `<p>${escapeHtml(blocked)}</p>` : `<p><a href="command:${APPLY_INIT_COMMAND}">Review command and confirm…</a></p>`}
-<pre><span>${escapeHtml(stdout)}</span></pre>
+<h1>${quick ? 'Quick setup' : 'Project setup preview'}</h1>
+${blocked ? `<p>${escapeHtml(blocked)}</p>` : `<p><a href="command:${APPLY_INIT_COMMAND}">${quick ? 'Set up this project…' : 'Review command and confirm…'}</a></p>`}
+${plan}
 </body>
 </html>`;
 }
@@ -104,10 +111,10 @@ type Confirm = (cli: string, args: readonly string[]) => Promise<boolean>;
 async function confirmInit(cli: string, args: readonly string[]): Promise<boolean> {
   const command = [cli, ...args].map((part) =>
     /^[\w./:=,-]+$/.test(part) ? part : "'" + part.replaceAll("'", "'\\''") + "'").join(' ');
-  const answer = await vscode.window.showWarningMessage('Initialize this Bio-STEWARD project?', {
+  const answer = await vscode.window.showWarningMessage('Set up this Bio-STEWARD project?', {
     modal: true, detail: command,
-  }, 'Initialize');
-  return answer === 'Initialize';
+  }, 'Set up project');
+  return answer === 'Set up project';
 }
 
 interface Preview {
@@ -116,6 +123,7 @@ interface Preview {
   commands: ReturnType<typeof guidedInitCommands>;
   stdout: string;
   blocked?: string;
+  quick: boolean;
 }
 
 export class InitView implements vscode.Disposable {
@@ -123,7 +131,7 @@ export class InitView implements vscode.Disposable {
   #preview: Preview | undefined;
   #applying = false;
 
-  constructor(private readonly onInitialized: (root: string) => Promise<void>) {}
+  constructor(private readonly onInitialized: (root: string, quick: boolean) => Promise<void>) {}
 
   get html(): string | undefined {
     return this.#panel?.webview.html;
@@ -138,42 +146,45 @@ export class InitView implements vscode.Disposable {
     return this.#applying;
   }
 
-  async preview(project: Project, options: GuidedInitOptions): Promise<void> {
+  async preview(project: Project, options: GuidedInitOptions, quick = false): Promise<void> {
     if (this.#applying) return;
     this.dispose();
     const root = await initRoot(project);
     if (!root) {
-      void vscode.window.showWarningMessage('Bio-STEWARD: Select an unconfigured project folder with accessible init paths.');
+      void vscode.window.showWarningMessage('Bio-STEWARD: Choose a folder Bio-STEWARD can set up. It must have no existing project configuration and its setup files must be accessible.');
       return;
     }
     const commands = guidedInitCommands(options);
     const result = await project.runInit(commands.preview);
     if (result.kind !== 'completed' || result.exitCode !== 0) {
-      void vscode.window.showWarningMessage('Bio-STEWARD: Could not preview initialization. See the Bio-STEWARD log.');
+      void vscode.window.showWarningMessage('Bio-STEWARD: Could not preview project setup. Open the log for details.');
       return;
     }
     const blocked = await planBlockReason(root, result.stdout);
-    const panel = vscode.window.createWebviewPanel('bioSteward.initPreview', 'Bio-STEWARD: Init Preview', vscode.ViewColumn.Active, {
+    const panel = vscode.window.createWebviewPanel('bioSteward.initPreview', quick ? 'Quick setup' : 'Project setup preview', vscode.ViewColumn.Active, {
       enableCommandUris: [APPLY_INIT_COMMAND], enableScripts: false, localResourceRoots: [],
     });
     this.#panel = panel;
-    this.#preview = { project, root, commands, stdout: result.stdout, blocked };
+    this.#preview = { project, root, commands, stdout: result.stdout, blocked, quick };
     panel.onDidDispose(() => {
       this.#panel = undefined;
       this.#preview = undefined;
     });
-    panel.webview.html = previewHtml(result.stdout, blocked);
+    panel.webview.html = previewHtml(result.stdout, blocked, quick);
   }
 
-  async apply(confirm: Confirm = confirmInit): Promise<boolean> {
+  async apply(confirm?: Confirm): Promise<boolean> {
     const preview = this.#preview;
     if (!preview || preview.blocked || this.#applying) return false;
+    const confirmSetup = confirm ?? (preview.quick ? async () => await vscode.window.showWarningMessage(
+      'Set up this project?', { modal: true, detail: 'The files in the preview will be created in this project.' },
+      'Set Up Project') === 'Set Up Project' : confirmInit);
     this.#applying = true;
     const { project, root, commands, stdout } = preview;
     try {
       let changed = false;
       const result = await project.runInit(commands.apply, { confirm: async (cli, args) => {
-        if (!await confirm(cli, args) || this.#preview !== preview) return false;
+        if (!await confirmSetup(cli, args) || this.#preview !== preview) return false;
         const currentRoot = await initRoot(project);
         const latest = currentRoot === root ? await project.runInit(commands.preview, { recheck: true }) : undefined;
         changed = latest?.kind !== 'completed' || latest.exitCode !== 0 || latest.stdout !== stdout
@@ -182,17 +193,17 @@ export class InitView implements vscode.Disposable {
       } });
       if (changed) {
         this.dispose();
-        void vscode.window.showWarningMessage('Bio-STEWARD: The initialization plan changed. Run Initialize Project again to review it.');
+        void vscode.window.showWarningMessage('Bio-STEWARD: The setup plan changed. Run Set Up Project again to review it.');
         return false;
       }
       if (result.kind === 'unconfirmed' || result.kind === 'cancelled') return false;
       if (result.kind !== 'completed' || result.exitCode !== 0) {
         this.dispose();
-        void vscode.window.showWarningMessage('Bio-STEWARD: Initialization did not finish. See the Bio-STEWARD log.');
+        void vscode.window.showWarningMessage('Bio-STEWARD: Project setup did not finish. Open the log for details.');
         return false;
       }
       this.dispose();
-      await this.onInitialized(project.root);
+      await this.onInitialized(project.root, preview.quick);
       return true;
     } finally {
       this.#applying = false;

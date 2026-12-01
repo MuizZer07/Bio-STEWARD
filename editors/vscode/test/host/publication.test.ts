@@ -95,8 +95,12 @@ describe('Papers and Talks panels (W01)', () => {
     assert.equal(vscode.window.activeTextEditor?.document.uri.fsPath, spec.fsPath);
 
     const details = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.row.publicationDetails', row());
-    const text = (await vscode.workspace.openTextDocument(details)).getText();
-    assert.ok(text.includes('Built PDF: paper/main.pdf') && text.includes('steward paper status --format json'), text);
+    assert.equal(details.fsPath, spec.fsPath);
+    await vscode.commands.executeCommand('bioSteward.path.refresh');
+    assert.ok(!row().children?.some(({ label }) => label === 'Publication path'), 'the path is not repeated under the paper');
+    const path = rowsOf(tree, project.root).find(({ label }) => label === 'Publication path');
+    assert.ok(path?.children?.some((stage) => stage.command === 'openFile'));
+    assert.ok(!api.publication.tree.nodes.some(({ label }) => label === 'Publication stages'));
     const brief = await vscode.commands.executeCommand<string>('bioSteward.row.handToAgent', row());
     assert.ok(brief.startsWith('Paper main for Generic preprint server (example)'), brief);
     assert.equal(api.clipboard.text, brief);
@@ -161,9 +165,10 @@ describe('Papers and Talks panels (W01)', () => {
     assert.ok(api.pdfViewer.state(vscode.Uri.file(pdf)), 'a viewer panel shows the exported PDF');
     assert.equal(sha256(pdf), before);
     const layout = row().children!.find((child) => child.kind === 'talk-layout')!;
-    assert.deepEqual(layout.children!.map((c) => c.label), ['R-28 talk.visual']);
+    assert.equal(layout.children?.length, 1);
+    assert.doesNotMatch(layout.children![0].label, /^R-\d+/);
     const page = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.row.open', layout.children![0]);
-    assert.ok((await vscode.workspace.openTextDocument(page)).getText().includes('steward talk status --format json'));
+    assert.equal(page.fsPath, plan.fsPath);
   });
 
   it('offers no PDF for a paper that is not built, and says there is no talk', async function () {
@@ -176,7 +181,7 @@ describe('Papers and Talks panels (W01)', () => {
     assert.equal(tabUris().length, 0);
     assert.equal(api.pdfViewer.openCount, 0);
     assert.deepEqual(api.talks.tree.nodes.map((n) => [n.kind, n.label]),
-      [['talks-note', 'No talks: steward.toml declares no [talk.NAME] table.']]);
+      [['talks-note', 'No talks are configured for this project.']]);
   });
 
   it('acts on nothing that did not come from its tree', async () => {

@@ -1,6 +1,5 @@
 // W01 (RELEASE_v0.25.0_SPEC): the Papers and Talks views of the Publication group, and the paper pins.
 import * as vscode from 'vscode';
-import { PANELS } from '../model/panels';
 import { papersNodes, pinKey, talksNodes } from '../model/publication';
 import { orderProjects } from '../model/today';
 import type { Project } from '../project';
@@ -46,7 +45,6 @@ const trustedProjects = (projects: readonly Project[], trusted: boolean) =>
 
 export class PapersView implements vscode.Disposable {
   readonly tree = new NodeTree();
-  readonly #view = this.tree.createView(PANELS.papers.view, { showCollapseAll: true });
 
   constructor(private readonly pins: PaperPins) {}
 
@@ -54,20 +52,18 @@ export class PapersView implements vscode.Disposable {
     const emptyKey = !trusted ? 'untrusted' : projects.length ? '' : 'none';
     void vscode.commands.executeCommand('setContext', 'bioSteward.papersEmpty', emptyKey);
     this.tree.set(papersNodes(trustedProjects(projects, trusted).map((p) => ({
-      root: p.root, name: p.name, papers: p.state.papers,
+      root: p.root, name: p.name, papers: p.state.papers, path: p.state.publicationPath,
       pinned: (key: string) => this.pins.has(key),
     }))));
   }
 
   dispose(): void {
-    this.#view.dispose();
     this.tree.dispose();
   }
 }
 
 export class TalksView implements vscode.Disposable {
   readonly tree = new NodeTree();
-  readonly #view = this.tree.createView(PANELS.talks.view, { showCollapseAll: true });
 
   update(projects: readonly Project[], trusted: boolean): void {
     const emptyKey = !trusted ? 'untrusted' : projects.length ? '' : 'none';
@@ -78,7 +74,6 @@ export class TalksView implements vscode.Disposable {
   }
 
   dispose(): void {
-    this.#view.dispose();
     this.tree.dispose();
   }
 }

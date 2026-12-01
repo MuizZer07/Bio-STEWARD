@@ -129,7 +129,8 @@ and `tokens report`. For example, `steward timeline --format json` emits a
 `steward.timeline/0.1` document. Choose one output flag per invocation. Existing
 `--json` invocations retain their stdout bytes and emit a deprecation notice on
 stderr. Set `STEWARD_NO_DEPRECATION_NOTICE=1` to silence the notice. In the tagged
-exchange status document, `items` contains the rows that the legacy flag emits as an array.
+exchange status document, `items` contains the exchange rows. The legacy flag emits an array
+with the 1.0 row fields. The tagged format adds [reply options](stability.md#commands-and-json).
 
 **List order (0.22.0).** The text views print the newest entry first (by date, then by ID, highest first; an
 entry without a date last). The JSON documents keep the order they had before: each schema's `description` names
@@ -239,7 +240,7 @@ In a gate, `steward plans --format json` shows which plan has drifted from its r
 
 | Command | Schema | What it holds |
 |---|---|---|
-| `steward agents status --format json` | `steward.agents_status/0.1` | Each agent CLI the delegation names (`claude-code`, `codex`, `antigravity`): available, limited until a time, signed out or missing; its role (master or worker); its last record in the availability ledger. Read from the ledger and PATH; no agent is run. See [Delegate to other agents](guides/delegation.md). |
+| `steward agents status --format json` | `steward.agents_status/0.1` | Each agent CLI the delegation names (`claude-code`, `codex`, `antigravity`, `muse`): available, limited until a time, signed out or missing; its role (master or worker); its last record in the availability ledger. Read from the ledger and PATH; no agent is run. See [Delegate to other agents](guides/delegation.md). |
 | `steward sprint status ID --format json` | `steward.sprint_status/0.1` | Additions only: a delegated task's row has `delegation` (its role, agent, `until`, the review brief and its attempts, newest first); `auto` is a task agent. |
 | `steward next --format json` | `steward.next/0.1` | Additions only: the kinds `task_review` (a worker's task waiting for `steward sprint accept`) and `task_limited` (a task waiting for a reset time). |
 | `steward tokens report --format json` | `steward.tokens_report/0.1` | Additions only: a delegated task's `attempts` (newest first), each with its agent, model, outcome and tokens. |
@@ -268,7 +269,7 @@ appears in `steward next --format json` until the master accepts it.
 | Command | Schema | What it holds |
 |---|---|---|
 | `steward task board --format json` | `steward.task_board/0.1` | The board path, when configured, and task IDs, paths, statuses and closed and archived flags; each task's owner and implementer (from its header lines), its newest recorded window (`task-tokens`, `agents` or the sprint ledger, else null), and `stale` with `stale_reason`, by the same rule as `steward tidy`. `--now` evaluates staleness at another time. Without `[tasks]`, it searches `development/tasks/**/*.md`. |
-| `steward authorize pending --format json` | `steward.authorize_pending/0.1` | Queued payloads with their full nonce, action, scope, budget, expiry, object hash and SHA-256 of the exact payload bytes, and for a waiting payload the `sign` command bound to that SHA-256 (`sign_command`, `sign_argv`). `--all-projects` includes local peers and reports skipped peers. Current payloads carry a repository ID, so `requester` is null. |
+| `steward authorize pending --format json` | `steward.authorize_pending/0.1` | Queued payloads include their nonce, action, scope, budget, expiry, object hash and payload SHA-256. Only items in state `waiting` carry a digest-bound signing command (`sign_command`, `sign_argv`). A tag that fails verification has state `unverified` and carries `reason`. The top-level `waiting` count includes both states. `--all-projects` includes local peers and reports skipped peers. Current payloads carry a repository ID, so `requester` is null. |
 | `steward authorize list --format json` | `steward.authorize_list/0.1` | Authorization and anchor tags with verification results. |
 | `steward authorize keys --format json` | `steward.authorize_keys/0.1` | The baseline and its allowed signer principals and key types. |
 | `steward sprint status ID --format json` | `steward.sprint_status/0.1` | The sprint window, dispatch mode and ordered task list with ledger state, limits, checks and recorded branch and commit. |

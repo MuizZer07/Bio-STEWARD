@@ -1,0 +1,29 @@
+{
+  "schema": "steward.authorize_pending/0.1",
+  "tool_version": "1.0.3",
+  "waiting": 1,
+  "skipped": [],
+  "items": [
+    {
+      "nonce": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "payload_sha256": "60a4fbab04f4915b5a64b3fd6da0c8e9830b14136c13e17d75f3ed36e5209e20",
+      "repo_id": "00000000-0000-4000-8000-000000000000",
+      "project": "Example",
+      "peer": null,
+      "requester": null,
+      "action": "spend",
+      "object": "models/compare",
+      "scope": "run=compare",
+      "budget": "10 USD",
+      "expires": "2099-01-01T00:00:00Z",
+      "baseline": "1111111111111111111111111111111111111111",
+      "state": "unverified",
+      "reason": "The tag has no signature.",
+      "summary": "Spend for the model comparison",
+      "tag": "steward/auth/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "path": ".steward/pending/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.txt",
+      "sign_argv": null,
+      "sign_command": null
+    }
+  ]
+}

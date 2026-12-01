@@ -1,21 +1,20 @@
 # Bio-STEWARD panels, in plain words
 
-## Version 1.0 and the CLI it needs
+## Requirements
 
-Bio-STEWARD for VS Code 1.0 requires steward 1.0.0 or newer. If the panels say “Bio-STEWARD for VS Code 1.0 needs
-steward 1.0.0 or newer”, select **Upgrade CLI** for the upgrade steps, upgrade `bio-steward` with the tool you
-installed it with, then run **Bio-STEWARD: Re-detect CLI**.
+Bio-STEWARD for VS Code requires version 1.0.0 or later of the Bio-STEWARD command-line tool. Version 1.1.0
+is recommended for features such as replying to messages. To update, use the tool you installed `bio-steward`
+with, then run **Bio-STEWARD: Re-detect Command-Line Tool**.
 
-![On the left, the Overview and the status bar with steward 1.0.0. On the right, an older steward: every panel and the status bar show the one requirement with Upgrade CLI. Below, the parts of the CLI's 1.0 contract the extension reads: commands, JSON documents and exit codes](../readme/cli-1.0.svg)
+![Checks and the status bar with a supported and an older CLI](../readme/cli-1.0.svg)
 
-**What 1.0 promises:**
-- **It reads only the CLI's 1.0 contract.** The commands `steward interface` lists, the `steward.<name>/0.1` JSON
+**What the extension does**
+- **It uses the command-line tool’s documented interface.** The commands `steward interface` lists, the `steward.<name>/0.1` JSON
   documents and the documented exit codes. The CLI keeps these until 2.0, so a steward 1.x newer than the tested one
-  works; the Overview marks it “CLI newer than tested”.
+  works. You can see the detected CLI version in the Bio-STEWARD output log.
 - **It decides nothing.** Every number and state on screen comes from the CLI's output or a file in your project.
 - **It calls no network and no AI model**, sends no telemetry, and runs nothing in a workspace you have not trusted.
-- **It never signs or approves for you.** It never reads a key and never passes `--yes`. **✍ Sign** opens the CLI's
-  own signing in a terminal after you confirm.
+- **It never signs or approves for you.** It never reads a key and never passes `--yes`. **Sign in terminal** opens the signing command in a terminal after you confirm.
 
 ## The panels
 
@@ -23,55 +22,32 @@ Bio-STEWARD shows what the `steward` CLI found in your project. It does not chec
 model and it uses no network. Every panel reads what the CLI prints (the report that **Run Check** produces, or
 another of its outputs), or a file the CLI or you wrote. Nothing runs in a workspace you have not trusted.
 
-The panels are grouped by the job they help with, in one Bio-STEWARD container:
+The sidebar opens with **Today**. A folder with a project configuration also has **Checks**. **Work** appears
+when there are task, sprint or milestone records. **Approvals** appears when the CLI finds a waiting approval
+or an unverified signature. The extension checks for local approval files before asking the CLI.
+**Papers & Talks** appears when the project configures a paper or talk.
 
-| Group | Panel | Answers | Reads |
-|---|---|---|---|
-| **Now** | **Today** | what needs me, and what changed since I looked? | `steward notifications`, `steward next` |
-| **Now** | **Approvals** | what waits for my signature? | `steward authorize pending --all-projects --format json` |
-| **Quality** | **Release Readiness** | what needs attention before the next release? | `steward release readiness --format json` |
-| **Quality** | **Overview**, **Results** | is this project's work checkable, and may it move on? | the report of **Run Check** |
-| **Work** | **Tasks** | which tasks are open, and what changed last? | `steward task board` |
-| **Work** | **Sprint** | what are the agents doing now? | the sprint file and its ledger, and `steward sprint status` |
-| **Work** | **Tokens** | what did each task cost? | `steward tokens report` |
-| **Direction** | **Plans** | how is each plan progressing, and where has it drifted? | `steward plans --format json` |
-| **Direction** | **Milestones and Drift** | am I on plan? | `steward timeline` |
-| **Direction** | **Decisions** | why did we decide what we did? | `steward decisions` and the log `steward.toml` names |
-| **Direction** | **Timeline** | what happened when, and what is coming? | `steward timeline --events` (the Schedule page: `--format svg`) |
-| **Direction** | **Validation** | which claims have been checked, and what were the outcomes? | `steward validation list --format json` |
-| **Publication** | **Path** | which publication stages need attention? | `steward path` |
-| **Publication** | **Papers** | is each paper built and ready to submit, and where is its PDF? | `steward paper status --format json` |
-| **Publication** | **Review Rounds** | which reviewer comments are answered, and what changed? | `steward review status` and `steward review impact` |
-| **Publication** | **Talks** | is each talk planned, exported and within its layout limits? | `steward talk status --format json` |
-| **Research** | **Map** | how do the research records connect? | `steward research map` |
-| **Research** | **Charts** | which figures can this project draw? | `steward charts` |
-| **Research** | **Research Records** | which records need attention? | `steward research list --format json` |
-| **Research** | **Studies** | what is the fingerprint verdict for each study? | `steward study list --format json` |
-| **Agents** | **Agent Skills** | do my agents work by this project's rules? | the skill folders and rule R-60 |
-| **Agents** | **Handoffs** | what did the last sessions leave for the next one? | `steward session history --format json` |
-| **Agents** | **Sprint History** | how did each sprint go? | `steward sprint list --format json` |
-| **Agents** | **Token Trends** | how does token use change by sprint, agent or day? | `steward tokens trend --format json` |
+| Sidebar view | What can I find there? |
+|---|---|
+| Today | What needs my attention? |
+| Checks | Did the project pass its checks? |
+| Work | What is underway, and what is due next? |
+| Approvals | What needs my review? |
+| Papers & Talks | What is ready to share? |
 
-Panels use the versioned documents from the CLI.
+Use **More tools…** from Today, the Checks menu or the Command Palette. Search by name or description. A tool opens
+in **Bio-STEWARD Tools** in the bottom Panel, and **Close** dismisses the current tool. **Where am I?** and
+**Release Readiness** open as editor tabs when you choose them. **Prepare release** appears in the picker
+when the active project declares a version. **Timeline** shows dated events and **Milestones and drift** shows
+what is due. **Update handoff** opens a terminal with the handoff command ready to edit. Add your next step
+and confirm that you recorded the decisions before running it.
 
-**Every panel has a refresh button** (⟳) in its title bar. It runs that panel's CLI commands again at once, without
-waiting for the panel's own timers, and shows a progress bar in the panel while they run. In the Command Palette,
-**Bio-STEWARD: Refresh All** refreshes the panels, and **Bio-STEWARD: Open Panel Help** opens a panel's bundled help.
-Today, Approvals, Overview and Results start expanded. The other panels start collapsed. Path, Papers and Review
-Rounds appear when a trusted project has a paper configured. Talks appears when it has a talk configured.
-
-Opening a panel loads its data on demand. The saved report is available in Overview and Results after CLI
-detection. Use **Run Check** to update it. The milestone, notification and local upgrade probes also run at
-startup. The extension runs up to three Steward CLI processes at a time across all projects.
-
-**Newest first.** Every list puts the newest entry on top: by its date (the latest change), then by its ID, highest
-first (`T10` comes before `T9`). Milestones are listed with the latest due date first; the countdown in the status
-bar still names the nearest one. The dates and IDs are the CLI's (or a file's); the order is only how the list is
-shown.
+**Bio-STEWARD: Refresh All** refreshes the project reads. **Bio-STEWARD: Open Panel Help** opens bundled
+help. Use **Run Check** in Checks to update the verdict. **Work** shows the active sprint and the next
+milestone with its remaining time.
 
 Click a Markdown file to preview it or another file to open it in the editor. Markdown opens in preview from every
-panel, Plans and **Where am I?** included. Markdown rows offer **Open as Text** (the source) and **Copy Path**. Other file rows offer **Reveal in Explorer**. Click a record to open its read-only details, with
-its source, what it means and what to do next. Hover a row to see its inline buttons. More actions are available in
+panel, Plans and **Where am I?** included. Markdown rows offer **Open as Text** (the source) and **Copy Path**. Other file rows offer **Reveal in Explorer**. In Today, Checks, Work, Approvals, and Papers & Talks, select a row to open its file, message, or review card. Hover a row to see its inline buttons. More actions are available in
 the row's context menu.
 
 **Hand to Agent** copies up to 16 KiB of CLI text and reports the number of bytes copied and any truncation.
@@ -79,62 +55,45 @@ Paste the brief into your agent when you are ready.
 
 Statuses always come with a word:
 
-| Mark | Word | Means |
-|---|---|---|
-| ✓ | PASS | the rule's check passed |
-| ✗ | FAIL | the rule found a problem to fix |
-| ◐ | INCOMPLETE | something the rule needs is missing (a record, a field, a file) |
-| ? | UNKNOWN | the check could not decide (a tool is missing, a file cannot be read) |
-| – | NOT APPLICABLE | the rule does not apply: its area is not set up in this project |
+| Status | Meaning |
+|---|---|
+| Passed | The rule’s check passed. |
+| Failed | The rule found a problem to fix. |
+| Needs more information | The check needs a record, field, or file that is missing. |
+| Could not be checked | The check could not finish, for example because a tool was missing or a file could not be read. |
+| Does not apply | This area is not set up in the project. |
 
 ## Now
 
 ### Today
 
-Today shows what waits for you and what your agents are on, so each session starts where the work is.
+What needs my attention right now?
 
-**What it is:** what is waiting, for this project or for every open project. It answers: where did I leave off,
-what is due next, and what waits for you. Each row names its source; the first row, **Sources**, lists them.
+- **Getting started** shows your next step (after the first check it is headed **Project status**). Open a folder and trust the workspace. If the command-line tool is
+  missing, choose an installer to put its command in a terminal. Run it there, then choose **Re-detect** in Today.
+  **Quick setup** shows which files will be created before you confirm. **Custom setup…** opens the walkthrough.
+  **Run your first check** opens the verdict in Checks.
+- **Where you left off** shows the last session and its first next step. Open the row to read the handoff.
+  **Where am I?** shows what changed since then.
+- **Needs you** brings messages and waiting work into one inbox. The bell opens this section without marking
+  items read. Open an item to read its record, or choose **Mark all read** in the Today title bar.
+  **See all…** opens the full list, including items you have read. Read state is saved locally.
+  Choose **Reply…** to answer a request or defect with command-line tool version 1.1 or later.
+  Choose **Record as noted** on a response or a group of responses. Both actions ask before leaving
+  uncommitted changes in the repository.
+  On return visits, only a new check problem, a waiting approval or a failed task can show a toast.
+  Use `bioSteward.notifications.toasts` to turn these off.
+- **Tidy up** expands to show what needs attention and why. Open a file to review it. If messages are waiting,
+  **Pull messages from** asks before bringing messages from a configured local folder into your repository.
+  For peers configured with a URL, it puts the command in a terminal for you to review and run.
 
-- **Notifications** sits at the top of Today, fed by `steward notifications --format json` (CLI upgrades, open exchange
-  items, sprint tasks finished, failed or waiting for an order, approvals waiting, gates turned not eligible, and
-  milestones at risk or late). Only which items you have read is kept, locally on this machine, keyed by each item's
-  ID and content hash, so the same item is not news twice and comes back as unread only when the CLI reports a change
-  to it. Expanding **Notifications** (or opening the status-bar bell) marks every item it showed as read and drops the
-  unread count. Read items stay in the list, dimmed, below unread ones, newest first in each group; they never count
-  again and never toast again. Each row has **Mark Read** / **Mark Unread**, the list has **Mark All Read**, and
-  clicking a row opens its read-only details page with the CLI's next command. System toasts appear only for the three
-  urgent kinds (a gate turned not eligible, an approval waiting, or a sprint task failed); turn them off with
-  `bioSteward.notifications.toasts`. *Source: `steward notifications`.*
-
-Below Notifications, the rows come from `steward next --format json`.
-- **Resume**: your last session handoff, how old it is, and whether it is committed; open it for its *Next* and *Open
-  decisions* lines. Click it to read the handoff as written.
-- **Since then**: what changed since the last session handoff (commits, decisions
-  recorded, exchange items received, sprint events and releases), **newest first**, each naming its source. Click a
-  decision, an exchange item or a sprint event to open its source file at the line the CLI names; a commit or a
-  release names its ID and time in the tooltip.
-- **Next milestone**: the next milestone, its days and state, and what blocks it (rules, tasks, exchange items,
-  signatures), each with the command that moves it.
-- **Waiting on you** (signatures, decisions, exchange items, sprint tasks waiting for your order) and **Waiting on
-  agents** (sprint tasks running, ordered, finished or failed). **Newest first:** by time, then the highest ID. Hover
-  a row for its source and its next step, the exact CLI command.
-- **Needs tidying**: how many stale tasks, stale pages, leftovers and the like `steward tidy` would list. Agents name
-  them and ask before archiving anything.
-- The CLI's notes (a peer it could not check, for example).
-- With several projects open, the project with the most waiting on you comes first, then the most waiting on agents.
-
-If `steward next` gives no readable answer, Today shows the read status. Use **Refresh** to try again.
-
-**Use it:** first thing in a session, to see what only you can do. Buttons: **Where am I?**, **Copy as Agent
-Brief**, **Mark All Read**, **Refresh**.
+The inbox reads `steward notifications --format json` and `steward next --format json`.
+The tidy list reads `steward tidy --format json`.
 
 ### Where am I?
 
-**What it is:** a one-page reset for a project you come back to. It is shown by itself, once, when you open a
-project again after more than 3 days (the settings `bioSteward.whereAmI.showOnReopen`, on by default, and
-`bioSteward.whereAmI.reopenAfterDays`). Run **Bio-STEWARD: Where am I?** any time. With several projects open, it
-first lists them, in the Today order.
+Open **Where am I?** from **More tools…** or the Command Palette to review what changed since your last
+session. If several projects are open, choose one from the list.
 
 Each part of the page names where it comes from:
 
@@ -142,7 +101,7 @@ Each part of the page names where it comes from:
 |---|---|
 | Last open in VS Code | kept by the extension on this machine, never written to the repository |
 | Where it stands (branch, versions, known issues) | `steward audit progress` |
-| Gate | the last `steward check` report of this session, with its freshness |
+| Gate | the latest check summary and when it ran |
 | You left off | the session handoff, quoted as written |
 | Next target | `steward timeline` |
 | Since then, waiting on you, waiting on agents, needs tidying, notes | `steward next`, each with its next step or source |
@@ -152,131 +111,68 @@ The page is read-only, and making it runs only read commands.
 
 ### Approvals
 
-Approvals lists what your agents prepared that only you can sign, with the exact text you approve.
+What needs your approval? The view shows waiting requests and signatures the CLI could not verify. A request
+selected in Today appears first. Open **See why it failed** on an unverified request. **Technical details** holds
+the baseline, tag and SHA-256. **Show history** opens past requests in an editor tab.
 
-Approvals reads `steward authorize pending --all-projects --format json`. Each card shows the action, state,
-expiry, summary, scope, budget, object and payload SHA-256 reported by the CLI. Click the action to open its details.
-Open a peer's project to review its payload there.
+1. **See exactly what you approve** opens the local request as read-only. The extension checks the SHA-256
+   against `steward authorize pending --all-projects --format json`.
+2. **Sign in terminal** shows the action, summary, expiry, nonce, hash and exact command in a modal. For a
+   high-stakes action you also type the action's name.
+3. After confirmation, a visible terminal runs `steward authorize sign NONCE --expect-sha256 HASH --repo ROOT`.
+   The CLI checks the hash before your key's prompt completes the signature. Approvals refreshes when the
+   terminal closes.
 
-1. **View exactly what you are approving** opens the local payload read-only. The extension checks that its
-   SHA-256 matches the card and rereads the CLI queue and payload before offering to sign.
-2. **✍ Sign** shows the action, summary, expiry, full nonce, hash and exact command in a modal. For high-stakes
-   actions you also type the action's name.
-3. After confirmation, a visible terminal runs `steward authorize sign NONCE --expect-sha256 HASH --repo ROOT`
-   with the extension host's environment. The CLI checks the hash before your key's own prompt completes the
-   signature. The Approvals panel refreshes when the terminal closes.
-
-In Restricted Mode, select **Manage Workspace Trust** to review the workspace's trust settings.
-Refresh the panel if the queue or the payload changed. A card whose queue item cannot be bound to the exact payload
-bytes shows the reason and offers a read-only preview when the payload is available.
+With CLI 1.1.0, **Clean up** opens a terminal for the selected project. The CLI lists the requests it can
+remove and asks before deleting them.
 
 ## Quality
 
 ### Release Readiness
 
-Release Readiness shows what you and your agents still need to address before the next release.
+What needs attention before release? Choose **Prepare release** in **More tools…** to open the checklist in
+an editor tab. The first line shows the version, blocker count and unknown count. Blockers come first with
+the CLI's reasons. Expand **Passed** and **Does not apply** to see the rest.
 
-![The Release Readiness panel for a project whose CHANGELOG is one version behind: the target tag v1.0.0, not ready, then each checklist item in the CLI's order with its state, and CHANGELOG.md as the fix of the one that fails](../readme/release-readiness.svg)
+![Release Readiness with the version and counts above a blocker and the folded checks](../readme/release-readiness.svg)
 
-The summary shows the target tag and the CLI's advisory state. The items follow the CLI's fixed checklist order.
-Each row shows the check's state and its suggested fix, when available. Click a row for the detail.
+The checklist read may run the project's schema check. When the CLI supplies an action, choose **Open file**
+or **Run check** on that item. Use **Refresh** to read the checklist again after changes. Earlier CLI versions
+show the checklist with its reasons.
 
-**Open Fix File** previews Markdown or opens another file in the editor. If the checklist names a missing
-`CHANGELOG.md`, it opens an unsaved draft. **Copy Fix Command** shows the exact command and project folder for
-confirmation, then copies the command to the clipboard. Review the command before using it in that folder.
+### Checks
 
-Revealing the panel after startup or using **Refresh** runs `steward release readiness --format json`.
-Use **Refresh** if VS Code restores the panel open at startup. With several open projects, each has its own checklist.
+Did the project pass its checks? The first row gives the verdict and how long ago it ran. Blockers come next,
+with the most severe first. Click a finding to open the affected file at the line the CLI reports. If the
+finding has no file, Checks opens the rule explanation.
 
-Readiness is advisory: the panel runs no fix itself, never tags, never passes `--yes` and never runs
-`steward release publish`, not even with `--dry-run` (such a fix is shown, not offered to copy).
+Expand **Other findings** or **Passed checks** for the remaining results. **Explain** describes a check.
+**Hand to Agent** copies its summary for your agent. **Run Check** updates the verdict and findings.
 
-**Use it:** before you tag a release, to see what is left, and again after each fix.
+The **Problems** panel also shows findings that point to a file and line.
 
-### Overview
-
-Overview shows whether your agents' work passes this project's checks and may move on.
-
-**What it is:** the verdict for this project, on one screen.
-
-- The CLI row shows the installed version and indicates when it is newer than the version the extension tested.
-- **Upgrade CLI** appears when `steward upgrade --check --format json` finds a newer version from a local release
-  notice (no network call by the extension). Clicking it shows the exact `steward upgrade --repo ROOT --to VERSION`
-  command and the installer the CLI detected in a modal dialog. Only after you confirm does a visible terminal run
-  `steward upgrade --to VERSION`, where the CLI asks `[y/N]` before running the installer. When the terminal closes,
-  Bio-STEWARD re-detects the CLI and runs its contract check (interface, notifications, upgrade check and report
-  schema). If the CLI has no local release notice, the command reports **No local release notice**.
-- **Report** says how fresh the verdict is. *fresh* means made just now and nothing has changed since. *stale* means
-  a project file changed: run the check again. *unknown* means the extension cannot tell (for example, a report from
-  an earlier session).
-- **Gate** is the question "may this project move on (merge, release, submit)?". **ELIGIBLE** means every result
-  the gate requires passed or does not apply. **NOT ELIGIBLE** lists the **blocking** results; fix those first.
-  **Waived** lists results someone signed off on. Open a blocker to read its gate's reason and evidence. If the
-  report lacks that evidence, the row offers a rerun of the named gate and displays its latest detail separately.
-- **Counts** and **Worst status** sum up every result. Hover the compact counts for the full status names.
-- **Coverage** says which areas are set up and which were not checked. A green gate covers only what was checked; it
-  never means the science is right.
-
-**Use it:** after each agent turn, glance at the gate. Click a gate or blocking result for its details. Use
-**Explain Rule**, **Open the Finding File**, **Hand to Agent** or **Run Check for Rule** on a result.
-Use **Refresh** in the title bar to run `steward check` again. **Run Check** is also available in the Command Palette.
-**Resume** opens the last session handoff, and **Copy for Agent** copies a short check summary.
-
-### Results
-
-Results lists every check result, so you can hand one problem at a time to an agent.
-
-**What it is:** every individual result, one row per rule and subject. Group the rows by **status** (problems
-first), by **gate**, or by **file**.
-
-- Open a row for the rule's reason, its details (the codes it reported), the files it looked at, and the gates it
-  blocks.
-- **Explain Rule** describes the rule. **Hand to Agent** copies its `steward check --rule … --summary` output,
-  **Run Check for Rule** evaluates it again, and **Open the Finding File** opens the file at the reported location.
-- A result that names a file also appears in VS Code's **Problems** panel (FAIL as an error, INCOMPLETE as a
-  warning), at the file and the line when the CLI gives one.
-- **Refresh** runs `steward check` again. If the CLI reports that the project needs a `steward.toml`,
-  Results shows the project setup state.
-
-**Use it:** to work through the problems one by one, or to hand a single rule to your agent.
+The extension reads local upgrade notices with `steward upgrade --check --format json`. **Upgrade CLI** shows
+the available version and asks before opening `steward upgrade --to VERSION` in a terminal.
 
 ### Review Rounds
 
-Review Rounds helps you and your agents track responses to reviewers and see what changed since submission.
+Expand **Review rounds** in **Papers & Talks**. Rounds appear newest first by received date. Select a round or
+comment to open its file. Expand a round to see the submitted manifest and changes since submission.
 
-This panel appears when a trusted project has a paper configured.
-
-Rounds appear newest first by received date from `steward review status --format json`. Expand a round for
-its comments, impact, round record and submitted manifest. Click a comment for its text, disposition, reason
-and response. Expand it to open the comment file. The impact list comes from
-`steward review impact ROUND --format json` and flags changes the CLI says no comment explains.
-
-**Build Letter** on the round runs `steward review letter ROUND` and shows its Markdown source in a read-only
-preview. If the CLI refuses because the round is ineligible, resolve the missing fields shown on the comments
-and refresh the panel before trying again.
-
-With several open projects, each has its own group.
+**Build Letter** opens the response letter in a read-only preview. If the CLI asks for more information, open
+the comment files and complete the missing fields before trying again.
 
 ## Work
 
-### Tasks
+### Work
 
-Tasks lists every task your agents work on, the latest change first.
+What needs work or review? A running sprint appears first. Blocked tasks and tasks ready for review come before
+other open tasks. Within each group, the latest changed task comes first. Select a task to open its file.
+The next milestone appears when it has open work. **Plans**, **Timeline** and **Decisions** are in the **…** menu.
 
-**What it is:** every task of the project, not only sprint tasks.
-
-Tasks reads `steward task board --format json`. Each row shows the task's status, **owner**, **implementer**, newest
-window and any **stale** mark the CLI reports. Open tasks come first, then Closed and Archived. In each group the most
-recently changed file comes first, then the highest ID. Click to preview the task Markdown. **Hand to Agent** lets
-you choose a brief format and copies the CLI's task brief. **Dispatch…** lets you choose Codex, Antigravity or
-Auto, then copies the command after confirmation for you to run in your terminal. Both pickers put the first
-compatible worker in the project's `[delegation]` order first, with the master as a fallback. The row menu also
-offers **Start Task Window** and **Done Task Window**.
-With several projects open, each has its own group.
-
-A task's tokens and windows are in **Tokens**; what is stale is under **Needs tidying** in Today.
-
-**Use it:** to see what is open across the project at a glance, and to open a task's file.
+Work reads `steward task board --format json`. Hover an open task to see its recorded **owner**, **implementer**,
+window and any **stale** mark. **Hand to Agent** copies the CLI's brief for the task. Use the row menu for
+**Dispatch…**, **Start Task Window** and **Close Task Window**.
 
 ### Sprint
 
@@ -292,9 +188,9 @@ by one, when you give the order.
   status` prints them. With several sprints, the one with the latest ledger entry comes first.
 - A state marked *derived* was worked out from the plan (for example, "ready" because the tasks it waited for are
   done); the rest come straight from the sprint's ledger.
-- Click a sprint, task, event or check for its details. **Show Run Log** opens the log referenced by the ledger.
+- Click a sprint to open its plan. A task opens its run log or ledger. An event or check opens the ledger. **Show Run Log** opens the log referenced by the ledger.
   **Copy Order Command** and **Copy Hold Command** put a command on the clipboard for you to run. For a completed
-  task, **Show Diff Range** displays a comparison command when the ledger contains both revisions.
+  task, **Show Diff Range** opens the ledger and copies a comparison command when both revisions are recorded.
 - *incomplete* means a line of the ledger could not be read, so the view may be behind. It sends no "finished"
   notification from such a view.
 - Each task also shows what `steward sprint status --format json` reads from git:
@@ -359,21 +255,15 @@ each task cost.
 
 ### Path
 
-Path shows which records and checks support each publication stage so you can direct your agents to the next step.
-
-This panel appears when a trusted project has a paper configured.
-
-`steward path --format json` lists the visible stages from review back to prior work. Click a stage to read
-its state, supporting records and next step. Expand it to open the records, contradictions and check results
-the CLI lists. The CLI applies the project's hidden-stage setting and orders the dated records newest first.
-
-With several open projects, each has its own group.
+Expand a paper in **Papers & Talks** and open **Publication path**. The project stages follow the CLI's order
+and hidden-stage settings. Select a stage to open its first supporting record, or expand the stage to open the
+other records it lists.
 
 ### Plans
 
 Plans shows the state, progress and drift of each plan, with a link to its source.
 
-Open **Direction · Plans** to see `steward plans --format json`. The CLI lists plans newest
+Open **Plans** from **More tools…** to see `steward plans --format json`. The CLI lists plans newest
 first, with undated plans last. Each project has its own group when several projects are open. Use **Refresh Plans**
 to read the records again.
 
@@ -400,8 +290,7 @@ extension computes nothing.
 | *ready* | nothing is open and the due time is ahead |
 | *met*, *moved*, *dropped* | the outcome recorded in `milestones.toml` |
 
-- **Newest first:** the latest due date comes first. The countdown in the status bar still names the nearest
-  milestone without an outcome.
+- **Newest first:** the latest due date comes first. **Work** shows the next milestone with open work.
 - Click a row for its due date, internal deadline, open work and outcome. **Open the Milestones File** opens
   `development/milestones.toml`. **Show What Blocks This Milestone** displays the CLI's blocker details.
   **Hand Blockers to Agent** copies the project-wide text from `steward next --brief`.
@@ -432,14 +321,14 @@ and opens it. It also lists what `steward decisions --format json` reads (see be
 - The row is the decisions log, as `steward.toml` names it: `[integrity] decisions` (a path, a list or globs). Without
   an `[integrity]` table, the CLI uses `DECISIONS.md` in the `[paths] records` folder, which is `development` unless
   you set it, so the default is `development/DECISIONS.md`. Several logs keep the configured order.
-- **Open DECISIONS.md** (title bar or project row) previews the log. Click a file row to preview that log. With several logs, the first one that exists opens; when that is not the first one configured
+- **Open Decisions Log** (title bar or project row) previews the log. Click a file row to preview that log. With several logs, the first one that exists opens; when that is not the first one configured
   (the one the CLI's single-path commands use), a row says so.
 - Logs are found as the CLI lists project files: never through a link and never in `.git`, and a log is checked
   again when it opens. A glob that matches nothing is named; if the search stops at its limit, a row says so.
 - A log that is named but missing shows *not found*. The extension does not create it: `steward init` writes one,
   or you start it.
 - **Record Decision…** opens the log at the end and starts a dated entry. Fill in the verbatim quote, decision and
-  consequences. R-38 checks that earlier entries are preserved.
+  consequences. Project checks verify that earlier decisions are preserved.
 - With several projects open, each has its own block, in the Today order.
 
 Two groups follow the logs:
@@ -469,15 +358,15 @@ computes nothing.
   preview. **Open as Text**, **Copy Path** and **Reveal in Explorer** work as in the other panels. A release has no
   file (its source is the tag), so its row opens a details page instead.
 - **With several projects open**, the panel reads each with `--all-projects` and shows **one timeline across them**:
-  each row names its project, and an event two open projects both read (one names the other in its exchange) is
+  each row names its project, and an event two open projects both read (one links to the other project) is
   shown once. An event of a project that is on disk but not open in this window opens a details page that names
-  its file; open that project to open the file. A project the exchange names that is not on disk gets a row that
+  its file; open that project to open the file. A linked project that is not on disk gets a row that
   says so.
 - **Show Schedule** (the chart button in the title bar) opens the **Schedule** page: the chart
   `steward timeline --events --format svg` draws, with deadlines, buffers, moved dates (the old date faint), sprint
   windows and today. The page shows the CLI's SVG as an image, so nothing in it can run, and below it the chart's
   own text alternative: its title, its summary and every event, newest first. With several projects open, pick the
-  project; its chart includes the projects its exchange names that are on disk (`--all-projects`).
+  project; its chart includes the linked projects that are on disk (`--all-projects`).
 
 **Use it:** to see in one place what happened when and what is coming, before you plan the next step or hand an
 agent its brief.
@@ -486,7 +375,7 @@ agent its brief.
 
 Validation shows how claims held up to independent checks, so you and your agents can see what still needs work.
 
-Open **Direction · Validation** . Each project shows its records newest first, as
+Open **Validation** from **More tools…** . Each project shows its records newest first, as
 `steward validation list --format json` returns them. Each row names the claim and its outcome, and says whether
 the record is current or superseded. **Contradicts claim** marks a contradictory outcome. Click a row to open its
 TOML file. Use **Refresh Validation** to read the CLI again.
@@ -497,8 +386,13 @@ a planned record and the extension opens its file. Record a later outcome in a n
 ## Publication
 
 The Publication group answers a question of its own: is this paper or talk ready to submit or present, and where is
-it? Overview and Results answer whether the whole project's work passes its checks; these panels follow one paper or
+it? Checks answers whether the whole project's work passes its checks; these panels follow one paper or
 talk at a time.
+
+### Papers & Talks
+
+What is ready to submit or present? Expand **Papers**, **Review rounds** or **Talks** to open their records.
+Each paper holds the project’s **Publication path**.
 
 ### Papers
 
@@ -514,7 +408,7 @@ This panel appears when a trusted project has a paper configured.
 - **Each row** shows the paper's name and venue, then: *PDF built* or *no PDF built yet*, its **readiness** (the worst
   status of the paper area's results) and whether its **submission manifest** is complete.
 - **Expand a paper** for its **Build** (the built PDF's path), its **Readiness** (each paper-area result with its
-  status and reason; a result opens its details page), its **Submission manifest** (each file the manifest names that
+  status and reason; a result opens the paper spec), its **Submission manifest** (each file the manifest names that
   is not there yet), and its **Spec** and **Venue** files.
 - **Open PDF** (the PDF button on a built paper, or a click on its Build row) shows the built PDF in Bio-STEWARD's
   own **PDF viewer**, with no other extension needed. The extension only shows it and never writes to it.
@@ -534,8 +428,7 @@ This panel appears when a trusted project has a paper configured.
   order, newest first (by when the paper's spec last changed). Pins are kept on this machine only, in VS Code's own
   storage: nothing is written to the repository, and pins are not synchronised. **Unpin** puts the paper back in
   order.
-- Click a paper to open its spec (Markdown in preview; **Open as Text** gives the source). **Show Details** opens a
-  page with the paper's state in words. **Hand to Agent** copies the paper's state and `steward next --brief`.
+- Click a paper to open its spec (Markdown in preview; **Open as Text** gives the source). **Hand to Agent** copies the paper's state and `steward next --brief`.
 - With several projects open, each project has its own group. Use **Refresh Papers** after you build a paper.
 
 **Use it:** to see which paper is ready to submit, open its PDF, and hand what is missing to an agent.
@@ -550,14 +443,13 @@ This panel appears when a trusted project has a talk configured.
 , newest first (by when the talk's plan last changed).
 
 - **Each row** shows the talk's engine (Beamer, Quarto, PPTX, Keynote), its plan (purpose, audience, length, stage),
-  whether it is exported, and the worst status of its **layout checks** (rule R-28: slide count, contrast, fonts and
-  bounds where the CLI can assess them).
+  whether it is exported, and the worst status of its **layout checks** (slide count, contrast, fonts, and bounds where these can be checked).
 - **Expand a talk** for its **Plan** (opens the plan file), its **Export** and its **Layout checks**, each with its
   status and reason.
 - Click a talk to open its plan. **Open Export** (the preview button) shows an exported PDF in the PDF viewer, as
   Open PDF does for a paper, with the same 50 MiB limit and **Open with another viewer** option. Other export
   formats, such as `.pptx`, open in the Explorer.
-- **Show Details** and **Hand to Agent** work as in Papers. Use **Refresh Talks** after you export a talk.
+- **Hand to Agent** works as in Papers. Use **Refresh Talks** after you export a talk.
 
 **Use it:** to check that a talk is exported and within its layout limits before you present it.
 
@@ -590,7 +482,7 @@ The map and charts open as images in script-free webviews. Their pages use data 
 
 Research Records shows recent research decisions and checks so you and your agents can find records that need attention.
 
-Open **Research · Research Records** to see dated records from `steward research list --format json`.
+Open **Research Records** from **More tools…** to see dated records from `steward research list --format json`.
 The newest date comes first, with higher IDs first on the same date. **Needs attention** marks incomplete
 checks and invalid records. Click a row to open its file. Valid entries use the path from
 `steward research map --format json`. If a path is unavailable, the row still shows the check.
@@ -598,11 +490,10 @@ Use **Refresh Research Records** to reread the list and paths. Each open project
 
 ### Studies
 
-Studies shows the CLI fingerprint verdict for each study so you and your agents can check its recorded inputs.
+Studies shows whether each study’s recorded inputs still match.
 
-Open **Research · Studies** to see `steward study list --format json`. Study records have no dates in this list,
-so the highest ID appears first. Each row shows the study status and its **Fingerprint** verdict. When the CLI
-gives no verdict, the row says **Fingerprint: unavailable**. Click a row to open the file at the path reported by
+Open **Studies** from **More tools…** to see `steward study list --format json`. Study records have no dates in this list,
+so the highest ID appears first. Each row shows the study status and the result of checking its recorded inputs. When there is no result, the row says **Inputs: Could not be checked**. Click a row to open the file at the path reported by
 the research map. Use **Refresh Studies** to reread the list and paths. Each open project has its own group.
 
 ## Agents
@@ -611,7 +502,7 @@ the research map. Use **Refresh Studies** to reread the list and paths. Each ope
 
 Agent Skills shows whether every agent in this project reads the same working rules.
 
-Click a folder, skill or finding to see its details. The R-60 finding offers rule explanation, a scoped re-check
+Click a folder, skill or finding to see its details. The skill folder sync finding offers rule explanation, a scoped re-check
 and a CLI brief for your agent.
 
 **What it is:** Agent Skills are instruction files (`SKILL.md`) that coding agents such as Claude Code or Codex
@@ -622,11 +513,11 @@ example `.claude/skills` for Claude Code and `.agents/skills` for others.
 - The panel lists the skill folders it found in the project, and how each is set up. The first folder holds the
   real copy, and the others **link** to it, so every agent reads the same instructions.
 - **drift** means a copy no longer matches the original: two agents would get different instructions. Fix it by
-  replacing the copy with a link (the CLI's rule R-60 reports this).
+  replacing the copy with a link. **Check Agent Skills** checks whether the folders match.
 - **Install Skills** puts the skills into the folders you choose. It previews what it will create first, and it never
   overwrites a file. Choose from `core`, `paper`, `talk`, `manage`, `research` and `licence`.
 - **Copy as Agent Brief** (the agent brief of Where am I?) copies a bounded orientation for a new agent session.
-- **Refresh** lists the skill folders again; **Check Skills** runs the CLI's R-60.
+- **Refresh** lists the skill folders again; **Check Agent Skills** checks that the folders match.
 
 **Use it:** once per project, so your agents work by the same rules. Check it again if an agent behaves oddly.
 
@@ -644,8 +535,7 @@ Handoffs lists every session handoff your agents committed, newest first, with w
   it and this one, as the CLI counted them. Click a record path to open it (Markdown in preview).
 - **Click the newest handoff** to open the handoff file (Markdown in preview; **Open as text** for the source).
   **Click an older one** to read it as it was committed, read-only (Markdown in preview): the extension runs the
-  `show_argv` the CLI gave with it, `steward session history --show COMMIT`, and nothing else (any other command line
-  is refused). The CLI reads the file from the git history; nothing in your working tree changes. When the CLI cannot
+  read-only command `steward session history --show COMMIT` to open that version. The CLI reads the file from the git history; nothing in your working tree changes. When the CLI cannot
   print it, a warning says why and the handoff's details page opens instead: every section the CLI parsed.
 - With no committed handoff, the panel shows the CLI's note (the current file only, or none).
 
@@ -665,8 +555,7 @@ Sprint History shows how each past sprint of your agents went: its task states, 
   your terminal); this panel only shows it.
 - **Click a sprint** to open its report (Markdown in preview) when one was written, otherwise its sprint file. Both
   are also rows of their own.
-- A running sprint is listed here with its counts so far. Follow it live, and order or hold its tasks, in
-  **Work · Sprint**; this panel is the history and offers no sprint action.
+- A running sprint is listed here with its counts so far. Follow it live in **Work**, where you can copy the command to start or hold a task.
 
 **Use it:** to compare sprints: which agents ran what, how many tasks were reworked, how long a sprint took.
 
@@ -695,15 +584,14 @@ Token Trends shows how many tokens your agents used over time, by sprint, agent 
 
 ## Status bar
 
-The shield item shows one gate (`bioSteward.gate`, default `default`), whether it is ELIGIBLE, the number of
-blocking results and the freshness. Click it to open the Overview. A second item counts down to the nearest
-milestone of `steward timeline`. A third appears while a sprint runs. The **bell** item shows the unread notification
-count from `steward notifications --format json` across open projects; clicking it opens the notifications list and
-marks every item it showed as read.
+The check item names the current state. Hover for the project name and the time since the last check.
+Click to open **Checks**, or click **CLI not found** to open **Today**. The bell appears when there are unread
+items and opens Today. The Activity Bar badge shows the same unread count.
 
 ## Where to read more
 - The user guide: `docs/guides/vscode.md` in the Bio-STEWARD repository (and the project site).
 - The extension's README: the **Details** tab of Bio-STEWARD in the Extensions panel.
 - **Bio-STEWARD: Show Log** lists every CLI call the extension made.
 
+<!-- 2026-11-30 · Sprint E1 implementation · Codex (harness version and exact model ID unknown) · OpenAI · Headless VS Code verification pending. -->
 <!-- 2026-11-29 · STW-064 E1 help update · Codex (harness version and exact model ID unknown) · OpenAI · VS Code host verification pending. -->

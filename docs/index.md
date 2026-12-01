@@ -32,7 +32,7 @@ is something your agent can do for you; the commands are shown so you can check 
 ## Install
 ```bash
 pipx install bio-steward                                                   # a development tool, from PyPI
-# or pinned to a release tag: pipx install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.2"
+# or pinned to a release tag: pipx install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.1.0"
 steward init --skills .agents/skills                                       # configuration, templates and skills
 steward check --summary
 ```

@@ -15,7 +15,7 @@ describe('Validation (W03)', () => {
     assert.equal(parseValidations('{"schema":"steward.validations/0.1","records":[{}],"invalid":[]}'), undefined);
     const doc = parseValidations('{"schema":"steward.validations/0.1","records":[],"invalid":[]}');
     assert.ok(doc);
-    assert.match(validationNodes([{ ...project, validations: { kind: 'unreadable' } }])[0].label, /no readable answer/);
+    assert.match(validationNodes([{ ...project, validations: { kind: 'unreadable' } }])[0].label, /Could not read validation records/);
     assert.match(validationNodes([{ ...project, validations: { kind: 'ready', doc } }])[0].label, /No validation records/);
   });
 

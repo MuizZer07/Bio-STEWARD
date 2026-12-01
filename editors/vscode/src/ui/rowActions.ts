@@ -1,6 +1,6 @@
-import { createHash } from 'node:crypto';
 import { join, relative, sep } from 'node:path';
 import * as vscode from 'vscode';
+import { toolView } from '../model/cockpit';
 import { RECORD_SOURCES } from '../model/records';
 import { commands } from '../cli/commands';
 import { parseJson } from '../cli/output';
@@ -21,7 +21,7 @@ import {
   isPdf, PAPERS_SOURCE, paperRowId, paperSummary, TALKS_SOURCE, talkRowId, talkSummary,
 } from '../model/publication';
 import { skillsResult } from '../model/skills';
-import { tasksNewestFirst, waitsForOrder } from '../model/sprint';
+import { waitsForOrder } from '../model/sprint';
 import { nextMilestone, progressLines } from '../model/timeline';
 import { VALIDATION_SOURCE } from '../model/validation';
 import { gateResult, gateResultDetail, type ViewNode } from '../model/views';
@@ -38,9 +38,11 @@ import type { LiveSprint } from './sprint';
 import { openTaskFile } from './tasks';
 import { COMMANDS, type NodeTree } from './tree';
 
-type TreePanel = Exclude<PanelId, 'approvals'>;
-const SOURCES: Record<TreePanel, string> = {
+type TreePanel = Exclude<PanelId, 'approvals'> | 'checkHeading' | 'milestoneTree';
+const TECHNICAL_SOURCES: Record<TreePanel, string> = {
   overview: 'steward check',
+  checkHeading: 'steward check',
+  milestoneTree: 'steward timeline',
   results: 'steward check',
   releaseReadiness: RELEASE_READINESS_SOURCE,
   today: 'steward audit progress',
@@ -65,7 +67,22 @@ const SOURCES: Record<TreePanel, string> = {
   skills: 'Skill folders and the R-60 result from steward check',
 };
 
+const SOURCES: Record<TreePanel, string> = {
+  overview: 'Project checks', checkHeading: 'Project checks', results: 'Project checks',
+  milestoneTree: 'Milestones', releaseReadiness: 'Release readiness', today: 'Project status',
+  tasks: 'Project task files', tokens: 'Agent token usage', decisions: 'Project decisions',
+  drift: 'Milestone progress', timeline: 'Project timeline', plans: 'Project plans',
+  researchMap: 'Research map', charts: 'Research charts', handoffs: 'Session handoffs',
+  sprintHistory: 'Sprint history', tokenTrends: 'Token trends', validation: 'Validation records',
+  researchRecords: 'Research records', studies: 'Study records', path: 'Publication stages',
+  reviews: 'Review rounds', papers: 'Paper status', talks: 'Talk status',
+  sprint: 'Sprint plan and log', skills: 'Agent Skills',
+};
+
 type Row = { node: ViewNode; panel: TreePanel; project?: Project };
+
+const rowSource = ({ panel, node }: Row): string =>
+  `${SOURCES[panel]}\n${node.source ?? TECHNICAL_SOURCES[panel]}`;
 export type TaskAgentPicker = (options: ReturnType<typeof taskAgentOptions>, title: string) =>
   Thenable<ReturnType<typeof taskAgentOptions>[number] | undefined>;
 const showTaskAgentPicker: TaskAgentPicker = (options, title) => vscode.window.showQuickPick(options, { title });
@@ -74,21 +91,6 @@ const confirmDispatch: ConfirmDispatch = async (command) => await vscode.window.
   modal: true, detail: `${command}\n\nRun this in your terminal when you are ready to launch the review.`,
 }, 'Copy Command') === 'Copy Command';
 
-type Exchange = { id: string; place: string; state: string; title?: string; peer?: string };
-
-function exchangeRows(stdout: string): Exchange[] {
-  const items: unknown = JSON.parse(stdout);
-  if (!Array.isArray(items)) return [];
-  return items.flatMap((item: unknown) => {
-    if (!item || typeof item !== 'object') return [];
-    const r = item as Record<string, unknown>;
-    if (typeof r.id !== 'string' || typeof r.place !== 'string' || typeof r.state !== 'string') return [];
-    const delivery = r.delivery as { peer?: unknown } | undefined;
-    return [{ id: r.id, place: r.place, state: r.state, title: typeof r.title === 'string' ? r.title : undefined,
-      peer: typeof delivery?.peer === 'string' ? delivery.peer : undefined }];
-  });
-}
-
 function nextStep({ node, panel }: Row): string {
   if (node.next) return node.next;
   if (node.rerunGate) return `Rerun gate ${node.gate} to read its current evidence.`;
@@ -96,7 +98,7 @@ function nextStep({ node, panel }: Row): string {
   if (node.kind === 'gate' || node.kind === 'blocking') return 'Review the blocking results before continuing.';
   if (node.kind === 'tokens-task') return 'Show the per-model split or open the corresponding task.';
   if (node.kind === 'today-milestone') return 'Show what blocks this milestone or open its configuration.';
-  if (node.kind === 'sprint-task-waiting') return 'Copy the order command for the task you want to start.';
+  if (node.kind === 'sprint-task-waiting') return 'Copy the start command for the task and run it when you are ready.';
   if (node.kind === 'sprint-task') return 'Open the recorded run log to review the task.';
   if (node.children?.length) return 'Expand this row to inspect its entries.';
   if (node.command) return COMMANDS[node.command].title + '.';
@@ -108,11 +110,8 @@ export class RowActions {
     private readonly trees: Readonly<Record<TreePanel, NodeTree>>,
     private readonly projects: () => readonly Project[],
     private readonly liveSprint: (project: Project) => LiveSprint | undefined,
-    private readonly selectProject: (project: Project) => void,
     private readonly details: DetailsView,
     private readonly resume: ResumeView,
-    private readonly state: vscode.Memento,
-    private readonly updateToday: () => Promise<void>,
     private readonly trusted: () => boolean,
     // N03: shows a PDF in the built-in viewer, or hands it to VS Code (bioSteward.pdf.viewer).
     private readonly showPdf: (uri: vscode.Uri) => Promise<void> = async (uri) => {
@@ -136,6 +135,9 @@ export class RowActions {
 
   async open(row: Row, asText = false): Promise<vscode.Uri | undefined> {
     const { node, project } = row;
+    if (row.panel === 'sprint' && (node.kind === 'sprint-task' || node.kind === 'sprint-task-waiting')) {
+      return this.sprint(row, 'log');
+    }
     if (node.kind === 'plan') return this.openPlan(row, asText);
     // W01: a paper opens its spec, a talk its plan (Markdown in preview, Open as text for the source); the Build row
     // opens the built PDF and the Export row the exported deck.
@@ -155,10 +157,6 @@ export class RowActions {
         break;
       }
       // Rows whose click is an action of its own (E03: notifications, Upgrade CLI; E04: Tokens), not a page to open.
-      case 'openNotification':
-        if (asText || node.root === undefined || node.notificationId === undefined) return;
-        return (await vscode.commands.executeCommand<vscode.TextDocument | undefined>(COMMANDS.openNotification.command,
-          { root: node.root, id: node.notificationId }))?.uri;
       case 'useTokenFolder':
         if (!asText && node.path !== undefined && node.code !== undefined) {
           await vscode.commands.executeCommand(COMMANDS.useTokenFolder.command, { agent: node.code, path: node.path });
@@ -173,41 +171,38 @@ export class RowActions {
     }
     if (asText) return;
     if (node.rerunGate && node.ref && node.gate && project) return this.rerunGate(project, node.gate, node.ref);
-    if (node.kind === 'today-item' && (node.code === 'exchange' || node.code === 'own')) {
-      return this.exchange(row, 'details');
-    }
+    if (['today', 'papers', 'talks', 'path', 'reviews', 'tasks', 'milestoneTree', 'checkHeading'].includes(row.panel)) return;
     const model = row.node.kind === 'tokens-task' ? this.modelSplit(row.node) : '';
     const meaning = [...new Set([node.description, node.details ?? node.tooltip, model].filter(Boolean))].join('\n') || node.label;
-    return this.details.show(node.label, node.source ?? SOURCES[row.panel], meaning, nextStep(row));
+    return this.details.show(node.label, rowSource(row), meaning, nextStep(row));
   }
 
   async openCommittedHandoff(row: Row, commit: string, asText = false): Promise<vscode.Uri | undefined> {
     const project = row.project;
     if (!project) return;
     const read = await vscode.window.withProgress(
-      { location: { viewId: 'bioSteward.handoffs' }, title: 'Reading the handoff as committed' },
+      { location: { viewId: toolView('handoffs') }, title: 'Reading the handoff as committed' },
       () => project.readCommittedHandoff(commit),
     );
     if (!this.trusted() || !this.projects().includes(project)) return;
     if (read.kind === 'ready') {
       return this.details.showCommitted(`${read.path} at ${commit.slice(0, 12)}`, read.text, asText);
     }
-    void vscode.window.showWarningMessage(`Bio-STEWARD: The handoff at ${commit.slice(0, 12)} could not be read: ${read.reason}. ` +
-      'Its details page shows what steward session history reported.');
+    void vscode.window.showWarningMessage('Bio-STEWARD: Could not load that older handoff. Showing its saved summary instead.');
     const { node } = row;
-    return this.details.show(node.label, node.source ?? SOURCES[row.panel], node.details ?? node.label, nextStep(row));
+    return this.details.show(node.label, rowSource(row), [node.details ?? node.label, `Could not read commit ${commit}: ${read.reason}`].join('\n\n'), nextStep(row));
   }
 
   async buildReviewLetter({ node, project, panel }: Row): Promise<vscode.Uri | undefined> {
     if (panel !== 'reviews' || node.kind !== 'review-round' || !project || !node.code) return;
     const round = node.code;
     const letter = await vscode.window.withProgress(
-      { location: { viewId: 'bioSteward.reviews' }, title: 'Building response letter' },
+      { location: { viewId: 'bioSteward.papers' }, title: 'Building response letter' },
       () => project.buildReviewLetter(round),
     );
     if (!letter || !this.trusted() || !this.projects().includes(project)) return;
     if (letter.kind === 'ready') return this.details.showReviewLetter(round, letter.doc);
-    void vscode.window.showWarningMessage('Bio-STEWARD: steward review letter could not build the letter. See the log for the CLI response.');
+    void vscode.window.showWarningMessage('Bio-STEWARD: Could not build the response letter. Open the log for details.');
     return undefined;
   }
 
@@ -270,7 +265,7 @@ export class RowActions {
   async openPdf(row: Row): Promise<vscode.Uri | undefined> {
     const pdf = this.paperFor(row)?.build.pdf;
     if (!row.project || !pdf) {
-      void vscode.window.showInformationMessage('Bio-STEWARD: This paper has no built PDF yet. Build it, then refresh Papers.');
+      void vscode.window.showInformationMessage('Bio-STEWARD: This paper has no built PDF yet. Build it, then refresh Papers & Talks.');
       return;
     }
     return this.projectFile(row.project, pdf, false, 'view');
@@ -280,25 +275,10 @@ export class RowActions {
   async openExport(row: Row): Promise<vscode.Uri | undefined> {
     const path = this.talkFor(row)?.export.path;
     if (!row.project || !path) {
-      void vscode.window.showInformationMessage('Bio-STEWARD: This talk has no export yet. Export it, then refresh Talks.');
+      void vscode.window.showInformationMessage('Bio-STEWARD: This talk has no export yet. Export it, then refresh Papers & Talks.');
       return;
     }
     return this.projectFile(row.project, path, false, isPdf(path) ? 'view' : 'reveal');
-  }
-
-  // The details page of a paper or a talk: what the CLI reports about it, in words.
-  async showPublication(row: Row): Promise<vscode.Uri | undefined> {
-    const paper = this.paperFor(row);
-    if (paper) {
-      return this.details.show(paper.name, PAPERS_SOURCE, paperSummary(paper).join('\n'),
-        paper.build.pdf ? 'Open the PDF, or open the spec to work on the paper.' : 'Build the paper, then refresh Papers.');
-    }
-    const talk = this.talkFor(row);
-    if (talk) {
-      return this.details.show(talk.name, TALKS_SOURCE, talkSummary(talk).join('\n'),
-        talk.export.path ? 'Open the exported deck, or open the plan.' : 'Export the talk, then refresh Talks.');
-    }
-    return undefined;
   }
 
   // Hand to agent: the paper's or talk's status (from the CLI) and the project's next-step brief, as one bounded text.
@@ -308,39 +288,39 @@ export class RowActions {
     const talk = paper ? undefined : this.talkFor(row);
     if (!project || (!paper && !talk)) return;
     const context = (paper ? paperSummary(paper) : talkSummary(talk!)).join('\n');
-    const source = paper ? 'steward paper status' : 'steward talk status';
     const result = await project.rowRead(commands.nextBrief());
     if ((paper && this.paperFor(row) !== paper) || (talk && this.talkFor(row) !== talk)) return;
     if (result?.kind === 'completed' && result.exitCode === 0 && result.stdout.trim()) {
-      return copyBriefText(`${source} and steward next --brief`, `${context}\n\nProject brief:\n${result.stdout}`);
+      return copyBriefText(`${context}\n\nProject brief:\n${result.stdout}`);
     }
-    return copyBriefText(source, context);
+    return copyBriefText(context);
   }
 
   private async rerunGate(project: Project, gate: string, ref: NonNullable<ViewNode['ref']>): Promise<vscode.Uri | undefined> {
     const run = await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Notification, title: `Bio-STEWARD: Rerun gate ${gate}` },
+      { location: vscode.ProgressLocation.Notification, title: `Re-checking ${gate}…` },
       () => project.rowRead(commands.check({ mode: 'json', gate })),
     );
     if (!this.trusted() || !this.projects().includes(project)) return;
     const report = run?.kind === 'completed' && REPORT_EXITS.includes(run.exitCode)
       ? parseJson(run.stdout, reportValidator()) : undefined;
     if (report?.kind !== 'valid') {
-      void vscode.window.showWarningMessage(`Bio-STEWARD: Could not rerun gate ${gate}. See the Bio-STEWARD log.`);
+      void vscode.window.showWarningMessage(`Bio-STEWARD: Could not re-check ${gate}. Open the log for details.`);
       return;
     }
     const currentGate = report.value.verdict.gates.find((entry) => entry.name === gate);
     const sameSubject = (entry: { rule: string; subject: string }) => entry.rule === ref.rule && entry.subject === ref.subject;
     const result = currentGate?.results?.find(sameSubject) ?? report.value.verdict.results.find(sameSubject);
-    return this.details.show(`Gate ${gate} · ${ref.rule}`, `steward check --gate ${gate}`,
+    return this.details.show(`${gate} check`, `steward check --gate ${gate} · ${ref.rule}`,
       result ? gateResultDetail(result) : currentGate?.reason ?? 'The CLI returned no matching result.',
-      'Run Check to update the saved overview.');
+      'Run Check to update Checks.');
   }
 
-  async openFinding({ project, node, panel }: Row): Promise<vscode.Uri | undefined> {
+  async openFinding({ project, node, panel }: Row, quiet = false): Promise<vscode.Uri | undefined> {
     if (!project || !node.ref) return;
     const { state } = project;
-    const loaded = panel === 'overview' ? state.full : state.partial ?? state.full;
+    const loaded = node.fromPartial ? state.partial
+      : panel === 'overview' || panel === 'checkHeading' ? state.full : state.partial ?? state.full;
     const ref = node.ref;
     const results = loaded?.report.verdict.results;
     const matches = (result: ResultItem | undefined) =>
@@ -353,11 +333,12 @@ export class RowActions {
     const detail = node.anchor && await lookup(node.anchor.path);
     if (detail && node.anchor) {
       const line = node.anchor.line;
-      return this.projectFile(project, detail, false, 'open', line && Number.isSafeInteger(line) && line > 0 ? line : undefined);
+      // A known file without a usable line opens at its first line, not wherever the editor last was.
+      return this.projectFile(project, detail, panel === 'checkHeading', 'open', line && Number.isSafeInteger(line) && line > 0 ? line : 1);
     }
     const [anchor] = result && !node.anchor ? await resultAnchors(result, lookup) : [];
-    if (anchor) return this.projectFile(project, anchor.path, false, 'open', anchor.line);
-    void vscode.window.showInformationMessage('Bio-STEWARD: This result has no project file to open.');
+    if (anchor) return this.projectFile(project, anchor.path, panel === 'checkHeading', 'open', anchor.line ?? 1);
+    if (!quiet) void vscode.window.showInformationMessage('Bio-STEWARD: This result has no project file to open.');
     return undefined;
   }
 
@@ -394,16 +375,15 @@ export class RowActions {
     const agent = task ? await this.pickTaskAgent(project, 'brief', pickAgent) : undefined;
     if (task && !agent) return;
     const invocation = task && agent ? commands.taskBrief(task, agent) : commands.nextBrief();
-    const command = task ? 'steward task brief' : 'steward next --brief';
     const result = await project.rowRead(invocation);
     if (result?.kind === 'completed' && result.exitCode === 0 && result.stdout.trim()) {
-      if (!plan) return copyBriefText(command, result.stdout);
+      if (!plan) return copyBriefText(result.stdout);
       if (this.planFor(row) !== plan) return;
       const context = [
         `Plan (${plan.kind}): ${plan.id} · ${plan.title}`, `Source: ${plan.path}:${plan.line}`,
         ...planSummary(plan), '', planTasks(plan),
       ].join('\n');
-      return copyBriefText(`steward plans and ${command}`, `${context}\n\nProject brief:\n${result.stdout}`);
+      return copyBriefText(`${context}\n\nProject brief:\n${result.stdout}`);
     }
     void vscode.window.showWarningMessage(task ? 'Bio-STEWARD: Could not generate the task brief. See the Bio-STEWARD log.'
       : 'Bio-STEWARD: Could not generate the next-step brief. Check the project configuration and Show Log.');
@@ -414,7 +394,7 @@ export class RowActions {
     const tasks = project?.state.board;
     const file = project && tasks?.kind === 'ready' && tasks.doc.tasks.find(({ path }) => `${project.root}/${path}` === node.path);
     if (file && await unlinkedFile(project.root, file.path)) return file.path;
-    void vscode.window.showWarningMessage('Bio-STEWARD: Refresh Tasks to find an available task file.');
+    void vscode.window.showWarningMessage('Bio-STEWARD: Refresh Work to locate this task file.');
     return undefined;
   }
 
@@ -459,77 +439,22 @@ export class RowActions {
       .map((child) => `${child.label}\n${child.tooltip ?? child.description ?? ''}`).join('\n\n');
   }
 
-  async showModels({ node }: Row): Promise<vscode.Uri> {
-    return this.details.show(node.label, SOURCES.tokens, this.modelSplit(node) || 'The CLI reported no per-model counts.',
+  async showModels(row: Row): Promise<vscode.Uri> {
+    const { node } = row;
+    return this.details.show(node.label, rowSource(row), this.modelSplit(node) || 'The CLI reported no per-model counts.',
       'Open the task to review the work associated with this window.');
   }
 
-  async showBlockers({ node, project }: Row): Promise<vscode.Uri | undefined> {
+  async showBlockers(row: Row): Promise<vscode.Uri | undefined> {
+    const { node, project } = row;
     const timeline = project?.state.timeline;
-    const id = node.code === 'milestones' ? node.label : node.code;
+    const id = node.nextItemId ?? node.code;
     const milestone = timeline?.kind === 'ready'
       ? id ? timeline.rows.find((m) => m.id === id) : nextMilestone(timeline.rows) : undefined;
     const progress = milestone ? progressLines(milestone) : [];
-    return this.details.show(milestone?.title ?? node.label, SOURCES.drift,
+    return this.details.show(milestone?.title ?? node.label, rowSource(row),
       [...(milestone ? [milestone.state] : []), ...(progress.length ? progress : ['The CLI reported no blocker details for this milestone.'])].join('\n'),
       'Open the milestones file to review its configured work, or use Hand to Agent for the CLI next-step brief.');
-  }
-
-  async todayNext(row: Row): Promise<unknown> {
-    const { project, node } = row;
-    if (!project) return;
-    if (node.code === 'signatures') return vscode.commands.executeCommand('bioSteward.approvals.focus');
-    if (node.code === 'exchange' || node.code === 'own') return this.exchange(row, 'open');
-    if (node.code === 'milestones' || node.kind === 'today-milestone') return this.showBlockers(row);
-    if (node.code === 'sprints') {
-      const sprint = this.liveSprint(project)?.snapshots.find((s) => s.id === node.label);
-      const plan = sprint?.plan;
-      if (plan && sprint) {
-        const waiting = tasksNewestFirst(sprint).map((id) => sprint.states.get(id)!).filter((s) => waitsForOrder(plan, s));
-        if (waiting.length === 1) return this.copyCommand('steward', ['sprint', 'go', '--repo', project.root, sprint.id, waiting[0].id]);
-      }
-      this.selectProject(project);
-      return vscode.commands.executeCommand('bioSteward.sprint.focus');
-    }
-    return undefined;
-  }
-
-  async exchange({ node, project }: Row, action: 'open' | 'pull' | 'respond' | 'read' | 'details'): Promise<vscode.Uri | undefined> {
-    if (!project || (node.code !== 'exchange' && node.code !== 'own')) return;
-    const result = await project.rowRead(commands.exchangeStatus());
-    if (result?.kind !== 'completed' || result.exitCode !== 0) {
-      return this.details.show(node.label, SOURCES.today, 'Exchange status is unavailable.',
-        'Check the project exchange configuration, then refresh Today.');
-    }
-    let item: Exchange | undefined;
-    try {
-      item = exchangeRows(result.stdout).find((candidate) => candidate.id === node.label);
-    } catch {
-      // The CLI response may be unreadable.
-    }
-    if (!item) return this.details.show(node.label, 'steward exchange status', 'The current CLI listing has no matching item.', 'Refresh Today.');
-    const local = /^(inbox|outbox|responses)$/.test(item.place) && /^[a-z\d_-]+$/i.test(item.id);
-    const path = local ? `exchange/${item.place}/${item.id}.md` : undefined;
-    if (action === 'pull' && item.place === 'peer' && item.peer && /^[a-z\d_]+$/i.test(item.peer)) {
-      await this.copyCommand('steward', ['exchange', 'pull', '--repo', project.root, item.peer]);
-      return;
-    }
-    if (action === 'respond' && item.place === 'inbox') {
-      const document = await vscode.workspace.openTextDocument({ language: 'markdown',
-        content: `# Response draft\n\nItem: ${item.id.replace(/[\r\n]/g, ' ')}\n\n## Decision\n\n## Reason or evidence\n\n` });
-      await vscode.window.showTextDocument(document);
-      return document.uri;
-    }
-    if (action === 'read') {
-      const key = exchangeReadKey(project.root, item.id);
-      await this.state.update(key, true);
-      await this.updateToday();
-      return;
-    }
-    if (action === 'open' && path && await unlinkedFile(project.root, path)) return this.projectFile(project, path);
-    return this.details.show(item.title || node.label, 'steward exchange status', `${item.id} · ${item.place} · ${item.state}`,
-      item.place === 'peer' ? 'Copy the pull command and run it to retrieve this peer’s items.'
-        : 'Open the item file when it is available or refresh Today for the current state.');
   }
 
   async sprint({ node, project }: Row, action: 'log' | 'hold' | 'diff'): Promise<vscode.Uri | undefined> {
@@ -540,7 +465,7 @@ export class RowActions {
     if (!sprint?.plan || !task) return;
     if (action === 'hold') {
       if (!waitsForOrder(sprint.plan, task) && !(task.state === 'ready' && task.go && !task.hold)) return;
-      await this.copyCommand('steward', ['sprint', 'hold', '--repo', project.root, sprintId, taskId]);
+      await this.copyCommand('hold', 'steward', ['sprint', 'hold', '--repo', project.root, sprintId, taskId]);
       return;
     }
     const entries = sprint.ledger?.entries ?? [];
@@ -548,29 +473,23 @@ export class RowActions {
     if (action === 'diff') {
       const sha = (v: unknown): v is string => typeof v === 'string' && /^[a-f\d]{40,64}$/i.test(v);
       if (task.state === 'done' && sha(run?.base_commit) && sha(task.commit)) {
-        const command = shellLine('git', ['-C', project.root, 'diff', '--no-ext-diff', '--no-textconv', run.base_commit, task.commit, '--']);
-        return this.details.show(node.label, sprint.ledgerFile, command, 'Run the displayed command to view the recorded revision range.');
+        await this.copyCommand('diff', 'git', ['-C', project.root, 'diff', '--no-ext-diff', '--no-textconv', run.base_commit, task.commit, '--']);
       }
-      return this.details.show(node.label, sprint.ledgerFile, 'The ledger has no recorded base and head revision for this completed task.',
-        'Open the run log or review the sprint ledger.');
+      return this.projectFile(project, sprint.ledgerFile);
     }
     for (const log of [run?.run_log, run?.log]) {
       if (typeof log === 'string' && await unlinkedFile(project.root, log)) return this.projectFile(project, log);
     }
-    return this.details.show(node.label, sprint.ledgerFile, 'The ledger has no run log for this task yet.', 'Refresh Sprint after the task starts.');
+    return this.projectFile(project, sprint.ledgerFile);
   }
 
-  async copyCommand(cli: string, args: readonly string[]): Promise<void> {
+  async copyCommand(label: string, cli: string, args: readonly string[]): Promise<void> {
     await copyText(shellLine(cli, args));
-    void vscode.window.showInformationMessage(`Bio-STEWARD: Copied the ${args.slice(0, 2).join(' ')} command.`);
+    void vscode.window.showInformationMessage(`Bio-STEWARD: Copied the ${label} command.`);
   }
 
   async openMilestone({ project }: Row): Promise<vscode.Uri | undefined> {
     return project && this.projectFile(project, MILESTONES_FILE);
   }
-}
-
-export function exchangeReadKey(root: string, id: string): string {
-  return 'bioSteward.exchange.read.' + createHash('sha256').update(JSON.stringify([root, id])).digest('hex');
 }
 

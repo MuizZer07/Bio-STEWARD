@@ -51,7 +51,7 @@ describe('publication panels (W02)', () => {
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
   });
 
-  it('refreshes Path, groups projects, and opens a stage and its supporting record', async () => {
+  it('refreshes Path, groups projects, and opens the stage’s real supporting record', async () => {
     await vscode.commands.executeCommand('bioSteward.path.refresh');
     if (profile === 'multi') {
       for (const tree of [api.path.tree, api.reviews.tree]) {
@@ -70,14 +70,15 @@ describe('publication panels (W02)', () => {
       const manuscriptStage = () => stages()?.find(({ label }) => label === 'Manuscript');
       const supportingRecord = () => manuscriptStage()?.children?.find(({ kind }) => kind === 'publication-file');
       assert.deepEqual(stages()?.map(({ label, description }) => [label, description]),
-        doc.stages.map(({ label, state }) => [label, state]));
+        doc.stages.filter((stage) => stage.records.length || stage.contradictions.length || stage.rules.some(({ path }) => path))
+          .map(({ label, state }) => [label, state]));
       const manuscript = manuscriptStage();
       const record = supportingRecord();
       if (profile === 'multi' && !record) continue;
       assert.ok(manuscript && record?.path);
       const detail = await open(manuscript);
       assert.ok(detail);
-      assert.match((await vscode.workspace.openTextDocument(detail)).getText(), /steward path --format json/);
+      assert.equal(detail.fsPath, join(project.root, record.path));
       const current = supportingRecord();
       assert.ok(current);
       const file = await open(current);
@@ -117,7 +118,7 @@ describe('publication panels (W02)', () => {
 
       const { nodes } = api.reviews.tree;
       assert.deepEqual(nodes.map(({ code }) => code), ['round-2', 'round-1']);
-      assert.match(nodes[1].description ?? '', /Not eligible/);
+      assert.match(nodes[1].description ?? '', /0 of 1 answered/);
       const commentRow = nodes[0].children?.find(({ kind }) => kind === 'review-comment');
       assert.ok(commentRow);
       assert.equal(commentRow.description, 'partly');

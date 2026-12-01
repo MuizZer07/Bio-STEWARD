@@ -433,7 +433,7 @@ def cmd_research(args: argparse.Namespace) -> int:
 
 # ---------------------------------------------------------------- steward task brief / template
 def _dispatch(args: argparse.Namespace) -> int:
-    """0.20.4 (STW-046): `steward task dispatch TASK --to codex|antigravity`."""
+    """0.20.4 (STW-046): `steward task dispatch TASK --to codex|antigravity|muse` (muse: STW-069)."""
     import datetime as _dt
 
     from . import briefs as br
@@ -462,7 +462,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         git["commit"] = h.stdout.strip()
     if args.agent == "auto":
         return _dispatch_auto(args, root)
-    agent_key = "codex" if args.agent == "codex" else "gemini"
+    agent_key = args.agent if args.agent in ("codex", "muse") else "gemini"
     prompt = br.brief(task_text, agent_key, root, git, include_run=False)
     if not args.implement:
         prompt += ("\nThis checkout is the commit under review, detached and clean: a local clone with its own .git, "
@@ -481,6 +481,9 @@ def _dispatch(args: argparse.Namespace) -> int:
     except (OSError, RuntimeError, ValueError) as e:  # W12c (N3b): OSError covers a refused link (LinkRefused)
         print(f"steward: {e}", file=sys.stderr)
         return EXIT_USAGE
+    if args.agent == "muse":  # STW-069: beta until it is checked on real model runs
+        print("note: Muse Code support is in beta: a usage limit is not recognised yet, so it ends the dispatch as a "
+              "failure rather than moving it on", file=sys.stderr)
     shown = [c if len(c) < 200 else f"<the brief, {len(c)} characters>" for c in cmd]
     print("Dispatch: " + " ".join(shown) + f"\n  in: {cwd}\n  report: {report}")
     if args.dry_run:
@@ -510,7 +513,7 @@ def _dispatch(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-HEADLESS = ("codex", "antigravity")  # the agents `steward task dispatch` can run headless
+HEADLESS = ("codex", "antigravity", "muse")  # the agents `steward task dispatch` can run headless
 
 
 def _dispatch_auto(args: argparse.Namespace, root: Path) -> int:
@@ -543,7 +546,7 @@ def _dispatch_auto(args: argparse.Namespace, root: Path) -> int:
             print(f"steward: {e}", file=sys.stderr)
             return EXIT_DATAERR
         if c.agent is None or c.role == "master":  # the master is the caller here: it is named, never run
-            brief = {"claude-code": "claude", "codex": "codex"}.get(d.master, "gemini")
+            brief = {"claude-code": "claude", "codex": "codex", "muse": "muse"}.get(d.master, "gemini")
             what = (f"try again after {c.until}, or " if c.until else "") + (
                 f"the master {d.master} does it itself (steward task brief {args.task} --for {brief})")
             print(f"steward: no worker can run this dispatch ({c.why}); {what}", file=sys.stderr)

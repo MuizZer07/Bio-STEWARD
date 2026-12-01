@@ -1,6 +1,6 @@
+import { toolView } from '../model/cockpit';
 import * as vscode from 'vscode';
 import { VALIDATION_KINDS, type ValidationDraft } from '../cli/commands';
-import { PANELS } from '../model/panels';
 import { orderProjects } from '../model/today';
 import { validationNodes } from '../model/validation';
 import type { Project } from '../project';
@@ -11,7 +11,7 @@ export const NEW_VALIDATION_COMMAND = 'bioSteward.validation.new';
 
 export class ValidationView implements vscode.Disposable {
   readonly tree = new NodeTree();
-  readonly #view = this.tree.createView(PANELS.validation.view, { showCollapseAll: true });
+  readonly #view = this.tree.createView(toolView('validation'), { showCollapseAll: true });
 
   update(projects: readonly Project[], trusted: boolean): void {
     const emptyKey = !trusted ? 'untrusted' : projects.length ? '' : 'none';
@@ -33,7 +33,7 @@ export async function pickValidationProject(projects: readonly Project[]): Promi
     (p) => p.state.audit, (p) => p.state.next);
   if (eligible.length === 1) return eligible[0];
   if (!eligible.length) {
-    void vscode.window.showInformationMessage('Bio-STEWARD: New validation needs an open project with a ready CLI.');
+    void vscode.window.showInformationMessage('Bio-STEWARD: Open a project with the command-line tool installed to create a validation record.');
     return;
   }
   const picked = await vscode.window.showQuickPick(eligible.map((project) => ({
@@ -44,7 +44,7 @@ export async function pickValidationProject(projects: readonly Project[]): Promi
 
 async function field(prompt: string): Promise<string | undefined> {
   const input = await vscode.window.showInputBox({ title: 'New validation', prompt, ignoreFocusOut: true,
-    validateInput: (value) => value.trim() && !/^\s*-|[\0\r\n]/.test(value) ? undefined : 'Enter a single value without a leading hyphen.',
+    validateInput: (value) => value.trim() && !/^\s*-|[\0\r\n]/.test(value) ? undefined : 'Enter one value that does not start with "-".',
   });
   return input?.trim();
 }

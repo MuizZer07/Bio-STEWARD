@@ -1,11 +1,12 @@
 import { waitForDetection } from './detection';
 import { strict as assert } from 'node:assert';
-import { rm, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import { panelHelpUri, type TestApi } from '../../src/extension';
-import { DETAILS_SCHEME } from '../../src/ui/preview';
-import { OPEN_ROW_COMMAND } from '../../src/ui/tree';
+import { parseReleaseReadiness } from '../../src/model/releaseReadiness';
+import type { Project } from '../../src/project';
+import { ReleaseReadinessView } from '../../src/ui/releaseReadiness';
 
 describe('Release Readiness in VS Code (B02)', () => {
   it('test_AH5_refreshes_release_readiness_when_revealed', async function () {
@@ -24,11 +25,13 @@ describe('Release Readiness in VS Code (B02)', () => {
       await new Promise((done) => setTimeout(done, 50));
     }
     assert.ok(project.recentRuns.some(({ args }) => args === 'release readiness --format json'));
-    assert.equal(releaseReadiness.tree.view?.visible, true);
-    await vscode.commands.executeCommand('workbench.action.closeSidebar');
+    assert.equal(releaseReadiness.visible, true);
+    assert.equal(vscode.window.tabGroups.activeTabGroup.activeTab?.label, 'Release Readiness');
+    assert.match(releaseReadiness.html ?? '', /<h1>Release Readiness<\/h1>/);
+    await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
   });
 
-  it('refreshes the CLI checklist, opens a fix file, and copies a command after confirmation', async function () {
+  it('refreshes the pinned CLI checklist and keeps command text out of actions', async function () {
     if (process.env.BIO_STEWARD_TEST_EXAMPLE !== 'toy') this.skip();
     this.timeout(90000);
     const extension = vscode.extensions.getExtension<TestApi>('MuizZer07.bio-steward');
@@ -53,35 +56,52 @@ describe('Release Readiness in VS Code (B02)', () => {
       const read = project.state.releaseReadiness;
       assert.ok(read?.kind === 'ready');
       assert.equal(read.doc.state, 'not ready');
-      assert.deepEqual(view.tree.nodes.slice(1).map(({ code }) => code), read.doc.items.map(({ id }) => id));
-
+      const blockers = read.doc.items.filter(({ state }) => state === 'fail').length;
+      const unknown = read.doc.items.filter(({ state }) => state === 'unknown').length;
+      assert.equal(view.tree.nodes[0].label, `${read.doc.version} · ${blockers} ${blockers === 1 ? 'blocker' : 'blockers'} · ${unknown} unknown`);
       const changelog = view.tree.nodes.find(({ code }) => code === 'changelog');
       assert.ok(changelog);
-      assert.equal(changelog.description, 'fail · CHANGELOG.md');
-      const details = await vscode.commands.executeCommand<vscode.Uri>(OPEN_ROW_COMMAND, changelog);
-      assert.equal(details?.scheme, DETAILS_SCHEME);
-      const opened = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.row.openReadinessFix', changelog);
-      assert.equal(opened?.fsPath, files[1][0]);
+      assert.equal(changelog.details, read.doc.items.find(({ id }) => id === 'changelog')?.detail);
+      assert.equal(changelog.contexts, undefined, 'the pinned CLI has no typed action');
       assert.equal(panelHelpUri(extension.extensionUri, 'releaseReadiness').fragment, 'release-readiness');
-
-      const worktree = view.tree.nodes.find(({ code }) => code === 'worktree');
-      assert.ok(worktree);
-      const before = api.clipboard.count;
-      const terminals = vscode.window.terminals.length;
-      const open = async () => { throw new Error('A command fix cannot open a file'); };
-      await vscode.commands.executeCommand('bioSteward.row.copyReadinessFix', { ...worktree });
-      await view.fix(project, worktree, 'command', () => true, open, async () => false);
-      assert.equal(api.clipboard.count, before);
-      await view.fix(project, worktree, 'command', () => true, open, async (command, root) => {
-        assert.equal(command, 'git status');
-        assert.equal(root, project.root);
-        return true;
-      });
-      assert.equal(api.clipboard.count, before + 1);
-      assert.equal(api.clipboard.text, 'git status');
-      assert.equal(vscode.window.terminals.length, terminals);
     } finally {
       for (const path of created.reverse()) await rm(path, { force: true });
+    }
+  });
+
+  it('opens the typed file and runs only the typed check for the current panel', async function () {
+    if (process.env.BIO_STEWARD_TEST_EXAMPLE !== 'toy') this.skip();
+    const api = await vscode.extensions.getExtension<TestApi>('MuizZer07.bio-steward')?.activate();
+    assert.ok(api);
+    const { project } = api;
+    await waitForDetection(api);
+    const path = join(__dirname, '..', '..', '..', 'test', 'recorded', 'release-readiness', 'actions-v1.1.json');
+    const doc = parseReleaseReadiness(await readFile(path, 'utf8'));
+    assert.ok(doc);
+    const recordedProject = {
+      root: project.root, name: project.name, state: { ...project.state, releaseReadiness: { kind: 'ready', doc } },
+    } as Project;
+    const view = new ReleaseReadinessView();
+    try {
+      view.update([recordedProject], true);
+      view.show();
+      assert.match(view.html ?? '', /<details><summary>Passed/);
+      assert.match(view.html ?? '', /<details><summary>Does not apply/);
+      const [file, check] = view.tree.nodes.slice(1);
+      const actions: string[] = [];
+      const open = async (path: string) => {
+        actions.push(path);
+        return vscode.Uri.file(join(project.root, path));
+      };
+      const run = async (gate: string) => { actions.push(gate); };
+      await view.act(recordedProject, file, 'open_file', () => true, open, run);
+      await view.act(recordedProject, check, 'run_check', () => true, open, run);
+      await view.act(recordedProject, { ...check }, 'run_check', () => true, open, run);
+      await view.act(recordedProject, check, 'run_check', () => false, open, run);
+      await view.act(recordedProject, file, 'run_check', () => true, open, run);
+      assert.deepEqual(actions, ['CHANGELOG.md', 'default']);
+    } finally {
+      view.dispose();
     }
   });
 });

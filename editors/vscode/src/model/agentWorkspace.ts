@@ -274,7 +274,7 @@ export function handoffShowCommand(handoff: Handoff): string | undefined {
 
 // E02: a closed sprint, in words (the time and how it was closed are the CLI's).
 export function closedLine(closed: NonNullable<SprintSummary['closed']>): string {
-  return `${closed.time ?? 'time not recorded'} · ${closed.via === 'close' ? 'by steward sprint close'
+  return `${closed.time ?? 'time not recorded'} · ${closed.via === 'close' ? 'closed manually'
     : 'stopped with every task done or skipped'}`;
 }
 
@@ -321,7 +321,7 @@ const itemRows = (root: string, id: string, items: readonly string[]): ViewNode[
 
 export function handoffNodes(inputs: readonly ProjectInput<HandoffsDocument>[]): ViewNode[] {
   return perProject(inputs, 'handoffs', ({ root, read }, note) => {
-        if (read?.kind !== 'ready') return [note(fullProblem(read?.kind ?? 'none', HANDOFFS_SOURCE))];
+        if (read?.kind !== 'ready') return [note(fullProblem(read?.kind ?? 'none', 'handoffs'))];
     const rows: ViewNode[] = [];
     if (read.doc.note) rows.push(note(read.doc.note));
     handoffsNewestFirst(read.doc).forEach((handoff, index) => {
@@ -350,15 +350,15 @@ export function handoffNodes(inputs: readonly ProjectInput<HandoffsDocument>[]):
       const current = index === 0;
       rows.push({
         id, kind: 'handoff', root, label: handoff.date ?? 'Not committed',
-        description: [handoff.state[0], current ? 'current' : handoff.commit?.slice(0, 7)].filter(Boolean).join(' · '),
-        tooltip: handoff.path, details: handoffSummary(handoff), source: HANDOFFS_SOURCE,
+        description: [handoff.state[0], current ? 'current' : undefined].filter(Boolean).join(' · '),
+        tooltip: [handoff.path, handoff.commit, handoffShowCommand(handoff)].filter(Boolean).join('\n'), details: handoffSummary(handoff), source: HANDOFFS_SOURCE,
         icon: { codicon: current ? 'history' : 'git-commit' }, children, expanded: current,
         // The newest handoff opens the current file (Markdown preview). An older one opens as committed, read-only,
         // through its show_argv (E02; the row's code is its commit); without one, its details page.
         ...(current ? { path: handoff.path, command: 'openFile' as const }
           : handoff.commit && handoff.show_argv ? { code: handoff.commit } : {}),
         next: current ? 'Open the handoff file to resume from it.'
-          : handoffShowCommand(handoff) ? `Click the row to read this handoff as committed (read-only): ${handoffShowCommand(handoff)}`
+          : handoffShowCommand(handoff) ? 'Open a read-only copy of this handoff.'
             : 'This handoff has no commit to read it from.',
       });
     });
@@ -369,7 +369,7 @@ export function handoffNodes(inputs: readonly ProjectInput<HandoffsDocument>[]):
 
 export function sprintHistoryNodes(inputs: readonly ProjectInput<SprintsDocument>[]): ViewNode[] {
   return perProject(inputs, 'sprint-history', ({ root, read }, note) => {
-        if (read?.kind !== 'ready') return [note(fullProblem(read?.kind ?? 'none', SPRINT_HISTORY_SOURCE))];
+        if (read?.kind !== 'ready') return [note(fullProblem(read?.kind ?? 'none', 'sprint history'))];
     const rows = sprintsNewestFirst(read.doc).map((sprint): ViewNode => {
       const id = JSON.stringify([root, 'sprint-history', sprint.id]);
       const time = elapsed(sprint.elapsed_seconds);
@@ -413,8 +413,8 @@ interface TrendInput extends ProjectInput<TokensTrendDocument> {
 
 // E02: where the trend's agent logs came from, as the extension passed them.
 export function trendLogsLine(files: number | undefined): string {
-  return files ? `Agent logs: ${plural(files, 'file')} from the machine settings (bioSteward.tokens.*Logs)`
-    : 'Agent logs: as steward.toml [tokens] names them (no machine setting is set)';
+  return files ? `Agent logs: ${plural(files, 'file')} from user settings`
+    : 'Agent logs: from project configuration';
 }
 
 const GROUPING_LABELS: Readonly<Record<TrendGrouping, string>> = { sprint: 'By sprint', agent: 'By agent', day: 'By day' };
@@ -424,12 +424,13 @@ export function trendNodes(inputs: readonly TrendInput[]): ViewNode[] {
     const rows: ViewNode[] = [{
       id: `${root}/token-trends/image`, kind: 'trend-image', root, label: 'Open Token Trend Chart',
       icon: { codicon: 'graph' }, code: by, source: trendSource(by, 'svg'),
-      description: image?.kind === 'ready' ? GROUPING_LABELS[by] : fullProblem(image?.kind ?? 'none', trendSource(by, 'svg')),
+      description: image?.kind === 'ready' ? GROUPING_LABELS[by] : fullProblem(image?.kind ?? 'none', 'the token trends chart'),
     }, {
       id: `${root}/token-trends/logs`, kind: 'agents-note', root, label: trendLogsLine(logs),
       icon: { codicon: 'file' }, source: trendSource(by),
+      tooltip: logs ? 'User settings: bioSteward.tokens.*Logs.' : 'Project configuration: steward.toml [tokens].',
     }];
-    if (read?.kind !== 'ready') return [...rows, note(fullProblem(read?.kind ?? 'none', trendSource(by)))];
+    if (read?.kind !== 'ready') return [...rows, note(fullProblem(read?.kind ?? 'none', 'token trends'))];
     const doc = read.doc;
     const source = trendSource(doc.by);
     if (doc.reason) rows.push({ id: `${root}/token-trends/reason`, kind: 'agents-note', root, label: doc.reason,

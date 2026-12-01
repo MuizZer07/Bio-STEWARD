@@ -1,14 +1,152 @@
 {
   "$defs": {
+    "ApprovalAction": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "review_approval",
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[0-9a-f]{32}$",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target"
+      ],
+      "title": "ApprovalAction",
+      "type": "object"
+    },
+    "CheckAction": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "run_check",
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target"
+      ],
+      "title": "CheckAction",
+      "type": "object"
+    },
+    "FileAction": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "open_file",
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^(?!/)(?!~)(?!(?:.*/)?\\.{1,2}(?:/|$))[^/:\\\\\\x00-\\x1f\\x7f]+(?:/[^/:\\\\\\x00-\\x1f\\x7f]+)*$",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target"
+      ],
+      "title": "FileAction",
+      "type": "object"
+    },
+    "MessageAction": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "open_message",
+            "reply",
+            "record_noted"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[A-Z]{2,6}-[A-Z]{1,8}-\\d{1,6}$",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target"
+      ],
+      "title": "MessageAction",
+      "type": "object"
+    },
     "Notification": {
       "additionalProperties": false,
       "properties": {
+        "action": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileAction"
+            },
+            {
+              "$ref": "#/$defs/MessageAction"
+            },
+            {
+              "$ref": "#/$defs/CheckAction"
+            },
+            {
+              "$ref": "#/$defs/PeerAction"
+            },
+            {
+              "$ref": "#/$defs/ApprovalAction"
+            },
+            {
+              "$ref": "#/$defs/SprintAction"
+            }
+          ],
+          "title": "Action"
+        },
         "command": {
           "title": "Command",
           "type": "string"
         },
+        "decision": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Decision"
+        },
+        "excerpt": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Excerpt"
+        },
         "id": {
           "title": "Id",
+          "type": "string"
+        },
+        "item_key": {
+          "title": "Item Key",
           "type": "string"
         },
         "kind": {
@@ -24,6 +162,13 @@
           ],
           "title": "Kind",
           "type": "string"
+        },
+        "reply_options": {
+          "items": {
+            "$ref": "#/$defs/ReplyOption"
+          },
+          "title": "Reply Options",
+          "type": "array"
         },
         "source": {
           "title": "Source",
@@ -59,6 +204,77 @@
         "urgent"
       ],
       "title": "Notification",
+      "type": "object"
+    },
+    "PeerAction": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "pull_peer",
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[A-Z]{2,6}$",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target"
+      ],
+      "title": "PeerAction",
+      "type": "object"
+    },
+    "ReplyOption": {
+      "additionalProperties": false,
+      "properties": {
+        "hint": {
+          "title": "Hint",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "note_required": {
+          "title": "Note Required",
+          "type": "boolean"
+        },
+        "state": {
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "label",
+        "note_required",
+        "hint"
+      ],
+      "title": "ReplyOption",
+      "type": "object"
+    },
+    "SprintAction": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "open_sprint",
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}(?:/[A-Za-z0-9][A-Za-z0-9._-]{0,63})?$",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target"
+      ],
+      "title": "SprintAction",
       "type": "object"
     }
   },

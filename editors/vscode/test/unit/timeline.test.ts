@@ -66,7 +66,7 @@ describe('countdown (S3)', () => {
       items: { done: 0, total: 1, waiting: ['X-1'] },
       signatures: { needed: ['policy.change'], waiting: ['policy.change'] },
     } })), [
-      'Gate submission (final checks): NOT ELIGIBLE, 60 of 71 required passed (9 not applicable); blocking R-11, R-27',
+      'Checks (submission) (final checks): blocked, 60 of 71 required passed (9 not applicable); blocking R-11, R-27',
       'Tasks: 1 of 3 done; open T-2, T-3',
       'Items: 0 of 1 settled; waiting X-1',
       'Signatures: needs policy.change; waiting to be signed: policy.change',
@@ -76,7 +76,7 @@ describe('countdown (S3)', () => {
   });
 
   it('shows a malformed or missing gate verdict as unavailable, never as NOT ELIGIBLE (T11-09)', () => {
-    const unavailable = 'Gate submission: unavailable (steward timeline gave no readable gate progress)';
+    const unavailable = 'Checks (submission): unavailable';
     for (const gate of [
       { name: 'submission' },
       { name: 'submission', passed: 1, required: 2, not_applicable: 0 },
@@ -87,10 +87,10 @@ describe('countdown (S3)', () => {
     ]) {
       assert.deepEqual(progressLines(row({ progress: { gate } })), [unavailable], JSON.stringify(gate));
     }
-    assert.deepEqual(progressLines(row({ progress: { gate: 'x' } })), ['Gate ?: unavailable (steward timeline gave no readable gate progress)']);
-    assert.deepEqual(progressLines(row({ progress: { gate: { name: 'g', error: "unknown gate 'g'" } } })), ["Gate g: unknown gate 'g'"]);
+    assert.deepEqual(progressLines(row({ progress: { gate: 'x' } })), ['Checks (?): unavailable']);
+    assert.deepEqual(progressLines(row({ progress: { gate: { name: 'g', error: "unknown gate 'g'" } } })), ["Checks (g): unknown gate 'g'"]);
     assert.deepEqual(progressLines(row({ progress: { gate: { name: 'g', eligible: true, passed: 3, required: 3, not_applicable: 0, blocking: [] } } })),
-      ['Gate g: ELIGIBLE, 3 of 3 required passed (0 not applicable)']);
+      ['Checks (g): passed, 3 of 3 required passed (0 not applicable)']);
   });
 
   it('formats days like `steward timeline`', () => {

@@ -12,7 +12,7 @@ passing task enters **review** until the master verifies and accepts it. Nothing
 Run `steward agents setup` once in the project:
 
 ```bash
-steward agents setup                       # finds claude, codex and agy; shows the diff; asks before writing
+steward agents setup                       # finds claude, codex, agy and muse; shows the diff; asks before writing
 steward agents setup --yes                 # writes without asking (scripts, CI)
 steward agents setup --master claude-code  # choose a specific master
 ```
@@ -29,9 +29,10 @@ on_limit = "next"                      # "next" | "master" | "wait"
 antigravity = "gemini-4-neon-high"
 ```
 
-- **Local only.** Setup looks for `claude`, `codex` and `agy` on `PATH` and in their known install folders (for example
-  `~/.gemini/bin/agy`). It reads `--version` and each CLI's local sign-in status subcommand (`claude auth status`,
-  `codex login status`) only when `--help` lists it. No prompt is passed, no model is called, and steward opens no
+- **Local only.** Setup looks for `claude`, `codex`, `agy` and `muse` on `PATH` and in their known install folders (for
+  example `~/.gemini/bin/agy`, `~/.local/bin/muse`). It reads `--version` and each CLI's local sign-in status subcommand (`claude auth status`,
+  `codex login status`) only when `--help` lists it; Muse Code's only account command (`muse usage`) asks its provider,
+  so its sign-in shows as not known until a run says otherwise. No prompt is passed, no model is called, and steward opens no
   network connection.
 - **AGENTS block.** When `AGENTS.md` carries steward's delimited block (`<!-- >>> steward -->`), `steward agents setup`
   and `steward init` update it to name the project's master and workers so every agent session sees the same roles.
@@ -73,7 +74,7 @@ The privacy screen refuses to export a task brief that contains a controlled-acc
 steward task dispatch development/tasks/T-007.md --to auto
 ```
 
-Steward tries the configured headless workers (`codex`, `antigravity`) in order, skipping any worker currently limited,
+Steward tries the configured headless workers (`codex`, `antigravity`, `muse`) in order, skipping any worker currently limited,
 signed out or missing. If a run ends in "cannot run", steward records the ending in `.steward/agents/availability.jsonl`
 and runs the next worker. When no worker can run, it names the master (and the earliest reset time under
 `on_limit = "wait"`) and exits `75`. See [Dispatch a task to another agent](dispatch.md) for brief templates and
@@ -107,6 +108,13 @@ not start: a headless Antigravity run that ends because a tool needed a permissi
 the ending is recorded with state `refused`, and the next agent takes the task. A refused command says nothing about
 the agent's availability, so Antigravity stays available for other tasks.
 
+**Muse Code (`muse`, 1.1.0, beta).** Meta's terminal agent runs with `muse exec`, its own sandbox and approval check on
+(steward never passes `--yolo` or `--disable-sandbox`); a review adds `--disable-write`, and like Codex a writing
+sprint task is committed by the sprint after it exits. `--no-foreign-personal-context` keeps another agent's personal
+rules out of its run. Steward reads its "not signed in" ending (`missing meta credentials …`) and moves the task on.
+Its usage-limit text is not recorded yet, so until a later release a Muse Code limit ends the task as a failure
+rather than re-delegating it. It is a beta: checked with Muse's offline `echo` provider, not yet on real model runs.
+
 **What a task requires decides who may take it.** `agent = "auto"` and every re-delegation skip an agent that cannot
 offer what the task `requires`:
 
@@ -115,6 +123,7 @@ offer what the task `requires`:
 | Claude Code | display, network |
 | Codex | network |
 | Antigravity | nothing (no network, no display) |
+| Muse Code | network (its sandbox network is `restricted` unless a task requires network) |
 
 So a task with `requires = ["network"]` (one that runs `npm ci` or fetches fixtures, for example) never goes to
 Antigravity, and one with `requires = ["display"]` goes only to Claude Code. `steward sprint check` prints the agents

@@ -39,7 +39,7 @@ describe('Records explorer in VS Code (N02)', () => {
       'development/record-notes/gap-99.toml', 'development/record-notes/gap-invalid.toml',
     ]);
     assert.deepEqual(api.studies.tree.nodes.map(({ description }) => description?.split(' · ').at(-1)),
-      ['Fingerprint: FAIL', 'Fingerprint: PASS']);
+      ['Inputs: Failed', 'Inputs: Passed']);
     try {
       for (const panel of panels) {
         const { tree } = api[panel];

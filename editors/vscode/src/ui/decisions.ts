@@ -1,3 +1,4 @@
+import { toolView } from '../model/cockpit';
 // P6 Decisions (RELEASE_vscode_0.2.0_SPEC §3): **Open DECISIONS.md**. The panel names each
 // open project's decisions log for preview. The owner can open the source or start an entry in the editor.
 import * as vscode from 'vscode';
@@ -18,7 +19,7 @@ export class DecisionsView implements vscode.Disposable {
   readonly #view: vscode.TreeView<ViewNode>;
 
   constructor() {
-    this.#view = this.tree.createView(DECISIONS_VIEW, { showCollapseAll: true });
+    this.#view = this.tree.createView(toolView('decisions'), { showCollapseAll: true });
   }
 
   // Every project, in the Today order (one block each, never mixed).
@@ -50,7 +51,7 @@ async function chooseProject(projects: readonly Project[], input: unknown): Prom
   const ordered = orderProjects(projects, (project) => project.state.audit);
   const picked = await vscode.window.showQuickPick(ordered.map((project) => ({
     label: project.name, description: firstLog(project.state.decisions)?.path ?? '', detail: project.root, project,
-  })), { title: 'Bio-STEWARD: Open DECISIONS.md of…' });
+  })), { title: 'Choose a project to open its decisions log' });
   return picked?.project;
 }
 
@@ -80,13 +81,12 @@ export async function openDecisions(projects: readonly Project[], input: unknown
   const log = row ? rowLog(state, project.root, input) : firstLog(state);
   if (!log) {
     if (row) return undefined;
-    void vscode.window.showInformationMessage(`Bio-STEWARD: No decisions log in ${project.name} (looked for ${describe(state) ?? 'it'}). ` +
-      'Bio-STEWARD does not create it; `steward init` writes one, or start it yourself.');
+    void vscode.window.showInformationMessage(`Bio-STEWARD: No decisions log in ${project.name}. ` +
+      `Set up the project or create the file yourself. Expected: ${describe(state) ?? 'a decisions log'}.`);
     return undefined;
   }
   if (!await unlinkedFile(project.root, log.path)) {
-    void vscode.window.showWarningMessage(`Bio-STEWARD: ${log.path} in ${project.name} is no longer a regular file reached without a link. ` +
-      'Nothing was opened.');
+    void vscode.window.showWarningMessage(`Bio-STEWARD: Could not open the decisions log. It may be missing or reached through a link. File: ${log.path}`);
     return undefined;
   }
   // Checked under the canonical root; opened under the project's root as the session names it (the root itself is
@@ -103,8 +103,7 @@ export async function openDecisions(projects: readonly Project[], input: unknown
     await openFile(uri, asText);
   }
   if (!row && state?.kind === 'ready' && log.path !== primaryLog(state.settings)) {
-    vscode.window.setStatusBarMessage(`Bio-STEWARD: opened ${log.path}, the first decisions log that exists ` +
-      `(the CLI's single-path commands use ${primaryLog(state.settings)})`, 10000);
+    vscode.window.setStatusBarMessage(`Bio-STEWARD: Opened the first available decisions log (${log.path}). First configured path: ${primaryLog(state.settings)}.`, 10000);
   }
   return uri;
 }

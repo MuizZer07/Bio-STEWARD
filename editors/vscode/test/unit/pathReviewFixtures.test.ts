@@ -15,19 +15,20 @@ const project = (name: string) => ({ root: '/w', name, supported: true });
 
 describe('W04 Path, Review Rounds and Validation on the CLI 0.25.0 fixtures', () => {
   for (const name of ['geo', 'toy']) {
-    it(`shows every stage of ${name} in the CLI's order, with its state, next step and records`, () => {
+    it(`shows stages with supporting records for ${name} in CLI order`, () => {
       const parsed: PathDocument | undefined = parsePublicationPath(text('path', name));
       assert.ok(parsed, `${name} parses`);
       const doc: PathDocument = parsed;
       assert.ok(doc.stages.length > 0);
       const rows = pathNodes([{ ...project(name), path: { kind: 'ready', doc } }]);
-      assert.deepEqual(rows.map((row) => row.label), doc.stages.map((stage) => stage.label));
+      const linked = doc.stages.filter((stage) => stage.records.length || stage.contradictions.length || stage.rules.some(({ path }) => path));
+      assert.deepEqual(rows.map((row) => row.label), linked.map((stage) => stage.label));
       for (const [index, row] of rows.entries()) {
-        const stage = doc.stages[index];
+        const stage = linked[index];
         assert.equal(row.kind, 'path-stage');
         assert.equal(row.description, stage.state);
-        assert.equal(row.next, stage.next);
-        assert.deepEqual(row.children?.filter((child) => child.kind === 'publication-file').map((child) => child.path),
+        assert.equal(row.path, row.children?.[0].path);
+        assert.deepEqual(row.children?.slice(0, stage.records.length).map((child) => child.path),
           stage.records);
       }
     });
@@ -37,7 +38,7 @@ describe('W04 Path, Review Rounds and Validation on the CLI 0.25.0 fixtures', ()
       assert.ok(reviews, `${name} review status parses`);
       assert.deepEqual(reviews.rounds, []);
       const [round] = reviewsNodes([{ ...project(name), reviews: { kind: 'ready', doc: reviews } }]);
-      assert.match(round.label, /No review rounds recorded\.$/);
+      assert.match(round.label, /No review rounds recorded yet\.$/);
       const validations = parseValidations(text('validation-list', name));
       assert.ok(validations, `${name} validation list parses`);
       assert.deepEqual(validationNodes([{ ...project(name), validations: { kind: 'ready', doc: validations } }])

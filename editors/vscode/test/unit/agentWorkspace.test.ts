@@ -98,7 +98,8 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
         // E02: the row's code is the commit its click reads through the handoff's show_argv.
         assert.equal(older.code, handoff.commit);
         assert.deepEqual(handoff.show_argv, ['steward', 'session', 'history', '--show', handoff.commit]);
-        assert.match(older.next ?? '', /read-only\): steward session history --show [0-9a-f]{40}$/);
+        assert.equal(older.next, 'Open a read-only copy of this handoff.');
+        assert.match(older.tooltip ?? '', /steward session history --show [0-9a-f]{40}$/);
         assert.doesNotMatch(older.next ?? '', /git show/);
         assert.match(older.details ?? '', /Next steps:\n- /);
       }
@@ -152,7 +153,7 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
       const none = handoffNodes([{ ...one, read: { kind: 'ready', doc: handoffs('session-history/geo.json') } }]);
       assert.deepEqual(none.map((n) => n.label), ['No committed handoffs and no current handoff file.']);
       const failed = handoffNodes([{ ...one, read: { kind: 'failed' } }]);
-      assert.match(failed[0].label, /steward session history --format json did not finish/);
+      assert.match(failed[0].label, /Could not finish loading handoffs/);
     });
 
     it('keeps two handoffs of one day in the CLI\'s order and puts an undated one last', () => {
@@ -210,8 +211,8 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
       const [row] = sprintHistoryNodes([{ ...one, read: { kind: 'ready', doc } }]);
       assert.match(row.description ?? '', /^closed · 12 tasks · /);
       assert.equal(row.icon?.codicon, 'lock');
-      assert.equal(row.children?.find((c) => c.label === 'Closed')?.description, '2026-11-28T10:00:00Z · by steward sprint close');
-      assert.match(sprintSummary(doc.sprints[0]), /\nClosed: 2026-11-28T10:00:00Z · by steward sprint close$/);
+      assert.equal(row.children?.find((c) => c.label === 'Closed')?.description, '2026-11-28T10:00:00Z · closed manually');
+      assert.match(sprintSummary(doc.sprints[0]), /\nClosed: 2026-11-28T10:00:00Z · closed manually$/);
       assert.equal(closedLine({ time: null, via: 'stop' }), 'time not recorded · stopped with every task done or skipped');
       // A `closed` that is not the CLI's shape is refused, not guessed.
       assert.equal(parseSprints(JSON.stringify({ schema: 'steward.sprints/0.1', sprints: [{ ...base, closed: { via: 'later' } }] })), undefined);
@@ -266,9 +267,9 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
       }
       assert.throws(() => commands.tokensTrend('sprint', 'json', { claude: ['--codex'] }));
       const nodes = trendNodes([{ ...one, by: 'sprint', read: { kind: 'ready', doc: trend('sprint') }, logs: 3 }]);
-      assert.equal(nodes[1].label, 'Agent logs: 3 files from the machine settings (bioSteward.tokens.*Logs)');
-      assert.equal(trendLogsLine(undefined), 'Agent logs: as steward.toml [tokens] names them (no machine setting is set)');
-      assert.equal(trendLogsLine(1), 'Agent logs: 1 file from the machine settings (bioSteward.tokens.*Logs)');
+      assert.equal(nodes[1].label, 'Agent logs: 3 files from user settings');
+      assert.equal(trendLogsLine(undefined), 'Agent logs: from project configuration');
+      assert.equal(trendLogsLine(1), 'Agent logs: 1 file from user settings');
     });
 
     it('reads the same totals by sprint, agent and day', () => {
@@ -311,7 +312,7 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
 
     it('says what is missing when the CLI is older, and when the chart could not be read', () => {
       const nodes = trendNodes([{ ...one, by: 'day', read: { kind: 'ready', doc: trend('day') }, image: { kind: 'unreadable' } }]);
-      assert.match(nodes[0].description ?? '', /steward tokens trend --by day --format svg gave no readable answer/);
+      assert.match(nodes[0].description ?? '', /Could not read the token trends chart/);
     });
   });
 

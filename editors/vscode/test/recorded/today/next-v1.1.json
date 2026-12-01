@@ -1,0 +1,57 @@
+{
+  "schema": "steward.next/0.1",
+  "tool_version": "1.1.0",
+  "now": "2026-11-30T15:00:00Z",
+  "project": "Sample project",
+  "resume": {
+    "path": "development/HANDOFF.md",
+    "age_days": 1,
+    "committed": true,
+    "next": [
+      "Review the notes"
+    ],
+    "open_decisions": [],
+    "command": "legacy command text",
+    "summary": "The check ran. Next, review the notes.",
+    "read_first": [
+      "development/HANDOFF.md"
+    ]
+  },
+  "milestone": null,
+  "waiting_on_human": [
+    {
+      "id": "ZA-MSG-009",
+      "kind": "exchange",
+      "time": "2026-11-30T14:00:00Z",
+      "source": "exchange/inbox/ZA-MSG-004.md",
+      "title": "defect from ZA: The saved result opens at the wrong line",
+      "command": "legacy command text",
+      "item_key": "message:4",
+      "excerpt": "Could you review the reported behavior?",
+      "decision": null,
+      "action": {
+        "kind": "open_message",
+        "target": "ZA-MSG-004"
+      }
+    },
+    {
+      "kind": "decision",
+      "id": "one-open-decision",
+      "title": "Choose the paper outline",
+      "source": "development/HANDOFF.md",
+      "command": "legacy command text",
+      "time": "2026-11-30T10:00:00Z",
+      "action": {
+        "kind": "open_file",
+        "target": "development/HANDOFF.md"
+      }
+    }
+  ],
+  "waiting_on_agents": [],
+  "tidy": {
+    "counts": {},
+    "total": 0,
+    "command": "legacy command text"
+  },
+  "notes": []
+}

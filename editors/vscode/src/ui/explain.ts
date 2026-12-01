@@ -35,7 +35,7 @@ ${scriptFreeStyle()}
 <title>Bio-STEWARD Explain ${escapeHtml(rule)}</title>
 </head>
 <body>
-<a href="${copy}">Copy CLI command</a>
+<a href="${copy}">Copy command</a>
 <pre><span>${content}</span></pre>
 </body>
 </html>`;
@@ -78,7 +78,7 @@ export class ExplainView implements vscode.Disposable {
       return;
     }
     if (project.state.cli.kind !== 'ready') {
-      void vscode.window.showWarningMessage('Bio-STEWARD: A supported steward CLI is required to explain rules.');
+      void vscode.window.showWarningMessage('Bio-STEWARD: Install or update the command-line tool to view check explanations.');
       return;
     }
     const highlight = resultCode(rule, node ? node.code : code);

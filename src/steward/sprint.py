@@ -1,7 +1,7 @@
 """Supervised sprints (0.13.0; DESIGN_BRIEF_sprint §2 - §3; SP1 - SP6; 0.21.0: STW-051 - STW-053).
 
 A sprint is an ordered list of tasks for a window of time (`development/sprints/<id>.toml`). Each task names the agent
-that does it (an adapter: claude-code, codex, antigravity or shell), the permissions it runs with, what it waits for,
+that does it (an adapter: claude-code, codex, antigravity, muse or shell), the permissions it runs with, what it waits for,
 its limits and the commands that decide it is done. `steward sprint start` dispatches each task when its order comes
 (`dispatch = "order"`, the default: only after `steward sprint go TASK`) or when its dependencies are done
 (`"auto"`), each in its own git worktree and branch, through `steward run`, so the watchdog, limits and run ledger
@@ -52,7 +52,7 @@ from .models import Strict, Text
 
 DIR = "development/sprints"
 WORK = ".steward/sprints"  # worktrees (by default) and task logs; git-ignored
-ADAPTERS = ("claude-code", "codex", "antigravity", "shell")
+ADAPTERS = ("claude-code", "codex", "antigravity", "muse", "shell")
 AUTO = "auto"  # D02 (STW-061): the first available worker of [delegation] takes the task
 TERMINAL = {"done", "failed", "blocked", "skipped"}
 SIGNATURES = ("policy.change", "spend", "unseal", "amend", "waiver")
@@ -63,9 +63,10 @@ DEFAULT_DENY = ("git push", "git merge", "git rebase", "git reset", "git tag", "
                 "gh release", "gh pr merge", "npm publish", "twine upload", "uv publish", "cargo publish")
 REQUIRES = ("display", "network")
 # What each adapter's run can offer (STW-051). Codex's sandbox has no display (GUI processes abort in it); what
-# Antigravity's sandbox offers is not known, so it is offered nothing. The shell adapter runs the project's own
-# command with what the machine has.
-OFFERS = {"claude-code": {"display", "network"}, "codex": {"network"}, "antigravity": set(),
+# Antigravity's sandbox offers is not known, so it is offered nothing. Muse Code's sandbox takes a network mode
+# (STW-069: `--sandbox-network enabled`), and no display. The shell adapter runs the project's own command with what
+# the machine has.
+OFFERS = {"claude-code": {"display", "network"}, "codex": {"network"}, "antigravity": set(), "muse": {"network"},
           "shell": {"display", "network"}}
 COMMAND_ENTRY = re.compile(r"^[A-Za-z0-9_./@:=+~-][^\n\r()]{0,199}$")
 GIT_READ = ("git status", "git diff", "git log", "git show")
@@ -277,7 +278,7 @@ class Task(Strict):
     id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
     title: Text
     ref: str | None = None                       # a board task or an exchange item
-    agent: Literal["claude-code", "codex", "antigravity", "shell", "auto"] = "shell"  # auto: D02
+    agent: Literal["claude-code", "codex", "antigravity", "muse", "shell", "auto"] = "shell"  # auto: D02
     model: str | None = None                     # suggested; the agent ledger records what ran
     prompt: str | None = None                    # for an agent adapter: what to do
     command: str | None = None                   # for the shell adapter
@@ -614,6 +615,16 @@ def permission_summary(t: Task) -> str:
                 + ("; also allowed: " + ", ".join(t.allow) if t.allow else "")
                 + "; denied: the default list" + "".join(", " + d for d in t.deny if d not in DEFAULT_DENY))
     parts = [f"{t.agent}, {t.permissions}"]
+    if t.agent == "muse":  # STW-069: like Codex, a sandbox and no list of commands; the sprint commits
+        if t.permissions == "edit":
+            parts.append("Muse Code's sandbox also runs commands, so edit and edit-and-run are the same there")
+        if t.permissions != "read-only":
+            parts.append("committed by the sprint after Muse Code exits")
+        parts.append("network " + ("on" if "network" in t.requires else "off (sandbox network restricted, web tools off)"))
+        extra = [d for d in t.deny if d not in DEFAULT_DENY]
+        parts.append("the default deny list" + (" and " + ", ".join(extra) if extra else "")
+                     + " is asked in its prompt, not enforced: Muse Code's sandbox and approval check are the limit")
+        return "; ".join(parts)
     if t.agent == "codex" and t.permissions == "edit":
         parts.append("Codex's workspace-write sandbox also runs commands, so edit and edit-and-run are the same there")
     if t.agent == "codex" and t.permissions != "read-only":
@@ -649,6 +660,8 @@ def agent_prompt(t: Task, sf: SprintFile) -> str:
     elif t.agent == "codex":
         lines.append("Do not commit: your sandbox cannot write .git. When you exit, the sprint commits every change in "
                      "this worktree to its branch.")
+    elif t.agent == "muse":  # STW-069
+        lines.append("Do not commit: when you exit, the sprint commits every change in this worktree to its branch.")
     else:
         lines.append("Commit your work on this branch.")
     if "display" in t.requires:  # S7 (C04): one display host at a time across the sprint
@@ -702,6 +715,19 @@ def codex_argv(t: Task, sf: SprintFile, prompt: str) -> list[str]:
     return ["/bin/sh", "-c", COMMIT_STEP, "steward-sprint-commit", msg, *argv]
 
 
+def muse_sprint_argv(t: Task, sf: SprintFile, prompt: str) -> list[str]:
+    """Muse Code (STW-069): its sandbox and approval check carry the permissions (it has no list of commands); its
+    JSON-lines events go to the task log. As for Codex, a writing task's work is committed after Muse exits."""
+    from .dispatch import muse_argv, muse_path
+
+    argv = muse_argv(muse_path() or "muse", prompt, write=t.permissions != "read-only",
+                     network="network" in t.requires, model=t.model, events=True)
+    if t.permissions == "read-only":
+        return argv
+    msg = f"{t.title} (sprint {sf.sprint.id}, {t.id}; written by Muse Code, committed by the sprint task)"
+    return ["/bin/sh", "-c", COMMIT_STEP, "steward-sprint-commit", msg, *argv]
+
+
 def agy_settings(t: Task) -> dict[str, Any]:
     """Antigravity, headless, denies every command not allowed beforehand: a session-only allow and deny list."""
     from .dispatch import READ_ONLY
@@ -735,6 +761,8 @@ def command(t: Task, sf: SprintFile, settings: Path | None = None) -> list[str]:
         return claude_argv(t, prompt)
     if t.agent == "antigravity":
         return agy_argv(t, prompt, settings)
+    if t.agent == "muse":
+        return muse_sprint_argv(t, sf, prompt)
     return codex_argv(t, sf, prompt)
 
 
@@ -1623,8 +1651,9 @@ COMMIT_ONLY = (f'msg=$1; {_SAFE_GIT} add -A && '
 
 
 # The agents whose uncommitted work is committed when their run ends in "cannot run" (D02b: Codex, whose sandbox
-# cannot commit; Q06: Antigravity, whose headless run can end with a refused command before it commits).
-COMMITS_STOPPED = {"codex": "Codex", "antigravity": "Antigravity"}
+# cannot commit; Q06: Antigravity, whose headless run can end with a refused command before it commits; STW-069:
+# Muse Code, committed by the sprint like Codex).
+COMMITS_STOPPED = {"codex": "Codex", "antigravity": "Antigravity", "muse": "Muse Code"}
 
 
 def _commit_stopped(wt: Path, sf: SprintFile, t: Task, end: Any, env: dict[str, str],

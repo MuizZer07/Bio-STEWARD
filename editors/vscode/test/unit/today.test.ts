@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseTimeline, type TimelineState } from '../../src/model/timeline';
 import {
-  BRIEF_HANDOFF_LINES, parseAuditProgress, reopenDue,
+  BRIEF_HANDOFF_LINES, parseAuditProgress,
   whereAmIText, type AuditProgress, type AuditState, type TodayInput, type WhereAmIInput,
 } from '../../src/model/today';
 
@@ -68,31 +68,16 @@ describe('Today and Where am I? (U02)', () => {
     it('says what is missing instead of guessing (no report, no handoff, no audit)', () => {
       const text = page({ audit: { kind: 'failed' }, handoff: { kind: 'missing', path: 'development/HANDOFF.md' }, timeline: { kind: 'none' } });
       assert.ok(text.includes('No check report in this session.'));
-      assert.ok(text.includes('No handoff yet (development/HANDOFF.md).'));
-      assert.ok(text.includes('steward audit progress did not finish; see the log.'));
-      assert.ok(text.includes('\n## Next target · from steward timeline\n\nno milestones\n'));
+      assert.ok(text.includes('No session handoff yet. Use Update handoff to create one.'));
+      assert.ok(text.includes('Expected file: development/HANDOFF.md'));
+      assert.ok(text.includes('Could not finish reading project status.'));
+      assert.ok(text.includes('\n## Next target\n\nno milestones\n\nSource: steward timeline\n'));
       assert.ok(!text.includes('## Sprints'), 'no audit, no audit lists');
     });
 
     it('names the last open as kept by the extension', () => {
       const text = page({ lastSeen: '2026-11-17T00:00:00.000Z' });
       assert.ok(text.includes('Last open in VS Code: 2026-11-17 (10.0 days ago; kept by the extension, not the repository).'));
-    });
-  });
-
-  describe('P2 shown once on reopening', () => {
-    const now = new Date('2026-11-27T00:00:00Z');
-    const on = { showOnReopen: true, afterDays: 3 };
-    it('is due after more than N days, never on a first open, and never with the setting off', () => {
-      assert.equal(reopenDue('2026-11-20T00:00:00Z', now, on), true);
-      assert.equal(reopenDue('2026-11-24T00:00:00Z', now, on), false, 'exactly 3 days is not more than 3');
-      assert.equal(reopenDue('2026-11-26T00:00:00Z', now, on), false);
-      assert.equal(reopenDue(undefined, now, on), false, 'first open');
-      assert.equal(reopenDue('2026-11-01T00:00:00Z', now, { ...on, showOnReopen: false }), false, 'off switch');
-      assert.equal(reopenDue('2026-11-25T00:00:00Z', now, { ...on, afterDays: 1 }), true);
-      assert.equal(reopenDue('garbage', now, on), false);
-      assert.equal(reopenDue('2027-01-01T00:00:00Z', now, on), false, 'a time in the future');
-      assert.equal(reopenDue('2026-11-25T00:00:00Z', now, { ...on, afterDays: 0 }), true, 'below 1 day counts as 1');
     });
   });
 });

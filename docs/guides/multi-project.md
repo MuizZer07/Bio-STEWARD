@@ -35,6 +35,13 @@ process.
   by its author (R-62). `steward agents list` shows it per task. See [The agents ledger](#the-agents-ledger).
 - **Shared run slots:** `[run] slots_dir` lets several checkouts share one limit on heavy jobs.
 
+## Record a state for several messages
+
+`steward exchange state ID [ID ...] STATE` accepts one or more message IDs followed by the new state.
+Steward checks and reports each transition in argument order. A failed transition produces a nonzero exit
+code. Successful transitions are recorded even when another ID fails. Options such as `--note` apply to each
+ID, and each transition still needs to meet the usual requirements.
+
 ## Exchange delivery
 
 Set a peer's ref once in `steward.toml`. Use its shared branch for exchange records, so pulls can find committed
@@ -61,6 +68,11 @@ Set `STEWARD_NO_REGISTRY=1` to use declared peers only.
 the receipts. Steward checks the receiver's ledger chain and compares the receipt hash with the item's bytes.
 Older acknowledgements recorded before receipt hashes still count. If a ledger cannot be read or its chain has
 a break, status marks the delivery as unchecked.
+
+Use `steward exchange respond ID STATE --note TEXT` to file a reply and record the state. Every reply is titled
+`Re: <peer item ID>`, so it can be matched to the inbox item by ID. The full outgoing response and its path
+still pass through the outgoing term scan. If the scan refuses the response, it names the field that matched,
+such as the title or note, and identifies the term list entry without printing the term.
 
 R-53 reports an advisory when an outbox item is older than `delivery_days` and has no matching receipt. The
 default is 14 days. Check the receiver's ref and ask the receiver to pull and commit its receipt.

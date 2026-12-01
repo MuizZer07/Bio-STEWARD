@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 from .fsutil import glob_match
 
@@ -205,8 +205,8 @@ def scan_text(text: str, terms: list[Term], local_paths: bool, honour_marker: bo
     return hits, allowed
 
 
-def outbound_findings(root: Path, cfg: Any, text: str) -> list[str]:
-    """Screen outbound text against every configured list and return safe labels."""
+def outbound_findings(root: Path, cfg: Any, text: str, *, fields: Sequence[str] = ()) -> list[str]:
+    """Screen outbound text and return safe labels, with a field name when supplied for that line."""
     from .records import read_rel
 
     lists = load(root, cfg, read=lambda rel: read_rel(root, rel))
@@ -214,7 +214,12 @@ def outbound_findings(root: Path, cfg: Any, text: str) -> list[str]:
     if broken:
         return [f"term list(s) {', '.join(broken)} cannot be used"]
     hits, _ = scan_text(text, [t for s in lists for t in s.terms], True, honour_marker=False, controlled_access=True)
-    return sorted({hit_label(h) for h in hits})
+    labels = set()
+    for hit in hits:
+        label = hit_label(hit)
+        line = hit["line"]
+        labels.add(f"{fields[line - 1]} ({label})" if line <= len(fields) else label)
+    return sorted(labels)
 
 
 def hit_label(hit: dict[str, Any]) -> str:

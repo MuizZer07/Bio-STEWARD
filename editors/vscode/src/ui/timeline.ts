@@ -1,3 +1,4 @@
+import { toolView } from '../model/cockpit';
 // V01 Timeline and Schedule (RELEASE_v0.24.0_SPEC): the Timeline panel of the Direction group shows `steward timeline
 // --events --format json`, newest first, grouped by month, each event opening its source; with several projects open,
 // one timeline across them (`--all-projects`). Show Schedule opens a page with the SVG the CLI draws, as an image (no
@@ -21,7 +22,7 @@ export class TimelineView implements vscode.Disposable {
   #generation = 0;
 
   constructor() {
-    this.#view = this.tree.createView(TIMELINE_VIEW, { showCollapseAll: true });
+    this.#view = this.tree.createView(toolView('timeline'), { showCollapseAll: true });
   }
 
   // Every project in one timeline, in the order the projects are open. Resolves when the tree is set.
@@ -73,7 +74,7 @@ async function chooseProject(projects: readonly Project[], input: unknown): Prom
   if (projects.length <= 1) return projects[0];
   const picked = await vscode.window.showQuickPick(projects.map((project) => ({
     label: project.name, description: project.root, project,
-  })), { title: 'Bio-STEWARD: Show the schedule of… (with the projects its exchange names)' });
+  })), { title: 'Choose a project to view its schedule' });
   return picked?.project;
 }
 
@@ -99,7 +100,7 @@ export class SchedulePages implements vscode.Disposable {
     const read: FullRead<Schedule> | undefined = await project.readSchedule();
     if (!read) return undefined;
     if (read.kind !== 'ready') {
-      void vscode.window.showWarningMessage(`Bio-STEWARD: No schedule for ${project.name}: ${fullProblem(read.kind, command)}.`);
+      void vscode.window.showWarningMessage(`Bio-STEWARD: ${project.name} · ${fullProblem(read.kind, 'the schedule')}`);
       return undefined;
     }
     const html = scheduleHtml(read.doc, { project: project.name, command });

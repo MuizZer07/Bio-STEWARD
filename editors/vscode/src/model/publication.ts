@@ -4,9 +4,11 @@
 // otherwise both lists keep the CLI's order, which is newest first (by the spec's or the plan's modification time).
 // Pure: no `vscode` import.
 import {
-  fullProblem, type FullRead, type PaperEntry, type PaperStatusDocument, type PublicationResult, type TalkEntry,
+  fullProblem, type FullRead, type PathDocument, type PaperEntry, type PaperStatusDocument, type PublicationResult, type TalkEntry,
   type TalkStatusDocument,
 } from './full';
+import { findingText } from './cockpit';
+import { pathNodes } from './pathReview';
 import { COUNT_ORDER, STATUS_LOOK, type ViewNode } from './views';
 
 export const PAPERS_SOURCE = 'steward paper status --format json';
@@ -23,7 +25,7 @@ export function pinnedFirst<T>(items: readonly T[], pinned: (item: T) => boolean
   return [...items.filter(pinned), ...items.filter((item) => !pinned(item))];
 }
 
-const statusText = (status: PublicationResult['status']) => STATUS_LOOK[status].text;
+const statusText = (status: PublicationResult['status']) => findingText[status];
 const statusIcon = (status: PublicationResult['status']) =>
   ({ codicon: STATUS_LOOK[status].codicon, tone: STATUS_LOOK[status].tone });
 
@@ -36,19 +38,20 @@ export function worstOf(results: readonly PublicationResult[]): PublicationResul
 
 export function countsLine(counts: Readonly<Record<string, number>>): string {
   return COUNT_ORDER.filter((status) => (counts[status] ?? 0) > 0)
-    .map((status) => `${counts[status]} ${STATUS_LOOK[status].text}`).join(' · ');
+    .map((status) => `${counts[status]} ${findingText[status]}`).join(' · ');
 }
 
 function resultNodes(prefix: string, kind: 'paper-result' | 'talk-result', results: readonly PublicationResult[],
-  source: string): ViewNode[] {
+  source: string, root: string, record: string): ViewNode[] {
   // The CLI's evaluation order: results carry no date, so there is nothing to put newest first.
   return results.map((result, index): ViewNode => ({
     id: `${prefix}/result/${index}`, kind,
-    label: `${result.rule} ${result.name}`,
+    label: result.name, root, path: record,
+    command: 'openFile',
     description: `${statusText(result.status)} · ${result.subject}`,
-    tooltip: `${statusText(result.status)}: ${result.reason}`,
+    tooltip: `${statusText(result.status)}: ${result.reason}\nRule: ${result.rule}`,
     icon: statusIcon(result.status), source,
-    next: 'Explain the rule in Results, or hand the paper area to an agent with its readiness.',
+    next: 'Explain the check in Checks, or hand the paper area to an agent with its readiness.',
   }));
 }
 
@@ -99,24 +102,27 @@ function paperNode(root: string, paper: PaperEntry, pinned: boolean): ViewNode {
     tooltip: paperSummary(paper).join('\n'),
     icon: pinned ? { codicon: 'pinned' } : summary.worst ? statusIcon(summary.worst) : { codicon: 'book' },
     contexts: [pinned ? 'pinned' : 'unpinned', ...(built ? ['pdf'] : [])],
-    next: built ? 'Open the PDF, or open the spec to work on the paper.' : 'Build the paper, then refresh Papers to open its PDF.',
+    next: built ? 'Open the PDF, or open the spec to work on the paper.' : 'Build the paper, then refresh Papers & Talks to open its PDF.',
     children: [
       {
         id: `${id}/build`, kind: 'paper-build', root, source: PAPERS_SOURCE, label: 'Build',
+        ...(built ? {} : { command: 'openFile', path: paper.spec.path }),
         description: built ? `PDF built · ${paper.build.pdf}` : 'no PDF built yet',
         icon: { codicon: built ? 'file-pdf' : 'circle-outline' },
         contexts: built ? ['pdf'] : [],
-        next: built ? 'Open the PDF (read-only, in VS Code).' : 'Build the paper with its own toolchain, then refresh Papers.',
+        next: built ? 'Open the PDF (read-only, in VS Code).' : 'Build the paper with its own toolchain, then refresh Papers & Talks.',
       },
       {
         id: `${id}/readiness`, kind: 'paper-readiness', root, source: PAPERS_SOURCE, label: 'Readiness',
         description: [summary.worst ? statusText(summary.worst) : 'no results', ...(counts ? [counts] : [])].join(' · '),
         icon: summary.worst ? statusIcon(summary.worst) : undefined,
         expanded: summary.worst === 'FAIL' || summary.worst === 'INCOMPLETE',
-        children: resultNodes(id, 'paper-result', results, PAPERS_SOURCE),
+        children: resultNodes(id, 'paper-result', results, PAPERS_SOURCE, root, paper.spec.path),
+        command: 'openFile', path: paper.spec.path,
       },
       {
         id: `${id}/manifest`, kind: 'paper-manifest', root, source: PAPERS_SOURCE, label: 'Submission manifest',
+        command: 'openFile', path: paper.spec.path,
         description: manifest.state === 'complete' ? 'complete'
           : `${manifest.state}${manifest.not_present.length ? ` · ${manifest.not_present.length} not present` : ''}`,
         icon: { codicon: manifest.state === 'complete' ? 'pass' : 'warning',
@@ -124,8 +130,8 @@ function paperNode(root: string, paper: PaperEntry, pinned: boolean): ViewNode {
         next: 'Each path listed is a file the submission manifest names that is not there yet.',
         // The CLI's order (descending natural order of the paths).
         children: manifest.not_present.map((path, index): ViewNode => ({
-          id: `${id}/manifest/${index}`, kind: 'paper-missing', root, label: path, description: 'not present',
-          source: PAPERS_SOURCE, next: 'Create or build this file, then refresh Papers.',
+          id: `${id}/manifest/${index}`, kind: 'paper-missing', root, label: path, description: 'not present', command: 'openFile', path: paper.spec.path,
+          source: PAPERS_SOURCE, next: 'Create or build this file, then refresh Papers & Talks.',
         })),
       },
       file('spec', 'Spec', paper.spec.path, paper.spec.record !== null, paper.spec.record?.type),
@@ -138,6 +144,7 @@ interface PapersInput {
   readonly root: string;
   readonly name: string;
   readonly papers?: FullRead<PaperStatusDocument>;
+  readonly path?: FullRead<PathDocument>;
   readonly pinned: (key: string) => boolean;
 }
 
@@ -146,12 +153,16 @@ export function papersNodes(inputs: readonly PapersInput[]): ViewNode[] {
     const { root, name, papers, pinned } = input;
     const note = (label: string, index = 0): ViewNode => ({ id: `${root}/papers/note/${index}`, kind: 'papers-note', label, root });
     let children: ViewNode[];
-    if (papers?.kind !== 'ready') children = [note(fullProblem(papers?.kind ?? 'none', PAPERS_SOURCE))];
+    if (papers?.kind !== 'ready') children = [note(fullProblem(papers?.kind ?? 'none', 'papers'))];
     else {
       const isPinned = (paper: PaperEntry) => pinned(pinKey(root, paper.name));
       children = pinnedFirst(papers.doc.papers, isPinned).map((paper) => paperNode(root, paper, isPinned(paper)));
-      if (!children.length) children.push(note('No papers: steward.toml declares no [paper.NAME] table.'));
+      if (!children.length) children.push(note('No papers are configured for this project.'));
     }
+    // The publication path is project-wide (steward path names no paper), so it is shown once, after the papers,
+    // and collapsed: under every paper it read as if each paper had its own stages (round 7, Q5).
+    const stages = input.path?.kind === 'ready' ? pathNodes([{ root, name, path: input.path }], `${root}/papers`) : [];
+    if (stages.length) children.push({ id: `${root}/papers/path`, kind: 'shell-section', label: 'Publication path', root, children: stages });
     return inputs.length === 1 ? children : [{
       id: `${root}/papers`, kind: 'papers-project' as const, label: name, root, children, expanded: true,
     }];
@@ -202,7 +213,7 @@ function talkNode(root: string, talk: TalkEntry): ViewNode {
     tooltip: talkSummary(talk).join('\n'),
     icon: worst ? statusIcon(worst) : { codicon: 'device-camera-video' },
     contexts: exported ? ['export'] : [],
-    next: exported ? 'Open the exported deck, or open the plan.' : 'Export the talk with its own toolchain, then refresh Talks.',
+    next: exported ? 'Open the exported deck, or open the plan.' : 'Export the talk with its own toolchain, then refresh Papers & Talks.',
     children: [
       {
         id: `${id}/plan`, kind: 'talk-plan', root, label: 'Plan', command: 'openFile', path: talk.plan.path,
@@ -210,17 +221,19 @@ function talkNode(root: string, talk: TalkEntry): ViewNode {
       },
       {
         id: `${id}/export`, kind: 'talk-export', root, source: TALKS_SOURCE, label: 'Export',
+        ...(talk.export.path ? {} : { command: 'openFile', path: talk.plan.path }),
         description: exported ? `${talk.export.path}` : 'not exported yet',
         icon: { codicon: exported ? 'file-pdf' : 'circle-outline' },
         contexts: exported ? ['export'] : [],
-        next: exported ? 'Open the exported deck.' : 'Export the talk, then refresh Talks.',
+        next: exported ? 'Open the exported deck.' : 'Export the talk, then refresh Papers & Talks.',
       },
       {
         id: `${id}/layout`, kind: 'talk-layout', root, source: TALKS_SOURCE, label: 'Layout checks',
         description: worst ? [statusText(worst), `${talk.layout_checks.length} ${talk.layout_checks.length === 1 ? 'check' : 'checks'}`].join(' · ') : 'none',
         icon: worst ? statusIcon(worst) : undefined,
         expanded: worst === 'FAIL' || worst === 'INCOMPLETE',
-        children: resultNodes(id, 'talk-result', talk.layout_checks, TALKS_SOURCE),
+        children: resultNodes(id, 'talk-result', talk.layout_checks, TALKS_SOURCE, root, talk.plan.path),
+        command: 'openFile', path: talk.plan.path,
       },
     ],
   };
@@ -237,10 +250,10 @@ export function talksNodes(inputs: readonly TalksInput[]): ViewNode[] {
     const { root, name, talks } = input;
     const note = (label: string, index = 0): ViewNode => ({ id: `${root}/talks/note/${index}`, kind: 'talks-note', label, root });
     let children: ViewNode[];
-    if (talks?.kind !== 'ready') children = [note(fullProblem(talks?.kind ?? 'none', TALKS_SOURCE))];
+    if (talks?.kind !== 'ready') children = [note(fullProblem(talks?.kind ?? 'none', 'talks'))];
     else {
       children = talks.doc.talks.map((talk) => talkNode(root, talk));
-      if (!children.length) children.push(note('No talks: steward.toml declares no [talk.NAME] table.'));
+      if (!children.length) children.push(note('No talks are configured for this project.'));
     }
     return inputs.length === 1 ? children : [{
       id: `${root}/talks`, kind: 'talks-project' as const, label: name, root, children, expanded: true,

@@ -93,6 +93,16 @@ they are there. A payload that changed between the listing and the read is skipp
 preparation is listed as expired and never holds the check. In the one-line listing of `steward authorize pending`,
 a line break in a summary is shown as `\n`, so each payload stays on its own row.
 
+`authorize pending` reports `signed` when the existing tag has a valid signature from an allowed signer and its
+payload matches the pending file byte for byte. This state describes the tag. Use `authorize verify` to check
+whether the authorization is usable for an operation.
+
+An existing tag that fails verification appears as `unverified` with the reason. It counts toward `waiting`
+in JSON and shows up in `audit progress`, `timeline`, `next` and `notifications`. Its JSON item includes
+`reason`, with both `sign_argv` and `sign_command` set to null. `sign-pending` reports the item and skips the
+signing prompt. The CLI uses temporary files outside the checkout to check tag signatures, including for the
+audit queue.
+
 A payload is signed only in the repository it names. One whose `repo_id` is not the project's (in its
 `steward.toml`) is listed with the state `foreign` (in text and in `--format json`), is never counted as waiting,
 and `sign`, `sign-pending`, `next` and `notifications` never offer it:
@@ -109,6 +119,19 @@ and every pending payload is listed as `foreign`, as R-33 already does for a pol
 The signed tag holds the payload byte for byte: `git tag` runs with `--cleanup=verbatim`, so a repository setting
 such as `core.commentChar` cannot remove lines from what you sign. A payload larger than 1 MiB, or one that is not
 UTF-8, is refused; closing the prompt's input (Ctrl-D) answers no.
+
+## Show or clear the local queue
+
+`steward authorize pending --waiting-only` shows items awaiting a signature and items whose existing tag
+could not be verified. The filter works with text and `--format json`.
+
+`steward authorize prune` lists local pending authorization files newest first, then asks for confirmation
+in a terminal. Without a filter it selects the history: expired requests and requests with a verified matching
+tag. A request still awaiting a signature, or one whose tag did not verify, is never selected. Use `--expired` or
+`--signed` to select only one of the two. Press Enter to keep the files.
+Only the listed files under `.steward/pending/` can be removed. Existing tags and other projects' queues
+stay in place. Files that change after listing are skipped and reported. Scripts can pass `--yes` to run
+without a terminal prompt.
 
 ## What is not offered
 There is no "approve any policy change today". It would let an unattended agent rewrite the policy, which is what

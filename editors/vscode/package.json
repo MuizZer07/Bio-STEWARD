@@ -1,8 +1,8 @@
 {
   "name": "bio-steward",
   "displayName": "Bio-STEWARD",
-  "description": "See the Bio-STEWARD check verdict, results and rule explanations of a computational-biology repository inside VS Code. Uses the steward CLI you installed.",
-  "version": "1.0.3",
+  "description": "Check computational-biology projects, track open work, and review approvals inside VS Code.",
+  "version": "1.1.0",
   "publisher": "MuizZer07",
   "license": "MIT",
   "icon": "icon.png",
@@ -43,7 +43,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "Bio-STEWARD runs the steward CLI on the repository's files. In Restricted Mode it runs nothing; trust the workspace to run checks.",
+      "description": "Bio-STEWARD runs a local command-line tool on your project files. Trust this workspace to run checks.",
       "restrictedConfigurations": [
         "bioSteward.gate",
         "bioSteward.check.onSave",
@@ -56,7 +56,7 @@
     },
     "virtualWorkspaces": {
       "supported": false,
-      "description": "Bio-STEWARD runs the steward CLI as a local process, which virtual workspaces (vscode.dev, github.dev) cannot do."
+      "description": "Bio-STEWARD needs a local command-line tool, which browser-only workspaces (vscode.dev, github.dev) do not support."
     }
   },
   "contributes": {
@@ -70,38 +70,38 @@
       },
       {
         "command": "bioSteward.overview.refresh",
-        "title": "Refresh Overview (steward check)",
+        "title": "Refresh Checks",
         "category": "Bio-STEWARD",
         "icon": "$(refresh)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.results.refresh",
-        "title": "Refresh Results (steward check)",
+        "title": "Refresh Check Results",
         "category": "Bio-STEWARD",
         "icon": "$(refresh)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.showOverview",
-        "title": "Show Overview",
+        "title": "Open Checks",
         "category": "Bio-STEWARD"
       },
       {
         "command": "bioSteward.results.groupBy",
-        "title": "Group Results By…",
+        "title": "Group Findings by…",
         "category": "Bio-STEWARD",
         "icon": "$(list-tree)"
       },
       {
         "command": "bioSteward.explainRule",
-        "title": "Explain Rule…",
+        "title": "Explain a Check…",
         "category": "Bio-STEWARD",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.redetect",
-        "title": "Re-detect CLI",
+        "title": "Re-detect Command-Line Tool",
         "category": "Bio-STEWARD",
         "enablement": "isWorkspaceTrusted"
       },
@@ -112,7 +112,7 @@
       },
       {
         "command": "bioSteward.resume",
-        "title": "Resume: Show the Last Session Handoff",
+        "title": "Open Last Session Handoff",
         "category": "Bio-STEWARD",
         "icon": "$(history)",
         "enablement": "isWorkspaceTrusted"
@@ -132,25 +132,25 @@
       },
       {
         "command": "bioSteward.initialize",
-        "title": "Initialize Project…",
+        "title": "Set Up Project…",
         "category": "Bio-STEWARD",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.openInitWalkthrough",
-        "title": "Open Project Setup Walkthrough",
+        "title": "Open Setup Guide",
         "category": "Bio-STEWARD",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.runCheckForArea",
-        "title": "Run Check for Area…",
+        "title": "Re-check Areas…",
         "category": "Bio-STEWARD",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.runCheckForRule",
-        "title": "Run Check for Rule…",
+        "title": "Re-check One Rule…",
         "category": "Bio-STEWARD",
         "icon": "$(play-circle)",
         "enablement": "isWorkspaceTrusted"
@@ -171,13 +171,13 @@
       },
       {
         "command": "bioSteward.applySkillsInstall",
-        "title": "Install Agent Skills: Confirm the Previewed Plan",
+        "title": "Confirm Agent Skills Install",
         "category": "Bio-STEWARD",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.checkSkills",
-        "title": "Check Skills (R-60, a partial run)",
+        "title": "Check Agent Skills",
         "category": "Bio-STEWARD",
         "icon": "$(play)",
         "enablement": "isWorkspaceTrusted"
@@ -198,25 +198,25 @@
       },
       {
         "command": "bioSteward.sprint.copyOrderCommand",
-        "title": "Copy Order Command (steward sprint go)",
+        "title": "Copy Start Command",
         "category": "Bio-STEWARD",
         "icon": "$(copy)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.sprint.show",
-        "title": "Show Sprint",
+        "title": "Open Work",
         "category": "Bio-STEWARD"
       },
       {
         "command": "bioSteward.help.overview",
-        "title": "What does the Overview panel show?",
+        "title": "What can I find in Checks?",
         "category": "Bio-STEWARD",
         "icon": "$(question)"
       },
       {
         "command": "bioSteward.help.results",
-        "title": "What does the Results panel show?",
+        "title": "Where can I see check results?",
         "category": "Bio-STEWARD",
         "icon": "$(question)"
       },
@@ -281,28 +281,28 @@
       },
       {
         "command": "bioSteward.tokens.startWindow",
-        "title": "Start Task Window… (steward task start)",
+        "title": "Start Task Window…",
         "category": "Bio-STEWARD",
         "icon": "$(debug-start)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.tokens.doneWindow",
-        "title": "Done Task Window… (steward task done)",
+        "title": "Close Task Window…",
         "category": "Bio-STEWARD",
         "icon": "$(debug-stop)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.tokens.useFolder",
-        "title": "Use This Folder (writes the agent log setting)",
+        "title": "Use This Log Folder",
         "category": "Bio-STEWARD",
         "icon": "$(folder-opened)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.help.tasks",
-        "title": "What does the Tasks panel show?",
+        "title": "What does Work show?",
         "category": "Bio-STEWARD",
         "icon": "$(question)"
       },
@@ -321,20 +321,20 @@
       },
       {
         "command": "bioSteward.approvals.viewPayload",
-        "title": "View Exactly What You Are Approving",
+        "title": "See exactly what you approve",
         "category": "Bio-STEWARD",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.approvals.sign",
-        "title": "Sign… (asks you to confirm, then runs the CLI's signing command in a terminal)",
-        "shortTitle": "Sign…",
+        "title": "Sign in terminal",
+        "shortTitle": "Sign in terminal",
         "category": "Bio-STEWARD",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.decisions.open",
-        "title": "Open DECISIONS.md",
+        "title": "Open Decisions Log",
         "category": "Bio-STEWARD",
         "icon": "$(book)",
         "enablement": "isWorkspaceTrusted"
@@ -367,21 +367,21 @@
       },
       {
         "command": "bioSteward.row.openReadinessFix",
-        "title": "Open Fix File",
+        "title": "Open the File to Fix",
         "category": "Bio-STEWARD",
         "icon": "$(go-to-file)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.row.copyReadinessFix",
-        "title": "Copy Fix Command",
+        "title": "Open Readiness Checklist",
         "category": "Bio-STEWARD",
         "icon": "$(copy)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.researchMap.refresh",
-        "title": "Refresh Research map",
+        "title": "Refresh Map",
         "category": "Bio-STEWARD",
         "icon": "$(refresh)",
         "enablement": "isWorkspaceTrusted"
@@ -473,7 +473,7 @@
       },
       {
         "command": "bioSteward.help.papers",
-        "title": "What does the Papers panel show?",
+        "title": "What can I find in Papers & Talks?",
         "category": "Bio-STEWARD",
         "icon": "$(question)"
       },
@@ -505,14 +505,14 @@
       },
       {
         "command": "bioSteward.timeline.refresh",
-        "title": "Refresh Timeline (steward timeline --events)",
+        "title": "Refresh Timeline",
         "category": "Bio-STEWARD",
         "icon": "$(refresh)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.timeline.showSchedule",
-        "title": "Show Schedule (the CLI's chart)",
+        "title": "Show Schedule Chart",
         "category": "Bio-STEWARD",
         "icon": "$(graph-line)",
         "enablement": "isWorkspaceTrusted"
@@ -531,7 +531,7 @@
       },
       {
         "command": "bioSteward.notifications.openBell",
-        "title": "Notifications",
+        "title": "Open Today",
         "category": "Bio-STEWARD",
         "icon": "$(bell)",
         "enablement": "isWorkspaceTrusted"
@@ -559,13 +559,13 @@
       },
       {
         "command": "bioSteward.notifications.openDetails",
-        "title": "Open Notification Details",
+        "title": "Open Inbox Item",
         "category": "Bio-STEWARD",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.upgradeCli",
-        "title": "Upgrade CLI…",
+        "title": "Update Command-Line Tool…",
         "category": "Bio-STEWARD",
         "icon": "$(arrow-circle-up)",
         "enablement": "isWorkspaceTrusted"
@@ -593,7 +593,7 @@
       },
       {
         "command": "bioSteward.row.openFinding",
-        "title": "Open the Finding File",
+        "title": "Open File",
         "category": "Bio-STEWARD",
         "icon": "$(go-to-file)",
         "enablement": "isWorkspaceTrusted"
@@ -663,28 +663,28 @@
       },
       {
         "command": "bioSteward.row.tokenTask",
-        "title": "Open the Task",
+        "title": "Open Task",
         "category": "Bio-STEWARD",
         "icon": "$(go-to-file)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.row.models",
-        "title": "Show the Per-Model Split",
+        "title": "Show Usage by Model",
         "category": "Bio-STEWARD",
         "icon": "$(graph)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.row.milestone",
-        "title": "Open the Milestones File",
+        "title": "Open Milestones",
         "category": "Bio-STEWARD",
         "icon": "$(go-to-file)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.row.blockers",
-        "title": "Show What Blocks This Milestone",
+        "title": "Show Milestone Blockers",
         "category": "Bio-STEWARD",
         "icon": "$(list-tree)",
         "enablement": "isWorkspaceTrusted"
@@ -712,28 +712,28 @@
       },
       {
         "command": "bioSteward.row.todayApproval",
-        "title": "Open Approvals to Sign",
+        "title": "Open Approval",
         "category": "Bio-STEWARD",
         "icon": "$(edit)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.row.todaySprint",
-        "title": "Open Sprint or Copy the Order",
+        "title": "Open Sprint or Copy Start Command",
         "category": "Bio-STEWARD",
         "icon": "$(rocket)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.row.exchangeOpen",
-        "title": "Open Exchange Item",
+        "title": "Open Message",
         "category": "Bio-STEWARD",
         "icon": "$(go-to-file)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "bioSteward.row.exchangePull",
-        "title": "Copy Pull Command",
+        "title": "Pull Messages",
         "category": "Bio-STEWARD",
         "icon": "$(cloud-download)",
         "enablement": "isWorkspaceTrusted"
@@ -747,9 +747,16 @@
       },
       {
         "command": "bioSteward.row.exchangeRespond",
-        "title": "Respond…",
+        "title": "Reply…",
         "category": "Bio-STEWARD",
         "icon": "$(reply)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.row.exchangeNoted",
+        "title": "Record as noted",
+        "category": "Bio-STEWARD",
+        "icon": "$(check)",
         "enablement": "isWorkspaceTrusted"
       },
       {
@@ -775,7 +782,7 @@
       },
       {
         "command": "bioSteward.row.next",
-        "title": "Take the Next Step",
+        "title": "Run Suggested Action",
         "category": "Bio-STEWARD",
         "icon": "$(arrow-right)",
         "enablement": "isWorkspaceTrusted"
@@ -882,6 +889,154 @@
         "command": "bioSteward.openPanelHelp",
         "title": "Open Panel Help",
         "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.plans.focus",
+        "title": "Open Plans",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.timeline.focus",
+        "title": "Open Timeline",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.drift.focus",
+        "title": "Open Milestones and Drift",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.decisions.focus",
+        "title": "Open Decisions",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.validation.focus",
+        "title": "Open Validation",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.researchMap.focus",
+        "title": "Open Map",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.charts.focus",
+        "title": "Open Charts",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.researchRecords.focus",
+        "title": "Open Research Records",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.studies.focus",
+        "title": "Open Studies",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.skills.focus",
+        "title": "Open Agent Skills",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.handoffs.focus",
+        "title": "Open Handoffs",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.sprintHistory.focus",
+        "title": "Open Sprint History",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.tokens.focus",
+        "title": "Open Tokens",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.tokenTrends.focus",
+        "title": "Open Token Trends",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.results.focus",
+        "title": "Open Checks",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.sprint.focus",
+        "title": "Open Sprint",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.reviews.focus",
+        "title": "Open Review Rounds",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.talks.focus",
+        "title": "Open Talks",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.path.focus",
+        "title": "Open Publication Path",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.releaseReadiness.focus",
+        "title": "Open Release Readiness",
+        "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.moreTools",
+        "title": "More tools…",
+        "category": "Bio-STEWARD",
+        "icon": "$(ellipsis)"
+      },
+      {
+        "command": "bioSteward.closeTool",
+        "title": "Close",
+        "category": "Bio-STEWARD",
+        "icon": "$(close)"
+      },
+      {
+        "command": "bioSteward.session.updateHandoff",
+        "title": "Update handoff",
+        "category": "Bio-STEWARD",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.runFirstCheck",
+        "title": "Run your first check",
+        "category": "Bio-STEWARD",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.installCliHelp",
+        "title": "Install the command-line tool",
+        "category": "Bio-STEWARD",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.releaseReadiness.act",
+        "title": "Open checklist action",
+        "category": "Bio-STEWARD",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.approvals.history",
+        "title": "Show history",
+        "category": "Bio-STEWARD",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.approvals.prune",
+        "title": "Clean up",
+        "category": "Bio-STEWARD",
+        "enablement": "isWorkspaceTrusted"
       }
     ],
     "viewsContainers": {
@@ -891,566 +1046,402 @@
           "title": "Bio-STEWARD",
           "icon": "media/shield.svg"
         }
+      ],
+      "panel": [
+        {
+          "id": "bioStewardTools",
+          "title": "Bio-STEWARD Tools",
+          "icon": "media/shield.svg"
+        }
       ]
     },
     "views": {
       "bioSteward": [
         {
           "id": "bioSteward.today",
-          "name": "Now · Today",
+          "name": "Today",
           "contextualTitle": "Bio-STEWARD"
+        },
+        {
+          "id": "bioSteward.overview",
+          "name": "Checks",
+          "contextualTitle": "Bio-STEWARD",
+          "when": "bioSteward.shell.project",
+          "visibility": "collapsed"
+        },
+        {
+          "id": "bioSteward.tasks",
+          "name": "Work",
+          "contextualTitle": "Bio-STEWARD",
+          "visibility": "collapsed",
+          "when": "bioSteward.shell.work"
         },
         {
           "id": "bioSteward.approvals",
           "type": "webview",
-          "name": "Now · Approvals",
-          "contextualTitle": "Bio-STEWARD"
-        },
-        {
-          "id": "bioSteward.releaseReadiness",
-          "name": "Quality · Release Readiness",
+          "name": "Approvals",
           "contextualTitle": "Bio-STEWARD",
+          "when": "bioSteward.shell.approvals",
           "visibility": "collapsed"
-        },
-        {
-          "id": "bioSteward.overview",
-          "name": "Quality · Overview",
-          "contextualTitle": "Bio-STEWARD"
-        },
-        {
-          "id": "bioSteward.results",
-          "name": "Quality · Results",
-          "contextualTitle": "Bio-STEWARD"
-        },
-        {
-          "id": "bioSteward.tasks",
-          "name": "Work · Tasks",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed"
-        },
-        {
-          "id": "bioSteward.sprint",
-          "name": "Work · Sprint",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed"
-        },
-        {
-          "id": "bioSteward.tokens",
-          "name": "Work · Tokens",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed"
-        },
-        {
-          "id": "bioSteward.plans",
-          "name": "Direction · Plans",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed"
-        },
-        {
-          "id": "bioSteward.drift",
-          "name": "Direction · Milestones and Drift",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed"
-        },
-        {
-          "id": "bioSteward.decisions",
-          "name": "Direction · Decisions",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed"
-        },
-        {
-          "id": "bioSteward.timeline",
-          "name": "Direction · Timeline",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed"
-        },
-        {
-          "id": "bioSteward.validation",
-          "name": "Direction · Validation",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed"
-        },
-        {
-          "id": "bioSteward.path",
-          "name": "Publication · Path",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed",
-          "when": "bioSteward.kitAreas.paper"
         },
         {
           "id": "bioSteward.papers",
-          "name": "Publication · Papers",
+          "name": "Papers & Talks",
           "contextualTitle": "Bio-STEWARD",
           "visibility": "collapsed",
-          "when": "bioSteward.kitAreas.paper"
+          "when": "bioSteward.shell.publication"
+        }
+      ],
+      "bioStewardTools": [
+        {
+          "id": "bioSteward.tool.plans",
+          "name": "Plans",
+          "contextualTitle": "Bio-STEWARD Tools",
+          "when": "bioSteward.toolOpen.plans"
         },
         {
-          "id": "bioSteward.reviews",
-          "name": "Publication · Review Rounds",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed",
-          "when": "bioSteward.kitAreas.paper"
+          "id": "bioSteward.tool.timeline",
+          "name": "Timeline",
+          "contextualTitle": "Bio-STEWARD Tools",
+          "when": "bioSteward.toolOpen.timeline"
         },
         {
-          "id": "bioSteward.talks",
-          "name": "Publication · Talks",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed",
-          "when": "bioSteward.kitAreas.talk"
+          "id": "bioSteward.tool.drift",
+          "name": "Milestones and Drift",
+          "contextualTitle": "Bio-STEWARD Tools",
+          "when": "bioSteward.toolOpen.drift"
         },
         {
-          "id": "bioSteward.researchMap",
-          "name": "Research · Map",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed"
+          "id": "bioSteward.tool.decisions",
+          "name": "Decisions",
+          "contextualTitle": "Bio-STEWARD Tools",
+          "when": "bioSteward.toolOpen.decisions"
         },
         {
-          "id": "bioSteward.charts",
-          "name": "Research · Charts",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed"
+          "id": "bioSteward.tool.validation",
+          "name": "Validation",
+          "contextualTitle": "Bio-STEWARD Tools",
+          "when": "bioSteward.toolOpen.validation"
         },
         {
-          "id": "bioSteward.researchRecords",
-          "name": "Research · Research Records",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed"
+          "id": "bioSteward.tool.researchMap",
+          "name": "Map",
+          "contextualTitle": "Bio-STEWARD Tools",
+          "when": "bioSteward.toolOpen.researchMap"
         },
         {
-          "id": "bioSteward.studies",
-          "name": "Research · Studies",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed"
+          "id": "bioSteward.tool.charts",
+          "name": "Charts",
+          "contextualTitle": "Bio-STEWARD Tools",
+          "when": "bioSteward.toolOpen.charts"
         },
         {
-          "id": "bioSteward.skills",
-          "name": "Agents · Agent Skills",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed"
+          "id": "bioSteward.tool.researchRecords",
+          "name": "Research Records",
+          "contextualTitle": "Bio-STEWARD Tools",
+          "when": "bioSteward.toolOpen.researchRecords"
         },
         {
-          "id": "bioSteward.handoffs",
-          "name": "Agents · Handoffs",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed"
+          "id": "bioSteward.tool.studies",
+          "name": "Studies",
+          "contextualTitle": "Bio-STEWARD Tools",
+          "when": "bioSteward.toolOpen.studies"
         },
         {
-          "id": "bioSteward.sprintHistory",
-          "name": "Agents · Sprint History",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed"
+          "id": "bioSteward.tool.skills",
+          "name": "Agent Skills",
+          "contextualTitle": "Bio-STEWARD Tools",
+          "when": "bioSteward.toolOpen.skills"
         },
         {
-          "id": "bioSteward.tokenTrends",
-          "name": "Agents · Token Trends",
-          "contextualTitle": "Bio-STEWARD",
-          "visibility": "collapsed"
+          "id": "bioSteward.tool.handoffs",
+          "name": "Handoffs",
+          "contextualTitle": "Bio-STEWARD Tools",
+          "when": "bioSteward.toolOpen.handoffs"
+        },
+        {
+          "id": "bioSteward.tool.sprintHistory",
+          "name": "Sprint History",
+          "contextualTitle": "Bio-STEWARD Tools",
+          "when": "bioSteward.toolOpen.sprintHistory"
+        },
+        {
+          "id": "bioSteward.tool.tokens",
+          "name": "Tokens",
+          "contextualTitle": "Bio-STEWARD Tools",
+          "when": "bioSteward.toolOpen.tokens"
+        },
+        {
+          "id": "bioSteward.tool.tokenTrends",
+          "name": "Token Trends",
+          "contextualTitle": "Bio-STEWARD Tools",
+          "when": "bioSteward.toolOpen.tokenTrends"
         }
       ]
     },
     "viewsWelcome": [
       {
         "view": "bioSteward.overview",
-        "contents": "Overview shows whether your agents' work passes this project's checks and may move on.\nOpen a folder that holds a steward.toml to see its Bio-STEWARD verdict.",
-        "when": "bioSteward.empty == 'no-folder'"
-      },
-      {
-        "view": "bioSteward.results",
-        "contents": "Results lists every check result, so you can hand one problem at a time to an agent.\nOpen a folder that holds a steward.toml to see its Bio-STEWARD verdict.",
+        "contents": "Did the project pass its checks?\nOpen a Bio-STEWARD project folder to see its check results.",
         "when": "bioSteward.empty == 'no-folder'"
       },
       {
         "view": "bioSteward.overview",
-        "contents": "Overview shows whether your agents' work passes this project's checks and may move on.\nThis workspace is not trusted, so Bio-STEWARD runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
-        "when": "bioSteward.empty == 'untrusted'"
-      },
-      {
-        "view": "bioSteward.results",
-        "contents": "Results lists every check result, so you can hand one problem at a time to an agent.\nThis workspace is not trusted, so Bio-STEWARD runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
+        "contents": "Did the project pass its checks?\nThis workspace is not trusted, so Bio-STEWARD runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.empty == 'untrusted'"
       },
       {
         "view": "bioSteward.overview",
-        "contents": "Overview shows whether your agents' work passes this project's checks and may move on.\nLooking for the steward CLI…",
-        "when": "bioSteward.empty == 'detecting'"
-      },
-      {
-        "view": "bioSteward.results",
-        "contents": "Results lists every check result, so you can hand one problem at a time to an agent.\nLooking for the steward CLI…",
+        "contents": "Did the project pass its checks?\nLooking for the Bio-STEWARD command-line tool…",
         "when": "bioSteward.empty == 'detecting'"
       },
       {
         "view": "bioSteward.overview",
-        "contents": "Overview shows whether your agents' work passes this project's checks and may move on.\nNo steward CLI was found on PATH or in the pipx and uv tool folders. Install the bio-steward package, or set bioSteward.cliPath in your user settings.\n[Re-detect CLI](command:bioSteward.redetect)\n[Show Log](command:bioSteward.showLog)",
-        "when": "bioSteward.empty == 'no-cli'"
-      },
-      {
-        "view": "bioSteward.results",
-        "contents": "Results lists every check result, so you can hand one problem at a time to an agent.\nNo steward CLI was found on PATH or in the pipx and uv tool folders. Install the bio-steward package, or set bioSteward.cliPath in your user settings.\n[Re-detect CLI](command:bioSteward.redetect)\n[Show Log](command:bioSteward.showLog)",
+        "contents": "Did the project pass its checks?\nThe Bio-STEWARD command-line tool was not found. Install it from Today, or set its path in your user settings.\n[Re-detect Command-Line Tool](command:bioSteward.redetect)\n[Show Log](command:bioSteward.showLog)",
         "when": "bioSteward.empty == 'no-cli'"
       },
       {
         "view": "bioSteward.overview",
-        "contents": "Overview shows whether your agents' work passes this project's checks and may move on.\nbioSteward.cliPath does not name a program.\n[Re-detect CLI](command:bioSteward.redetect)\n[Show Log](command:bioSteward.showLog)",
-        "when": "bioSteward.empty == 'cli-invalid'"
-      },
-      {
-        "view": "bioSteward.results",
-        "contents": "Results lists every check result, so you can hand one problem at a time to an agent.\nbioSteward.cliPath does not name a program.\n[Re-detect CLI](command:bioSteward.redetect)\n[Show Log](command:bioSteward.showLog)",
+        "contents": "Did the project pass its checks?\nThe command-line tool path in your user settings does not point to a program.\n[Re-detect Command-Line Tool](command:bioSteward.redetect)\n[Show Log](command:bioSteward.showLog)",
         "when": "bioSteward.empty == 'cli-invalid'"
       },
       {
         "view": "bioSteward.overview",
-        "contents": "Overview shows whether your agents' work passes this project's checks and may move on.\nThe steward CLI did not answer as expected.\n[Re-detect CLI](command:bioSteward.redetect)\n[Show Log](command:bioSteward.showLog)",
-        "when": "bioSteward.empty == 'cli-failed'"
-      },
-      {
-        "view": "bioSteward.results",
-        "contents": "Results lists every check result, so you can hand one problem at a time to an agent.\nThe steward CLI did not answer as expected.\n[Re-detect CLI](command:bioSteward.redetect)\n[Show Log](command:bioSteward.showLog)",
+        "contents": "Did the project pass its checks?\nThe Bio-STEWARD command-line tool did not respond as expected.\n[Re-detect Command-Line Tool](command:bioSteward.redetect)\n[Show Log](command:bioSteward.showLog)",
         "when": "bioSteward.empty == 'cli-failed'"
       },
       {
         "view": "bioSteward.overview",
-        "contents": "Overview shows whether your agents' work passes this project's checks and may move on.\nNo report yet.\n[Run Check](command:bioSteward.runCheck)",
-        "when": "bioSteward.empty == 'no-report'"
-      },
-      {
-        "view": "bioSteward.results",
-        "contents": "Results lists every check result, so you can hand one problem at a time to an agent.\nNo report yet.\n[Run Check](command:bioSteward.runCheck)",
+        "contents": "Did the project pass its checks?\nNo check has run yet.\n[Run Check](command:bioSteward.runCheck)",
         "when": "bioSteward.empty == 'no-report'"
       },
       {
         "view": "bioSteward.overview",
-        "contents": "Overview shows whether your agents' work passes this project's checks and may move on.\nRunning steward check…",
-        "when": "bioSteward.empty == 'running'"
-      },
-      {
-        "view": "bioSteward.results",
-        "contents": "Results lists every check result, so you can hand one problem at a time to an agent.\nRunning steward check…",
+        "contents": "Did the project pass its checks?\nChecking this project…",
         "when": "bioSteward.empty == 'running'"
       },
       {
         "view": "bioSteward.overview",
-        "contents": "Overview shows whether your agents' work passes this project's checks and may move on.\nThe output of the last run was unreadable, so nothing is shown.\n[Show Log](command:bioSteward.showLog)\n[Run Check](command:bioSteward.runCheck)",
-        "when": "bioSteward.empty == 'unreadable'"
-      },
-      {
-        "view": "bioSteward.results",
-        "contents": "Results lists every check result, so you can hand one problem at a time to an agent.\nThe output of the last run was unreadable, so nothing is shown.\n[Show Log](command:bioSteward.showLog)\n[Run Check](command:bioSteward.runCheck)",
+        "contents": "Did the project pass its checks?\nThe output of the last run was unreadable, so nothing is shown.\n[Show Log](command:bioSteward.showLog)\n[Run Check](command:bioSteward.runCheck)",
         "when": "bioSteward.empty == 'unreadable'"
       },
       {
         "view": "bioSteward.overview",
-        "contents": "Overview shows whether your agents' work passes this project's checks and may move on.\nThe CLI found no steward.toml it accepts here: not set up.\n[Show Log](command:bioSteward.showLog)",
-        "when": "bioSteward.empty == 'not-configured'"
-      },
-      {
-        "view": "bioSteward.results",
-        "contents": "Results lists every check result, so you can hand one problem at a time to an agent.\nThe CLI found no steward.toml it accepts here: not set up.\n[Show Log](command:bioSteward.showLog)",
+        "contents": "Did the project pass its checks?\nThis folder is not set up for Bio-STEWARD yet.\n[Show Log](command:bioSteward.showLog)",
         "when": "bioSteward.empty == 'not-configured'"
       },
       {
         "view": "bioSteward.overview",
-        "contents": "Overview shows whether your agents' work passes this project's checks and may move on.\nThe last run did not finish.\n[Show Log](command:bioSteward.showLog)\n[Run Check](command:bioSteward.runCheck)",
+        "contents": "Did the project pass its checks?\nThe last run did not finish.\n[Show Log](command:bioSteward.showLog)\n[Run Check](command:bioSteward.runCheck)",
         "when": "bioSteward.empty == 'run-failed'"
       },
       {
-        "view": "bioSteward.results",
-        "contents": "Results lists every check result, so you can hand one problem at a time to an agent.\nThe last run did not finish.\n[Show Log](command:bioSteward.showLog)\n[Run Check](command:bioSteward.runCheck)",
-        "when": "bioSteward.empty == 'run-failed'"
-      },
-      {
-        "view": "bioSteward.overview",
-        "contents": "Overview shows whether your agents' work passes this project's checks and may move on.\nThis folder has no steward.toml.\n[Initialize](command:bioSteward.openInitWalkthrough)",
-        "when": "bioSteward.empty == 'uninitialized'"
-      },
-      {
-        "view": "bioSteward.results",
-        "contents": "Results lists every check result, so you can hand one problem at a time to an agent.\nThis folder has no steward.toml.\n[Initialize](command:bioSteward.openInitWalkthrough)",
-        "when": "bioSteward.empty == 'uninitialized'"
-      },
-      {
-        "view": "bioSteward.skills",
-        "contents": "Agent Skills shows whether every agent in this project reads the same working rules.\nOpen a folder that holds a steward.toml to see its Agent Skills.",
+        "view": "bioSteward.tool.skills",
+        "contents": "Agent Skills shows whether every agent in this project reads the same working rules.\nOpen a Bio-STEWARD project folder to see its Agent Skills.",
         "when": "bioSteward.empty == 'no-folder'"
       },
       {
-        "view": "bioSteward.skills",
+        "view": "bioSteward.tool.skills",
         "contents": "Agent Skills shows whether every agent in this project reads the same working rules.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.empty == 'untrusted'"
       },
       {
-        "view": "bioSteward.sprint",
-        "contents": "Sprint shows what each agent of a running sprint is doing and which of its checks passed.\nNo sprint is running in this project. A sprint started with `steward sprint start` shows here, read from its sprint file, its ledger and git.",
-        "when": "bioSteward.sprintEmpty == 'none'"
-      },
-      {
-        "view": "bioSteward.sprint",
-        "contents": "Sprint shows what each agent of a running sprint is doing and which of its checks passed.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
-        "when": "bioSteward.sprintEmpty == 'untrusted'"
-      },
-      {
-        "view": "bioSteward.today",
-        "contents": "Today shows what waits for you and what your agents are on, so each session starts where the work is.\nOpen a folder that holds a steward.toml to see what is waiting today.",
-        "when": "bioSteward.todayEmpty == 'none'"
-      },
-      {
-        "view": "bioSteward.today",
-        "contents": "Today shows what waits for you and what your agents are on, so each session starts where the work is.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
-        "when": "bioSteward.todayEmpty == 'untrusted'"
-      },
-      {
         "view": "bioSteward.tasks",
-        "contents": "Tasks lists every task your agents work on, the latest change first.\nOpen a folder that holds a steward.toml to see its task files.",
+        "contents": "What needs work or review?\nOpen a Bio-STEWARD project folder to see its task files.",
         "when": "bioSteward.tasksEmpty == 'none'"
       },
       {
         "view": "bioSteward.tasks",
-        "contents": "Tasks lists every task your agents work on, the latest change first.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
+        "contents": "What needs work or review?\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.tasksEmpty == 'untrusted'"
       },
       {
-        "view": "bioSteward.decisions",
-        "contents": "Decisions keeps the owner's decisions one click away, so you and your agents work from the same record.\nOpen a folder that holds a steward.toml to open its decisions log.",
+        "view": "bioSteward.tool.decisions",
+        "contents": "Decisions keeps the owner's decisions one click away, so you and your agents work from the same record.\nOpen a Bio-STEWARD project folder to open its decisions log.",
         "when": "bioSteward.decisionsEmpty == 'none'"
       },
       {
-        "view": "bioSteward.decisions",
+        "view": "bioSteward.tool.decisions",
         "contents": "Decisions keeps the owner's decisions one click away, so you and your agents work from the same record.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.decisionsEmpty == 'untrusted'"
       },
       {
-        "view": "bioSteward.releaseReadiness",
-        "contents": "Release Readiness shows what you and your agents still need to address before the next release.\nOpen a Bio-STEWARD project to see its release checklist.",
-        "when": "bioSteward.releaseReadinessEmpty == 'none'"
-      },
-      {
-        "view": "bioSteward.releaseReadiness",
-        "contents": "Release Readiness shows what you and your agents still need to address before the next release.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
-        "when": "bioSteward.releaseReadinessEmpty == 'untrusted'"
-      },
-      {
-        "view": "bioSteward.researchMap",
-        "contents": "Map shows how questions, evidence and outputs connect, so you can point your agents to the records behind a claim.\nOpen a folder that holds a steward.toml.",
+        "view": "bioSteward.tool.researchMap",
+        "contents": "Map shows how questions, evidence and outputs connect, so you can point your agents to the records behind a claim.\nOpen a Bio-STEWARD project folder.",
         "when": "bioSteward.researchMapEmpty == 'none'"
       },
       {
-        "view": "bioSteward.researchMap",
+        "view": "bioSteward.tool.researchMap",
         "contents": "Map shows how questions, evidence and outputs connect, so you can point your agents to the records behind a claim.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.researchMapEmpty == 'untrusted'"
       },
       {
-        "view": "bioSteward.charts",
-        "contents": "Charts opens the figures your project can draw, so you and your agents can review the same research records.\nOpen a folder that holds a steward.toml.",
+        "view": "bioSteward.tool.charts",
+        "contents": "Charts opens the figures your project can draw, so you and your agents can review the same research records.\nOpen a Bio-STEWARD project folder.",
         "when": "bioSteward.chartsEmpty == 'none'"
       },
       {
-        "view": "bioSteward.charts",
+        "view": "bioSteward.tool.charts",
         "contents": "Charts opens the figures your project can draw, so you and your agents can review the same research records.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.chartsEmpty == 'untrusted'"
       },
       {
-        "view": "bioSteward.handoffs",
-        "contents": "Handoffs lists every session handoff your agents committed, newest first, with what changed since the one before.\nOpen a folder that holds a steward.toml.",
+        "view": "bioSteward.tool.handoffs",
+        "contents": "Handoffs lists every session handoff your agents committed, newest first, with what changed since the one before.\nOpen a Bio-STEWARD project folder.",
         "when": "bioSteward.handoffsEmpty == 'none'"
       },
       {
-        "view": "bioSteward.handoffs",
+        "view": "bioSteward.tool.handoffs",
         "contents": "Handoffs lists every session handoff your agents committed, newest first, with what changed since the one before.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.handoffsEmpty == 'untrusted'"
       },
       {
-        "view": "bioSteward.sprintHistory",
-        "contents": "Sprint History shows how each past sprint of your agents went: its task states, agents, outcome and time.\nOpen a folder that holds a steward.toml.",
+        "view": "bioSteward.tool.sprintHistory",
+        "contents": "Sprint History shows how each past sprint of your agents went: its task states, agents, outcome and time.\nOpen a Bio-STEWARD project folder.",
         "when": "bioSteward.sprintHistoryEmpty == 'none'"
       },
       {
-        "view": "bioSteward.sprintHistory",
+        "view": "bioSteward.tool.sprintHistory",
         "contents": "Sprint History shows how each past sprint of your agents went: its task states, agents, outcome and time.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.sprintHistoryEmpty == 'untrusted'"
       },
       {
-        "view": "bioSteward.tokenTrends",
-        "contents": "Token Trends shows how many tokens your agents used over time, by sprint, agent or day, counted from their own logs.\nOpen a folder that holds a steward.toml.",
+        "view": "bioSteward.tool.tokenTrends",
+        "contents": "Token Trends shows how many tokens your agents used over time, by sprint, agent or day, counted from their own logs.\nOpen a Bio-STEWARD project folder.",
         "when": "bioSteward.tokenTrendsEmpty == 'none'"
       },
       {
-        "view": "bioSteward.tokenTrends",
+        "view": "bioSteward.tool.tokenTrends",
         "contents": "Token Trends shows how many tokens your agents used over time, by sprint, agent or day, counted from their own logs.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.tokenTrendsEmpty == 'untrusted'"
       },
       {
-        "view": "bioSteward.plans",
-        "contents": "Plans shows the state, progress and drift of each plan, with a link to its source.\nOpen a folder that holds a steward.toml to see its plans.",
+        "view": "bioSteward.tool.plans",
+        "contents": "Plans shows the state, progress and drift of each plan, with a link to its source.\nOpen a Bio-STEWARD project folder to see its plans.",
         "when": "bioSteward.plansEmpty == 'none'"
       },
       {
-        "view": "bioSteward.plans",
+        "view": "bioSteward.tool.plans",
         "contents": "Plans shows the state, progress and drift of each plan, with a link to its source.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.plansEmpty == 'untrusted'"
       },
       {
         "view": "bioSteward.papers",
-        "contents": "Papers shows whether each paper your agents write is built and ready to submit, with its PDF one click away.\nOpen a folder that holds a steward.toml to see its papers.",
+        "contents": "What is ready to submit or present?\nOpen a Bio-STEWARD project folder with a paper or talk configured.",
         "when": "bioSteward.papersEmpty == 'none'"
       },
       {
         "view": "bioSteward.papers",
-        "contents": "Papers shows whether each paper your agents write is built and ready to submit, with its PDF one click away.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
+        "contents": "What is ready to submit or present?\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.papersEmpty == 'untrusted'"
       },
       {
-        "view": "bioSteward.talks",
-        "contents": "Talks shows each talk's plan, its exported deck and its layout checks, so you know what is ready to present.\nOpen a folder that holds a steward.toml to see its talks.",
-        "when": "bioSteward.talksEmpty == 'none'"
-      },
-      {
-        "view": "bioSteward.talks",
-        "contents": "Talks shows each talk's plan, its exported deck and its layout checks, so you know what is ready to present.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
-        "when": "bioSteward.talksEmpty == 'untrusted'"
-      },
-      {
-        "view": "bioSteward.drift",
-        "contents": "Milestones and Drift shows whether the work your agents do keeps to the plan, the latest target first.\nOpen a folder that holds a steward.toml to see the state of its milestones.",
+        "view": "bioSteward.tool.drift",
+        "contents": "Milestones and Drift shows whether the work your agents do keeps to the plan, the latest target first.\nOpen a Bio-STEWARD project folder to see the state of its milestones.",
         "when": "bioSteward.driftEmpty == 'none'"
       },
       {
-        "view": "bioSteward.drift",
+        "view": "bioSteward.tool.drift",
         "contents": "Milestones and Drift shows whether the work your agents do keeps to the plan, the latest target first.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.driftEmpty == 'untrusted'"
       },
       {
-        "view": "bioSteward.timeline",
-        "contents": "Timeline puts everything your records date on one axis, newest first, so you and your agents see what happened when.\nOpen a folder that holds a steward.toml to see its research timeline.",
+        "view": "bioSteward.tool.timeline",
+        "contents": "Timeline puts everything your records date on one axis, newest first, so you and your agents see what happened when.\nOpen a Bio-STEWARD project folder to see its research timeline.",
         "when": "bioSteward.timelineEmpty == 'none'"
       },
       {
-        "view": "bioSteward.timeline",
+        "view": "bioSteward.tool.timeline",
         "contents": "Timeline puts everything your records date on one axis, newest first, so you and your agents see what happened when.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.timelineEmpty == 'untrusted'"
       },
       {
-        "view": "bioSteward.tokens",
-        "contents": "Tokens shows what each agent task cost, counted from the agents' own logs on this machine.\nOpen a folder that holds a steward.toml to see token use per task window.",
+        "view": "bioSteward.tool.tokens",
+        "contents": "Tokens shows what each agent task cost, counted from the agents' own logs on this machine.\nOpen a Bio-STEWARD project folder to see token use per task window.",
         "when": "bioSteward.tokensEmpty == 'none'"
       },
       {
-        "view": "bioSteward.tokens",
+        "view": "bioSteward.tool.tokens",
         "contents": "Tokens shows what each agent task cost, counted from the agents' own logs on this machine.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.tokensEmpty == 'untrusted'"
       },
       {
-        "view": "bioSteward.reviews",
-        "contents": "Review Rounds helps you and your agents track responses to reviewers and see what changed since submission.\nOpen a Bio-STEWARD project to see its records.",
-        "when": "bioSteward.reviewsEmpty == 'none'"
-      },
-      {
-        "view": "bioSteward.reviews",
-        "contents": "Review Rounds helps you and your agents track responses to reviewers and see what changed since submission.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
-        "when": "bioSteward.reviewsEmpty == 'untrusted'"
-      },
-      {
-        "view": "bioSteward.path",
-        "contents": "Path shows which records and checks support each publication stage so you can direct your agents to the next step.\nOpen a Bio-STEWARD project to see its records.",
-        "when": "bioSteward.pathEmpty == 'none'"
-      },
-      {
-        "view": "bioSteward.path",
-        "contents": "Path shows which records and checks support each publication stage so you can direct your agents to the next step.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
-        "when": "bioSteward.pathEmpty == 'untrusted'"
-      },
-      {
-        "view": "bioSteward.validation",
-        "contents": "Validation shows how claims held up to independent checks, so you and your agents can see what still needs work.\nOpen a folder that holds a steward.toml to see its validations.",
+        "view": "bioSteward.tool.validation",
+        "contents": "Validation shows how claims held up to independent checks, so you and your agents can see what still needs work.\nOpen a Bio-STEWARD project folder to see its validations.",
         "when": "bioSteward.validationEmpty == 'none'"
       },
       {
-        "view": "bioSteward.validation",
+        "view": "bioSteward.tool.validation",
         "contents": "Validation shows how claims held up to independent checks, so you and your agents can see what still needs work.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.validationEmpty == 'untrusted'"
       },
       {
-        "view": "bioSteward.researchRecords",
-        "contents": "Research Records shows recent research decisions and checks so you and your agents can find records that need attention.\nOpen a folder that holds a steward.toml to see its research records.",
+        "view": "bioSteward.tool.researchRecords",
+        "contents": "Research Records shows recent research decisions and checks so you and your agents can find records that need attention.\nOpen a Bio-STEWARD project folder to see its research records.",
         "when": "bioSteward.researchRecordsEmpty == 'none'"
       },
       {
-        "view": "bioSteward.researchRecords",
+        "view": "bioSteward.tool.researchRecords",
         "contents": "Research Records shows recent research decisions and checks so you and your agents can find records that need attention.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.researchRecordsEmpty == 'untrusted'"
       },
       {
-        "view": "bioSteward.studies",
-        "contents": "Studies shows the CLI fingerprint verdict for each study so you and your agents can check its recorded inputs.\nOpen a folder that holds a steward.toml to see its studies.",
+        "view": "bioSteward.tool.studies",
+        "contents": "Studies shows whether each study’s recorded inputs still match.\nOpen a Bio-STEWARD project folder to see its studies.",
         "when": "bioSteward.studiesEmpty == 'none'"
       },
       {
-        "view": "bioSteward.studies",
-        "contents": "Studies shows the CLI fingerprint verdict for each study so you and your agents can check its recorded inputs.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
+        "view": "bioSteward.tool.studies",
+        "contents": "Studies shows whether each study’s recorded inputs still match.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.studiesEmpty == 'untrusted'"
+      },
+      {
+        "view": "bioSteward.tasks",
+        "contents": "What needs work or review?\nThere is no open work to show.",
+        "when": "bioSteward.tasksEmpty == ''"
+      },
+      {
+        "view": "bioSteward.papers",
+        "contents": "What is ready to submit or present?\nThere are no paper or talk records to show.",
+        "when": "bioSteward.papersEmpty == ''"
       }
     ],
     "menus": {
       "view/item/context": [
         {
-          "command": "bioSteward.sprint.copyOrderCommand",
-          "when": "view == bioSteward.sprint && viewItem == sprint-task-waiting && isWorkspaceTrusted",
+          "command": "bioSteward.row.exchangeRespond",
+          "when": "view == bioSteward.today && viewItem =~ / message-reply(?: |$)/ && isWorkspaceTrusted",
           "group": "inline"
         },
         {
-          "command": "bioSteward.whereAmI",
-          "when": "view == bioSteward.today && viewItem == today-project && isWorkspaceTrusted",
+          "command": "bioSteward.row.exchangeNoted",
+          "when": "view == bioSteward.today && viewItem =~ / message-noted(?: |$)/ && isWorkspaceTrusted",
+          "group": "inline"
+        },
+        {
+          "command": "bioSteward.sprint.copyOrderCommand",
+          "when": "view == bioSteward.tasks && viewItem == sprint-task-waiting && isWorkspaceTrusted",
           "group": "inline"
         },
         {
           "command": "bioSteward.tokens.startWindow",
-          "when": "view == bioSteward.tokens && viewItem == tokens-task && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.tokens && viewItem == tokens-task && isWorkspaceTrusted",
           "group": "inline@1"
         },
         {
           "command": "bioSteward.tokens.doneWindow",
-          "when": "view == bioSteward.tokens && viewItem == tokens-task && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.tokens && viewItem == tokens-task && isWorkspaceTrusted",
           "group": "inline@2"
         },
         {
           "command": "bioSteward.tokens.useFolder",
-          "when": "view == bioSteward.tokens && viewItem == tokens-use-folder && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.tokens && viewItem == tokens-use-folder && isWorkspaceTrusted",
           "group": "inline@1"
         },
         {
           "command": "bioSteward.decisions.open",
-          "when": "view == bioSteward.decisions && viewItem == decisions-project && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.decisions && viewItem == decisions-project && isWorkspaceTrusted",
           "group": "inline"
-        },
-        {
-          "command": "bioSteward.notifications.markRead",
-          "when": "view == bioSteward.today && viewItem == notification-unread && isWorkspaceTrusted",
-          "group": "inline@1"
-        },
-        {
-          "command": "bioSteward.notifications.markRead",
-          "when": "view == bioSteward.today && viewItem == notification-unread && isWorkspaceTrusted",
-          "group": "notifications@1"
-        },
-        {
-          "command": "bioSteward.notifications.markUnread",
-          "when": "view == bioSteward.today && viewItem == notification-read && isWorkspaceTrusted",
-          "group": "inline@1"
-        },
-        {
-          "command": "bioSteward.notifications.markUnread",
-          "when": "view == bioSteward.today && viewItem == notification-read && isWorkspaceTrusted",
-          "group": "notifications@1"
-        },
-        {
-          "command": "bioSteward.notifications.markAllRead",
-          "when": "view == bioSteward.today && viewItem == today-notifications && isWorkspaceTrusted",
-          "group": "inline@1"
-        },
-        {
-          "command": "bioSteward.notifications.markAllRead",
-          "when": "view == bioSteward.today && viewItem == today-notifications && isWorkspaceTrusted",
-          "group": "notifications@1"
         },
         {
           "command": "bioSteward.upgradeCli",
@@ -1459,12 +1450,12 @@
         },
         {
           "command": "bioSteward.explainRule",
-          "when": "(view == bioSteward.results || view == bioSteward.overview || view == bioSteward.skills) && (viewItem == result || viewItem == detail || viewItem == ref || viewItem == skills-detail) && isWorkspaceTrusted",
+          "when": "(view == bioSteward.overview || view == bioSteward.tool.skills) && (viewItem == result || viewItem == detail || viewItem == ref || viewItem == skills-detail) && isWorkspaceTrusted",
           "group": "inline@1"
         },
         {
           "command": "bioSteward.runCheckForRule",
-          "when": "(view == bioSteward.results || view == bioSteward.overview || view == bioSteward.skills) && (viewItem == result || viewItem == detail || viewItem == ref) && isWorkspaceTrusted",
+          "when": "(view == bioSteward.overview || view == bioSteward.tool.skills) && (viewItem == result || viewItem == detail || viewItem == ref) && isWorkspaceTrusted && view != bioSteward.overview",
           "group": "inline@4"
         },
         {
@@ -1489,17 +1480,17 @@
         },
         {
           "command": "bioSteward.row.openFinding",
-          "when": "isWorkspaceTrusted && (viewItem == result || viewItem == ref || viewItem == detail || viewItem == skills-detail)",
+          "when": "isWorkspaceTrusted && (viewItem == result || viewItem == ref || viewItem == detail || viewItem == skills-detail) && view != bioSteward.overview && view != bioSteward.overview",
           "group": "inline@2"
         },
         {
           "command": "bioSteward.row.openPlan",
-          "when": "view == bioSteward.plans && viewItem =~ /^plan(?: |$)/ && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.plans && viewItem =~ /^plan(?: |$)/ && isWorkspaceTrusted",
           "group": "inline@1"
         },
         {
           "command": "bioSteward.row.planTasks",
-          "when": "view == bioSteward.plans && viewItem =~ /^plan(?: |$)/ && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.plans && viewItem =~ /^plan(?: |$)/ && isWorkspaceTrusted",
           "group": "inline@2"
         },
         {
@@ -1519,17 +1510,12 @@
         },
         {
           "command": "bioSteward.row.openExport",
-          "when": "view == bioSteward.talks && viewItem =~ /^talk(?:-export)? (?:.* )?export(?: |$)/ && isWorkspaceTrusted",
+          "when": "view == bioSteward.papers && viewItem =~ /^talk(?:-export)? (?:.* )?export(?: |$)/ && isWorkspaceTrusted",
           "group": "inline@1"
         },
         {
-          "command": "bioSteward.row.publicationDetails",
-          "when": "isWorkspaceTrusted && ((view == bioSteward.papers && viewItem =~ /^paper(?: |$)/) || (view == bioSteward.talks && viewItem =~ /^talk(?: |$)/))",
-          "group": "details@1"
-        },
-        {
           "command": "bioSteward.row.handToAgent",
-          "when": "isWorkspaceTrusted && (viewItem == result || viewItem == ref || viewItem == detail || viewItem == skills-detail || viewItem =~ /^task-file(?: |$)/ || viewItem == gate || (view == bioSteward.plans && viewItem =~ /^plan(?: |$)/) || (view == bioSteward.papers && viewItem =~ /^paper(?: |$)/) || (view == bioSteward.talks && viewItem =~ /^talk(?: |$)/))",
+          "when": "isWorkspaceTrusted && (viewItem == result || viewItem == ref || viewItem == detail || viewItem == skills-detail || viewItem =~ /^task-file(?: |$)/ || viewItem == gate || (view == bioSteward.tool.plans && viewItem =~ /^plan(?: |$)/) || (view == bioSteward.papers && viewItem =~ /^paper(?: |$)/) || (view == bioSteward.papers && viewItem =~ /^talk(?: |$)/)) && view != bioSteward.overview",
           "group": "inline@3"
         },
         {
@@ -1549,17 +1535,17 @@
         },
         {
           "command": "bioSteward.row.milestone",
-          "when": "isWorkspaceTrusted && (viewItem == drift-milestone || viewItem == today-milestone || viewItem =~ /^today-item milestones$/)",
+          "when": "isWorkspaceTrusted && (viewItem == drift-milestone || viewItem == today-milestone)",
           "group": "inline@1"
         },
         {
           "command": "bioSteward.row.blockers",
-          "when": "isWorkspaceTrusted && (viewItem == drift-milestone || viewItem == today-milestone || viewItem =~ /^today-item milestones$/)",
+          "when": "isWorkspaceTrusted && (viewItem == drift-milestone || viewItem == today-milestone)",
           "group": "inline@2"
         },
         {
           "command": "bioSteward.row.milestoneBrief",
-          "when": "isWorkspaceTrusted && (viewItem == drift-milestone || viewItem == today-milestone || viewItem =~ /^today-item milestones$/)",
+          "when": "isWorkspaceTrusted && (viewItem == drift-milestone || viewItem == today-milestone)",
           "group": "inline@3"
         },
         {
@@ -1571,36 +1557,6 @@
           "command": "bioSteward.row.recordDecision",
           "when": "isWorkspaceTrusted && (viewItem =~ /^decisions-log(?: |$)/)",
           "group": "inline@2"
-        },
-        {
-          "command": "bioSteward.row.todayApproval",
-          "when": "isWorkspaceTrusted && (viewItem =~ /^today-item signatures$/)",
-          "group": "inline@1"
-        },
-        {
-          "command": "bioSteward.row.todaySprint",
-          "when": "isWorkspaceTrusted && (viewItem =~ /^today-item sprints$/)",
-          "group": "inline@1"
-        },
-        {
-          "command": "bioSteward.row.exchangeOpen",
-          "when": "isWorkspaceTrusted && (viewItem =~ /^today-item (exchange|own)$/)",
-          "group": "inline@1"
-        },
-        {
-          "command": "bioSteward.row.exchangePull",
-          "when": "isWorkspaceTrusted && (viewItem =~ /^today-item exchange$/)",
-          "group": "exchange@1"
-        },
-        {
-          "command": "bioSteward.row.exchangeRead",
-          "when": "isWorkspaceTrusted && (viewItem =~ /^today-item exchange$/)",
-          "group": "inline@2"
-        },
-        {
-          "command": "bioSteward.row.exchangeRespond",
-          "when": "isWorkspaceTrusted && (viewItem =~ /^today-item exchange$/)",
-          "group": "exchange@2"
         },
         {
           "command": "bioSteward.row.sprintLog",
@@ -1634,105 +1590,65 @@
         },
         {
           "command": "bioSteward.row.buildReviewLetter",
-          "when": "view == bioSteward.reviews && viewItem == review-round && isWorkspaceTrusted",
+          "when": "view == bioSteward.papers && viewItem == review-round && isWorkspaceTrusted",
           "group": "inline@1"
         },
         {
-          "command": "bioSteward.row.openReadinessFix",
-          "when": "view == bioSteward.releaseReadiness && viewItem =~ /^release-readiness-item file$/ && isWorkspaceTrusted",
-          "group": "inline@1"
-        },
-        {
-          "command": "bioSteward.row.copyReadinessFix",
-          "when": "view == bioSteward.releaseReadiness && viewItem =~ /^release-readiness-item command$/ && isWorkspaceTrusted",
-          "group": "inline@1"
+          "command": "bioSteward.row.handToAgent",
+          "when": "view == bioSteward.overview && (viewItem == result || viewItem == detail) && isWorkspaceTrusted",
+          "group": "finding@1"
         }
       ],
       "view/title": [
         {
           "command": "bioSteward.runCheck",
-          "when": "view == bioSteward.results && isWorkspaceTrusted",
+          "when": "view == bioSteward.overview && isWorkspaceTrusted",
           "group": "navigation@1"
         },
         {
           "command": "bioSteward.results.groupBy",
-          "when": "view == bioSteward.results",
-          "group": "navigation@2"
+          "when": "view == bioSteward.overview",
+          "group": "actions"
         },
         {
           "command": "bioSteward.selectProject",
-          "when": "(view == bioSteward.overview || view == bioSteward.results) && bioSteward.multiProject",
-          "group": "navigation@0"
-        },
-        {
-          "command": "bioSteward.resume",
-          "when": "view == bioSteward.overview && isWorkspaceTrusted",
-          "group": "navigation@3"
-        },
-        {
-          "command": "bioSteward.copyForAgent",
-          "when": "view == bioSteward.overview && isWorkspaceTrusted",
-          "group": "navigation@4"
+          "when": "view == bioSteward.overview && bioSteward.multiProject",
+          "group": "actions"
         },
         {
           "command": "bioSteward.checkSkills",
-          "when": "view == bioSteward.skills && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.skills && isWorkspaceTrusted",
           "group": "navigation@1"
         },
         {
           "command": "bioSteward.installSkills",
-          "when": "view == bioSteward.skills && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.skills && isWorkspaceTrusted",
           "group": "navigation@2"
         },
         {
           "command": "bioSteward.refreshSkills",
-          "when": "view == bioSteward.skills && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.skills && isWorkspaceTrusted",
           "group": "navigation@90"
         },
         {
           "command": "bioSteward.selectProject",
-          "when": "view == bioSteward.skills && bioSteward.multiProject",
+          "when": "view == bioSteward.tool.skills && bioSteward.multiProject",
           "group": "navigation@0"
         },
         {
           "command": "bioSteward.sprint.refresh",
-          "when": "view == bioSteward.sprint && isWorkspaceTrusted",
-          "group": "navigation@90"
-        },
-        {
-          "command": "bioSteward.selectProject",
-          "when": "view == bioSteward.sprint && bioSteward.multiProject",
-          "group": "navigation@0"
+          "when": "view == bioSteward.tasks && isWorkspaceTrusted",
+          "group": "actions"
         },
         {
           "command": "bioSteward.help.overview",
           "when": "view == bioSteward.overview",
-          "group": "navigation@99"
-        },
-        {
-          "command": "bioSteward.help.results",
-          "when": "view == bioSteward.results",
-          "group": "navigation@99"
+          "group": "actions"
         },
         {
           "command": "bioSteward.help.skills",
-          "when": "view == bioSteward.skills",
+          "when": "view == bioSteward.tool.skills",
           "group": "navigation@99"
-        },
-        {
-          "command": "bioSteward.help.sprint",
-          "when": "view == bioSteward.sprint",
-          "group": "navigation@99"
-        },
-        {
-          "command": "bioSteward.whereAmI",
-          "when": "view == bioSteward.today && isWorkspaceTrusted",
-          "group": "navigation@1"
-        },
-        {
-          "command": "bioSteward.whereAmI.copyBrief",
-          "when": "view == bioSteward.today && isWorkspaceTrusted",
-          "group": "navigation@2"
         },
         {
           "command": "bioSteward.today.refresh",
@@ -1756,22 +1672,22 @@
         },
         {
           "command": "bioSteward.tokens.startWindow",
-          "when": "view == bioSteward.tokens && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.tokens && isWorkspaceTrusted",
           "group": "navigation@1"
         },
         {
           "command": "bioSteward.tokens.doneWindow",
-          "when": "view == bioSteward.tokens && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.tokens && isWorkspaceTrusted",
           "group": "navigation@2"
         },
         {
           "command": "bioSteward.tokens.refresh",
-          "when": "view == bioSteward.tokens && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.tokens && isWorkspaceTrusted",
           "group": "navigation@90"
         },
         {
           "command": "bioSteward.help.tokens",
-          "when": "view == bioSteward.tokens",
+          "when": "view == bioSteward.tool.tokens",
           "group": "navigation@99"
         },
         {
@@ -1786,92 +1702,82 @@
         },
         {
           "command": "bioSteward.decisions.open",
-          "when": "view == bioSteward.decisions && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.decisions && isWorkspaceTrusted",
           "group": "navigation@1"
         },
         {
           "command": "bioSteward.decisions.refresh",
-          "when": "view == bioSteward.decisions && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.decisions && isWorkspaceTrusted",
           "group": "navigation@90"
         },
         {
           "command": "bioSteward.help.decisions",
-          "when": "view == bioSteward.decisions",
-          "group": "navigation@99"
-        },
-        {
-          "command": "bioSteward.releaseReadiness.refresh",
-          "when": "view == bioSteward.releaseReadiness && isWorkspaceTrusted",
-          "group": "navigation@90"
-        },
-        {
-          "command": "bioSteward.help.releaseReadiness",
-          "when": "view == bioSteward.releaseReadiness",
+          "when": "view == bioSteward.tool.decisions",
           "group": "navigation@99"
         },
         {
           "command": "bioSteward.researchMap.refresh",
-          "when": "view == bioSteward.researchMap && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.researchMap && isWorkspaceTrusted",
           "group": "navigation@90"
         },
         {
           "command": "bioSteward.help.researchMap",
-          "when": "view == bioSteward.researchMap",
+          "when": "view == bioSteward.tool.researchMap",
           "group": "navigation@99"
         },
         {
           "command": "bioSteward.charts.refresh",
-          "when": "view == bioSteward.charts && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.charts && isWorkspaceTrusted",
           "group": "navigation@90"
         },
         {
           "command": "bioSteward.help.charts",
-          "when": "view == bioSteward.charts",
+          "when": "view == bioSteward.tool.charts",
           "group": "navigation@99"
         },
         {
           "command": "bioSteward.handoffs.refresh",
-          "when": "view == bioSteward.handoffs && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.handoffs && isWorkspaceTrusted",
           "group": "navigation@90"
         },
         {
           "command": "bioSteward.help.handoffs",
-          "when": "view == bioSteward.handoffs",
+          "when": "view == bioSteward.tool.handoffs",
           "group": "navigation@99"
         },
         {
           "command": "bioSteward.sprintHistory.refresh",
-          "when": "view == bioSteward.sprintHistory && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.sprintHistory && isWorkspaceTrusted",
           "group": "navigation@90"
         },
         {
           "command": "bioSteward.help.sprintHistory",
-          "when": "view == bioSteward.sprintHistory",
+          "when": "view == bioSteward.tool.sprintHistory",
           "group": "navigation@99"
         },
         {
           "command": "bioSteward.tokenTrends.groupBy",
-          "when": "view == bioSteward.tokenTrends && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.tokenTrends && isWorkspaceTrusted",
           "group": "navigation@10"
         },
         {
           "command": "bioSteward.tokenTrends.refresh",
-          "when": "view == bioSteward.tokenTrends && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.tokenTrends && isWorkspaceTrusted",
           "group": "navigation@90"
         },
         {
           "command": "bioSteward.help.tokenTrends",
-          "when": "view == bioSteward.tokenTrends",
+          "when": "view == bioSteward.tool.tokenTrends",
           "group": "navigation@99"
         },
         {
           "command": "bioSteward.plans.refresh",
-          "when": "view == bioSteward.plans && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.plans && isWorkspaceTrusted",
           "group": "navigation@90"
         },
         {
           "command": "bioSteward.help.plans",
-          "when": "view == bioSteward.plans",
+          "when": "view == bioSteward.tool.plans",
           "group": "navigation@99"
         },
         {
@@ -1886,118 +1792,198 @@
         },
         {
           "command": "bioSteward.talks.refresh",
-          "when": "view == bioSteward.talks && isWorkspaceTrusted",
-          "group": "navigation@90"
-        },
-        {
-          "command": "bioSteward.help.talks",
-          "when": "view == bioSteward.talks",
-          "group": "navigation@99"
+          "when": "view == bioSteward.papers && isWorkspaceTrusted",
+          "group": "actions"
         },
         {
           "command": "bioSteward.drift.refresh",
-          "when": "view == bioSteward.drift && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.drift && isWorkspaceTrusted",
           "group": "navigation@90"
         },
         {
           "command": "bioSteward.help.drift",
-          "when": "view == bioSteward.drift",
+          "when": "view == bioSteward.tool.drift",
           "group": "navigation@99"
         },
         {
           "command": "bioSteward.timeline.showSchedule",
-          "when": "view == bioSteward.timeline && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.timeline && isWorkspaceTrusted",
           "group": "navigation@1"
         },
         {
           "command": "bioSteward.timeline.refresh",
-          "when": "view == bioSteward.timeline && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.timeline && isWorkspaceTrusted",
           "group": "navigation@90"
         },
         {
           "command": "bioSteward.help.timeline",
-          "when": "view == bioSteward.timeline",
+          "when": "view == bioSteward.tool.timeline",
           "group": "navigation@99"
         },
         {
-          "command": "bioSteward.overview.refresh",
-          "when": "view == bioSteward.overview && isWorkspaceTrusted",
-          "group": "navigation@90"
-        },
-        {
-          "command": "bioSteward.results.refresh",
-          "when": "view == bioSteward.results && isWorkspaceTrusted",
-          "group": "navigation@90"
-        },
-        {
           "command": "bioSteward.whereAmI.copyBrief",
-          "when": "view == bioSteward.skills && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.skills && isWorkspaceTrusted",
           "group": "navigation@4"
         },
         {
-          "command": "bioSteward.upgradeCli",
-          "when": "view == bioSteward.overview && bioSteward.upgradeAvailable && isWorkspaceTrusted",
-          "group": "navigation@2"
-        },
-        {
           "command": "bioSteward.notifications.markAllRead",
-          "when": "view == bioSteward.today && isWorkspaceTrusted",
+          "when": "view == bioSteward.today && isWorkspaceTrusted && bioSteward.inboxUnread",
           "group": "navigation@3"
         },
         {
           "command": "bioSteward.reviews.refresh",
-          "when": "view == bioSteward.reviews && isWorkspaceTrusted",
-          "group": "navigation@90"
-        },
-        {
-          "command": "bioSteward.help.reviews",
-          "when": "view == bioSteward.reviews",
-          "group": "navigation@99"
+          "when": "view == bioSteward.papers && isWorkspaceTrusted",
+          "group": "actions"
         },
         {
           "command": "bioSteward.path.refresh",
-          "when": "view == bioSteward.path && isWorkspaceTrusted",
-          "group": "navigation@90"
-        },
-        {
-          "command": "bioSteward.help.path",
-          "when": "view == bioSteward.path",
-          "group": "navigation@99"
+          "when": "view == bioSteward.papers && isWorkspaceTrusted",
+          "group": "actions"
         },
         {
           "command": "bioSteward.validation.new",
-          "when": "view == bioSteward.validation && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.validation && isWorkspaceTrusted",
           "group": "navigation@10"
         },
         {
           "command": "bioSteward.validation.refresh",
-          "when": "view == bioSteward.validation && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.validation && isWorkspaceTrusted",
           "group": "navigation@90"
         },
         {
           "command": "bioSteward.help.validation",
-          "when": "view == bioSteward.validation",
+          "when": "view == bioSteward.tool.validation",
           "group": "navigation@99"
         },
         {
           "command": "bioSteward.researchRecords.refresh",
-          "when": "view == bioSteward.researchRecords && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.researchRecords && isWorkspaceTrusted",
           "group": "navigation@90"
         },
         {
           "command": "bioSteward.help.researchRecords",
-          "when": "view == bioSteward.researchRecords",
+          "when": "view == bioSteward.tool.researchRecords",
           "group": "navigation@99"
         },
         {
           "command": "bioSteward.studies.refresh",
-          "when": "view == bioSteward.studies && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.studies && isWorkspaceTrusted",
           "group": "navigation@90"
         },
         {
           "command": "bioSteward.help.studies",
-          "when": "view == bioSteward.studies",
+          "when": "view == bioSteward.tool.studies",
           "group": "navigation@99"
+        },
+        {
+          "command": "bioSteward.moreTools",
+          "when": "view == bioSteward.today",
+          "group": "navigation@2"
+        },
+        {
+          "command": "bioSteward.moreTools",
+          "when": "view == bioSteward.overview",
+          "group": "actions"
+        },
+        {
+          "command": "bioSteward.drift.focus",
+          "when": "view == bioSteward.tool.timeline && isWorkspaceTrusted",
+          "group": "actions"
+        },
+        {
+          "command": "bioSteward.closeTool",
+          "when": "view == bioSteward.tool.plans",
+          "group": "navigation@100"
+        },
+        {
+          "command": "bioSteward.closeTool",
+          "when": "view == bioSteward.tool.timeline",
+          "group": "navigation@100"
+        },
+        {
+          "command": "bioSteward.closeTool",
+          "when": "view == bioSteward.tool.drift",
+          "group": "navigation@100"
+        },
+        {
+          "command": "bioSteward.closeTool",
+          "when": "view == bioSteward.tool.decisions",
+          "group": "navigation@100"
+        },
+        {
+          "command": "bioSteward.closeTool",
+          "when": "view == bioSteward.tool.validation",
+          "group": "navigation@100"
+        },
+        {
+          "command": "bioSteward.closeTool",
+          "when": "view == bioSteward.tool.researchMap",
+          "group": "navigation@100"
+        },
+        {
+          "command": "bioSteward.closeTool",
+          "when": "view == bioSteward.tool.charts",
+          "group": "navigation@100"
+        },
+        {
+          "command": "bioSteward.closeTool",
+          "when": "view == bioSteward.tool.researchRecords",
+          "group": "navigation@100"
+        },
+        {
+          "command": "bioSteward.closeTool",
+          "when": "view == bioSteward.tool.studies",
+          "group": "navigation@100"
+        },
+        {
+          "command": "bioSteward.closeTool",
+          "when": "view == bioSteward.tool.skills",
+          "group": "navigation@100"
+        },
+        {
+          "command": "bioSteward.closeTool",
+          "when": "view == bioSteward.tool.handoffs",
+          "group": "navigation@100"
+        },
+        {
+          "command": "bioSteward.closeTool",
+          "when": "view == bioSteward.tool.sprintHistory",
+          "group": "navigation@100"
+        },
+        {
+          "command": "bioSteward.closeTool",
+          "when": "view == bioSteward.tool.tokens",
+          "group": "navigation@100"
+        },
+        {
+          "command": "bioSteward.closeTool",
+          "when": "view == bioSteward.tool.tokenTrends",
+          "group": "navigation@100"
+        },
+        {
+          "command": "bioSteward.approvals.history",
+          "when": "view == bioSteward.approvals && isWorkspaceTrusted",
+          "group": "actions@1"
+        },
+        {
+          "command": "bioSteward.approvals.prune",
+          "when": "view == bioSteward.approvals && isWorkspaceTrusted && bioSteward.canPruneApprovals",
+          "group": "actions@2"
+        },
+        {
+          "command": "bioSteward.plans.focus",
+          "when": "view == bioSteward.tasks && isWorkspaceTrusted",
+          "group": "work@1"
+        },
+        {
+          "command": "bioSteward.timeline.focus",
+          "when": "view == bioSteward.tasks && isWorkspaceTrusted",
+          "group": "work@2"
+        },
+        {
+          "command": "bioSteward.decisions.focus",
+          "when": "view == bioSteward.tasks && isWorkspaceTrusted",
+          "group": "work@3"
         }
       ],
       "commandPalette": [
@@ -2135,6 +2121,10 @@
         },
         {
           "command": "bioSteward.row.exchangeRespond",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.row.exchangeNoted",
           "when": "false"
         },
         {
@@ -2376,6 +2366,102 @@
         {
           "command": "bioSteward.help.studies",
           "when": "false"
+        },
+        {
+          "command": "bioSteward.plans.focus",
+          "when": "bioSteward.shell.project"
+        },
+        {
+          "command": "bioSteward.timeline.focus",
+          "when": "bioSteward.shell.project"
+        },
+        {
+          "command": "bioSteward.drift.focus",
+          "when": "bioSteward.shell.project"
+        },
+        {
+          "command": "bioSteward.decisions.focus",
+          "when": "bioSteward.shell.project"
+        },
+        {
+          "command": "bioSteward.validation.focus",
+          "when": "bioSteward.shell.project"
+        },
+        {
+          "command": "bioSteward.researchMap.focus",
+          "when": "bioSteward.shell.project"
+        },
+        {
+          "command": "bioSteward.charts.focus",
+          "when": "bioSteward.shell.project"
+        },
+        {
+          "command": "bioSteward.researchRecords.focus",
+          "when": "bioSteward.shell.project"
+        },
+        {
+          "command": "bioSteward.studies.focus",
+          "when": "bioSteward.shell.project"
+        },
+        {
+          "command": "bioSteward.skills.focus",
+          "when": "bioSteward.shell.project"
+        },
+        {
+          "command": "bioSteward.handoffs.focus",
+          "when": "bioSteward.shell.project"
+        },
+        {
+          "command": "bioSteward.sprintHistory.focus",
+          "when": "bioSteward.shell.project"
+        },
+        {
+          "command": "bioSteward.tokens.focus",
+          "when": "bioSteward.shell.project"
+        },
+        {
+          "command": "bioSteward.tokenTrends.focus",
+          "when": "bioSteward.shell.project"
+        },
+        {
+          "command": "bioSteward.releaseReadiness.focus",
+          "when": "bioSteward.shell.project && isWorkspaceTrusted"
+        },
+        {
+          "command": "bioSteward.closeTool",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.runFirstCheck",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.releaseReadiness.act",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.results.focus",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.sprint.focus",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.reviews.focus",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.talks.focus",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.path.focus",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.approvals.prune",
+          "when": "isWorkspaceTrusted && bioSteward.canPruneApprovals"
         }
       ],
       "editor/title": [
@@ -2388,6 +2474,16 @@
           "command": "bioSteward.help.whereAmI",
           "when": "resourceScheme == bio-steward-where",
           "group": "navigation@99"
+        },
+        {
+          "command": "bioSteward.help.releaseReadiness",
+          "when": "activeWebviewPanelId == bioSteward.releaseReadiness",
+          "group": "navigation@99"
+        },
+        {
+          "command": "bioSteward.releaseReadiness.refresh",
+          "when": "activeWebviewPanelId == bioSteward.releaseReadiness && isWorkspaceTrusted",
+          "group": "navigation@90"
         }
       ]
     },
@@ -2398,19 +2494,19 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "markdownDescription": "Absolute path of the `steward` program to use. Empty: look on `PATH`, then in the pipx and uv tool folders. A workspace cannot set this, and a repository-local `.venv` is never picked automatically."
+          "markdownDescription": "Set the absolute path to the Bio-STEWARD command-line tool (`steward`). Leave it blank to look on `PATH`, then in the pipx and uv tool folders. Only user settings can change this. Repository virtual environments are never picked automatically."
         },
         "bioSteward.gate": {
           "type": "string",
           "default": "default",
           "scope": "resource",
-          "markdownDescription": "The gate whose eligibility the status bar shows."
+          "markdownDescription": "Choose which group of checks the status bar summarizes."
         },
         "bioSteward.check.onSave": {
           "type": "boolean",
           "default": false,
           "scope": "resource",
-          "markdownDescription": "Run `steward check` again after a file is saved (debounced, one run at a time)."
+          "markdownDescription": "Run project checks automatically shortly after you save a file, one run at a time."
         },
         "bioSteward.report.location": {
           "type": "string",
@@ -2436,7 +2532,7 @@
             "information",
             "warning"
           ],
-          "markdownDescription": "Severity in the Problems panel for results with status UNKNOWN."
+          "markdownDescription": "Choose the severity in the Problems panel for checks that could not be checked."
         },
         "bioSteward.timeoutSeconds": {
           "type": "integer",
@@ -2454,23 +2550,25 @@
             "disable"
           ],
           "markdownEnumDescriptions": [
-            "Keep the CLI's default: `steward check` records the checkout in its machine registry.",
-            "Run the CLI with `STEWARD_NO_REGISTRY=1`, so nothing is recorded in the registry."
+            "Use the tool's default to record this project folder in the local project list.",
+            "Keep this project folder out of the local project list. This sets `STEWARD_NO_REGISTRY=1`."
           ],
-          "markdownDescription": "Whether CLI runs from the extension record the checkout in the CLI's machine registry."
+          "markdownDescription": "Choose whether checks run from the extension record this folder in the local project list."
         },
         "bioSteward.whereAmI.showOnReopen": {
           "type": "boolean",
           "default": true,
           "scope": "window",
-          "markdownDescription": "Show **Bio-STEWARD: Where am I?** once when a project is opened again after more than `#bioSteward.whereAmI.reopenAfterDays#` days. Turn off to show it only on request."
+          "markdownDescription": "Previously opened a session summary on return.",
+          "deprecationMessage": "Where am I? opens only when you choose it."
         },
         "bioSteward.whereAmI.reopenAfterDays": {
           "type": "integer",
           "default": 3,
           "minimum": 1,
           "scope": "window",
-          "markdownDescription": "Days away after which reopening a project shows **Where am I?** (with `#bioSteward.whereAmI.showOnReopen#` on). The last open is kept by the extension, never in the repository."
+          "markdownDescription": "Previously set the number of days before offering a session summary.",
+          "deprecationMessage": "Where am I? opens only when you choose it."
         },
         "bioSteward.tokens.claudeLogs": {
           "type": "array",
@@ -2479,7 +2577,7 @@
           },
           "default": [],
           "scope": "machine",
-          "markdownDescription": "Claude Code session logs that `steward tokens report` reads for the **Tokens** panel: absolute paths of log files or folders (a folder gives its newest `.jsonl` and `.json` files, at most 50). Usually `~/.claude/projects/<this project's folder>`. A workspace cannot set this. The CLI prints counts only; nothing leaves this machine."
+          "markdownDescription": "Choose Claude Code session logs to read in **Tokens**. Use absolute paths to files or folders. Each folder contributes its newest 50 `.jsonl` and `.json` files. Only user settings can change this. Counts stay on this machine. Usual location: `~/.claude/projects/<this project's folder>`."
         },
         "bioSteward.tokens.codexLogs": {
           "type": "array",
@@ -2488,7 +2586,7 @@
           },
           "default": [],
           "scope": "machine",
-          "markdownDescription": "Codex session logs that `steward tokens report` reads for the **Tokens** panel: absolute paths of log files or folders (a folder gives its newest `.jsonl` and `.json` files, at most 50). Usually `~/.codex/sessions`. A workspace cannot set this. The CLI prints counts only; nothing leaves this machine."
+          "markdownDescription": "Choose Codex session logs to read in **Tokens**. Use absolute paths to files or folders. Each folder contributes its newest 50 `.jsonl` and `.json` files. Only user settings can change this. Counts stay on this machine. Usual location: `~/.codex/sessions`."
         },
         "bioSteward.tokens.geminiLogs": {
           "type": "array",
@@ -2497,13 +2595,13 @@
           },
           "default": [],
           "scope": "machine",
-          "markdownDescription": "Gemini CLI session logs that `steward tokens report` reads for the **Tokens** panel: absolute paths of log files or folders (a folder gives its newest `.jsonl` and `.json` files, at most 50). Usually `~/.gemini/tmp/<this project's hash>`. A workspace cannot set this. The CLI prints counts only; nothing leaves this machine."
+          "markdownDescription": "Choose Gemini session logs to read in **Tokens**. Use absolute paths to files or folders. Each folder contributes its newest 50 `.jsonl` and `.json` files. Only user settings can change this. Counts stay on this machine. Usual location: `~/.gemini/tmp/<this project's hash>`."
         },
         "bioSteward.notifications.toasts": {
           "type": "boolean",
           "default": true,
           "scope": "machine",
-          "markdownDescription": "Show a VS Code notification toast for the three urgent notification kinds from `steward notifications`: a gate turned not eligible, an approval waits, or a sprint task failed. Turn off to see them only in the status-bar bell and Today. A workspace cannot set this."
+          "markdownDescription": "Show pop-ups when a group of checks becomes blocked, an approval is waiting, or a sprint task fails. Turn off to see these only in Today and the status-bar bell. Only user settings can change this."
         },
         "bioSteward.pdf.viewer": {
           "type": "string",
@@ -2525,13 +2623,13 @@
       {
         "id": "guidedInit",
         "title": "Set up a Bio-STEWARD project",
-        "description": "Initialize an open folder with the steward CLI.",
+        "description": "Set up Bio-STEWARD in an open folder.",
         "when": "isWorkspaceTrusted && !bioSteward.hasProject",
         "steps": [
           {
             "id": "initialize",
-            "title": "Initialize your project",
-            "description": "Choose goals, a profile and optional Agent Skills. Review the CLI preview before confirming. Bio-STEWARD then runs the first check and opens the Overview.\n[Initialize Project](command:bioSteward.initialize)",
+            "title": "Set up your project",
+            "description": "Choose project goals, a workflow profile, and optional Agent Skills. Review the files that will be created before confirming. Bio-STEWARD then runs your first check and opens Checks.\n[Set Up Project](command:bioSteward.initialize)",
             "media": {
               "image": "media/shield.svg",
               "altText": "Bio-STEWARD shield"

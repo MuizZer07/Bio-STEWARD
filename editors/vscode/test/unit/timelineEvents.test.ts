@@ -102,7 +102,7 @@ describe('the research timeline and the schedule (V01)', () => {
     it('opens with a note naming the command, and lists no project row', () => {
       assert.equal(nodes[0].kind, 'timeline-note');
       assert.equal(nodes[0].label, 'Research timeline');
-      assert.equal(nodes[0].description, 'steward timeline --events · newest first');
+      assert.equal(nodes[0].description, 'Newest first');
       assert.deepEqual(nodes.slice(1).map((node) => node.kind), months(nodes).map(() => 'timeline-month'));
     });
   });
@@ -140,7 +140,7 @@ describe('the research timeline and the schedule (V01)', () => {
         assert.ok(row.path?.startsWith(`${ROOT}/`), row.label);
       }
       assert.equal(nodes[0].label, 'Research timeline across the open projects');
-      assert.equal(nodes[0].description, 'steward timeline --events --all-projects · newest first');
+      assert.equal(nodes[0].description, 'Newest first');
     });
 
     it('keeps the order the documents give at one time, and the same timeline whichever project is first', () => {
@@ -170,7 +170,7 @@ describe('the research timeline and the schedule (V01)', () => {
   });
 
   it('says what is missing when the CLI is older, or when a read gave nothing', () => {
-    for (const [kind, words] of [['loading', /reading/], ['failed', /did not finish/], ['unreadable', /unreadable/],
+    for (const [kind, words] of [['loading', /Loading timeline…/], ['failed', /Could not finish loading the timeline/], ['unreadable', /Could not read the timeline/],
       ['not-configured', /not set up/]] as const) {
       const [, problem] = timelineNodes([{ root: ROOT, name: 'geo-cockpit', read: { kind } }]);
       assert.match(problem.label, words, kind);

@@ -1,5 +1,5 @@
+import { toolView } from '../model/cockpit';
 import * as vscode from 'vscode';
-import { PANELS } from '../model/panels';
 import { plansNodes } from '../model/plans';
 import { orderProjects } from '../model/today';
 import type { Project } from '../project';
@@ -7,7 +7,7 @@ import { NodeTree } from './tree';
 
 export class PlansView implements vscode.Disposable {
   readonly tree = new NodeTree();
-  readonly #view = this.tree.createView(PANELS.plans.view, { showCollapseAll: true });
+  readonly #view = this.tree.createView(toolView('plans'), { showCollapseAll: true });
 
   update(projects: readonly Project[], trusted: boolean): void {
     const emptyKey = !trusted ? 'untrusted' : projects.length ? '' : 'none';

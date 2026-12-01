@@ -91,14 +91,14 @@ export function gateLine(value: unknown): string {
   const gate = record(value);
   const name = gate ? text(gate.name) ?? '?' : '?';
   const final = gate?.final === true ? ' (final checks)' : '';
-  if (gate && typeof gate.error === 'string') return `Gate ${name}${final}: ${gate.error}`;
+  if (gate && typeof gate.error === 'string') return `Checks (${name})${final}: ${gate.error}`;
   const blocking = gate?.blocking;
   if (!gate || typeof gate.eligible !== 'boolean' || !count(gate.passed) || !count(gate.required) || !count(gate.not_applicable) ||
       (blocking !== undefined && (!Array.isArray(blocking) || !blocking.every((b) => typeof b === 'string')))) {
-    return `Gate ${name}${final}: unavailable (steward timeline gave no readable gate progress)`;
+    return `Checks (${name})${final}: unavailable`;
   }
   const rules = (blocking ?? []) as string[];
-  return `Gate ${name}${final}: ${gate.eligible ? 'ELIGIBLE' : 'NOT ELIGIBLE'}, ${String(gate.passed)} of ${String(gate.required)} required passed ` +
+  return `Checks (${name})${final}: ${gate.eligible ? 'passed' : 'blocked'}, ${String(gate.passed)} of ${String(gate.required)} required passed ` +
     `(${String(gate.not_applicable)} not applicable)` + (rules.length ? `; blocking ${rules.join(', ')}` : '');
 }
 

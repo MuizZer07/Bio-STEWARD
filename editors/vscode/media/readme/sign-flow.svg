@@ -2,7 +2,7 @@
 <rect width="960" height="628" rx="10" fill="#1f1f1f"/>
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#75beff"/></marker></defs>
 <rect x="20" y="20" width="146" height="96" rx="8" fill="#252526" stroke="#0078d4" stroke-width="1.5"/>
-<text x="30" y="42" fill="#ffffff" font-weight="700" font-size="12.5">1  ✍ Sign</text>
+<text x="30" y="42" fill="#ffffff" font-weight="700" font-size="12.5">1  Sign in terminal</text>
 <text x="30" y="62" fill="#9d9d9d" font-size="11">on a waiting card; its</text>
 <text x="30" y="78" fill="#9d9d9d" font-size="11">link names the nonce,</text>
 <text x="30" y="94" fill="#9d9d9d" font-size="11">project and page</text>
@@ -46,20 +46,20 @@
 <text x="64" y="253" fill="#cccccc" font-size="12">Summary: Spend for the model comparison</text>
 <text x="64" y="270" fill="#cccccc" font-size="12">Expires: 2099-01-01T00:00:00Z</text>
 <text x="64" y="287" fill="#cccccc" font-size="12">Nonce: d3e83e998137f78c0c7e973875d6e77e</text>
-<text x="64" y="304" fill="#cccccc" font-size="12">Payload SHA-256 (verified against steward authorize pending):</text>
+<text x="64" y="304" fill="#cccccc" font-size="12">Request SHA-256 (verified against the approvals list):</text>
 <text x="64" y="321" fill="#cccccc" font-size="12">0000000000000000000000000000000000000000000000000000000000000000</text>
 <text x="64" y="338" fill="#cccccc" font-size="12"></text>
-<text x="64" y="355" fill="#cccccc" font-size="12">Bio-STEWARD then runs the CLI's signing command for this card in a new terminal:</text>
+<text x="64" y="355" fill="#cccccc" font-size="12">Bio-STEWARD opens a terminal to run this exact signing command:</text>
 <text x="64" y="372" fill="#75beff" font-size="10.5" font-family="'SF Mono', Menlo, Consolas, monospace">/home/you/.local/bin/steward authorize sign d3e83e998137f78c0c7e973875d6e77e</text>
 <text x="64" y="389" fill="#75beff" font-size="10.5" font-family="'SF Mono', Menlo, Consolas, monospace">--expect-sha256 0000000000000000000000000000000000000000000000000000000000000000</text>
 <text x="64" y="406" fill="#75beff" font-size="10.5" font-family="'SF Mono', Menlo, Consolas, monospace">--repo /home/you/geo-cockpit</text>
 <text x="64" y="423" fill="#cccccc" font-size="12"></text>
-<text x="64" y="440" fill="#cccccc" font-size="12">This dialog and the preview show what Bio-STEWARD read just now. The CLI checks</text>
-<text x="64" y="457" fill="#cccccc" font-size="12">--expect-sha256 against the payload bytes on disk before signing and refuses if</text>
-<text x="64" y="474" fill="#cccccc" font-size="12">anything changed. Your key's own prompt (passphrase, agent confirmation or hardware</text>
-<text x="64" y="491" fill="#cccccc" font-size="12">touch) completes the signature.</text>
+<text x="64" y="440" fill="#cccccc" font-size="12">This dialog and the preview show what Bio-STEWARD read just now. The command-line</text>
+<text x="64" y="457" fill="#cccccc" font-size="12">tool checks --expect-sha256 against the request file on disk before signing and</text>
+<text x="64" y="474" fill="#cccccc" font-size="12">refuses if anything changed. Your key's own prompt (passphrase, agent confirmation</text>
+<text x="64" y="491" fill="#cccccc" font-size="12">or hardware touch) completes the signature.</text>
 <rect x="350" y="516" width="150" height="26" rx="4" fill="#0078d4"/>
-<text x="425" y="534" fill="#ffffff" font-size="12.5" text-anchor="middle">Sign in a Terminal</text>
+<text x="425" y="534" fill="#ffffff" font-size="12.5" text-anchor="middle">Sign in terminal</text>
 <rect x="510" y="516" width="70" height="26" rx="4" fill="none" stroke="#3c3c3c"/>
 <text x="545" y="534" fill="#cccccc" font-size="12.5" text-anchor="middle">Cancel</text>
 <rect x="630" y="180" width="310" height="172" rx="10" fill="#252526" stroke="#3c3c3c" stroke-width="1.5"/>

@@ -64,7 +64,9 @@ describe('Built-in PDF viewer (N03)', () => {
   let slides: string;
 
   before(async function () {
-    if (profile !== 'toy') this.skip();
+    // tools/host_tests_docker.sh sets this: pdf.js never answers inside the Linux container, so the viewer runs in the
+    // macOS host run before each tag instead.
+    if (profile !== 'toy' || process.env.BIO_STEWARD_HOST_SKIP_PDF === '1') this.skip();
     this.timeout(60000);
     const activated = await vscode.extensions.getExtension<TestApi>('MuizZer07.bio-steward')?.activate();
     assert.ok(activated);

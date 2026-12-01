@@ -112,14 +112,15 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
       assert.match(page, /default-src 'none'/);
       assert.doesNotMatch(page, /<script/i);
       const generation = api.approvals.view.generation;
-      const own = expected.items.filter((item) => item.peer === null);
+      const pending = expected.items.filter(({ state }) => state === 'waiting' || state === 'unverified');
+      const own = pending.filter((item) => item.peer === null);
       const actions = pageLinks(page).filter((link) => !link.startsWith(`command:${APPROVAL_DETAILS_COMMAND}?`));
       assert.deepEqual(new Set(actions), new Set(own.flatMap(({ nonce, state }) => [link(VIEW_PAYLOAD_COMMAND, nonce, index(), generation),
         ...(state === 'waiting' ? [link(SIGN_COMMAND, nonce, index(), generation)] : [])])));
-      for (const item of expected.items) assert.ok(page.includes(escape(item.summary ?? '')));
+      for (const item of pending) assert.ok(page.includes(escape(item.summary ?? '')));
       const sha = createHash('sha256').update(readFileSync(payloadFile(WAITING))).digest('hex');
       assert.ok(page.includes(sha), 'the payload SHA-256, read from the file');
-      assert.match(page, /This payload is in PEER's checkout/);
+      assert.match(page, /This approval belongs to PEER\. Open that project to review and sign it\./);
       const options = api.approvals.view.webviewOptions;
       assert.equal(options.enableScripts, false);
       assert.deepEqual(options.enableCommandUris, [VIEW_PAYLOAD_COMMAND, SIGN_COMMAND, APPROVAL_DETAILS_COMMAND, 'bioSteward.upgradeCli', 'workbench.trust.manage']);
@@ -153,14 +154,14 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
       const query = new URLSearchParams(shown.uri.query);
       assert.equal(query.get('root'), realpathSync(root()));
       assert.equal(query.get('sha256'), createHash('sha256').update(readFileSync(join(pendingDir(), `${nonce}.txt`))).digest('hex'));
-      assert.ok(shown.uri.path.includes(`${nonce}.txt`));
+      assert.equal(query.get('nonce'), nonce);
       const onDisk = readFileSync(join(pendingDir(), `${nonce}.txt`), 'utf8');
       assert.equal(shown.text, onDisk, 'the text unchanged');
       const editor = vscode.window.activeTextEditor;
       assert.equal(editor?.document.uri.toString(), shown.uri.toString());
       assert.equal(editor?.document.getText(), onDisk);
       assert.equal(editor?.document.uri.scheme, 'bio-steward-payload', 'a read-only virtual document');
-      assert.match(shown.uri.path, /read from the file$/);
+      assert.match(shown.uri.path, /\/Approval request\.txt$/);
       assert.equal(editor?.document.languageId, 'plaintext');
       await vscode.commands.executeCommand('workbench.action.closeAllEditors');
     });
@@ -224,7 +225,7 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
       const expectedArgs = ['authorize', 'sign', nonce, '--expect-sha256', sha, '--repo', root()];
       const expectedLine = `${cli()} ${expectedArgs.join(' ')}`;
       const cliCmd = `steward authorize sign ${nonce} --expect-sha256 ${sha}`;
-      assert.ok(api.approvals.view.html.includes(`Sign command (steward authorize pending): <code>${cliCmd}</code>`));
+      assert.ok(api.approvals.view.html.includes(`Signing command: <code>${cliCmd}</code>`));
       assert.deepEqual(shown, [{ project: api.project.name, action: 'spend', summary: 'Spend for the model comparison',
         expires: '2099-01-01T00:00:00Z', nonce, sha256: sha, line: expectedLine, cliCommand: cliCmd }]);
       assert.equal(opened.length, 1, 'once');
@@ -305,7 +306,8 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
       const signLinks = pageLinks(page).filter((l) => l.startsWith(`command:${SIGN_COMMAND}?`));
       assert.ok(!signLinks.some((l) => l.includes('5a5a5a5a5a5a')), 'no Sign link for it');
       assert.ok(signLinks.some((l) => l.includes(WAITING)), 'the waiting card keeps its Sign');
-      assert.match(page, /Display only, no ✍ Sign here: the payload&#39;s summary spans lines or holds control characters/);
+      assert.match(page, /Cannot be signed here: the request summary has multiple lines or the request contains unsupported characters\. Refresh Approvals and review the request again\./);
+      assert.match(page, /Signing check: <code>the payload&#39;s summary spans lines or holds control characters<\/code>/);
       let asked = 0;
       assert.equal(await api.approvals.sign(fullNonce('5a5a5a5a5a5a'), index(), api.approvals.view.generation, { confirm: async () => { asked++; return true; },
         openTerminal: inertTerminal([]) }), undefined);
@@ -384,7 +386,7 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
         });
         assert.ok(outcome);
         assert.ok(vscode.window.terminals.includes(outcome.terminal), 'a visible terminal of this window');
-        assert.equal(outcome.terminal.creationOptions.name, `Bio-STEWARD: sign · ${api.project.name}`);
+        assert.equal(outcome.terminal.creationOptions.name, `Sign approval · ${api.project.name}`);
         const pid = await outcome.terminal.processId;
         assert.ok(pid, 'the CLI process started');
         await pause(1000);
@@ -431,7 +433,9 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
         const project = ordered[i];
         const expected = pendingJson(project.root);
         assert.ok(expected);
-        for (const item of expected.items) assert.ok(block.includes(escape(item.summary ?? '')));
+        for (const item of expected.items.filter(({ state }) => state === 'waiting' || state === 'unverified')) {
+          assert.ok(block.includes(escape(item.summary ?? '')));
+        }
         const at = projects.indexOf(project);
         for (const l of pageLinks(block)) {
           const args = JSON.parse(decodeURIComponent(l.slice(l.indexOf('?') + 1))) as CardArgs;

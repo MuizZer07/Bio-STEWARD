@@ -55,18 +55,19 @@ export async function upgradeCli(
   if (project.state.cli.kind === 'too-old') {
     void vscode.window.showInformationMessage(cliRequirement(project.state.cli.minimum), {
       modal: true,
-      detail: 'Upgrade the bio-steward package with the tool you used to install it. Then run Bio-STEWARD: Re-detect CLI.',
+      detail: 'Upgrade the bio-steward package with the tool you used to install it. Then run Bio-STEWARD: Re-detect Command-Line Tool.',
     });
     return undefined;
   }
   if (project.state.cli.kind !== 'ready' || !project.cliPath) {
-    void vscode.window.showWarningMessage('Bio-STEWARD: A supported steward CLI is required before upgrading.');
+    void vscode.window.showWarningMessage('Bio-STEWARD: Install or update the command-line tool first.');
     return undefined;
   }
   const cliPath = project.cliPath;
   const state = await project.refreshUpgrade();
   if (state?.kind !== 'ready') {
-    void vscode.window.showWarningMessage(`Bio-STEWARD: steward upgrade --check did not give a readable answer (${state?.kind ?? 'none'}). See Show Log.`);
+    log?.(`[${project.name}] steward upgrade --check: ${state?.kind ?? 'none'}`);
+    void vscode.window.showWarningMessage('Bio-STEWARD: Could not check for updates. Open the log for details.');
     return undefined;
   }
   const { check } = state;
@@ -76,13 +77,13 @@ export async function upgradeCli(
   }
   if (!isUpgradeVersion(check.latest_version)) {
     log?.(`[${project.name}] Upgrade CLI: CLI reported an unsupported target version string; nothing run`);
-    void vscode.window.showWarningMessage('Bio-STEWARD: The target version reported by steward upgrade --check is not valid.');
+    void vscode.window.showWarningMessage('Bio-STEWARD: Could not use the reported update version. Open the log for details.');
     return undefined;
   }
   if (!check.command || check.command.length === 0) {
+    log?.(`[${project.name}] No install command for ${check.latest_version} from ${check.installed_version} (installer: ${check.install_method})`);
     void vscode.window.showWarningMessage(
-      `Bio-STEWARD: steward ${check.latest_version} is available (installed ${check.installed_version}), but the CLI ` +
-        `could not detect its installer (${check.install_method}). Upgrade it with the tool you used to install bio-steward.`);
+      `Bio-STEWARD: Version ${check.latest_version} is available. Update it with the tool you used to install bio-steward.`);
     return undefined;
   }
   const command = upgradeCommand(cliPath, project.root, check.latest_version);
@@ -100,7 +101,7 @@ export async function upgradeCli(
   if (!vscode.workspace.isTrusted || !project.state.trusted || project.cliPath !== cliPath) return undefined;
   const open = hooks.openTerminal ?? ((options: vscode.TerminalOptions) => vscode.window.createTerminal(options));
   const terminal = open({
-    name: `Bio-STEWARD: upgrade CLI · ${project.name}`,
+    name: `Update command-line tool · ${project.name}`,
     cwd: project.root,
     shellPath: command.program,
     shellArgs: [...command.args],
@@ -141,7 +142,8 @@ export async function runPostUpgradeContractCheck(options: {
       beforeVersion, afterVersion: undefined, mode: undefined, newerThanTested: false, checks,
     });
     log(`[${upgradedProject.name}] ${result.summary}`);
-    if (options.notify !== false) void vscode.window.showWarningMessage(result.summary);
+    if (options.notify !== false) void vscode.window.showWarningMessage(
+      'Bio-STEWARD: Could not find the command-line tool after the update. Open the log for details.');
     return result;
   }
 
@@ -167,8 +169,9 @@ export async function runPostUpgradeContractCheck(options: {
   });
   log(`[${upgradedProject.name}] ${result.summary}`);
   if (options.notify !== false) {
-    if (result.ok) void vscode.window.showInformationMessage(result.summary);
-    else void vscode.window.showWarningMessage(result.summary);
+    const version = result.upgraded ? `Updated the command-line tool to ${cli.version}` : `The command-line tool is still at version ${cli.version}`;
+    if (result.ok) void vscode.window.showInformationMessage(`Bio-STEWARD: ${version}.`);
+    else void vscode.window.showWarningMessage(`Bio-STEWARD: ${version}. A verification check failed. Open the log for details.`);
   }
   return result;
 }

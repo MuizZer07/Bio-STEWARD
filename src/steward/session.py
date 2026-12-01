@@ -15,13 +15,15 @@ import os
 import re
 import shutil
 import tempfile
+from collections import Counter
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 from .fsutil import git_run
 
-HEADINGS = ("State", "Next", "Open decisions", "Open items", "Working agreements", "Read first", "Signature")
+HEADINGS = ("Where things stand", "State", "Next", "Open decisions", "Open items", "Working agreements",
+            "Read first", "Signature")
 OPEN_FINDING = ("open", "confirmed")
 DONE_STATES = {"closed", "shipped", "adopted", "declined", "merged", "not-reproduced", "superseded", "withdrawn"}
 LIST_MAX = 30
@@ -104,22 +106,66 @@ def open_findings(root: Path, cfg: Any) -> list[str]:
     return [f"{f.get('id')} ({f.get('severity')})" for f in doc.get("findings", []) if f.get("status") in OPEN_FINDING]
 
 
-def open_exchange(root: Path, cfg: Any) -> list[str]:
+def open_exchange(root: Path, cfg: Any) -> tuple[Counter[str], list[str]]:
     from . import exchange as xc
+    from .newest import newest_first
 
+    counts: Counter[str] = Counter()
+    rows = []
     if cfg.exchange is None or not xc.folder(root).is_dir():
-        return []
+        return counts, rows
     hist = xc.states(root)
-    out = []
     for place, entries in xc.items(root).items():
         if place == "responses":
             continue
-        for rel, _ in entries:
+        for rel, text in entries:
             iid = Path(rel).stem
-            st = xc.current(hist.get(iid, []))
-            if st not in DONE_STATES:
-                out.append(f"{iid} ({st or 'no state'})")
-    return sorted(out)
+            events = hist.get(iid, [])
+            state = xc.current(events)
+            if state in DONE_STATES:
+                continue
+            try:
+                filed = str(xc.parse(text)[0].get("filed") or "")
+            except (ValueError, RecursionError):
+                filed = ""
+            received = next((e.get("time") for e in events if e.get("received")), None)
+            counts[place] += 1
+            rows.append((received or filed, iid, state or "no state"))
+    newest = newest_first(rows, lambda row: row[0], lambda row: row[1])[:5]
+    return counts, [f"{iid} ({state})" for _, iid, state in newest]
+
+
+def exchange_summary(root: Path, cfg: Any) -> str:
+    counts, newest = open_exchange(root, cfg)
+    if not newest:
+        return "none open"
+    breakdown = ", ".join(f"{counts[place]} {label}" for place, label in
+                          (("inbox", "received"), ("outbox", "sent"), ("oneway", "one-way")) if counts[place])
+    return f"{counts.total()} open ({breakdown}). Newest: " + ", ".join(newest)
+
+
+def handoff_summary(tests: str | None, first_step: str | None, *, dirty: bool | None,
+                    recorded_state: str = "") -> str:
+    from .exchange import plain_markdown
+
+    def sentence(text: str) -> str:
+        text = re.split(r"(?<=[.!?])\s+", plain_markdown(text), maxsplit=1)[0]
+        return text[:200].rstrip(" ,.?!")
+
+    reported = sentence(tests or "")
+    step = sentence(re.sub(r"^[A-Z][A-Z0-9-]*\d:\s+", "", first_step or ""))
+    state_excerpt = sentence(recorded_state)
+    if dirty:
+        state = "Some project records still have uncommitted changes"
+    elif reported and reported.lower() != "not given":
+        state = f"The last session reported these test results — {reported}"
+    elif dirty is False:
+        state = "The last session left the project records committed"
+    elif state_excerpt:
+        state = state_excerpt[:1].upper() + state_excerpt[1:]
+    else:
+        state = "The handoff records where the last session stopped"
+    return f"{state}. " + (f"Next, {step[:1].lower()}{step[1:]}." if step else "There is no next step recorded.")
 
 
 def _capped(items: list[str]) -> str:
@@ -157,7 +203,7 @@ def render(root: Path, cfg: Any, a: Any, dirty: list[str], end_report: list[str]
         "Next": [f"{i}. {n}" for i, n in enumerate(a.next, start=1)] or ["(none given)"],
         "Open decisions": [f"- {q}" for q in a.question] or ["- none"],
         "Open items": [f"- Findings: {_capped(open_findings(root, cfg))}.",
-                       f"- Exchange: {_capped(open_exchange(root, cfg))}."],
+                       f"- Exchange: {exchange_summary(root, cfg)}."],
         "Working agreements": [f"- {w}" for w in a.agreement] or ["- none recorded"],
         "Read first": [f"- `{p}`" for p in a.read_first] or ["- the links above"],
     }
@@ -165,8 +211,8 @@ def render(root: Path, cfg: Any, a: Any, dirty: list[str], end_report: list[str]
         sec["Session end"] = [f"- {line}" for line in end_report]
     sec["Signature"] = [a.signature or f"{date.today().isoformat()} · session handoff · harness, provider and model "
                         "not given"]
-    out = ["# Session handoff", "", "Written by `steward session close` (constitution Article VIII.2). It links to the "
-           "records and copies none of them; earlier handoffs are in git history."]
+    out = ["# Session handoff", "", "## Where things stand", "",
+           handoff_summary(a.tests, next(iter(a.next), None), dirty=bool(dirty))]
     for h, lines in sec.items():
         out += ["", f"## {h}", *lines]
     return "\n".join(out) + "\n"

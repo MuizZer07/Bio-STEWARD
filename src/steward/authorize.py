@@ -9,7 +9,6 @@ payload; keys usable by an agent reduce an authorization to a recorded decision.
 from __future__ import annotations
 
 import hashlib
-import io
 import os
 import re
 import shutil
@@ -25,6 +24,7 @@ ACTIONS = ("release.go-public", "release.publish", "spend", "amend", "unseal", "
 SINGLE_USE = ("release.go-public", "release.publish", "amend", "unseal", "freeze.confirmatory", "waive", "policy.change", "pin.retire")
 HEADER = "steward-authorization/1"
 PENDING_MAX_BYTES = 1 << 20
+PENDING_ACTION_STATES = ("waiting", "unverified")
 FIELDS = ("repo_id", "action", "object", "scope", "budget", "expires", "baseline", "nonce")
 
 
@@ -322,6 +322,10 @@ def tag_name(payload: dict[str, str]) -> str:
 
 def read_pending(root: Path, nonce: str) -> bytes:
     """A queued payload's bytes, read once through `.steward/pending` walked without links (U3)."""
+    return _read_pending_bytes(root, nonce)
+
+
+def _read_pending_bytes(root: Path, nonce: str) -> bytes:
     from .fsutil import LinkRefused, open_dir_beneath
 
     if not re.fullmatch(r"[0-9a-f]{32}", nonce or ""):
@@ -473,14 +477,13 @@ def sign(root: Path, nonce: str, data: bytes | None = None, *, expect_sha256: st
 
 def pending(root: Path, now: datetime | None = None, *, include_digest: bool = False,
             repo_id: str | None = None) -> list[dict[str, str]]:
-    """The queue of prepared, unsigned authorizations (0.12.0, deferred signing): each payload under
-    .steward/pending/ with its nonce, its tag and a state: `waiting`, `signed` (its tag exists), `expired`, or
-    `foreign` (W12 F1: its repo_id is not `repo_id`, by default the one in `root`'s steward.toml; a foreign payload is
+    """List prepared authorizations with their nonce, tag and state. A tag signed by an allowed signer with
+    the exact pending payload is `signed`. An existing tag that fails either check is `unverified` with a reason.
+    Without a tag, a local payload is `waiting` or `expired`.
+    A payload is `foreign` if its repo_id is not `repo_id` (by default the one in `root`'s steward.toml; it is
     never signable here, and with no readable configuration every payload is foreign; so is every payload when a pin
     for this checkout records another repo_id, W12c N2). Links and unreadable files are
-    skipped; the queue is local and never itself evidence of approval.
-    With a digest, parse and hash the same bytes from a link-safe read."""
-    from .records import open_rel
+    skipped. The queue reports whether the record is signed. Use verify to check whether it can be used."""
 
     d = root / ".steward" / "pending"
     if not d.is_dir() or d.is_symlink():
@@ -502,26 +505,61 @@ def pending(root: Path, now: datetime | None = None, *, include_digest: bool = F
             continue
         rel = f.relative_to(root).as_posix()
         try:
+            data = _read_pending_bytes(root, f.stem)
+            payload = parse(decode(data))
             if include_digest:
-                with io.BufferedReader(open_rel(root, rel)) as stream:
-                    data = stream.read(PENDING_MAX_BYTES + 1)
-                if len(data) > PENDING_MAX_BYTES:
-                    continue
-                payload = parse(data.decode("utf-8"))
-                payload["payload_sha256"] = hashlib.sha256(data).hexdigest()
-            else:
-                payload = parse(f.read_text(encoding="utf-8"))
+                payload["payload_sha256"] = payload_sha256(data)
             exp = datetime.strptime(payload["expires"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
             tag = tag_name(payload)
         except (AuthError, KeyError, ValueError, OSError, UnicodeDecodeError):
             continue
         if payload.get("nonce") != f.stem:
             continue
-        signed = _git(root, "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}").returncode == 0
-        state = ("foreign" if repo_id is None or payload.get("repo_id") != repo_id
-                 else "signed" if signed else "expired" if exp < now else "waiting")
-        out.append({**payload, "tag": tag, "state": state, "path": rel})
+        row = {**payload, "tag": tag, "path": rel, "state": "expired" if exp < now else "waiting"}
+        if repo_id is None or payload.get("repo_id") != repo_id:
+            row["state"] = "foreign"
+        elif _git(root, "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}").returncode == 0:
+            try:
+                _verify_pending_tag(root, repo_id, tag, data)
+            except AuthError as e:
+                row.update(state="unverified", reason=str(e))
+            else:
+                row["state"] = "signed"
+        out.append(row)
     return out
+
+
+def newest_pending(root: Path, queue: list[dict[str, str]]) -> list[dict[str, str]]:
+    """Order local queue entries by preparation time, newest first."""
+    from .newest import newest_first
+
+    def prepared(q: dict[str, str]) -> float | None:
+        try:
+            return (root / q["path"]).lstat().st_mtime
+        except OSError:
+            return None
+
+    return newest_first(queue, prepared, lambda q: q["nonce"])
+
+
+def _verify_pending_tag(root: Path, repo_id: str, tag: str, data: bytes) -> None:
+    from .models import load_config
+
+    try:
+        cfg = load_config(root)
+    except (OSError, ValueError, RecursionError):
+        raise AuthError("trust_root", "this repository's steward.toml cannot be read") from None
+    if cfg.steward.repo_id != repo_id:
+        raise AuthError("repo_id", "this repository's repo_id changed")
+    if cfg.policy is None:
+        raise AuthError("trust_root", "no policy is configured to verify the authorization")
+    try:
+        _, _, signers = _verification_signers(root, cfg)
+        _, signed = _verify_ssh_tag_bytes(root, tag, signers)
+    except (OSError, subprocess.TimeoutExpired):
+        raise AuthError("unavailable", "could not read or verify the tag with the configured trust root") from None
+    if signed.partition(b"\n\n")[2] != data:
+        raise AuthError("payload", "the tag payload differs from the pending file")
 
 
 def verify_record(root: Path, cfg: Any, tag: str) -> dict[str, str]:
@@ -565,20 +603,24 @@ def revoked_nonces(root: Path, cfg: Any, trust: "Trust", commit: str) -> set[str
     return {l.strip() for t in texts for l in t.splitlines() if l.strip() and not l.startswith("#")}
 
 
-def verify(root: Path, cfg: Any, tag: str, *, action: str | None = None, expected_object: str | None = None,
-           now: datetime | None = None, consumed: set[str] | None = None, require_pinned: bool = False) -> Verified:
-    """All checks of DESIGN_v0.4 §2.2. Raises AuthError naming the failed step. Controlled operations pass
-    require_pinned=True: an unpinned trust root is refused (red-team B3)."""
-    pol = cfg.policy
+def _verification_signers(root: Path, cfg: Any, *, require_pinned: bool = False) -> tuple[Trust, str, bytes]:
     trust = resolve_trust(root, cfg)
     if trust.source == "unreadable":  # S2: never verified against a repository-selected signer list instead
         raise AuthError("trust_root", "the per-user trust pin cannot be read; repair it or re-pin")
     if require_pinned and trust.source == "working-tree":
         raise AuthError("trust_root", "trust root not pinned: run `steward authorize pin` (or set STEWARD_TRUST_* in CI)")
     base = resolve_baseline(root, trust.baseline_ref)
-    signers = trust.signers if trust.source != "working-tree" else baseline_file(root, base, pol.allowed_signers)
+    signers = trust.signers if trust.source != "working-tree" else baseline_file(root, base, cfg.policy.allowed_signers)
     if not signers:
         raise AuthError("allowed_signers", f"no allowed signers ({trust.source} trust root, baseline {trust.baseline_ref})")
+    return trust, base, signers
+
+
+def verify(root: Path, cfg: Any, tag: str, *, action: str | None = None, expected_object: str | None = None,
+           now: datetime | None = None, consumed: set[str] | None = None, require_pinned: bool = False) -> Verified:
+    """All checks of DESIGN_v0.4 §2.2. Raises AuthError naming the failed step. Controlled operations pass
+    require_pinned=True: an unpinned trust root is refused (red-team B3)."""
+    trust, base, signers = _verification_signers(root, cfg, require_pinned=require_pinned)
     principal, raw = verify_ssh_tag(root, tag, signers)
     payload = parse(raw.split("\n\n", 1)[1] if "\n\n" in raw else "")
     if payload["repo_id"] != cfg.steward.repo_id:
@@ -606,6 +648,11 @@ READ_ONLY = False  # set by the MCP server: it never verifies signatures (verifi
 
 
 def verify_ssh_tag(root: Path, tag: str, signers: bytes) -> tuple[str, str]:
+    principal, signed = _verify_ssh_tag_bytes(root, tag, signers)
+    return principal, signed.decode("utf-8", errors="replace")
+
+
+def _verify_ssh_tag_bytes(root: Path, tag: str, signers: bytes) -> tuple[str, bytes]:
     """Verify an annotated tag's SSH signature without `git verify-tag` (red-team B4): the tag object is read as raw
     bytes with replacement objects disabled, and the pinned ssh-keygen checks the signed bytes against the given
     allowed-signers content. Git configuration plays no part. Only SSH signatures are accepted."""
@@ -636,7 +683,7 @@ def verify_ssh_tag(root: Path, tag: str, signers: bytes) -> tuple[str, str]:
             ok = subprocess.run([keygen, "-Y", "verify", "-f", str(fp), "-I", principal, "-n", "git", "-s", str(sp)],
                                 input=signed, capture_output=True, timeout=60, env=env)
             if ok.returncode == 0:
-                return principal, signed.decode("utf-8", errors="replace")
+                return principal, signed
     raise AuthError("signature", "missing, invalid, or not from a pinned signer")
 
 
@@ -792,3 +839,70 @@ def signer_keys(text: str) -> list[dict[str, str]]:
         keys.append({"principal": toks[0], "type": ktype,
                      "hardware": "yes" if ktype.startswith("sk-") else "unknown (software or agent key)"})
     return keys
+
+
+def _pending_identity(st: os.stat_result) -> tuple[int, int, int, int, int]:
+    return st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns
+
+
+def prune_candidates(root: Path, repo_id: str, states: set[str]) -> list[tuple[str, tuple[int, ...]]]:
+    """Snapshot local queue files before showing the deletion plan."""
+    import errno
+
+    from .fsutil import open_dir_beneath
+
+    try:
+        dfd = open_dir_beneath(root, (".steward", "pending"))
+    except OSError as e:
+        if e.errno == errno.ENOENT:
+            return []
+        raise
+    try:
+        with os.scandir(dfd) as entries:
+            before = {}
+            for entry in entries:
+                if not re.fullmatch(r"[0-9a-f]{32}\.txt", entry.name) or not entry.is_file(follow_symlinks=False):
+                    continue
+                try:
+                    before[entry.name] = _pending_identity(entry.stat(follow_symlinks=False))
+                except FileNotFoundError:
+                    continue
+        chosen = []
+        for row in newest_pending(root, pending(root, repo_id=repo_id)):
+            if row["state"] == "foreign" or (states and row["state"] not in states):
+                continue
+            name = f"{row['nonce']}.txt"
+            try:
+                identity = _pending_identity(os.stat(name, dir_fd=dfd, follow_symlinks=False))
+            except FileNotFoundError:
+                continue
+            if before.get(name) == identity:
+                chosen.append((row["path"], identity))
+        return chosen
+    finally:
+        os.close(dfd)
+
+
+def prune_pending(root: Path, selected: list[tuple[str, tuple[int, ...]]]) -> dict[str, str]:
+    """Remove only queue files that still match the displayed plan."""
+    from .fsutil import open_dir_beneath
+
+    try:
+        dfd = open_dir_beneath(root, (".steward", "pending"))
+    except OSError:
+        return {path: "the pending folder could not be opened" for path, _ in selected}
+    failed = {}
+    try:
+        for path, expected in selected:
+            name = Path(path).name
+            try:
+                st = os.stat(name, dir_fd=dfd, follow_symlinks=False)
+                if not re.fullmatch(r"[0-9a-f]{32}\.txt", name) or _pending_identity(st) != expected:
+                    failed[path] = "the file changed after it was listed"
+                    continue
+                os.unlink(name, dir_fd=dfd)
+            except OSError as e:
+                failed[path] = e.strerror or "the file could not be removed"
+    finally:
+        os.close(dfd)
+    return failed

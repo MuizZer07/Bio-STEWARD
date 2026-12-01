@@ -25,7 +25,7 @@ import re
 import tomllib
 from datetime import date
 from pathlib import Path
-from typing import Any, Collection, Iterator, Literal
+from typing import Any, Collection, Iterator, Literal, Sequence
 
 from pydantic import Field, ValidationError, model_validator
 
@@ -37,7 +37,8 @@ FILES = ("README.md", "log.jsonl", "log.jsonl.lock")
 KINDS = {"request": "REQ", "defect": "DEF", "feedback": "FB", "response": "RSP", "question": "Q", "release": "REL"}
 ID = re.compile(r"^([A-Z]{2,6})-(REQ|DEF|FB|RSP|Q|REL)-(\d{3,})$")
 PROTOCOL_MAJOR = 1
-Code = Field(pattern=r"^[A-Z]{2,6}$")
+PROJECT_CODE_PATTERN = r"^[A-Z]{2,6}$"
+Code = Field(pattern=PROJECT_CODE_PATTERN)
 
 # the state machine (§4); one-way items have their own (§5a)
 TWO_WAY: dict[str | None, set[str]] = {
@@ -58,7 +59,8 @@ TWO_WAY: dict[str | None, set[str]] = {
 }
 # FB-018 (0.18.0): a received item still open can be superseded by a re-filed one (`--by ID`) or withdrawn by its
 # sender; its file may then be removed (R-53 accepts it; the ledger keeps the receipt and the file's hash)
-RETIRED_STATES = ("superseded", "withdrawn")
+REPLACEMENT_STATE = "superseded"
+RETIRED_STATES = (REPLACEMENT_STATE, "withdrawn")
 _BASE: dict[str | None, set[str]] = {k: set(v) for k, v in TWO_WAY.items() if k not in RETIRED_STATES}
 for _open in ("acknowledged", "verified", "not-reproduced", "accepted", "deferred"):
     TWO_WAY[_open] = TWO_WAY[_open] | set(RETIRED_STATES)
@@ -184,6 +186,15 @@ def note_tag(note: str | None) -> str:
     return words[0].rstrip(":;,.") if words else ""
 
 
+SHIPPED_NOTE_HINT = "Start with an existing release tag from this project."
+
+
+def shipped_tag_exists(root: Path, tag: str) -> bool:
+    from .fsutil import git_run
+
+    return bool(tag) and git_run(root, "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}").returncode == 0
+
+
 NEEDS_NOTE = {"accepted", "deferred", "declined", "merged", "shipped", "adopted", "not-reproduced", "verified",
               "superseded", "withdrawn"}
 
@@ -199,8 +210,8 @@ class Item(Strict):
     schema_: Literal["steward.exchange/1"] = Field(alias="schema")
     id: str = Field(pattern=ITEM_ID.pattern)
     kind: Literal["request", "defect", "feedback", "response", "question", "release"]
-    from_: str = Field(alias="from", pattern=r"^[A-Z]{2,6}$")
-    to: str = Field(pattern=r"^[A-Z]{2,6}$")
+    from_: str = Field(alias="from", pattern=PROJECT_CODE_PATTERN)
+    to: str = Field(pattern=PROJECT_CODE_PATTERN)
     title: Text
     filed: date
     against: str | None = None          # the tagged version tested
@@ -259,6 +270,14 @@ def render(fields: dict[str, Any], body: str) -> str:
 
 def folder(root: Path) -> Path:
     return root / FOLDER
+
+
+def find_item(root: Path, iid: str) -> tuple[str, Path] | None:
+    for place in SUBDIRS:
+        path = folder(root) / place / f"{iid}.md"
+        if path.is_file():
+            return place, path
+    return None
 
 
 class BoundaryError(ValueError):
@@ -568,11 +587,50 @@ def machine_for(place: str, kind: str | None) -> dict[str | None, set[str]]:
     return REQUESTER if place == "outbox" else TWO_WAY
 
 
-def screen_outbound(root: Path, cfg: Any, sub: str, name: str, data: bytes) -> None:
+def reply_writes_available(root: Path) -> bool:
+    """Check the shared ledger and destination before advertising replies."""
+    try:
+        ledger_ok(root)
+        return guard(root, "responses").is_dir()
+    except (BoundaryError, OSError):
+        return False
+
+
+def reply_options(root: Path, iid: str, place: str, state: str | None) -> list[dict[str, Any]]:
+    """Transitions that can be recorded by responding with a note."""
+    if place != "inbox" or state == "closed" or not ITEM_ID.fullmatch(iid):
+        return []
+    hit = find_item(root, iid)
+    if hit is None or hit[0] != place:
+        return []
+    try:
+        head, _ = parse(hit[1].read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return []
+    sender = head.get("from")
+    if not isinstance(sender, str) or not re.fullmatch(PROJECT_CODE_PATTERN, sender):
+        return []
+
+    allowed = machine_for(place, head.get("kind")).get(state, set()) - {REPLACEMENT_STATE}
+    if "shipped" in allowed:
+        from .fsutil import git_run
+
+        tags = git_run(root, "for-each-ref", "--format=%(refname:strip=2)", "refs/tags", text=True).stdout
+        if not any(note_tag(tag) == tag for tag in tags.splitlines()):  # for-each-ref lists existing tags only
+            allowed.remove("shipped")
+    return [
+        {"state": target, "label": "Shipped in a release" if target == "shipped" else target.replace("-", " ").capitalize(),
+         "note_required": target in NEEDS_NOTE,
+         "hint": SHIPPED_NOTE_HINT if target == "shipped" else "Write a note about the decision." if target in NEEDS_NOTE else ""}
+        for target in sorted(allowed)
+    ]
+
+
+def screen_outbound(root: Path, cfg: Any, sub: str, name: str, data: bytes, *, fields: Sequence[str] = ()) -> None:
     """Screen the destination path and the bytes that will be filed."""
     from .privacy import outbound_findings
 
-    findings = outbound_findings(root, cfg, f"exchange/{sub}/{name}\n{data.decode('utf-8')}")
+    findings = outbound_findings(root, cfg, f"exchange/{sub}/{name}\n{data.decode('utf-8')}", fields=fields)
     if findings:
         raise BoundaryError(f"outgoing item refused: {', '.join(findings)}; reword it first")
 
@@ -1218,6 +1276,28 @@ def _observe_shipped(root: Path, repo_id: str, it: "Item", data: bytes) -> None:
 def shipped_in_notice(text: str) -> list[str]:
     m = SHIPPED_SECTION.search(text)
     return [i for i in re.findall(r"^- (\S+)", m.group(1), re.M) if valid_id(i)] if m else []  # U4
+
+
+def plain_markdown(text: str) -> str:
+    """Flatten inline Markdown and whitespace for a short display string."""
+    from html import unescape
+
+    text = re.sub(r"!?\[([^\]]*)\](?:\([^)]*\)|\[[^\]]*\])", r"\1", text)
+    # Only real HTML tags: a placeholder such as <nonce> or <peer item's title> is part of the sentence.
+    text = re.sub(r"</?(?:a|abbr|b|br|code|del|details|div|em|i|img|kbd|mark|p|s|small|span|strong|sub|summary|sup|u)(?:\s[^<>]*)?/?>", "", text, flags=re.I)
+    text = re.sub(r"^\s*(?:[-+*>#]+|\d+\.)\s+", "", text, flags=re.M)
+    text = re.sub(r"(\*{1,3}|_{1,3}|~~)(\S.*?)\1", r"\2", text)
+    return " ".join(unescape(text.replace("`", "")).split())
+
+
+def display_facts(body: str, kind: str) -> dict[str, str | None]:
+    """The first sentence of the Decision or Need, and a response's first decision word."""
+    sections = dict(re.findall(r"^##[ \t]+(Decision|Need)[ \t]*\n(.*?)(?=^#{1,2}[ \t]|\Z)", body, re.M | re.S))
+    decision = plain_markdown(sections.get("Decision", ""))
+    word = re.match(r"[^\W\d_]+(?:-[^\W\d_]+)*", decision)
+    text = decision or plain_markdown(sections.get("Need", ""))
+    first = re.split(r"(?<=[.!?])\s+", text, maxsplit=1)[0]
+    return {"excerpt": first[:200] or None, "decision": word[0].lower() if kind == "response" and word else None}
 
 
 def decided_state(text: str) -> str:

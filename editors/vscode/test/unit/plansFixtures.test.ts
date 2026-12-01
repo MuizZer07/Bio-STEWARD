@@ -24,7 +24,8 @@ describe('V04 Plans on the CLI 0.24.0 fixtures', () => {
       assert.deepEqual(rows.map((row) => row.anchor), doc.plans.map((plan) => ({ path: plan.path, line: plan.line })));
       for (const [index, row] of rows.entries()) {
         const plan = doc.plans[index];
-        assert.ok(row.label.startsWith(plan.id), `${row.label} names ${plan.id}`);
+        assert.equal(row.label, plan.title);
+        assert.ok(row.tooltip?.includes(`Plan ID: ${plan.id}`));
         assert.ok(row.description?.startsWith(`${plan.kind} · ${plan.state}`), `${row.description}`);
       }
     });
@@ -44,7 +45,7 @@ describe('V04 Plans on the CLI 0.24.0 fixtures', () => {
   });
 
   it('shows the moved date of the cockpit review milestone as drift', () => {
-    const review = nodes('geo-cockpit').find((node) => node.kind === 'plan' && node.label.startsWith('review'));
+    const review = nodes('geo-cockpit').find((node) => node.kind === 'plan' && node.tooltip?.startsWith('Plan ID: review\n'));
     assert.ok(review?.description?.includes('Drift: 1 deadline changes · +30 days'), review?.description);
   });
 });

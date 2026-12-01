@@ -2,22 +2,25 @@
 import { realpath } from 'node:fs/promises';
 import * as vscode from 'vscode';
 import {
-  APPROVAL_DETAILS_COMMAND, approvalsHtml, bindJsonCard, CARD_COMMANDS, isNonce, needsTypedName, SIGN_BUTTON,
-  SIGN_COMMAND, signDialog, typedNamePrompt, VIEW_PAYLOAD_COMMAND, type ApprovalsBlock, type ApprovalsPage, type ApprovalsState,
+  actionableApproval, APPROVAL_DETAILS_COMMAND, approvalsHtml, bindJsonCard, CARD_COMMANDS, isNonce, needsTypedName, SIGN_BUTTON,
+  SIGN_COMMAND, signDialog, typedNamePrompt, VIEW_PAYLOAD_COMMAND, type ApprovalFocus, type ApprovalsBlock, type ApprovalsPage, type ApprovalsState,
   type Binding, type PayloadRead, type SignDetails,
 } from '../model/approvals';
 import { orderProjects } from '../model/today';
 import type { Project } from '../project';
 import { payloadRead, readPendingPayload, readQueueCode, type PayloadText } from '../pendingPayload';
-import type { DetailsView } from './preview';
+import { authorizePruneArgs } from '../cli/commands';
 import { boundSigningCommand, signingEnvironment } from '../cli/signing';
 
 export { APPROVAL_DETAILS_COMMAND, SIGN_COMMAND, VIEW_PAYLOAD_COMMAND };
 export const APPROVALS_VIEW = 'bioSteward.approvals';
 export const APPROVALS_REFRESH_COMMAND = 'bioSteward.approvals.refresh';
+export const APPROVALS_HISTORY_COMMAND = 'bioSteward.approvals.history';
+export const APPROVALS_PRUNE_COMMAND = 'bioSteward.approvals.prune';
 export const PAYLOAD_SCHEME = 'bio-steward-payload';
 
-const waitingCount = (state: ApprovalsState | undefined) => (state?.kind === 'ready' ? state.doc.waiting : 0);
+// The CLI includes unverified approvals in its waiting total.
+const actionCount = (state: ApprovalsState | undefined) => (state?.kind === 'ready' ? state.doc.waiting : 0);
 
 // A card of the page now shown: the project root, the full nonce and the SHA-256 the card displays.
 export interface RenderedCard {
@@ -30,8 +33,11 @@ function renderedCards(page: ApprovalsPage): ReadonlyMap<string, RenderedCard> {
   const cards = new Map<string, RenderedCard>();
   if (page.kind !== 'ready') return cards;
   for (const block of page.blocks) {
-    for (const read of block.payloads.values()) {
-      if (read.kind === 'read') cards.set(`${block.index}/${read.nonce}`, { root: block.root, nonce: read.nonce, sha256: read.sha256 });
+    if (block.approvals?.kind !== 'ready') continue;
+    for (const item of block.approvals.doc.items) {
+      if (!actionableApproval(item) || item.peer !== null) continue;
+      const read = block.payloads.get(item.nonce);
+      if (read?.kind === 'read') cards.set(`${block.index}/${read.nonce}`, { root: block.root, nonce: read.nonce, sha256: read.sha256 });
     }
   }
   return cards;
@@ -49,6 +55,8 @@ export class ApprovalsView implements vscode.WebviewViewProvider, vscode.Disposa
   get visible(): boolean {
     return this.#view?.visible ?? false;
   }
+  #focus?: ApprovalFocus;
+  #history?: vscode.WebviewPanel;
   #html = approvalsHtml({ kind: 'none' });
   #badge: vscode.ViewBadge | undefined;
   #updates = 0;
@@ -63,7 +71,6 @@ export class ApprovalsView implements vscode.WebviewViewProvider, vscode.Disposa
     this.#view = view;
     view.webview.options = ApprovalsView.options;
     view.webview.html = this.#html;
-    view.badge = this.#badge;
     const visibility = view.onDidChangeVisibility(() => this.#visibility.fire());
     view.onDidDispose(() => {
       visibility.dispose();
@@ -94,24 +101,45 @@ export class ApprovalsView implements vscode.WebviewViewProvider, vscode.Disposa
     return generation === this.#generation ? this.#cards.get(`${index}/${nonce}`) : undefined;
   }
 
-  showDetails(projects: readonly Project[], details: DetailsView, position: unknown, index: unknown,
-    generation: unknown): Promise<vscode.Uri> | undefined {
+  focus(root: string, nonce: string): void {
+    if (!isNonce(nonce)) return;
+    this.#focus = { root, nonce };
+    this.#render(this.#page);
+  }
+
+  previewArgs(position: unknown, index: unknown, generation: unknown): [string, number, number] | undefined {
     if (this.#page.kind !== 'ready' || this.#generation !== generation
       || typeof position !== 'number' || !Number.isSafeInteger(position) || position < 0) return;
     const block = this.#page.blocks.find((candidate) => candidate.index === index);
-    if (!block || projects[block.index]?.root !== block.root) return;
-    const item = block.approvals?.kind === 'ready' ? block.approvals.doc.items[position] : undefined;
-    if (!item) return;
-    const read = block.payloads.get(item.nonce);
-    const next = read?.kind !== 'read' ? 'Open the project that owns the payload to review it.'
-      : item.state === 'waiting' && read.binding?.kind === 'bound' ? 'View exactly what you are approving, then use Sign on the card.'
-        : 'Review the payload from the card.';
-    return details.show(`${item.action} · ${item.nonce.slice(0, 12)}`, 'steward authorize pending --all-projects --format json',
-      [
-        item.summary ?? '',
-        read?.kind === 'read' ? `Payload SHA-256: ${read.sha256}` : '',
-        item?.sign_command ? `Sign command: ${item.sign_command}` : '',
-      ].filter(Boolean).join('\n'), next);
+    const item = block?.approvals?.kind === 'ready' ? block.approvals.doc.items[position] : undefined;
+    if (item && block && item.peer === null && this.renderedCard(item.nonce, block.index, this.#generation)) {
+      return [item.nonce, block.index, this.#generation];
+    }
+    return undefined;
+  }
+
+  showHistory(): vscode.WebviewPanel {
+    if (this.#history) {
+      this.#history.reveal();
+      return this.#history;
+    }
+    const panel = this.#history = vscode.window.createWebviewPanel('bioSteward.approvalsHistory', 'Approval History',
+      vscode.ViewColumn.Active, { enableScripts: false, localResourceRoots: [] });
+    panel.webview.html = approvalsHtml(this.#page, 0, undefined, true);
+    panel.onDidDispose(() => { this.#history = undefined; });
+    return panel;
+  }
+
+  #render(page: ApprovalsPage): void {
+    const now = Date.now();
+    const html = approvalsHtml(page, this.#generation, this.#focus, false, now);
+    this.#page = page;
+    this.#cards = renderedCards(page);
+    if (html !== this.#html) {
+      this.#html = approvalsHtml(page, ++this.#generation, this.#focus, false, now);
+      if (this.#view) this.#view.webview.html = this.#html;
+    }
+    if (this.#history) this.#history.webview.html = approvalsHtml(page, 0, undefined, true, now);
   }
 
   // Every project, in the Today order (one block each, never mixed). The links carry each project's index in
@@ -119,7 +147,7 @@ export class ApprovalsView implements vscode.WebviewViewProvider, vscode.Disposa
   async update(projects: readonly Project[], trusted: boolean): Promise<void> {
     const update = ++this.#updates;
     let page: ApprovalsPage;
-    let waiting = 0;
+    let needsAction = 0;
     const old = projects.find((project) => project.state.cli.kind === 'too-old')?.state.cli;
     if (!trusted) page = { kind: 'untrusted' };
     else if (old?.kind === 'too-old') page = { kind: 'too-old', minimum: old.minimum };
@@ -133,22 +161,11 @@ export class ApprovalsView implements vscode.WebviewViewProvider, vscode.Disposa
         };
       }));
       page = { kind: 'ready', blocks };
-      waiting = ordered.reduce((sum, project) => sum + waitingCount(project.state.approvals), 0);
+      needsAction = blocks.reduce((sum, block) => sum + actionCount(block.approvals), 0);
     }
     if (update !== this.#updates) return;
-    // A new generation only when the page changes, so a link stays valid while the page it is on is shown.
-    if (approvalsHtml(page, this.#generation) !== this.#html) {
-      const generation = this.#generation + 1;
-      this.#html = approvalsHtml(page, generation);
-      this.#generation = generation;
-      this.#cards = renderedCards(page);
-      this.#page = page;
-    }
-    this.#badge = waiting ? { value: waiting, tooltip: `${waiting} waiting for your signature (steward authorize pending)` } : undefined;
-    if (this.#view) {
-      this.#view.webview.html = this.#html;
-      this.#view.badge = this.#badge;
-    }
+    this.#render(page);
+    this.#badge = needsAction ? { value: needsAction, tooltip: `${needsAction} ${needsAction === 1 ? 'needs' : 'need'} action` } : undefined;
   }
 
   async #payloads(root: string, state: ApprovalsState | undefined): Promise<ReadonlyMap<string, PayloadRead>> {
@@ -168,6 +185,7 @@ export class ApprovalsView implements vscode.WebviewViewProvider, vscode.Disposa
 
   dispose(): void {
     this.#visibility.dispose();
+    this.#history?.dispose();
     this.#registration.dispose();
   }
 }
@@ -183,13 +201,13 @@ export class PayloadDocuments implements vscode.TextDocumentContentProvider, vsc
     return this.#texts.get(uri.toString()) ?? '';
   }
 
-  // The URI names the project and the payload file and says where the text comes from. Its query holds the
-  // project's canonical root and the text's SHA-256, so two projects of the same name, or a payload that changed,
+  // The URI shows a friendly tab name. Its query carries the canonical root, full nonce and SHA-256,
+  // so two projects of the same name, or a request that changed,
   // never share (or update) one document (U09).
   set(project: string, canonicalRoot: string, nonce: string, sha256: string, text: string): vscode.Uri {
     const uri = vscode.Uri.from({
-      scheme: PAYLOAD_SCHEME, path: `/${project.replaceAll('/', '∕')}/.steward/pending/${nonce}.txt — read from the file`,
-      query: new URLSearchParams({ root: canonicalRoot, sha256 }).toString(),
+      scheme: PAYLOAD_SCHEME, path: `/${project.replaceAll('/', '∕')}/Approval request.txt`,
+      query: new URLSearchParams({ root: canonicalRoot, nonce, sha256 }).toString(),
     });
     this.#texts.set(uri.toString(), text);
     this.#changed.fire(uri);
@@ -229,7 +247,12 @@ async function findCard(projects: readonly Project[], view: ApprovalsView, nonce
   const before = await readPendingPayload(project.root, nonce);
   if (before.kind !== 'read') return nothing(`cannot be read: the payload file ${before.reason}`);
   if (before.sha256 !== rendered.sha256) return nothing('changed since the card was drawn (another SHA-256)');
-  const fresh = await project.refreshApprovals();
+  // A background read (the file watcher's, after a payload file changed) can supersede this one, which then returns
+  // no state: read again, at most twice. A failed read is still refused, and the SHA-256 is compared below.
+  let fresh = await project.refreshApprovals();
+  for (let attempt = 0; fresh === undefined && attempt < 2 && project.state.trusted && project.cliPath; attempt++) {
+    fresh = await project.refreshApprovals();
+  }
   if (fresh?.kind !== 'ready') return nothing('could not be checked against a fresh approval queue');
   const payload = await readPendingPayload(project.root, nonce);
   if (payload.kind !== 'read' || payload.sha256 !== before.sha256) return nothing('changed while the queue was read');
@@ -251,7 +274,8 @@ export async function viewPayload(projects: readonly Project[], view: ApprovalsV
   const document = await vscode.workspace.openTextDocument(uri);
   await vscode.languages.setTextDocumentLanguage(document, 'plaintext');
   await vscode.window.showTextDocument(document, { preview: true });
-  vscode.window.setStatusBarMessage(`Bio-STEWARD: read from the file .steward/pending/${card.payload.nonce}.txt (SHA-256 ${card.payload.sha256})`, 15000);
+  log?.(`[${card.project.name}] Opened .steward/pending/${card.payload.nonce}.txt (SHA-256 ${card.payload.sha256})`);
+  vscode.window.setStatusBarMessage('Bio-STEWARD: Showing the read-only approval request from disk.', 15000);
   return { uri, text: card.payload.text };
 }
 
@@ -310,16 +334,28 @@ export async function signCard(projects: readonly Project[], view: ApprovalsView
   if (!vscode.workspace.isTrusted || !project.state.trusted || project.cliPath !== cli) return undefined;
   const again = await readPendingPayload(project.root, payload.nonce);
   if (again.kind !== 'read' || again.sha256 !== payload.sha256) {
-    void vscode.window.showWarningMessage('Bio-STEWARD: The payload changed after it was shown. Nothing was run; look at the card again.');
+    void vscode.window.showWarningMessage('Bio-STEWARD: This approval request changed after it was shown. Nothing was run; review the card again.');
     return undefined;
   }
   const open = hooks.openTerminal ?? ((options: vscode.TerminalOptions) => vscode.window.createTerminal(options));
   // strictEnv: the environment is exactly this object; VS Code adds neither terminal.integrated.env.* nor any
   // extension's environment collection (U08's first high finding).
   const terminal = open({
-    name: `Bio-STEWARD: sign · ${project.name}`, cwd: project.root, shellPath: command.program, shellArgs: [...command.args],
+    name: `Sign approval · ${project.name}`, cwd: project.root, shellPath: command.program, shellArgs: [...command.args],
     env: { ...signingEnvironment(process.env) }, strictEnv: true, isTransient: true,
   });
   terminal.show(false);
   return { project, line: command.line, terminal };
+}
+
+
+export function openApprovalCleanup(project: Project): vscode.Terminal | undefined {
+  const program = project.cliPath;
+  if (!program || !project.canPruneApprovals || !vscode.workspace.isTrusted) return;
+  const terminal = vscode.window.createTerminal({
+    name: `Clean up approvals · ${project.name}`, cwd: project.root, shellPath: program, shellArgs: [...authorizePruneArgs()],
+    strictEnv: true, env: { ...signingEnvironment(process.env) }, isTransient: true,
+  });
+  terminal.show();
+  return terminal;
 }

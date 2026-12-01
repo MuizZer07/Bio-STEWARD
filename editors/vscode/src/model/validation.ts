@@ -13,7 +13,7 @@ export function validationNodes(inputs: readonly ValidationInput[]): ViewNode[] 
   return inputs.flatMap(({ root, name, validations }) => {
     const note = (label: string): ViewNode => ({ id: `${root}/validation/note`, kind: 'validation-note', label, root });
     let children: ViewNode[];
-    if (validations?.kind !== 'ready') children = [note(fullProblem(validations?.kind ?? 'none', VALIDATION_SOURCE))];
+    if (validations?.kind !== 'ready') children = [note(fullProblem(validations?.kind ?? 'none', 'validation records'))];
     else {
       // The CLI orders records by date, then by natural ID, newest first.
       children = validations.doc.records.map((record): ViewNode => ({

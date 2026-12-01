@@ -56,13 +56,15 @@ describe('a refresh button on every panel (E01)', () => {
     assert.ok(api.refreshes.some(({ panel, ended }) => panel === 'tasks' && ended !== undefined));
   });
 
-  it('Now · Today runs steward notifications, steward audit progress and steward timeline at once', async function () {
+  it('refreshes Today from the CLI, including the full tidy list', async function () {
     this.timeout(60000);
     const { runs } = await refresh('today');
     assert.ok(ran(runs, 'notifications'), runs.join(' | '));
+    assert.ok(ran(runs, 'next'), runs.join(' | '));
+    assert.ok(ran(runs, 'tidy'), runs.join(' | '));
     assert.ok(ran(runs, 'audit progress'), runs.join(' | '));
     assert.ok(ran(runs, 'timeline'), runs.join(' | '));
-    assert.equal(api?.today.tree.nodes[0].label, 'Sources');
+    assert.ok(['Getting started', 'Project status'].includes(api?.today.tree.nodes[0].label ?? ''));
   });
 
   it('Now · Approvals runs steward authorize pending', async function () {
@@ -104,7 +106,7 @@ describe('a refresh button on every panel (E01)', () => {
     assert.ok(ms < 500, `the refresh did not wait for the debounce (${ms} ms)`);
     // Newest first: the file changed last is the first open task.
     const first = api.tasks.tree.nodes.find((n) => n.kind === 'task-file');
-    assert.equal(first?.label, 'GEO-004 · GEO-004-figures.md', 'the board row of the file changed last');
+    assert.equal(first?.path, file, 'the board row of the file changed last');
     assert.equal(project.state.taskChanges?.get('development/tasks/GEO-004-figures.md'), when.toISOString());
   });
 

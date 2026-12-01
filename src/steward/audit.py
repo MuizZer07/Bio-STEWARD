@@ -203,7 +203,10 @@ def pending(root: Path, cfg: Any) -> dict[str, Any]:
             if kind != "release" and xc.current(hist.get(Path(r).stem, [])) not in SETTLED:
                 own.append(Path(r).stem)
         out["own_open"] = sorted(own)
-    out["signatures_waiting"] = [f"{q['action']} ({q['nonce'][:12]})" for q in az.pending(root) if q["state"] == "waiting"]
+    queue = az.newest_pending(root, az.pending(root, repo_id=cfg.steward.repo_id))
+    out["signatures_waiting"] = [f"{q['action']} ({q['nonce'][:12]})"
+                                 + (f" unverified ({q['reason']})" if q["state"] == "unverified" else "")
+                                 for q in queue if q["state"] in az.PENDING_ACTION_STATES]
     try:
         out["milestones"] = [{"id": r["id"], "state": r["state"], "days_left": r["days_left"]} for r in ms.timeline(root, cfg)]
     except Exception as e:  # noqa: BLE001 - an invalid milestones file is reported, never a crash
@@ -278,11 +281,13 @@ def progress(root: Path, cfg: Any) -> dict[str, Any]:
     from . import authorize as az
     from . import privacy as pv
 
+    # The pending section verifies tags using temporary files unless the caller already selected read-only mode.
+    pending_work = _section(pending, root, cfg)
     was = az.READ_ONLY
     az.READ_ONLY = True  # W1 (0.14.0): signature checks that would write temporary files report unavailable instead
     try:
         doc = {"schema": "steward.progress_audit/0.1", "where": _section(where, root), "usage": _section(usage, root, cfg),
-               "pending": _section(pending, root, cfg), "reach": _section(reach, root)}
+               "pending": pending_work, "reach": _section(reach, root)}
     finally:
         az.READ_ONLY = was
     terms = [t for s_ in pv.load(root, cfg) if s_.state == "ok" for t in s_.terms]

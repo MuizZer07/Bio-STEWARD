@@ -125,9 +125,13 @@ def progress(root: Path, cfg: Any, m: Milestone, gate_cache: dict[str, dict[str,
             out["items"] = {"done": len(m.items) - len(waiting), "total": len(m.items), "waiting": waiting}
     if m.needs:
         # W12 F12: the same `now` as the rest of the timeline, so `--now` decides which payloads have expired
-        pend = [q for q in az.pending(root, now=now, repo_id=cfg.steward.repo_id) if q["state"] == "waiting"]
+        pend = [q for q in az.pending(root, now=now, repo_id=cfg.steward.repo_id)
+                if q["state"] in az.PENDING_ACTION_STATES and q["action"] in m.needs]
+        queue = az.newest_pending(root, pend)
+        unverified = list(dict.fromkeys(q["action"] for q in queue if q["state"] == "unverified"))
         out["signatures"] = {"needed": list(m.needs),
-                             "waiting": sorted({q["action"] for q in pend if q["action"] in m.needs})}
+                             "waiting": list(dict.fromkeys(q["action"] for q in queue)),
+                             **({"unverified": unverified} if unverified else {})}
     return out
 
 
@@ -199,14 +203,17 @@ def render(rows: list[dict[str, Any]]) -> str:
                                                   + (f"; waiting {', '.join(i['waiting'])}" if i["waiting"] else "")))
         if "signatures" in p:
             s = p["signatures"]
+            unverified = s.get("unverified", [])
+            signable = [action for action in s["waiting"] if action not in unverified]
             out.append(f"          signatures: needs {', '.join(s['needed'])}" + (
-                f"; waiting to be signed: {', '.join(s['waiting'])} (steward authorize sign-pending)" if s["waiting"] else ""))
+                f"; waiting to be signed: {', '.join(signable)} (steward authorize sign-pending)" if signable else "") + (
+                f"; unverified: {', '.join(unverified)} (steward authorize pending)" if unverified else ""))
     out.append("Progress is read from the project's records (gates, board, exchange, the signing queue), not estimated.")
     return "\n".join(out)
 
 
-def check(root: Path, cfg: Any) -> tuple[str, list[dict[str, Any]]]:
-    """R-70: (status name, details)."""
+def check(root: Path, cfg: Any, now: dt.datetime | None = None) -> tuple[str, list[dict[str, Any]]]:
+    """R-70: (status name, details); `now` lets a test pin the clock."""
     try:
         mf = load(root)
     except ValidationError as e:
@@ -234,7 +241,7 @@ def check(root: Path, cfg: Any) -> tuple[str, list[dict[str, Any]]]:
                     known_items.add(it.id)
             except Exception:  # noqa: BLE001
                 continue
-    now = dt.datetime.now(dt.timezone.utc)
+    now = now or dt.datetime.now(dt.timezone.utc)
     for m in mf.milestone:
         if m.tasks and states is None:  # V8 (0.13.0): tasks it cannot read are not done
             details.append({"code": "R-70.no_board", "value": m.id, "message": "names tasks, and [tasks] is not configured"})

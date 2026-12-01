@@ -587,7 +587,8 @@
           "enum": [
             "claude-code",
             "codex",
-            "antigravity"
+            "antigravity",
+            "muse"
           ],
           "title": "Master",
           "type": "string"
@@ -602,7 +603,8 @@
             "enum": [
               "claude-code",
               "codex",
-              "antigravity"
+              "antigravity",
+              "muse"
             ]
           },
           "title": "Models",
@@ -623,7 +625,8 @@
             "enum": [
               "claude-code",
               "codex",
-              "antigravity"
+              "antigravity",
+              "muse"
             ],
             "type": "string"
           },

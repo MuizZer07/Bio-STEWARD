@@ -40,6 +40,8 @@ def commit(root, message, days_ago):
 
 
 def _no_network(monkeypatch):
+    from steward import upgrade  # noqa: F401 - load the standard-library transport before patching sockets
+
     def refuse(*_a, **_k):
         raise AssertionError("a W03 command opened a network connection")
 
@@ -318,7 +320,7 @@ def test_notifications_feed(cli, project, monkeypatch):
     assert gate["id"].startswith("gate:default:") and gate["urgent"] and gate["source"] == "before.json"
     assert [i["time"] for i in doc["items"]] == sorted((i["time"] for i in doc["items"]), reverse=True)
     for i in doc["items"]:
-        assert set(i) == {"id", "time", "kind", "source", "title", "command", "urgent"}
+        assert {"id", "time", "kind", "source", "title", "command", "urgent", "item_key", "action"} <= i.keys(), i
     old = _json(cli, "notifications", "--now", "2026-12-20T00:00:00Z", "--days", "7")
     assert not any(i["kind"] in ("task_finished", "task_failed") for i in old["items"])  # older than --days
     assert "gates: not compared" in old["notes"][0]

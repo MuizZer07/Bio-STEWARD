@@ -15,6 +15,10 @@
       "title": "The CHANGELOG has an entry for this version on top"
     },
     {
+      "action": {
+        "kind": "run_check",
+        "target": "default"
+      },
       "detail": "NOT ELIGIBLE (PASS 22, FAIL 3, INCOMPLETE 3, UNKNOWN 1); blocking R-03, R-49, R-50, R-53, R-73 and 2 more",
       "fix": "steward check --summary",
       "id": "gate",
@@ -57,6 +61,10 @@
       "title": "No tag for this version exists yet"
     },
     {
+      "action": {
+        "kind": "open_file",
+        "target": "steward.toml"
+      },
       "detail": "no [publish] table in steward.toml",
       "fix": null,
       "id": "public-release",

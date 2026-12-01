@@ -64,7 +64,7 @@ export function planTasks(plan: Plan): string {
     return [progressLine('tasks', tasks, 'done'),
       ...ids.map((id) => `${id} · ${unknown.has(id) ? 'unknown' : 'open'}`)].join('\n');
   }
-  return 'The CLI returned no task entries for this plan.';
+  return 'This plan has no linked tasks.';
 }
 
 export function planRowId(root: string, plan: Plan): string {
@@ -82,7 +82,7 @@ export function plansNodes(inputs: readonly PlansInput[]): ViewNode[] {
     const { root, name, plans } = input;
     const note = (label: string, index = 0): ViewNode => ({ id: `${root}/plans/note/${index}`, kind: 'plans-note', label, root });
     let children: ViewNode[];
-    if (plans?.kind !== 'ready') children = [note(fullProblem(plans?.kind ?? 'none', PLANS_SOURCE))];
+    if (plans?.kind !== 'ready') children = [note(fullProblem(plans?.kind ?? 'none', 'plans'))];
     else {
       const { history, notes } = plans.doc;
       // The CLI orders plans and the task lists that carry a recorded chronology.
@@ -90,9 +90,9 @@ export function plansNodes(inputs: readonly PlansInput[]): ViewNode[] {
         const summary = planSummary(plan);
         return {
           id: planRowId(root, plan), kind: 'plan', root,
-          label: plan.title === plan.id ? plan.id : `${plan.id} · ${plan.title}`,
+          label: plan.title,
           description: [plan.kind, ...summary].join(' · '),
-          tooltip: [`${plan.path}:${plan.line}`, plan.date, ...summary].filter(Boolean).join('\n'),
+          tooltip: [`Plan ID: ${plan.id}`, `${plan.path}:${plan.line}`, plan.date, ...summary].filter(Boolean).join('\n'),
           source: PLANS_SOURCE, anchor: { path: plan.path, line: plan.line },
         };
       });

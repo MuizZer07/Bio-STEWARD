@@ -1,6 +1,7 @@
 import Ajv from 'ajv';
 import { parseJson } from '../cli/output';
-import { fullProblem, type FullRead } from './full';
+import type { FullRead } from './full';
+import { todayAction, type TodayAction } from './todayActions';
 import type { ViewNode } from './views';
 
 export const RELEASE_READINESS_SOURCE = 'steward release readiness --format json';
@@ -12,6 +13,7 @@ interface ReadinessItem {
   readonly state: 'pass' | 'fail' | 'unknown' | 'not applicable';
   readonly detail: string;
   readonly fix: string | null;
+  readonly action?: unknown;
 }
 
 export interface ReleaseReadinessDocument {
@@ -52,27 +54,16 @@ export function parseReleaseReadiness(stdout: string): ReleaseReadinessDocument 
   return parsed.kind === 'valid' ? parsed.value : undefined;
 }
 
-const commandFixes: Readonly<Partial<Record<string, RegExp>>> = Object.freeze({
-  gate: /^steward check(?: --summary)?$/,
-  schemas: /^python tools\/regenerate_schemas\.py(?: --check)?$/,
-  sprints: /^steward sprint status [A-Za-z0-9][A-Za-z0-9._-]*$/,
-  worktree: /^git (?:init|status)$/,
-  tag: /^git (?:tag --list|show --no-patch v[A-Za-z0-9][A-Za-z0-9._+-]*)$/,
-  // The panel never runs `release publish`, not even a dry run (RELEASE_v0.27.0_SPEC B02): such a fix is shown only.
-  'public-release': /^steward release status$/,
-  notices: /^(?:git tag --list|steward exchange announce v[A-Za-z0-9][A-Za-z0-9._+-]*)$/,
-});
-
-export function readinessFix({ id, fix }: ReadinessItem): 'file' | 'command' | undefined {
-  // The CLI gives a string, with the fix's kind determined by the checklist item.
-  if (!fix || /\p{Cc}|\p{Cf}|\p{Zl}|\p{Zp}/u.test(fix)) return;
-  if (id === 'versions' || id === 'changelog' || id === 'findings') {
-    if (!/[\\:]/.test(fix) && fix.split('/').every((part) =>
-      part && part !== '.' && part !== '..' && part.toLowerCase() !== '.git')) return 'file';
-    return;
-  }
-  return commandFixes[id]?.test(fix) ? 'command' : undefined;
+export function readinessAction(item: ReadinessItem): TodayAction | undefined {
+  const action = todayAction(item.action);
+  return action?.kind === 'open_file' || action?.kind === 'run_check' ? action : undefined;
 }
+
+const TITLES: Readonly<Record<string, string>> = {
+  versions: 'Project version', changelog: 'Changelog', gate: 'Project checks', schemas: 'Schemas',
+  sprints: 'Sprint work', findings: 'Review findings', worktree: 'Working tree', tag: 'Release tag',
+  'public-release': 'Release settings', notices: 'Release notices',
+};
 
 export interface ReadinessProject {
   readonly root: string;
@@ -84,31 +75,36 @@ export function releaseReadinessNodes(inputs: readonly ReadinessProject[]): View
   return inputs.flatMap(({ root, name, read }) => {
     const prefix = `${root}/release-readiness`;
     const source = RELEASE_READINESS_SOURCE;
-    const note = (label: string): ViewNode => ({
-      id: `${prefix}/note`, kind: 'release-readiness-note', root, label, source, next: 'Refresh Release Readiness after updating the project or CLI.',
-    });
     let children: ViewNode[];
-    if (read?.kind === 'not-configured') {
-      children = [note('Configure the project and record its release version, then refresh Release Readiness.')];
-    } else if (read?.kind !== 'ready') {
-      children = [note(fullProblem(read?.kind ?? 'none', source))];
+    if (read?.kind !== 'ready') {
+      const label = read?.kind === 'not-configured' ? 'Record a project version to see its release checklist.'
+        : !read || read.kind === 'loading' ? 'Reading the release checklist…' : 'The release checklist could not be read.';
+      children = [{ id: `${prefix}/note`, label, kind: 'release-readiness-note', root }];
     } else {
       const { doc } = read;
-      // The CLI schema defines a fixed checklist order. The items have no dates.
-      children = [{
-        id: `${prefix}/summary`, kind: 'release-readiness-summary', root, label: doc.tag, description: doc.state,
-        details: doc.previous ? `Previous tag: ${doc.previous}` : undefined, source,
-        next: 'Review the checklist below and refresh Release Readiness after changes.',
-      }, ...doc.items.map((item): ViewNode => {
-        const action = readinessFix(item);
+      const failed = doc.items.filter(({ state }) => state === 'fail');
+      const unknown = doc.items.filter(({ state }) => state === 'unknown');
+      const itemNode = (item: ReadinessItem): ViewNode => {
+        const action = readinessAction(item);
         return {
           id: `${prefix}/item/${item.id}`, kind: 'release-readiness-item', root, code: item.id,
-          label: item.title, description: [item.state, item.fix].filter(Boolean).join(' · '),
-          details: item.detail, tooltip: item.detail, source,
-          contexts: action ? [action] : undefined,
-          next: action === 'file' ? 'Open Fix File' : action === 'command' ? 'Copy Fix Command' : 'Review the checklist.',
+          label: TITLES[item.id] ?? 'Release check',
+          description: item.state === 'fail' ? 'Needs attention' : item.state === 'unknown' ? 'Unknown' : undefined,
+          details: item.detail,
+          contexts: action ? [action.kind] : undefined,
         };
-      })];
+      };
+      const fold = (state: 'pass' | 'not applicable', label: string): ViewNode[] => {
+        const rows = doc.items.filter((item) => item.state === state);
+        return rows.length ? [{
+          id: `${prefix}/${state}`, label: `${label} (${rows.length})`, kind: 'shell-section',
+          children: rows.map(itemNode),
+        }] : [];
+      };
+      children = [{
+        id: `${prefix}/summary`, kind: 'release-readiness-summary', root,
+        label: `${doc.version} · ${failed.length} ${failed.length === 1 ? 'blocker' : 'blockers'} · ${unknown.length} unknown`,
+      }, ...failed.map(itemNode), ...unknown.map(itemNode), ...fold('pass', 'Passed'), ...fold('not applicable', 'Does not apply')];
     }
     return inputs.length === 1 ? children : [{
       id: prefix, kind: 'release-readiness-project', root, label: name, source, children, expanded: true,

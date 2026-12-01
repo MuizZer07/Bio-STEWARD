@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="194" viewBox="0 0 760 194" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+<rect width="760" height="194" rx="10" fill="#1f1f1f"/>
+<rect width="760" height="144" rx="10" fill="#181818"/>
+<rect x="0" y="0" width="448" height="144" fill="#181818"/>
+<text x="8" y="17" fill="#bbbbbb" font-size="11" font-weight="700">⌄  Checks</text>
+<text x="436" y="17" fill="#9d9d9d" font-size="12" text-anchor="end">▷</text>
+<text x="23" y="41.5" fill="#f48771" font-weight="700" font-size="12.5">✗</text><text x="40" y="41" fill="#cccccc">2 problems block this project<tspan dx="7" fill="#9d9d9d">checked 5 minutes ago</tspan></text>
+<text x="23" y="63.5" fill="#f48771" font-weight="700" font-size="12.5">✗</text><text x="40" y="63" fill="#cccccc">Studies records<tspan dx="7" fill="#9d9d9d">Failed</tspan></text>
+<rect x="0" y="70" width="448" height="22" fill="#264f78"/><text x="23" y="85.5" fill="#f48771" font-weight="700" font-size="12.5">✗</text><text x="40" y="85" fill="#cccccc">Data contracts<tspan dx="7" fill="#9d9d9d">Failed</tspan></text>
+<text x="8" y="107" fill="#9d9d9d" font-size="12">›</text><text x="22" y="107" fill="#cccccc">Other findings</text>
+<text x="8" y="129" fill="#9d9d9d" font-size="12">›</text><text x="22" y="129" fill="#cccccc">Passed checks</text>
+<rect x="448" y="0" width="312" height="144" fill="#181818"/>
+<text x="466" y="25" fill="#bbbbbb" font-weight="700">Click it: the file opens at the line</text>
+<text x="466" y="59" fill="#75beff" font-family="'SF Mono', Menlo, Consolas, monospace">results/top_genes.tsv:1</text>
+<text x="466" y="88" fill="#cccccc">'7-Sep' looks like a spreadsheet date: check</text>
+<text x="466" y="107" fill="#cccccc">the original gene symbol</text>
+<text x="16" y="166" font-size="11.5" fill="#8b949e">A gene symbol that a spreadsheet turned into a date blocks the project. Clicking the problem opens</text>
+<text x="16" y="182" font-size="11.5" fill="#8b949e">results/top_genes.tsv at the reported line.</text>
+</svg>

@@ -1,0 +1,2 @@
+muse: local session messaging disabled: session logging is required
+missing meta credentials: run `muse login` or set META_API_KEY, or save credentials at ~/.config/muse/auth.json

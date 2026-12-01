@@ -58,8 +58,8 @@ export function parseUpgradeCheck(stdout: string): UpgradeCheck | undefined {
 }
 
 export function localReleaseMessage(check: UpgradeCheck): string {
-  if (check.latest_version === null) return `Bio-STEWARD: No local release notice (installed steward ${check.installed_version}).`;
-  return `Bio-STEWARD: steward ${check.installed_version} is up to date with the newest locally known version (${check.latest_version}).`;
+  if (check.latest_version === null) return `Bio-STEWARD: No newer version is known locally. Version ${check.installed_version} is installed.`;
+  return `Bio-STEWARD: Version ${check.installed_version} is up to date with the version known locally (${check.latest_version}).`;
 }
 
 export interface UpgradeDialogDetails {
@@ -81,19 +81,18 @@ export function upgradeDialog(details: UpgradeDialogDetails): UpgradeDialog {
   const installer = details.installerCommand ? formatArgv(details.installerCommand) : 'not detected';
   const source = details.source ?? 'local release notice';
   return {
-    title: `Upgrade steward CLI from ${details.installed} to ${details.target}?`,
+    title: `Update the Bio-STEWARD command-line tool from ${details.installed} to ${details.target}?`,
     detail: [
       `Project: ${details.project} (source: ${source})`,
       '',
       'Command to run in a visible terminal:',
       `  ${details.cliLine}`,
       '',
-      `Installer detected by the CLI (${details.method}):`,
+      `Detected installer (${details.method}):`,
       `  ${installer}`,
       '',
-      'The CLI will print the install command and ask [y/N] in the terminal before running the installer. ' +
-        'Cancel runs nothing and opens no terminal. When the terminal closes, Bio-STEWARD will re-detect the CLI ' +
-        'and run its contract check.',
+      'The terminal shows the install command and asks you to confirm before updating. ' +
+        'When it closes, Bio-STEWARD checks that the tool can still run project checks.',
     ],
   };
 }

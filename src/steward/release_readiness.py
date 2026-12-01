@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import models as m
+from .cockpit_actions import action
 
 SCHEMA = "steward.release_readiness/0.1"
 PASS, FAIL, UNKNOWN, NA = "pass", "fail", "unknown", "not applicable"
@@ -125,9 +126,9 @@ def versions(root: Path, version: str) -> dict[str, Any]:
                      "names a version")
     wrong = [(rel, v) for rel, v in places if normalise(v)[0] != version]
     if not wrong:
-        return _item("versions", title, PASS, f"{version} in " + ", ".join(rel for rel, _ in places))
+        return _item("versions", title, PASS, f"{version} in " + ", ".join(rel for rel, _ in places)) | action(root, "open_file", places[0][0])
     return _item("versions", title, FAIL, "; ".join(f"{rel} says {v}" for rel, v in wrong) + f" (expected {version})",
-                 wrong[0][0])
+                 wrong[0][0]) | action(root, "open_file", wrong[0][0])
 
 
 def changelog(root: Path, version: str) -> dict[str, Any]:
@@ -141,12 +142,12 @@ def changelog(root: Path, version: str) -> dict[str, Any]:
     top = next((ln for ln in (root / rel).read_text(encoding="utf-8", errors="replace").splitlines()
                 if ln.startswith("## ")), None)
     if top is None:
-        return _item("changelog", title, FAIL, f"{rel} has no version entry (a `## ` heading)", rel)
+        return _item("changelog", title, FAIL, f"{rel} has no version entry (a `## ` heading)", rel) | action(root, "open_file", rel)
     head = top[3:].strip()
     m = re.match(r"^\[?v?([^\]\s(:]+)", head)
     if m and m.group(1) == version:
-        return _item("changelog", title, PASS, f"{rel}: {head}")
-    return _item("changelog", title, FAIL, f"the top entry of {rel} is `{head}`, not {version}", rel)
+        return _item("changelog", title, PASS, f"{rel}: {head}") | action(root, "open_file", rel)
+    return _item("changelog", title, FAIL, f"the top entry of {rel} is `{head}`, not {version}", rel) | action(root, "open_file", rel)
 
 
 def gate(root: Path) -> dict[str, Any]:
@@ -220,15 +221,15 @@ def sprints(root: Path, now: dt.datetime) -> dict[str, Any]:
     if busy:
         sid = busy[0][0]
         return _item("sprints", title, FAIL, "; ".join(f"{s} {t} {state}" for s, t, state in busy),
-                     f"steward sprint status {sid}")
+                     f"steward sprint status {sid}") | action(root, "open_sprint", f"{sid}/{busy[0][1]}")
     if unread:
         return _item("sprints", title, UNKNOWN, f"the ledger of {', '.join(unread)} is not intact",
-                     f"steward sprint status {unread[0]}")
+                     f"steward sprint status {unread[0]}") | action(root, "open_sprint", unread[0])
     also = f"; {len(closed_ids)} closed" if closed_ids else ""
     if not open_ids:
         return _item("sprints", title, PASS, "no sprint window is open" + also)
     shown = ", ".join(open_ids[:3]) + (f" and {len(open_ids) - 3} older" if len(open_ids) > 3 else "")
-    return _item("sprints", title, PASS, f"{len(open_ids)} open ({shown}){also}; no task running or failed")
+    return _item("sprints", title, PASS, f"{len(open_ids)} open ({shown}){also}; no task running or failed") | action(root, "open_sprint", open_ids[0])
 
 
 def findings(root: Path, cfg: Any) -> dict[str, Any]:
@@ -250,8 +251,8 @@ def findings(root: Path, cfg: Any) -> dict[str, Any]:
         return _item("findings", title, UNKNOWN, f"{rel} could not be read", rel)
     open_ = [f for f in ff.findings if f.severity in BLOCKING and f.status in ("open", "confirmed")]
     if open_:
-        return _item("findings", title, FAIL, "; ".join(f"{f.id} ({f.severity}, {f.status})" for f in open_), rel)
-    return _item("findings", title, PASS, f"{len(ff.findings)} finding(s); none open at critical or high severity")
+        return _item("findings", title, FAIL, "; ".join(f"{f.id} ({f.severity}, {f.status})" for f in open_), rel) | action(root, "open_file", rel)
+    return _item("findings", title, PASS, f"{len(ff.findings)} finding(s); none open at critical or high severity") | action(root, "open_file", rel)
 
 
 def ledger_paths(root: Path, cfg: Any) -> set[str]:
@@ -420,14 +421,14 @@ def document(root: Path, cfg: Any, version: str, *, now: dt.datetime | None = No
     items = [
         versions(root, version),
         changelog(root, version),
-        gate(root),
-        schemas(root, run),
+        gate(root) | action(root, "run_check", "default"),
+        schemas(root, run) | action(root, "open_file", SCHEMA_TOOL),
         sprints(root, now),
         findings(root, cfg),
         worktree(root, cfg, git),
         tag_item(tag, existing),
-        public_release(root, cfg, tag),
-        notices(root, cfg, previous, existing),
+        public_release(root, cfg, tag) | action(root, "open_file", "steward.toml"),
+        notices(root, cfg, previous, existing) | action(root, "open_file", "exchange/README.md"),
     ]
     return {"schema": SCHEMA, "project": cfg.steward.project, "version": version, "tag": tag, "previous": previous,
             "state": overall(items), "items": items}

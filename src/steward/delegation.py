@@ -1,8 +1,8 @@
 """Delegation (0.23.0, STW-061 D01): the installed agent CLIs, the endings that mean a worker cannot run, and the
 local availability ledger.
 
-- **Finding the agents.** `claude` (Claude Code), `codex` (Codex) and `agy` (Antigravity) are looked for on PATH and
-  in the folders their installers use (for example `~/.gemini/bin/agy`). `probe` reads each one's version and whether
+- **Finding the agents.** `claude` (Claude Code), `codex` (Codex), `agy` (Antigravity) and `muse` (Muse Code) are
+  looked for on PATH and in the folders their installers use (for example `~/.gemini/bin/agy`). `probe` reads each one's version and whether
   it is signed in from its own local commands (`--version`, and a status subcommand only when the agent's `--help`
   lists it). No prompt is passed, so no model is called, and steward itself opens no connection.
 - **"Cannot run".** One table per agent of the endings that mean the worker could not do the task at all: a usage or
@@ -53,6 +53,8 @@ AGENTS: dict[str, Agent] = {
     "claude-code": Agent("claude-code", "claude", (".local/bin", ".claude/local", ".npm-global/bin"), ("auth", "status")),
     "codex": Agent("codex", "codex", (".npm-global/bin", ".local/bin", ".codex/bin"), ("login", "status")),
     "antigravity": Agent("antigravity", "agy", (".gemini/bin", ".local/bin"), None, "gemini-4-neon-high"),
+    # STW-069: Muse Code (Meta). Its only account command, `muse usage`, asks the provider, so it is not run here.
+    "muse": Agent("muse", "muse", (".local/bin",), None),
 }
 ORDER = tuple(AGENTS)  # the order setup proposes: claude-code first (the usual master), then the workers
 
@@ -165,6 +167,12 @@ ENDINGS: dict[str, list[tuple[str, str]]] = {
         # Q06 (found in S3): headless, a tool that needs a permission is refused without a prompt and the run ends
         ("refused", r"headless mode cannot prompt for"),
         ("refused", r"\bpermission\b[^\n]{0,160}\bauto-denied\b"),
+    ],
+    # STW-069: from Muse Code 1.4.25 without credentials (tests/fixtures/agent_endings/muse-signed-out.txt). Its limit
+    # and refusal texts are added from real runs once the project has a subscription; until then a limit is a failure.
+    "muse": [
+        ("signed_out", r"\bmissing meta credentials\b"),
+        ("signed_out", r"\bnot logged in: run [`']?muse login\b"),
     ],
 }
 
@@ -518,7 +526,7 @@ def missing_configured(cfg: Any) -> list[tuple[str, str]]:
 
 
 # ---------------------------------------------------------------- choosing who runs a task (D02)
-PROVIDERS = {"claude-code": "anthropic", "codex": "openai", "antigravity": "google"}
+PROVIDERS = {"claude-code": "anthropic", "codex": "openai", "antigravity": "google", "muse": "meta"}
 
 
 @dataclass(frozen=True)

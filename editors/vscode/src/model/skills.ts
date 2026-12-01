@@ -8,6 +8,7 @@
 // - drift: the R-60 result of the newest report that holds one, with its status, reason and detail codes shown as
 //   the CLI reports them. The view never compares skill files itself (no rule semantics here).
 import type { ResultItem, Status } from './report';
+import { findingText } from './cockpit';
 import { STATUS_LOOK, type Freshness, type ProjectState, type ViewNode } from './views';
 
 // The harness folders the extension looks for (design v0.1 §1.3 J1; PERF-7: known skill folders only).
@@ -103,9 +104,9 @@ export function shownFolders(listings: readonly FolderListing[]): FolderListing[
 }
 
 const ROLE_TEXT: Readonly<Record<FolderRef['role'], string>> = Object.freeze({
-  canonical: 'canonical',
-  copy: 'copy',
-  found: 'not in [skills]',
+  canonical: 'Primary folder',
+  copy: 'Linked folder',
+  found: 'Not tracked in project settings',
 });
 
 function count(skills: readonly string[], more = 0): string {
@@ -142,8 +143,7 @@ function folderNode(folder: FolderListing, status: Status | undefined): ViewNode
     ...folder.details.map((detail, index): ViewNode => ({
       id: `folder:${folder.path}/detail:${index}`,
       kind: 'skills-detail',
-      label: detail.code,
-      description: detail.message,
+      label: detail.message || 'Skill folder mismatch',
       tooltip: [detail.code, detail.message].filter(Boolean).join(': '),
       icon: { codicon: 'info' },
       code: detail.code,
@@ -154,8 +154,7 @@ function folderNode(folder: FolderListing, status: Status | undefined): ViewNode
     })),
     ...(more ? [{ id: `folder:${folder.path}/more`, kind: 'skill' as const, label: `… and ${more} more` }] : []),
   ];
-  const codes = folder.details.map((detail) => detail.code);
-  const description = [ROLE_TEXT[folder.role], entryText(entry), ...codes].join(' · ');
+  const description = [ROLE_TEXT[folder.role], entryText(entry)].join(' · ');
   return {
     id: `folder:${folder.path}`,
     kind: 'skills-folder',
@@ -174,8 +173,8 @@ const NOT_CONFIGURED_TIP = 'R-60 checks skill copies once steward.toml has a [sk
 function driftNode(found: SkillsResult | undefined): ViewNode {
   if (!found) {
     return {
-      id: 'drift', kind: 'skills-drift', label: 'Drift (R-60)', description: 'no report yet · Check Skills',
-      tooltip: 'Run Check Skills (steward check skills) to read R-60 skills.copies.',
+      id: 'drift', kind: 'skills-drift', label: 'Skill folder sync', description: 'Not checked yet',
+      tooltip: 'Check whether the skill folders match the primary folder. Source: steward check skills (R-60 skills.copies).',
       icon: { codicon: 'question', tone: 'info' }, command: 'checkSkills',
     };
   }
@@ -185,8 +184,8 @@ function driftNode(found: SkillsResult | undefined): ViewNode {
   return {
     id: 'drift',
     kind: 'result',
-    label: 'Drift (R-60 skills.copies)',
-    description: `${look.glyph} ${look.text} · ${result.reason} · ${from} · ${found.freshness}`,
+    label: 'Skill folder sync',
+    description: result.status === 'PASS' ? 'In sync' : result.status === 'FAIL' ? 'Out of sync' : findingText[result.status],
     tooltip: [`R-60 ${result.name}: ${look.text}`, result.reason, `From the ${from} (${found.freshness}).`,
       ...(result.status === 'NOT_APPLICABLE' ? [NOT_CONFIGURED_TIP] : [])].join('\n'),
     icon: { codicon: look.codicon, tone: look.tone },

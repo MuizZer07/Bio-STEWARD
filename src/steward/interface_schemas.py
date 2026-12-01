@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, create_model
 from typing_extensions import NotRequired, TypedDict
 
 from .audit import WITHHELD
+from .cockpit_actions import Action, ProjectPath
 from .interface import ERROR_SCHEMA, INTERFACE_SCHEMA, OTHER_SCHEMAS, READ_COMMANDS, TAGGED_COMMANDS
 from .issues import LastError
 from .milestones import Outcome
@@ -129,6 +130,13 @@ class Observation(TypedDict):
     evidence: str
 
 
+class ReplyOption(TypedDict):
+    state: str
+    label: str
+    note_required: bool
+    hint: str
+
+
 class ExchangeItem(TypedDict):
     # The local status view also lists entries whose front matter has not passed validation.
     id: JsonValue
@@ -139,6 +147,7 @@ class ExchangeItem(TypedDict):
     delivery: NotRequired[Delivery]
     observed: NotRequired[Observation]
     observed_latest: NotRequired[Observation]
+    reply_options: NotRequired[list[ReplyOption]]
 
 
 class Dependency(TypedDict):
@@ -829,6 +838,7 @@ class TidyItem(TypedDict):
     message: str
     age_days: float | None
     command: str | None
+    action: NotRequired[Action]
 
 
 class TidyThresholds(TypedDict):
@@ -855,6 +865,8 @@ class Resume(TypedDict):
     next: list[str]
     open_decisions: list[str]
     command: str
+    summary: NotRequired[str]
+    read_first: NotRequired[list[ProjectPath]]
 
 
 class Blocker(TypedDict):
@@ -873,6 +885,8 @@ class NextMilestone(TypedDict):
     open_work: int
     blockers: list[Blocker]
     command: str
+    item_key: NotRequired[str]
+    action: NotRequired[Action]
 
 
 class NextEntry(TypedDict):
@@ -883,6 +897,11 @@ class NextEntry(TypedDict):
     source: str
     command: str
     time: str | None
+    item_key: NotRequired[str]
+    action: NotRequired[Action]
+    excerpt: NotRequired[Annotated[str, Field(max_length=200)] | None]
+    decision: NotRequired[str | None]
+    reply_options: NotRequired[list[ReplyOption]]
 
 
 class SinceEntry(TypedDict):
@@ -893,6 +912,11 @@ class SinceEntry(TypedDict):
     source: str
     line: int | None
     time: str | None
+    item_key: NotRequired[str]
+    action: NotRequired[Action]
+    excerpt: NotRequired[Annotated[str, Field(max_length=200)] | None]
+    decision: NotRequired[str | None]
+    reply_options: NotRequired[list[ReplyOption]]
 
 
 class NextTidy(TypedDict):
@@ -910,6 +934,11 @@ class Notification(TypedDict):
     title: str
     command: str
     urgent: bool
+    item_key: NotRequired[str]
+    action: NotRequired[Action]
+    excerpt: NotRequired[Annotated[str, Field(max_length=200)] | None]
+    decision: NotRequired[str | None]
+    reply_options: NotRequired[list[ReplyOption]]
 
 
 _add_tag(OTHER_SCHEMAS["next"], "Next", tool_version=str, now=str, project=str, resume=Resume | None,
@@ -956,7 +985,8 @@ class PendingAuthorization(TypedDict):
     budget: str
     expires: str
     baseline: str
-    state: Literal["waiting", "signed", "expired", "foreign"]
+    state: Literal["waiting", "signed", "expired", "foreign", "unverified"]
+    reason: NotRequired[Annotated[str, Field(description="Verification failure for an unverified tag.")]]
     summary: NotRequired[str]
     tag: str
     path: str
@@ -1042,7 +1072,7 @@ class SprintTask(TypedDict):
     checks: list[SprintCheck]
     limits: Limits
     note: str | None
-    agent: Literal["claude-code", "codex", "antigravity", "shell", "auto"]
+    agent: Literal["claude-code", "codex", "antigravity", "muse", "shell", "auto"]
     model: str | None
     permissions: Literal["read-only", "edit", "edit-and-run"] | None
     started: str | None
@@ -1295,7 +1325,7 @@ class AgentLastRecord(TypedDict):
 
 
 class AgentAvailability(TypedDict):
-    agent: Literal["claude-code", "codex", "antigravity"]
+    agent: Literal["claude-code", "codex", "antigravity", "muse"]
     executable: str
     role: Literal["master", "worker", "unassigned"]
     rank: int | None
@@ -1316,7 +1346,7 @@ class AgentsStatus(BaseModel):
     limit whose reset has not passed (`reset_known` false: no reset time was printed, so it counts for an hour from
     the record); signed out when that record says so; otherwise available. `last` is that newest record; `version`
     and `signed_in` come from the newest record `steward agents setup` made. Order: the master, then the workers in
-    their order, then the other agents in a fixed order (claude-code, codex, antigravity). Nothing is run."""
+    their order, then the other agents in a fixed order (claude-code, codex, antigravity, muse). Nothing is run."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -1474,6 +1504,7 @@ class ReadinessItem(TypedDict):
     state: Literal["pass", "fail", "unknown", "not applicable"]
     detail: str
     fix: str | None
+    action: NotRequired[Action]
 
 
 class ReleaseReadiness(BaseModel):
@@ -1585,8 +1616,9 @@ ORDER = {
                    "Missing plans come last. Check results and record contents retain their source order.",
     "authorize_keys": "Order: keys as the allowed-signers file lists them.",
     "authorize_list": "Order: authorization tags, then anchor tags, each by tag name (A to Z)." + _TEXT,
-    "authorize_pending": "Order: this project's queue first, then each peer's (by peer code); within one, by nonce "
-                         "(A to Z). `skipped` by peer code." + _TEXT,
+    "authorize_pending": "`waiting` counts unsigned queued items and existing tags with state `unverified`. "
+                         "An unverified item carries a `reason`. Order: this project's queue first, then each peer's "
+                         "(by peer code); within one, by nonce (A to Z). `skipped` by peer code." + _TEXT,
     "channel_status": "Order: channels by name (A to Z).",
     "decisions": "Order: `entries` newest first by date (entries of one date in file order); `open_decisions` in "
                  "file order." + _TEXT,
@@ -1617,7 +1649,8 @@ ORDER = {
                      "lists them)." + _TEXT,
     "study_list": "Order: studies by ID (A to Z); `invalid` by path." + _TEXT,
     "task_board": "Order: tasks by path, as the repository lists its files." + _TEXT,
-    "tidy": "Order: items by kind, a worktree before its branch, then by ID.",
+    "tidy": "Order: items by kind, unpulled peer messages newest first within exchange, a worktree before its branch, "
+            "then by ID.",
     "timeline": "Order: milestones by due date, earliest first." + _TEXT,
     "tokens_report": "Order: tasks by task label (A to Z); per task, models by agent then model, agents by name, "
                      "files most read first, tool outputs largest first, windows oldest first, attempts newest "

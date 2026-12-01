@@ -12,7 +12,7 @@ import type { Tone, ViewNode } from './views';
 
 export const MILESTONES_FILE = 'development/milestones.toml';
 // The CLI's own line for an empty timeline (milestones.render).
-export const NO_MILESTONES = `No milestones. Add them to ${MILESTONES_FILE} (see the guide "Plan to a deadline").`;
+export const NO_MILESTONES = 'No milestones yet';
 
 // Newest first: the latest due date first, then the highest ID.
 export function milestonesLatestFirst(rows: readonly MilestoneRow[]): MilestoneRow[] {
@@ -41,7 +41,7 @@ function milestoneNode(root: string, row: MilestoneRow, prefix: string, index: n
     ? [`Outcome: ${row.outcome.state}${row.outcome.on ? ` on ${row.outcome.on}` : ''} · ${row.outcome.decision}`]
     : [];
   return {
-    id: `${prefix}/${index}/${row.id}`, kind: 'drift-milestone', label: `${row.id}: ${row.title}`,
+    id: `${prefix}/${index}/${row.id}`, kind: 'drift-milestone', label: row.title,
     description: `${row.state} · ${daysText(row.days_left)}`,
     tooltip: [
       `${row.id}: ${row.title} (${row.kind})`,
@@ -58,12 +58,12 @@ function milestoneNode(root: string, row: MilestoneRow, prefix: string, index: n
 
 const PROBLEMS: Readonly<Record<Exclude<TimelineState['kind'], 'ready'> | 'unread', string>> = Object.freeze({
   unread: 'not read yet',
-  loading: 'reading steward timeline…',
+  loading: 'Loading milestones…',
   none: NO_MILESTONES,
-  'not-configured': 'not set up: the CLI found no steward.toml it accepts',
-  invalid: `${MILESTONES_FILE} is not valid (steward timeline exited 65); see the log`,
-  unreadable: 'the output of steward timeline was unreadable',
-  failed: 'steward timeline did not finish',
+  'not-configured': 'This folder is not set up for Bio-STEWARD yet.',
+  invalid: 'Milestones file has a format error',
+  unreadable: 'Could not read milestones',
+  failed: 'Could not finish loading milestones',
 });
 
 function projectNodes(input: DriftInput, prefix: string): ViewNode[] {
@@ -72,6 +72,8 @@ function projectNodes(input: DriftInput, prefix: string): ViewNode[] {
     const kind = state?.kind ?? 'unread';
     return [{
       id: `${prefix}/state`, kind: 'drift-note', label: PROBLEMS[kind],
+      tooltip: kind === 'none' ? `Add milestones to ${MILESTONES_FILE}. See the guide “Plan to a deadline”.`
+        : kind === 'invalid' ? `Check ${MILESTONES_FILE}. steward timeline exited 65. Open the log for details.` : undefined,
       icon: kind === 'loading' ? { codicon: 'sync~spin' } : kind === 'none' ? { codicon: 'info' } : { codicon: 'warning', tone: 'warning' },
       root: input.root,
     }];
@@ -96,7 +98,7 @@ const SCOPE_WORDS: Readonly<Record<string, string>> = Object.freeze({
 function driftGroups(root: string, drift: TimelineDrift, prefix: string): ViewNode[] {
   const group = (key: string, label: string, tooltip: string, children: ViewNode[], warn = true): ViewNode => ({
     id: `${prefix}/drift/${key}`, kind: 'drift-group', label: `${label} (${children.length})`,
-    description: children.length ? 'steward timeline' : 'none', tooltip,
+    description: children.length ? undefined : 'None', tooltip,
     icon: { codicon: children.length && warn ? 'warning' : 'pass', tone: children.length && warn ? 'warning' : undefined },
     expanded: children.length > 0 && children.length <= 5, root, children,
   });
@@ -124,8 +126,7 @@ function driftGroups(root: string, drift: TimelineDrift, prefix: string): ViewNo
   const changes = newestFirst(drift.changes, (row) => row.time, (row) => row.id).filter((row) => row.decision === null)
     .map((row, i): ViewNode => ({
       id: `${prefix}/drift/changes/${i}`, kind: 'drift-item', label: `${row.id}: ${row.fields.join(', ')} changed`,
-      description: [row.due ? `${row.due.before} → ${row.due.after}` : undefined, row.time?.slice(0, 10),
-        row.commit?.slice(0, 12)].filter(Boolean).join(' · '),
+      description: [row.due ? `${row.due.before} → ${row.due.after}` : undefined, row.time?.slice(0, 10)].filter(Boolean).join(' · '),
       tooltip: `${row.kind} ${row.id} in ${row.path}: ${row.fields.join(', ')} changed${row.commit ? ` in ${row.commit}` : ''}` +
         `${row.time ? ` (${row.time})` : ''}, with no decision recorded (steward timeline).`,
       icon: { codicon: 'git-commit', tone: 'warning' },
@@ -136,10 +137,10 @@ function driftGroups(root: string, drift: TimelineDrift, prefix: string): ViewNo
     group('order', 'Order', 'Later milestones whose work started before an earlier one was finished.', order),
     group('changes', 'Changes without a decision', 'Plan changes in the history with no recorded decision.', changes),
     ...(drift.history !== 'available' ? [{ id: `${prefix}/drift/history`, kind: 'drift-note' as const,
-      label: `history ${drift.history}`, description: 'steward timeline', tooltip: 'The git history the drift is read from is not complete.',
+      label: `history ${drift.history}`, tooltip: 'The git history the drift is read from is not complete.',
       icon: { codicon: 'info' } }] : []),
     ...drift.notes.map((note, i): ViewNode => ({ id: `${prefix}/drift/note/${i}`, kind: 'drift-note', label: note,
-      description: 'steward timeline', icon: { codicon: 'info' } })),
+      tooltip: 'Source: steward timeline', icon: { codicon: 'info' } })),
   ];
 }
 
@@ -156,7 +157,7 @@ export function driftNodes(inputs: readonly DriftInput[]): ViewNode[] {
   if (!inputs.length) return [];
   const note: ViewNode = {
     id: 'drift/source', kind: 'drift-note', label: 'Milestones and drift',
-    description: 'steward timeline · latest due first', tooltip: DRIFT_FULL_NOTE,
+    description: 'Latest due first', tooltip: DRIFT_FULL_NOTE,
     icon: { codicon: 'info', tone: 'info' },
   };
   if (inputs.length === 1) return [note, ...projectNodes(inputs[0], `drift/${inputs[0].root}`)];

@@ -167,9 +167,9 @@ export function researchMapNodes(inputs: readonly MapInput[]): ViewNode[] {
       children.push({
         id: `${root}/research-map/image`, kind: 'research-map-image', root, label: 'Open Research Map',
         icon: { codicon: 'graph' },
-        description: image?.kind === 'ready' ? undefined : fullProblem(image?.kind ?? 'none', RESEARCH_MAP_SVG.join(' ')),
+        description: image?.kind === 'ready' ? undefined : fullProblem(image?.kind ?? 'none', 'research map image'),
       });
-      if (read?.kind !== 'ready') children.push(note(fullProblem(read?.kind ?? 'none', RESEARCH_MAP_SOURCE)));
+      if (read?.kind !== 'ready') children.push(note(fullProblem(read?.kind ?? 'none', 'the research map')));
       else {
         const byKind = new Map<ResearchKind, ViewNode[]>();
         for (const node of read.doc.nodes) {
@@ -201,7 +201,7 @@ export function chartNodes(inputs: readonly ProjectInput<ChartsDocument>[]): Vie
   return inputs.flatMap(({ root, name, read }) => {
     const note = (label: string): ViewNode => ({ id: `${root}/charts/note`, kind: 'charts-note', root, label });
     let children: ViewNode[];
-    if (read?.kind !== 'ready') children = [note(fullProblem(read?.kind ?? 'none', CHARTS_SOURCE))];
+    if (read?.kind !== 'ready') children = [note(fullProblem(read?.kind ?? 'none', 'charts'))];
     else {
       // The CLI index is ordered newest first by the release that introduced each chart.
       children = read.doc.charts.map((chart) => ({
@@ -209,7 +209,7 @@ export function chartNodes(inputs: readonly ProjectInput<ChartsDocument>[]): Vie
         description: chart.available ? 'Available' : chart.reason ?? 'Unavailable',
         icon: chart.available ? { codicon: 'graph' } : { codicon: 'circle-slash', tone: 'disabled' },
       }));
-      if (!children.length) children.push(note('No charts listed by the CLI.'));
+      if (!children.length) children.push(note('No charts are available for this project.'));
     }
     return inputs.length === 1 ? children : [{
       id: `${root}/charts`, kind: 'charts-project', label: name, root, children, expanded: true,

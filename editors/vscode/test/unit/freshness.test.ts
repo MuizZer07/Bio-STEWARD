@@ -1,3 +1,4 @@
+import { verdict } from '../../src/model/cockpit';
 import { cliVersions } from './cliVersions';
 // Freshness (S1): fresh after a run, stale after a file change, unknown when the extension cannot tell; file
 // changes only downgrade (design v0.1 PERF-6), and "current" is never used on CLI 0.20.6.
@@ -7,7 +8,7 @@ import { join } from 'node:path';
 import { downgrade, freshnessOfRun, isWatchedInput, withInputChanged, worse } from '../../src/model/freshness';
 import type { Report } from '../../src/model/report';
 import {
-  initialState, statusBarView, withReport, withRunFailure, type Freshness, type ProjectState,
+  initialState, withReport, withRunFailure, type Freshness, type ProjectState,
 } from '../../src/model/views';
 
 const fixtures = join(__dirname, '..', '..', '..', 'test', 'fixtures', 'reports');
@@ -67,12 +68,10 @@ describe('freshness (S1)', () => {
     assert.equal(withInputChanged(ready), ready, 'nothing to downgrade without a report');
   });
 
-  it('the status bar shows each state in words, and never "current"', () => {
+  it('asks for another check when the report is stale or its age is unknown', () => {
     for (const freshness of FRESHNESS) {
-      const view = statusBarView(withReport(ready, geo, { freshness }), 'default');
-      assert.equal(view.text, `$(shield) default ✓ ELIGIBLE · ${freshness}`);
-      assert.ok(view.tooltip.some((line) => line.toLowerCase().startsWith(freshness === 'unknown' ? 'freshness unknown' : freshness)));
-      assert.doesNotMatch([view.text, ...view.tooltip].join('\n'), /\bcurrent\b/i);
+      assert.equal(verdict(withReport(ready, geo, { freshness })).words,
+        freshness === 'fresh' ? 'all checks pass' : 'run a new check');
     }
   });
 

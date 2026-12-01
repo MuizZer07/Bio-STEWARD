@@ -1,3 +1,4 @@
+import { toolView } from '../model/cockpit';
 // Agent Skills (S7): the view (folder listing and R-60 drift) and Install Agent Skills… (`steward init --skills
 // DIR … --kits …`, previewed with `--dry-run`, confirmed with the exact command line, never overwriting).
 //
@@ -33,7 +34,7 @@ export class SkillsView implements vscode.Disposable {
   #last: Project | undefined;
 
   constructor() {
-    this.#view = vscode.window.createTreeView(SKILLS_VIEW, { treeDataProvider: this.tree, showCollapseAll: true });
+    this.#view = this.tree.createView(toolView('skills'), { showCollapseAll: true });
   }
 
   // Resolves once the tree shows the newest update: when a later update supersedes this one while the folders are
@@ -106,7 +107,7 @@ export async function pickSkillsInstall(project: Project): Promise<SkillsInstall
   const exists = async (path: string) => lstat(resolve(project.root, path)).then(() => true, () => false);
   const items = await Promise.all(named.map(async (folder) => ({
     label: folder.path,
-    description: [folder.role === 'found' ? undefined : `${folder.role} in [skills]`,
+    description: [folder.role === 'found' ? undefined : folder.role === 'canonical' ? 'Primary skills folder' : 'Linked skills folder',
       await exists(folder.path) ? 'exists' : undefined].filter(Boolean).join(' · ') || undefined,
     picked: folder.role === 'canonical',
   })));
@@ -135,7 +136,7 @@ export async function pickSkillsInstall(project: Project): Promise<SkillsInstall
     skills.unshift(primary.label);
   }
   const kits = await vscode.window.showQuickPick(SKILL_KITS.map((label) => ({ label })), {
-    title: 'Bio-STEWARD: Skill kits', canPickMany: true, placeHolder: 'Select kits, or continue with the CLI default (core)',
+    title: 'Bio-STEWARD: Skill kits', canPickMany: true, placeHolder: 'Select kits, or continue with the core kit',
   });
   if (!kits) return;
   return { skills, kits: kits.map(({ label }) => label) };
@@ -150,7 +151,7 @@ export function skillsPreviewHtml(stdout: string, blocked: string | undefined): 
   const table = printedSkillsTable(stdout);
   const notes = [
     ...(updates.length ? [`This plan also updates: ${updates.join(', ')} (as the CLI lists it below).`] : []),
-    ...(table ? ['steward.toml is never edited. After installing, add the [skills] table the CLI prints, so R-60 can check drift.'] : []),
+    ...(table ? ['Your project configuration file is not changed automatically. After installing, add the printed skills section so Bio-STEWARD can check that skill folders stay in sync.'] : []),
   ];
   return `<!doctype html>
 <html lang="en">
@@ -210,7 +211,7 @@ export class SkillsInstall implements vscode.Disposable {
     if (this.#applying || !project.state.trusted) return false;
     this.dispose();
     if (await canInitialize(project.root)) {
-      void vscode.window.showWarningMessage('Bio-STEWARD: This folder has no steward.toml. Run Initialize Project… first.');
+      void vscode.window.showWarningMessage('Bio-STEWARD: Set up this project before installing Agent Skills.');
       return false;
     }
     const root = await realpath(project.root);

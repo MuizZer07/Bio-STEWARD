@@ -21,7 +21,7 @@ describe('Path and Review Rounds (W02)', () => {
     }
   });
 
-  it('keeps the CLI stage and record order and exposes file and details actions', () => {
+  it('keeps the CLI stage and record order and opens the supporting record', () => {
     const stage = {
       id: 'review', label: 'Review', state: 'INCOMPLETE', summary: 'One round needs a response', next: 'Record the response.',
       areas: ['review'], records: ['development/reviews/round-2/round.toml', 'development/reviews/round-1/round.toml'],
@@ -34,7 +34,7 @@ describe('Path and Review Rounds (W02)', () => {
     const nodes = pathNodes([{ ...project, path: { kind: 'ready', doc } }]);
     assert.deepEqual(nodes.map(({ label }) => label), ['Review', 'Manuscript']);
     assert.equal(nodes[0].description, stage.state);
-    assert.equal(nodes[0].next, stage.next);
+    assert.equal(nodes[0].path, stage.records[0]);
     assert.deepEqual(nodes[0].children?.filter(({ command }) => command === 'openFile').map(({ path }) => path), stage.records);
     assert.equal(parsePublicationPath(JSON.stringify({ ...json, stages: [{ ...stage, records: [42] }] })), undefined);
   });
@@ -62,9 +62,10 @@ describe('Path and Review Rounds (W02)', () => {
     const impacts = new Map([[round.id, { kind: 'ready' as const, doc: impact }]]);
     const nodes = reviewsNodes([{ ...project, reviews: { kind: 'ready', doc }, impacts }]);
     assert.deepEqual(nodes.map(({ code }) => code), ['round-10', 'round-2', 'round-99']);
-    assert.match(nodes[0].description ?? '', /1\/2 answered · Not eligible/);
+    assert.match(nodes[0].description ?? '', /1 of 2 answered/);
     const comments = nodes[0].children?.filter(({ kind }) => kind === 'review-comment');
-    assert.deepEqual(comments?.map(({ label }) => label), ['R1.10 · Reviewer 1', 'R1.2 · Reviewer 1']);
+    assert.deepEqual(comments?.map(({ label }) => label), [comment.comment, comment.comment]);
+    assert.ok(comments?.every(({ command }) => command === 'openFile'));
     assert.equal(comments?.[1].description, comment.disposition);
     assert.ok(comments?.[1].details?.includes(comment.response));
     assert.equal(comments?.[1].children?.[0].path, comment.path);

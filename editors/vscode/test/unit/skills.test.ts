@@ -102,23 +102,23 @@ describe('Agent Skills model (S7)', () => {
     ];
     const [drift, canonical, copy] = skillsNodes(state, listings);
     assert.equal(drift.kind, 'result');
-    assert.equal(drift.description, '✗ FAIL · a skills copy is missing, dangling or has drifted · check skills · fresh');
+    assert.equal(drift.description, 'Out of sync');
     assert.deepEqual(drift.ref, { rule: 'R-60', subject: '.agents/skills', status: 'FAIL' });
-    assert.equal(canonical.description, 'canonical · 2 skill folders');
+    assert.equal(canonical.description, 'Primary folder · 2 skill folders');
     assert.deepEqual(canonical.children?.map((n) => n.label), ['a', 'b']);
-    assert.equal(copy.description, 'copy · 2 skill folders · R-60.drift');
-    assert.equal(copy.children?.[0].label, 'R-60.drift');
-    assert.equal(copy.children?.[0].description, 'differs from the canonical copy: a/SKILL.md, b/SKILL.md');
+    assert.equal(copy.description, 'Linked folder · 2 skill folders');
+    assert.equal(copy.children?.[0].label, 'differs from the canonical copy: a/SKILL.md, b/SKILL.md');
+    assert.equal(copy.children?.[0].tooltip, 'R-60.drift: differs from the canonical copy: a/SKILL.md, b/SKILL.md');
     assert.equal(copy.expanded, true);
   });
 
   it('says plainly when there is no report, when R-60 is not configured, and when there are no folders', () => {
     const none = skillsNodes(ready, []);
-    assert.equal(none[0].description, 'no report yet · Check Skills');
+    assert.equal(none[0].description, 'Not checked yet');
     assert.equal(none[0].command, 'checkSkills');
     assert.equal(none[1].label, 'No skill folders');
     const notConfigured = skillsNodes(withReport(ready, geo()), []);
-    assert.equal(notConfigured[0].description, '– NOT APPLICABLE · [skills] is not configured · full check · fresh');
+    assert.equal(notConfigured[0].description, 'Does not apply');
     assert.match(notConfigured[0].tooltip ?? '', /never edits steward\.toml/);
     assert.deepEqual(skillsNodes({ ...ready, trusted: false }, []), [], 'nothing in Restricted Mode');
   });

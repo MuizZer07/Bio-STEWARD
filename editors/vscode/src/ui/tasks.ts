@@ -13,11 +13,6 @@ export const OPEN_TASK_FILE_COMMAND = 'bioSteward.tasks.openFile';
 
 export class TasksView implements vscode.Disposable {
   readonly tree = new NodeTree();
-  readonly #view: vscode.TreeView<ViewNode>;
-
-  constructor() {
-    this.#view = this.tree.createView(TASKS_VIEW, { showCollapseAll: true });
-  }
 
   // Every project, in the Today order (one block each, never mixed).
   update(projects: readonly Project[], trusted: boolean): void {
@@ -34,7 +29,6 @@ export class TasksView implements vscode.Disposable {
   }
 
   dispose(): void {
-    this.#view.dispose();
     this.tree.dispose();
   }
 }
@@ -50,7 +44,7 @@ export async function openTaskFile(projects: readonly Project[], input: unknown,
   const listed = (board?.kind === 'ready' ? board.doc.tasks : []).find((task) => `${project.root}/${task.path}` === path);
   if (!listed) return undefined;
   if (!await unlinkedFile(project.root, listed.path)) {
-    void vscode.window.showWarningMessage(`Bio-STEWARD: ${listed.path} is no longer a regular file reached without a link. Nothing was opened.`);
+    void vscode.window.showWarningMessage(`Bio-STEWARD: Could not open the task file. It may be missing or reached through a link. File: ${listed.path}`);
     return undefined;
   }
   const uri = vscode.Uri.file(`${project.root}/${listed.path}`);

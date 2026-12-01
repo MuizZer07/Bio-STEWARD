@@ -1,4 +1,4 @@
-// Approval cards use the versioned queue. Signing binds a fresh queue item to the payload bytes on disk.
+// Approval cards use the versioned queue. Signing binds a fresh queue item to the request file on disk.
 import { scriptFreeStyle } from './webviewStyle';
 import { isSha256, matchesCliSignCommand } from '../cli/signing';
 import type { FullRead, PendingDocument, PendingItem } from './full';
@@ -9,20 +9,22 @@ import type { TomlTable } from './toml';
 
 export type ApprovalsState = FullRead<PendingDocument>;
 
-export const APPROVALS_FULL_NOTE = 'Approval cards from steward authorize pending --all-projects --format json. ' +
-  'Sign checks the full nonce and SHA-256 against the payload file before opening the CLI in a terminal.';
-
 const PROBLEMS: Readonly<Record<Exclude<ApprovalsState['kind'], 'ready'>, string>> = Object.freeze({
-  none: 'not read yet',
-  loading: 'reading steward authorize pending…',
-  'not-configured': 'not set up: the CLI found no steward.toml it accepts',
-  unreadable: 'the output of steward authorize pending was unreadable',
-  failed: 'steward authorize pending did not finish',
+  none: 'Approvals have not loaded yet',
+  loading: 'Loading approvals…',
+  'not-configured': 'This folder is not set up for Bio-STEWARD yet.',
+  unreadable: 'Could not read waiting approvals.',
+  failed: 'Could not finish loading approvals.',
 });
 
 export function approvalsSummary(state: ApprovalsState | undefined): string {
   if (!state || state.kind !== 'ready') return PROBLEMS[state?.kind ?? 'none'];
-  return `${state.doc.waiting} waiting`;
+  return `${state.doc.waiting} ${state.doc.waiting === 1 ? 'needs' : 'need'} action`;
+}
+
+export function unverifiedMessage(item: PendingItem): string {
+  const message = 'The signature on this approval could not be verified';
+  return item.reason ? `${message}. ${item.reason}` : `${message}.`;
 }
 
 // The actions whose ✍ Sign also asks the person to type the action's name (design v0.8 §2.1).
@@ -44,7 +46,7 @@ export interface SignDetails {
   readonly cliCommand?: string;
 }
 
-export const SIGN_BUTTON = 'Sign in a Terminal';
+export const SIGN_BUTTON = 'Sign in terminal';
 
 export function signDialog(details: SignDetails): { readonly title: string; readonly detail: readonly string[] } {
   return {
@@ -54,13 +56,13 @@ export function signDialog(details: SignDetails): { readonly title: string; read
       `Summary: ${details.summary}`,
       `Expires: ${details.expires}`,
       `Nonce: ${details.nonce}`,
-      `Payload SHA-256 (verified against steward authorize pending): ${details.sha256}`,
+      `Request SHA-256 (verified against the approvals list): ${details.sha256}`,
       '',
-      'Bio-STEWARD then runs the CLI\'s signing command for this card in a new terminal:',
+      'Bio-STEWARD opens a terminal to run this exact signing command:',
       `  ${details.line}`,
       '',
-      'This dialog and the preview show what Bio-STEWARD read just now. The CLI checks --expect-sha256 against ' +
-        'the payload bytes on disk before signing and refuses if anything changed. Your key\'s own prompt ' +
+      'This dialog and the preview show what Bio-STEWARD read just now. The command-line tool checks --expect-sha256 against ' +
+        'the request file on disk before signing and refuses if anything changed. Your key\'s own prompt ' +
         '(passphrase, agent confirmation or hardware touch) completes the signature.',
     ],
   };
@@ -73,15 +75,6 @@ export function typedNamePrompt(action: string): { readonly title: string; reado
     prompt: `${action} is a high-stakes action. Type its name to continue.`,
     mismatch: `Type ${action} exactly`,
   };
-}
-
-// One icon per action family (design v0.8 §1); unknown actions get a plain mark.
-export function actionIcon(action: string): string {
-  const family = action.split('.')[0];
-  const icons: Readonly<Record<string, string>> = {
-    spend: '💳', unseal: '🔓', amend: '✏️', freeze: '❄️', waive: '⚐', policy: '⚖️', anchor: '⚓', pin: '📌',
-  };
-  return Object.hasOwn(icons, family) ? icons[family] : '•';
 }
 
 export const isPrefix = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{12}$/.test(value);
@@ -154,7 +147,7 @@ export type Binding =
     readonly signArgv: readonly string[];
     readonly signCommand: string;
   }
-  | { readonly kind: 'display-only'; readonly reason: string };
+  | { readonly kind: 'display-only'; readonly reason: string; readonly explanation: string };
 
 const CONTROL = /[\p{Cc}\p{Bidi_Control}]/u;
 
@@ -163,31 +156,33 @@ const CONTROL = /[\p{Cc}\p{Bidi_Control}]/u;
 // the JSON item, no multiline or control characters, and exact match with the CLI's `--expect-sha256` command.
 export function bindJsonCard(pending: PendingDocument | undefined, code: string | undefined, nonce: string, sha256: string,
   text: string): Binding {
-  const refuse = (reason: string): Binding => ({ kind: 'display-only', reason });
-  if (!pending) return refuse('no fresh steward authorize pending --format json read');
-  if (code === undefined) return refuse('steward.toml does not give this project\'s queue code');
-  if (!isNonce(nonce) || !isSha256(sha256)) return refuse('the payload nonce or SHA-256 is not valid');
+  const refuse = (reason: string, explanation: string): Binding => ({ kind: 'display-only', reason, explanation });
+  if (!pending) return refuse('no fresh steward authorize pending --format json read', 'the approvals list needs a refresh');
+  if (code === undefined) return refuse('steward.toml does not give this project\'s queue code', 'the project configuration is missing a valid project code');
+  if (!isNonce(nonce) || !isSha256(sha256)) return refuse('the payload nonce or SHA-256 is not valid', 'the request identifier or file checksum is invalid');
   const same = pending.items.filter((item) => item.nonce === nonce);
-  if (same.length !== 1) return refuse(same.length ? `the nonce ${nonce} is in ${same.length} queue items` : `${nonce.slice(0, 12)} is not in the queue`);
+  if (same.length !== 1) return refuse(same.length ? `the nonce ${nonce} is in ${same.length} queue items` : `${nonce.slice(0, 12)} is not in the queue`,
+    same.length ? 'more than one approval has this request identifier' : 'the request is missing from the approvals list');
   const [item] = same;
   if (item.peer !== null || item.project !== code) {
-    return refuse(`the queue item of ${nonce.slice(0, 12)} is under ${item.project}, not this project's ${code}`);
+    return refuse(`the queue item of ${nonce.slice(0, 12)} is under ${item.project}, not this project's ${code}`,
+      'the approval is not listed under this project');
   }
-  if (item.path !== `.steward/pending/${nonce}.txt`) return refuse('the queue item path does not match this project\'s pending file');
-  if (item.payload_sha256 !== sha256) return refuse('the queue item SHA-256 does not match the payload read now');
+  if (item.path !== `.steward/pending/${nonce}.txt`) return refuse('the queue item path does not match this project\'s pending file', 'the listed file path differs from the request file path');
+  if (item.payload_sha256 !== sha256) return refuse('the queue item SHA-256 does not match the payload read now', 'the file contents do not match what the approvals list recorded');
   const fields = parsePayload(text);
-  if (!fields || fields.nonce !== nonce) return refuse('the payload file is not one the CLI would list under this name');
+  if (!fields || fields.nonce !== nonce) return refuse('the payload file is not one the CLI would list under this name', 'the request file is invalid or its identifier differs from its filename');
   if (item.action !== fields.action || item.expires !== fields.expires || item.object !== fields.object
     || item.scope !== fields.scope || item.budget !== fields.budget || item.baseline !== fields.baseline
     || item.repo_id !== fields.repo_id || (item.summary ?? '') !== fields.summary) {
-    return refuse('the queue item does not describe the payload read now');
+    return refuse('the queue item does not describe the payload read now', 'the request details differ from the approvals list');
   }
   if (fields.summary.includes('\n') || CONTROL.test(fields.summary) || CONTROL.test(fields.action) || CONTROL.test(fields.expires)) {
-    return refuse('the payload\'s summary spans lines or holds control characters');
+    return refuse('the payload\'s summary spans lines or holds control characters', 'the request summary has multiple lines or the request contains unsupported characters');
   }
-  if (item.state !== 'waiting') return refuse(`the queue item is ${item.state}, not waiting`);
+  if (item.state !== 'waiting') return refuse(`the queue item is ${item.state}, not waiting`, 'the approval is no longer waiting for a signature');
   if (!matchesCliSignCommand(item.sign_argv, item.sign_command, nonce, sha256)) {
-    return refuse('the CLI sign command does not match this payload\'s nonce and SHA-256');
+    return refuse('the CLI sign command does not match this payload\'s nonce and SHA-256', 'the signing command points to a different request or file version');
   }
   return {
     kind: 'bound', item, fields,
@@ -217,9 +212,9 @@ function detailRows(item: PendingItem | undefined): string[] {
   if (!item) return [];
   const rows: [string, string | null][] = [
     ['Scope', item.scope], ['Budget', item.budget], ['Object', item.object], ['Asked by', item.requester ?? 'not recorded'],
-    ['Peer', item.peer], ['Baseline', item.baseline], ['Payload SHA-256 (steward authorize pending)', item.payload_sha256],
-    ['Signed tag', item.tag],
-    ...(item.sign_command ? [['Sign command (steward authorize pending)', item.sign_command] as [string, string]] : []),
+    ['Peer', item.peer], ['Request', item.nonce], ['Baseline', item.baseline], ['Request SHA-256', item.payload_sha256],
+    [item.state === 'unverified' ? 'Tag' : 'Signed tag', item.tag],
+    ...(item.sign_command ? [['Signing command', item.sign_command] as [string, string]] : []),
   ];
   return [`<p>${rows.filter(([, value]) => value !== null)
     .map(([key, value]) => `${escapeHtml(key)}: <code>${escapeHtml(value!)}</code>`).join('<br>')}</p>`];
@@ -252,67 +247,104 @@ export function cardUri(command: typeof VIEW_PAYLOAD_COMMAND | typeof SIGN_COMMA
   return `command:${command}?${encodeURIComponent(JSON.stringify([nonce, index, generation]))}`;
 }
 
-function card(item: PendingItem, block: ApprovalsBlock, generation: number, position: number): string {
-  const action = item.action ?? '';
+export const actionableApproval = (item: PendingItem) => item.state === 'waiting' || item.state === 'unverified';
+
+export const approvalTitle = (action: string): string => {
+  const titles: Readonly<Record<string, string>> = {
+    spend: 'Approve spending', amend: 'Amend the protocol', unseal: 'Unseal the data',
+    'freeze.confirmatory': 'Freeze the protocol', waive: 'Waive a finding', 'policy.change': 'Change the policy',
+    anchor: 'Record an anchor', 'pin.retire': 'Retire a pin',
+  };
+  return Object.hasOwn(titles, action) ? titles[action] : 'Review an approval request';
+};
+
+function expiryText(expiry: string, now: number): string | undefined {
+  const time = Date.parse(expiry);
+  if (!Number.isFinite(time)) return;
+  const hours = Math.max(0, Math.ceil((time - now) / 3_600_000));
+  if (!hours) return 'expired';
+  const [value, unit] = hours < 24 ? [hours, 'hour'] : [Math.ceil(hours / 24), 'day'];
+  return `expires in ${value} ${unit}${value === 1 ? '' : 's'}`;
+}
+
+function card(item: PendingItem, block: ApprovalsBlock, generation: number, position: number, now: number, history: boolean): string {
   const read = block.payloads.get(item.nonce);
   const bound = read?.kind === 'read' && read.binding?.kind === 'bound';
   const details = `command:${APPROVAL_DETAILS_COMMAND}?${encodeURIComponent(JSON.stringify([position, block.index, generation]))}`;
-  const parts = [
-    `<h3><a href="${escapeHtml(details)}">${actionIcon(action)} ${escapeHtml(action)}</a> <small>· ${escapeHtml(item.project ?? '')} ${escapeHtml(item.nonce.slice(0, 12))} · ` +
-      `${escapeHtml(item.state ?? '')}</small></h3>`,
-    `<p>${escapeHtml(item.summary ?? '')}</p>`,
-    `<p>expires ${escapeHtml(item.expires ?? '')}</p>`,
-    ...detailRows(item),
-  ];
-  if (read?.kind === 'read') parts.push(`<p>Payload SHA-256 <i>(read from the file)</i>:<br><code>${escapeHtml(read.sha256)}</code></p>`);
-  if (read?.kind === 'read') {
-    parts.push(`<p><a href="${escapeHtml(cardUri(VIEW_PAYLOAD_COMMAND, read.nonce, block.index, generation))}">View exactly what you are approving</a></p>`);
+  const title = escapeHtml(approvalTitle(item.action));
+  const status = item.state === 'unverified' ? 'signature could not be verified'
+    : history ? item.state : expiryText(item.expires, now);
+  const summary = [status, item.requester && `asked by ${item.requester}`].filter(Boolean).join(' · ');
+  const heading = history || read?.kind !== 'read' || item.state === 'unverified' ? title
+    : `<a href="${escapeHtml(details)}">${title}</a>`;
+  const parts = [`<h3>${heading}${summary ? ` <small>· ${escapeHtml(summary)}</small>` : ''}</h3>`];
+  if (!history && read?.kind === 'read') {
+    parts.push(`<p><a href="${escapeHtml(cardUri(VIEW_PAYLOAD_COMMAND, read.nonce, block.index, generation))}">See exactly what you approve</a></p>`);
   }
-  if (item.state === 'waiting') {
+  if (!history && item.state === 'waiting') {
     if (read?.kind === 'read' && bound) {
-      parts.push(`<p><a href="${escapeHtml(cardUri(SIGN_COMMAND, read.nonce, block.index, generation))}"><b>✍ Sign</b></a></p>`);
+      parts.push(`<p><a href="${escapeHtml(cardUri(SIGN_COMMAND, read.nonce, block.index, generation))}"><b>Sign in terminal</b></a></p>`);
     } else if (read?.kind === 'read') {
-      const reason = read.binding?.kind === 'display-only' ? read.binding.reason : 'the queue item was not checked against the file';
-      parts.push(`<p>Display only, no ✍ Sign here: ${escapeHtml(reason)}. Refresh Approvals and review the payload again.</p>`);
-    } else if (read?.kind === 'unreadable') parts.push(`<p>Not signable here: the payload file ${escapeHtml(read.reason)}.</p>`);
-    else parts.push(`<p>This payload is in ${escapeHtml(item.project ?? '')}'s checkout. Open that project to view and sign it.</p>`);
-  } else if (item.state === 'signed') {
-    parts.push(`<p><b>✓ Signed</b> <code>${escapeHtml(item.tag)}</code></p>`);
-  } else if (item.state === 'expired') {
-    parts.push('<p>⏱ Expired: it can no longer be signed.</p>');
+      const reason = read.binding?.kind === 'display-only' ? read.binding.explanation : 'the approval has not been checked against its request file';
+      parts.push(`<p>Cannot be signed here: ${escapeHtml(reason)}. Refresh Approvals and review the request again.</p>`);
+    } else if (read?.kind === 'unreadable') parts.push(`<p>The request file ${escapeHtml(read.reason)}.</p>`);
+    else parts.push(`<p>This approval belongs to ${escapeHtml(item.project ?? '')}. Open that project to review and sign it.</p>`);
   }
+  if (item.state === 'unverified') {
+    parts.push(`<details><summary>See why it failed</summary><p>${escapeHtml(unverifiedMessage(item))}</p></details>`);
+  }
+  parts.push('<details><summary>Technical details</summary>',
+    `<p>${escapeHtml(item.summary ?? '')}</p>`, ...detailRows(item));
+  if (read?.kind === 'read') parts.push(`<p>Request SHA-256 <i>(from file)</i>:<br><code>${escapeHtml(read.sha256)}</code></p>`);
+  if (read?.kind === 'read' && read.binding?.kind === 'display-only') {
+    parts.push(`<p>Signing check: <code>${escapeHtml(read.binding.reason)}</code></p>`);
+  }
+  parts.push('</details>');
   return `<section>\n${parts.join('\n')}\n</section>`;
 }
 
-function blockHtml(block: ApprovalsBlock, heading: boolean, generation: number): string {
+export interface ApprovalFocus {
+  readonly root: string;
+  readonly nonce: string;
+}
+
+function blockHtml(block: ApprovalsBlock, heading: boolean, generation: number, now: number, history: boolean, focus?: ApprovalFocus): string {
   const state = block.approvals;
-  const out: string[] = heading ? [`<h2>${escapeHtml(block.name)} <small>· ${escapeHtml(approvalsSummary(state))}</small></h2>`] : [];
-  if (!state || state.kind !== 'ready') return [...out, `<p>${escapeHtml(approvalsSummary(state))}</p>`].join('\n');
-  const items = newestFirst(state.doc.items, (item) => {
+  const title = heading ? `<h2>${escapeHtml(block.name)} <small>${state?.kind === 'ready' && state.doc.waiting ? escapeHtml(approvalsSummary(state)) : ''}</small></h2>` : '';
+  if (state?.kind !== 'ready') return history ? '' : title;
+  const items = newestFirst(state.doc.items.filter((item) => history !== actionableApproval(item)), (item) => {
     const payload = block.payloads.get(item.nonce);
     return payload?.kind === 'read' ? payload.changed : undefined;
   }, (item) => item.nonce);
-  for (const item of items) out.push(card(item, block, generation, state.doc.items.indexOf(item)));
-  for (const { peer, reason } of state.doc.skipped) out.push(`<p>${escapeHtml(peer)}: ${escapeHtml(reason)}</p>`);
-  if (!heading) out.push(`<p>${escapeHtml(approvalsSummary(state))}</p>`);
-  return out.join('\n<hr>\n');
+  if (!items.length) return history ? '' : title;
+  const at = focus?.root === block.root ? items.findIndex((item) => item.peer === null && item.nonce === focus.nonce) : -1;
+  if (at > 0) items.unshift(...items.splice(at, 1));
+  const out: string[] = title ? [title] : [];
+  for (const item of items) out.push(card(item, block, generation, state.doc.items.indexOf(item), now, history));
+  if (!history) out.push(`<p>${escapeHtml(approvalsSummary(state))}</p>`);
+  return out.join('\n');
 }
 
 // CLI and file text is escaped. Card links carry the page's generation.
-export function approvalsHtml(page: ApprovalsPage, generation = 0): string {
+export function approvalsHtml(page: ApprovalsPage, generation = 0, focus?: ApprovalFocus, history = false, now = Date.now()): string {
   let body: string;
-  if (page.kind === 'untrusted') {
+  if (history && page.kind !== 'ready') {
+    body = '<p>Open a trusted project to see its approval history.</p>';
+  } else if (page.kind === 'untrusted') {
     body = `<p>${escapeHtml(PANELS.approvals.helps)}</p>\n<p>This workspace is not trusted, so Bio-STEWARD reads and runs ` +
       `nothing (Restricted Mode).</p>
 <p><a class="action" href="command:${WORKSPACE_TRUST_COMMAND}">Manage Workspace Trust</a></p>`;
   } else if (page.kind === 'too-old') {
-    body = `<p>${escapeHtml(cliRequirement(page.minimum))}</p><p><a href="command:bioSteward.upgradeCli">Upgrade CLI</a></p>`;
+    body = `<p>${escapeHtml(cliRequirement(page.minimum))}</p><p><a href="command:bioSteward.upgradeCli">Update command-line tool</a></p>`;
   } else if (page.kind === 'none' || !page.blocks.length) {
-    body = `<p>${escapeHtml(PANELS.approvals.helps)}</p>\n<p>Open a folder that holds a steward.toml to see what waits ` +
-      'for your signature.</p>';
+    body = `<p>${escapeHtml(PANELS.approvals.helps)}</p>\n<p>Open a Bio-STEWARD project folder to see requests waiting for your approval.</p>`;
   } else {
-    body = [`<p><small><b>Source.</b> ${escapeHtml(APPROVALS_FULL_NOTE)}</small></p>`,
-      ...page.blocks.map((block) => blockHtml(block, page.blocks.length > 1, generation))].join('\n<hr>\n');
+    const blocks = [...page.blocks];
+    const at = focus ? blocks.findIndex(({ root, approvals }) => root === focus.root && approvals?.kind === 'ready' &&
+      approvals.doc.items.some((item) => actionableApproval(item) && item.peer === null && item.nonce === focus.nonce)) : -1;
+    if (at > 0) blocks.unshift(...blocks.splice(at, 1));
+    body = blocks.map((block) => blockHtml(block, blocks.length > 1, generation, now, history, focus)).filter(Boolean).join('\n<hr>\n')
+      || (history ? '<p>No past approvals are recorded.</p>' : '<p>What needs your approval? No requests are waiting.</p>');
   }
   return `<!doctype html>
 <html lang="en">

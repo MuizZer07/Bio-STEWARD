@@ -225,7 +225,7 @@ export function modelText(model: TokenModel, currency: string | null): string {
 }
 
 const WINDOW_WORDS: Readonly<Record<string, string>> = Object.freeze({
-  'task-tokens': 'started and done by hand', agents: 'agents ledger', sprint: 'sprint ledger', run: 'run ledger',
+  'task-tokens': 'recorded manually', agents: 'agents ledger', sprint: 'sprint ledger', run: 'run ledger',
   'all activity': 'no window recorded',
 });
 
@@ -295,7 +295,7 @@ function taskNode(task: TokenTask, report: TokensReport, prefix: string, root: s
   const cost = task.cost === null ? '' : ` · ${costText(task.cost, currency)}`;
   return {
     id, root, kind: 'tokens-task', label: task.task,
-    description: `${tokens}${cost} · ${task.status}${shared ? ' · shared, not this project\'s alone' : ''}`,
+    description: `${tokens}${cost} · ${task.status}${shared ? ' · shared across projects' : ''}`,
     tooltip: [`${task.task}: ${tokens} (${task.status})`, costText(task.cost, currency), coverText(task, report), ...task.issues,
       `From ${SOURCE}.`, ...(shared ? [SHARED_NOTE] : [])].join('\n'),
     icon: { codicon: task.status === 'available' ? 'pulse' : 'circle-outline', tone: task.status === 'available' ? undefined : 'warning' },
@@ -358,11 +358,9 @@ function useFolderNodes(input: TokensInput, prefix: string): ViewNode[] {
   const hints = input.hints;
   if (!hints) return [];
   return TOKEN_AGENTS.filter((agent) => input.empty?.includes(agent)).map((agent): ViewNode => ({
-    id: `${prefix}/use/${agent}`, kind: 'tokens-use-folder', label: `${AGENT_NAMES[agent]}: Use this folder`,
+    id: `${prefix}/use/${agent}`, kind: 'tokens-use-folder', label: `Use ${AGENT_NAMES[agent]} log folder`,
     description: hints[agent],
-    tooltip: `${AGENT_NAMES[agent]} usually keeps this project's session logs in ${hints[agent]}. Click to set ` +
-      `${SETTING_KEYS[agent]} to it in your user settings (machine scope; a repository cannot set it). Nothing is read ` +
-      'before you click; then steward tokens report reads only the logs in that folder, and prints counts only.',
+    tooltip: `Save this folder in your user settings so Bio-STEWARD can count ${AGENT_NAMES[agent]} tokens locally.\nSetting: ${SETTING_KEYS[agent]}\nFolder: ${hints[agent]}\nBio-STEWARD reads this folder after you choose it.`,
     icon: { codicon: 'folder-opened', tone: 'info' }, command: 'useTokenFolder', path: hints[agent], code: agent,
     root: input.root,
   }));
@@ -372,8 +370,8 @@ function settingsNode(selection: LogSelection, prefix: string): ViewNode {
   return {
     id: `${prefix}/setup`, kind: 'tokens-setup', label: 'Agent log settings',
     description: 'set where your agents keep their logs',
-    tooltip: 'steward tokens report reads only the agent logs it is given. The settings below hold log files or ' +
-      'folders (user settings; a repository cannot set them). Nothing leaves this machine.',
+    tooltip: 'Bio-STEWARD reads the local agent log files and ' +
+      'folders you choose in user settings. Counts stay on this machine.',
     icon: { codicon: 'gear', tone: 'info' }, command: 'openTokenSettings', expanded: selection.problems.length > 0,
     children: [
       ...TOKEN_AGENTS.map((agent): ViewNode => ({
@@ -443,9 +441,9 @@ export function hasWindows(report: TokensReport): boolean {
 
 // E04: the one sentence an empty panel says, naming the input that is missing, and the button that fixes it.
 export const EMPTY_SENTENCES = Object.freeze({
-  both: 'Nothing to count yet: no agent log is selected and no task window is recorded; choose Use this folder for ' +
+  both: 'Nothing to count yet: no agent log is selected and no task window is recorded; choose the log folder for ' +
     'your agent, then start a task window or run a sprint task.',
-  logs: 'No agent log is selected, so the task windows below have no counts: choose Use this folder for your agent.',
+  logs: 'No agent log is selected, so the task windows below have no counts: choose the log folder for your agent.',
   windows: 'No task window is recorded yet, so usage is not split by task: start one with Start Task Window…, or run ' +
     'a sprint task.',
 });
@@ -461,9 +459,15 @@ export function emptyState(input: TokensInput): keyof typeof EMPTY_SENTENCES | u
   return undefined;
 }
 
+const EMPTY_LABELS = {
+  both: 'Select an agent log folder and start a task window',
+  logs: 'Select an agent log folder to count tokens',
+  windows: 'Start a task window to split usage by task',
+};
+
 function emptyNode(key: keyof typeof EMPTY_SENTENCES, prefix: string): ViewNode {
   return {
-    id: `${prefix}/empty`, kind: 'tokens-empty', label: EMPTY_SENTENCES[key],
+    id: `${prefix}/empty`, kind: 'tokens-empty', label: EMPTY_LABELS[key],
     tooltip: EMPTY_SENTENCES[key], icon: { codicon: 'lightbulb', tone: 'info' },
     command: key === 'windows' ? 'startTokenWindow' : 'openTokenSettings',
   };
@@ -477,7 +481,7 @@ function projectNodes(input: TokensInput, prefix: string): ViewNode[] {
   if (!configuredAgents(input.logs).length) nodes.push(settingsNode(input.logs, prefix));
   const state = input.tokens ?? { kind: 'none' };
   if (state.kind !== 'ready') {
-    nodes.push({ id: `${prefix}/state`, kind: 'tokens-issue', label: SOURCE, description: problemText(state),
+    nodes.push({ id: `${prefix}/state`, kind: 'tokens-issue', label: 'Token report', description: problemText(state), tooltip: `Source: ${SOURCE}`,
       icon: state.kind === 'loading' ? { codicon: 'loading~spin' } : state.kind === 'none' ? undefined : { codicon: 'warning', tone: 'warning' },
       command: state.kind === 'none' || state.kind === 'loading' ? undefined : 'showLog' });
     return nodes;
@@ -487,7 +491,7 @@ function projectNodes(input: TokensInput, prefix: string): ViewNode[] {
   // Newest first: the latest window first, then the highest task label.
   nodes.push(...tasksNewestFirst(report.tasks).map((task) => taskNode(task, report, prefix, input.root)));
   nodes.push(...report.issues.map((issue, i): ViewNode => ({ id: `${prefix}/issue/${i}`, kind: 'tokens-issue', label: issue,
-    description: SOURCE, icon: { codicon: 'warning', tone: 'warning' } })));
+    tooltip: `Source: ${SOURCE}`, icon: { codicon: 'warning', tone: 'warning' } })));
   if (configuredAgents(input.logs).length) nodes.push(sourcesNode(report, input.logs, prefix));
   return nodes;
 }
@@ -495,14 +499,14 @@ function projectNodes(input: TokensInput, prefix: string): ViewNode[] {
 export const TOKENS_NOTE = `Each task's tokens, from ${SOURCE}: its total, then its split by agent and model (input, ` +
   'output, cache read, cache write) with the estimated cost where the CLI gives one. The windows come from the ' +
   'project\'s records: each sprint task\'s run (its sprint ledger), each steward run (the run ledger), the agents ' +
-  'ledger, and the windows started and done by hand. With no window at all, the CLI reports "all activity". Newest ' +
+  'ledger, and the windows recorded manually. With no window at all, the CLI reports "all activity". Newest ' +
   `first. ${SHARED_NOTE}`;
 
 // The note on what the rows are, then one project's rows, or one block per project in the order given.
 export function tokensNodes(inputs: readonly TokensInput[]): ViewNode[] {
   if (!inputs.length) return [];
   const note: ViewNode = {
-    id: 'tokens/note', kind: 'tokens-note', label: 'Per task', description: SOURCE, tooltip: TOKENS_NOTE,
+    id: 'tokens/note', kind: 'tokens-note', label: 'Per task', tooltip: TOKENS_NOTE,
     icon: { codicon: 'info', tone: 'info' },
   };
   if (inputs.length === 1) return [note, ...projectNodes(inputs[0], `tokens/${inputs[0].root}`)];

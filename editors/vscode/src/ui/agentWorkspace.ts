@@ -1,12 +1,12 @@
+import { toolView } from '../model/cockpit';
 // The Agents group's history panels (RELEASE_v0.27.0_SPEC B01): Handoffs, Sprint History and Token Trends, and the
 // Token Trends chart page. The chart is the CLI's SVG shown as an <img> data URI in a webview with no script, no
 // command links and no local resources, under a content security policy that allows data images only.
 import * as vscode from 'vscode';
 import {
-  handoffNodes, sprintHistoryNodes, TREND_GROUPING_LABELS, TREND_GROUPINGS, trendNodes, trendSource, type TrendGrouping,
+  handoffNodes, sprintHistoryNodes, TREND_GROUPING_LABELS, TREND_GROUPINGS, trendNodes, type TrendGrouping,
 } from '../model/agentWorkspace';
 import { fullProblem } from '../model/full';
-import { PANELS } from '../model/panels';
 import { chartHtml, type ChartImage } from '../model/researchMap';
 import { orderProjects } from '../model/today';
 import type { Project } from '../project';
@@ -24,9 +24,9 @@ export class AgentWorkspaceViews implements vscode.Disposable {
   readonly sprintHistoryTree = new NodeTree();
   readonly trendsTree = new NodeTree();
   readonly #views = [
-    this.handoffsTree.createView(PANELS.handoffs.view, { showCollapseAll: true }),
-    this.sprintHistoryTree.createView(PANELS.sprintHistory.view, { showCollapseAll: true }),
-    this.trendsTree.createView(PANELS.tokenTrends.view, { showCollapseAll: true }),
+    this.handoffsTree.createView(toolView('handoffs'), { showCollapseAll: true }),
+    this.sprintHistoryTree.createView(toolView('sprintHistory'), { showCollapseAll: true }),
+    this.trendsTree.createView(toolView('tokenTrends'), { showCollapseAll: true }),
   ];
   readonly #pages = new Map<Project, ChartPage>();
 
@@ -60,7 +60,7 @@ export class AgentWorkspaceViews implements vscode.Disposable {
   async pickGrouping(projects: readonly Project[]): Promise<TrendGrouping | undefined> {
     const current = projects[0]?.state.tokensTrendBy ?? 'sprint';
     const picked = await vscode.window.showQuickPick(TREND_GROUPINGS.map((by) => ({
-      label: TREND_GROUPING_LABELS[by], description: by === current ? 'current' : undefined, detail: trendSource(by), by,
+      label: TREND_GROUPING_LABELS[by], description: by === current ? 'current' : undefined, detail: `Totals for each ${by}`, by,
     })), { title: 'Token Trends: group by', placeHolder: 'Group the observed tokens by sprint, agent or day' });
     return picked?.by;
   }
@@ -72,7 +72,7 @@ export class AgentWorkspaceViews implements vscode.Disposable {
     const by = project.state.tokensTrendBy ?? 'sprint';
     const read = project.state.tokensTrendImage;
     if (read?.kind !== 'ready') {
-      void vscode.window.showWarningMessage(fullProblem(read?.kind ?? 'none', trendSource(by, 'svg')));
+      void vscode.window.showWarningMessage(fullProblem(read?.kind ?? 'none', 'the token trends chart'));
       return;
     }
     let page = this.#pages.get(project);

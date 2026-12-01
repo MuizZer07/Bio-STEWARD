@@ -1,55 +1,62 @@
-// The status bar (M3): the gate set by bioSteward.gate, ELIGIBLE or not, the blocking count and freshness.
 import * as vscode from 'vscode';
-import { literal, statusBarView, type ProjectState, type StatusBarView } from '../model/views';
+import { checkAge, verdict } from '../model/cockpit';
+import type { ProjectState } from '../model/views';
+
+interface StatusBarView {
+  readonly text: string;
+  readonly tooltip: readonly string[];
+  readonly accessibility: string;
+}
 
 export class VerdictStatusBar implements vscode.Disposable {
   readonly #item = vscode.window.createStatusBarItem('bioSteward.verdict', vscode.StatusBarAlignment.Left, 50);
   #view: StatusBarView | undefined;
-
-  constructor() {
-    this.#item.name = 'Bio-STEWARD';
-    this.#item.command = { command: 'bioSteward.showOverview', title: 'Open the Overview' };
-  }
+  #last: { state: ProjectState; project: string } | undefined;
+  readonly #ticker = setInterval(() => this.#updateTooltip(), 60_000);
 
   get view(): StatusBarView | undefined {
     return this.#view;
   }
 
   get text(): string {
-    return this.#item.text;
+    return this.#view?.text ?? '';
   }
 
-  // `project` names the project shown when several are open (S2).
-  update(state: ProjectState, gate: string, project?: string): void {
-    const single = statusBarView(state, gate);
-    const view: StatusBarView = project === undefined ? single : {
-      ...single,
-      text: single.text.replace(/^(\$\([^)]+\)) /, (icon: string) => `${icon}${literal(project)} · `),
-      tooltip: [`Project: ${project} (Bio-STEWARD: Select Project… to change)`, ...single.tooltip],
-      accessibility: `${single.accessibility}, project ${project}`,
+  update(state: ProjectState | undefined, project?: string, gate?: string): void {
+    if (!state || !project) {
+      this.#last = undefined;
+      this.#view = undefined;
+      this.#item.hide();
+      return;
+    }
+    this.#last = { state, project };
+    const { words, icon, tone } = verdict(state, gate);
+    this.#view = {
+      text: `$(${icon}) ${words}`,
+      tooltip: [],
+      accessibility: `Bio-STEWARD: ${words}, ${project}`,
     };
-    this.#item.command = state.cli.kind === 'too-old'
-      ? { command: 'bioSteward.upgradeCli', title: 'Upgrade CLI' }
-      : { command: 'bioSteward.showOverview', title: 'Open the Overview' };
-    this.#view = view;
-    this.#item.text = view.text;
-    // Untrusted markdown: no HTML and no command links; every line is escaped as plain text.
-    const tooltip = new vscode.MarkdownString(undefined, false);
-    tooltip.isTrusted = false;
-    tooltip.supportHtml = false;
-    view.tooltip.forEach((line, i) => {
-      if (i) tooltip.appendMarkdown('\n\n');
-      tooltip.appendText(line);
-    });
-    this.#item.tooltip = tooltip;
-    this.#item.accessibilityInformation = { label: view.accessibility };
-    this.#item.backgroundColor = view.tone === 'error'
-      ? new vscode.ThemeColor('statusBarItem.errorBackground')
-      : view.tone === 'warning' ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined;
+    this.#item.name = 'Bio-STEWARD';
+    this.#item.command = words === 'command-line tool not found'
+      ? { command: 'bioSteward.today.focus', title: 'Open Today' }
+      : { command: 'bioSteward.showOverview', title: 'Open Checks' };
+    this.#item.text = this.#view.text;
+    this.#updateTooltip();
+    this.#item.accessibilityInformation = { label: this.#view.accessibility };
+    this.#item.backgroundColor = tone ? new vscode.ThemeColor(`statusBarItem.${tone}Background`) : undefined;
     this.#item.show();
   }
 
+  #updateTooltip(): void {
+    if (!this.#last || !this.#view) return;
+    const { state, project } = this.#last;
+    const tooltip = [project, checkAge(state) ?? 'Not checked yet.'];
+    this.#view = { ...this.#view, tooltip };
+    this.#item.tooltip = tooltip.join('\n');
+  }
+
   dispose(): void {
+    clearInterval(this.#ticker);
     this.#item.dispose();
   }
 }

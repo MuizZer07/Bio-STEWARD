@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import * as vscode from 'vscode';
+import { escapeHtml } from '../model/events';
 
 export const DETAILS_SCHEME = 'bio-steward-details';
 
@@ -32,8 +33,10 @@ export class DetailsView implements vscode.TextDocumentContentProvider, vscode.D
   }
 
   async show(title: string, source: string, meaning: string, next: string): Promise<vscode.Uri> {
+    // Escape a report title before placing it outside a literal block.
+    const heading = escapeHtml(title.replace(/\s+/g, ' ').trim().replace(/[\\`*_[\]~#!]/g, '\\$&'));
     const markdown = [
-      '# Record details', '## Item', literalBlock(title), '## Source', literalBlock(source),
+      `# ${heading || 'Details'}`, '## Item', literalBlock(title), '## Source', literalBlock(source),
       '## What it means', literalBlock(meaning), '## Next step', literalBlock(next),
     ].join('\n\n') + '\n';
     return this.#preview(title, markdown);

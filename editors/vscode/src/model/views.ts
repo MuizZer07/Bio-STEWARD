@@ -17,13 +17,14 @@ import type {
 } from './full';
 import type { NotificationsState } from './notifications';
 import type { UpgradeState } from './upgrade';
-import type { PathDocument, ReviewRoundsDocument } from './full';
+import type { PathDocument, ReviewRoundsDocument, TidyDocument } from './full';
 import type { RecordPaths, ResearchRecordsDocument, StudiesDocument } from './records';
 import type { ReviewImpacts } from './pathReview';
 import type { TimelineEventsDocument } from './events';
 import type { ReleaseReadinessDocument } from './releaseReadiness';
 import type { ChartImage, ChartsDocument, ResearchMapDocument } from './researchMap';
 import type { HandoffsDocument, SprintsDocument, TokensTrendDocument, TrendGrouping } from './agentWorkspace';
+import { timeAgo } from './inbox';
 import { formatArgv } from '../cli/upgrade';
 
 // ── State ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -58,7 +59,6 @@ export interface ProjectState {
   readonly name?: string;
   readonly cli: CliState;
   readonly run: RunState;
-  readonly kitAreas?: readonly string[];
   // The newest full report: the only source of a gate badge.
   readonly full?: LoadedReport;
   // A scoped report newer than `full`; cleared by the next full report.
@@ -75,6 +75,7 @@ export interface ProjectState {
   readonly decisions?: DecisionsState;
   // The CLI next steps and task board. File modification times order the board rows.
   readonly next?: FullRead<NextDocument>;
+  readonly tidy?: FullRead<TidyDocument>;
   readonly taskChanges?: ReadonlyMap<string, string>;
   readonly board?: FullRead<BoardDocument>;
   readonly plans?: FullRead<PlansDocument>;
@@ -167,7 +168,7 @@ export const STATUS_LOOK: Readonly<Record<Status, StatusLook>> = Object.freeze({
 export const COUNT_ORDER: readonly Status[] = ['PASS', 'FAIL', 'INCOMPLETE', 'UNKNOWN', 'NOT_APPLICABLE'];
 export const GROUP_ORDER: readonly Status[] = ['FAIL', 'INCOMPLETE', 'UNKNOWN', 'PASS', 'NOT_APPLICABLE'];
 
-export type GateBadgeText = 'ELIGIBLE' | 'NOT ELIGIBLE' | 'NOT EVALUATED' | 'NOT EVALUATED BY THIS RUN';
+export type GateBadgeText = 'Passed' | 'Blocked' | 'Not checked' | 'Not checked in this run';
 
 export interface GateBadge {
   readonly glyph: string;
@@ -177,13 +178,13 @@ export interface GateBadge {
 }
 
 // Gate eligibility is its own badge, read off `gates[]`. Every gate of a partial run reads
-// NOT EVALUATED BY THIS RUN, whatever it holds, so a scoped run can never show a verdict.
+// Not checked in this run, whatever it holds, so a scoped run can never show a verdict.
 export function gateBadge(gate: Gate, partialRun: boolean): GateBadge {
-  if (partialRun) return { glyph: '–', text: 'NOT EVALUATED BY THIS RUN', codicon: 'circle-slash', tone: 'disabled' };
-  if (!gate.evaluated) return { glyph: '–', text: 'NOT EVALUATED', codicon: 'circle-slash', tone: 'disabled' };
+  if (partialRun) return { glyph: '–', text: 'Not checked in this run', codicon: 'circle-slash', tone: 'disabled' };
+  if (!gate.evaluated) return { glyph: '–', text: 'Not checked', codicon: 'circle-slash', tone: 'disabled' };
   return gate.eligible
-    ? { glyph: '✓', text: 'ELIGIBLE', codicon: 'pass', tone: 'passed' }
-    : { glyph: '✗', text: 'NOT ELIGIBLE', codicon: 'error', tone: 'failed' };
+    ? { glyph: '✓', text: 'Passed', codicon: 'pass', tone: 'passed' }
+    : { glyph: '✗', text: 'Blocked', codicon: 'error', tone: 'failed' };
 }
 
 const badgeText = (badge: GateBadge) => `${badge.glyph} ${badge.text}`;
@@ -193,11 +194,11 @@ const badgeText = (badge: GateBadge) => `${badge.glyph} ${badge.text}`;
 export type NodeKind =
   | 'cli' | 'upgrade' | 'run' | 'report' | 'gate' | 'gate-reason' | 'gate-counts' | 'blocking' | 'waived' | 'ref'
   | 'counts' | 'worst' | 'coverage' | 'areas' | 'area' | 'not-evaluated' | 'not-evaluated-item' | 'statement'
-  | 'partial' | 'no-full' | 'group' | 'result' | 'detail'
+  | 'shell-section' | 'verdict' | 'partial' | 'no-full' | 'group' | 'result' | 'detail'
   | 'skills-drift' | 'skills-folder' | 'skills-detail' | 'skill'
   | 'sprint' | 'sprint-task' | 'sprint-task-waiting' | 'sprint-detail' | 'sprint-check' | 'sprint-events' | 'sprint-event'
   | 'today-note' | 'today-project' | 'today-notifications' | 'notification-unread' | 'notification-read'
-  | 'today-resume' | 'today-milestone' | 'today-section' | 'today-item'
+  | 'today-start' | 'today-tidy' | 'today-see-all' | 'today-resume' | 'today-milestone' | 'today-section' | 'today-item'
   | 'task-note' | 'task-project' | 'task-group' | 'task-file'
   | 'tokens-note' | 'tokens-project' | 'tokens-setup' | 'tokens-total' | 'tokens-task' | 'tokens-model' | 'tokens-group'
   | 'tokens-item' | 'tokens-issue' | 'tokens-use-folder' | 'tokens-empty'
@@ -229,27 +230,32 @@ export interface ViewNode {
   readonly details?: string;
   readonly accessibilityLabel?: string;
   readonly icon?: { readonly codicon: string; readonly tone?: Tone };
-  // Dim the row label (used for read notifications, alongside the word "read" in description and accessibility).
-  readonly dimmed?: boolean;
   readonly children?: readonly ViewNode[];
   readonly expanded?: boolean;
   readonly command?: 'runCheck' | 'showLog' | 'checkSkills' | 'installSkills' | 'resume' | 'showTimeline'
     | 'openFile' | 'openTokenSettings' | 'openTaskFile' | 'openDecisionLog' | 'useTokenFolder' | 'startTokenWindow'
-    | 'openNotification' | 'upgradeCli';
+    | 'openNotification' | 'upgradeCli' | 'runFirstCheck' | 'installCli' | 'setupProject'
+    | 'openFolder' | 'manageTrust' | 'redetectCli' | 'showChecks' | 'todayList' | 'pullMessages';
   // The project root a command acts on (the Today panel shows several projects at once).
   readonly root?: string;
   // The notification ID for `openNotification` and per-item read/unread actions.
   readonly notificationId?: string;
+  // The inbox entries represented by a grouped response row.
+  readonly messageKeys?: readonly string[];
   // The file `openFile` opens (an absolute path inside the project).
   readonly path?: string;
   // V01: the line `openFile` opens the file at (1-based), when the CLI names one.
   readonly line?: number;
   readonly code?: string;
+  readonly nextKind?: string;
+  readonly nextItemId?: string;
   readonly next?: string;
   readonly source?: string;
   readonly anchor?: Readonly<{ path: string; line?: number }>;
   readonly ref?: { readonly rule: string; readonly subject: string; readonly status: Status; readonly index?: number };
   readonly gate?: string;
+  // A row from the latest targeted check: its ref indexes that report, not the full one.
+  readonly fromPartial?: boolean;
   readonly rerunGate?: boolean;
   // W01: words added to the row's context value after its kind, for the row actions its menus offer (Papers: pinned
   // or unpinned, pdf; Talks: export).
@@ -409,12 +415,14 @@ function coverageNode(report: Report, prefix: string): ViewNode {
 
 function reportNode(loaded: LoadedReport, prefix: string): ViewNode {
   const { envelope, verdict } = loaded.report;
+  const age = timeAgo(envelope.created, Date.now());
   const head = typeof envelope.git === 'object' && typeof envelope.git.head === 'string' ? envelope.git.head : 'unknown';
   return {
     id: `${prefix}/report`,
     kind: 'report',
-    label: 'Report',
-    description: `${loaded.freshness} · ${verdict.project} · profile ${verdict.config_profile} · ${envelope.created}`,
+    label: 'Check report',
+    description: [verdict.project, `${verdict.config_profile} profile`,
+      age ? `checked ${age}` : undefined].filter(Boolean).join(' · '),
     tooltip: [
       `Freshness: ${loaded.freshness}`,
       `Project: ${verdict.project}`,
@@ -430,22 +438,21 @@ function reportNode(loaded: LoadedReport, prefix: string): ViewNode {
 
 function cliNode(state: ProjectState): ViewNode[] {
   if (state.cli.kind !== 'ready') return [];
-  const newer = state.cli.newerThanTested ? ' · CLI newer than tested' : '';
   return [{
     id: 'cli',
     kind: 'cli',
-    label: `steward ${state.cli.version}`,
-    description: `${state.cli.mode} mode${newer}`,
-    tooltip: 'This CLI publishes its machine interface (steward interface).',
+    label: `Command-line tool ${state.cli.version}`,
+    description: state.cli.newerThanTested ? 'Newer than tested' : undefined,
+    tooltip: `Connected to the Bio-STEWARD command-line tool.\nConnection mode: ${state.cli.mode} (steward interface).`,
     icon: { codicon: 'info' },
   }];
 }
 
 const RUN_MESSAGES: Partial<Record<RunState, [string, string, ViewNode['command']]>> = {
-  running: ['Running steward check…', 'sync~spin', undefined],
-  unreadable: ['Last run: output unreadable', 'warning', 'showLog'],
-  'not-configured': ['Last run: not set up (no steward.toml the CLI accepts)', 'warning', 'showLog'],
-  failed: ['Last run: the CLI did not finish', 'warning', 'showLog'],
+  running: ['Running project checks…', 'sync~spin', undefined],
+  unreadable: ['Could not read the check results', 'warning', 'showLog'],
+  'not-configured': ['This folder is not set up for Bio-STEWARD yet.', 'warning', 'showLog'],
+  failed: ['The project check did not finish', 'warning', 'showLog'],
 };
 
 function runNode(state: ProjectState): ViewNode[] {
@@ -471,9 +478,9 @@ function partialNode(loaded: LoadedReport): ViewNode {
   return {
     id: 'partial',
     kind: 'partial',
-    label: 'Partial run',
-    description: `${loaded.scope ?? 'scoped check'} · ${loaded.freshness} · gates not evaluated by this run`,
-    tooltip: 'A scoped run checks part of the project. It never changes a gate badge; the gates above are from the last full run.',
+    label: 'Targeted check',
+    description: 'Overall status unchanged',
+    tooltip: `The overall status comes from the last full check.\nScope: ${loaded.scope ?? 'scoped check'} · ${loaded.freshness}`,
     icon: { codicon: 'filter' },
     expanded: true,
     children: verdictNodes(loaded, 'partial'),
@@ -514,13 +521,13 @@ function upgradeNode(state: ProjectState): ViewNode[] {
     `Newest known: steward ${check.latest_version}${check.source ? ` (from ${check.source})` : ''}`,
     ...(check.command ? [`Install command: ${formatArgv(check.command)}`] : ['Installer could not be detected by the CLI.']),
     ...(check.note ? [check.note] : []),
-    'Click to review the exact command in a modal and run steward upgrade in a terminal.',
+    'Review the update and run it in a terminal.',
   ].join('\n');
   return [{
     id: 'upgrade',
     kind: 'upgrade',
-    label: 'Upgrade CLI',
-    description: `steward ${check.installed_version} → ${check.latest_version}`,
+    label: 'Update command-line tool',
+    description: `${check.installed_version} → ${check.latest_version}`,
     tooltip,
     icon: { codicon: 'arrow-circle-up', tone: 'info' },
     command: 'upgradeCli',
@@ -572,10 +579,10 @@ function resultNode(loaded: LoadedReport, index: number, prefix: string, showSub
   return {
     id,
     kind: 'result',
-    label: `${result.rule} ${result.name}`,
+    label: result.name,
     description: [STATUS_LOOK[result.status].text, ...(showSubject ? [result.subject] : []), ...tags].join(' · '),
-    tooltip: [`${STATUS_LOOK[result.status].text}: ${result.reason}`, `Subject: ${result.subject}`, ...tags,
-      ...(loaded.freshness === 'fresh' ? [] : [`From a ${loaded.freshness} report`])].join('\n'),
+    tooltip: [`${STATUS_LOOK[result.status].text}: ${result.reason}`, `Rule: ${result.rule}`, `Subject: ${result.subject}`, ...tags,
+      ...(loaded.freshness === 'fresh' ? [] : [`From an earlier check (report state: ${loaded.freshness})`])].join('\n'),
     icon: statusIcon(result.status),
     ref: { rule: result.rule, subject: result.subject, status: result.status, index },
     children: result.details.map((detail, i) => ({
@@ -658,25 +665,11 @@ export function resultsNodes(state: ProjectState, groupBy: GroupBy, files?: read
   const loaded = state.partial ?? state.full;
   if (!loaded) return [];
   const header: ViewNode[] = loaded.partial
-    ? [{ id: 'partial', kind: 'partial', label: 'Partial run', description: `${loaded.scope ?? 'scoped check'} · results of this run only`,
+    ? [{ id: 'results/partial', kind: 'partial', label: 'Partial run', description: `${loaded.scope ?? 'scoped check'} · results of this run only`,
       icon: { codicon: 'filter' } }]
     : [];
   const groups = groupBy === 'gate' ? byGate(loaded) : groupBy === 'file' ? byFile(loaded, files) : byStatus(loaded);
   return [...header, ...groups];
-}
-
-// ── Status bar (design v0.1 §5.4) ───────────────────────────────────────────────────────────────────────────
-
-export interface StatusBarView {
-  // The status-bar text, with `$(codicon)` syntax only where this function puts it.
-  readonly text: string;
-  // The gate badge shown, when one is: the property a scoped run never changes.
-  readonly badge?: string;
-  // Plain text lines; the UI escapes them.
-  readonly tooltip: readonly string[];
-  // The same in words, for screen readers.
-  readonly accessibility: string;
-  readonly tone?: 'error' | 'warning';
 }
 
 // `$(` in CLI or user text would be read as an icon by VS Code; a zero-width space keeps it literal.
@@ -687,96 +680,15 @@ export function literal(text: string): string {
 // The status glyphs repeat the words beside them. Keep punctuation in report text.
 export function treeAccessibilityLabel(label: string, description?: string): string {
   return [label, description].filter(Boolean).join(' · ')
-    .replace(/(^| · )[✓✗◐?–] (?=(?:\d+ )?(?:PASS|FAIL|INCOMPLETE|UNKNOWN|NOT APPLICABLE|ELIGIBLE|NOT ELIGIBLE|NOT EVALUATED)\b)/g, '$1')
+    .replace(/(^| · )[✓✗◐?–] (?=(?:\d+ )?(?:PASS|FAIL|INCOMPLETE|UNKNOWN|NOT APPLICABLE|Passed|Blocked|Not checked)\b)/g, '$1')
     .replaceAll(' · ', ', ').trim();
 }
 
-function message(text: string, tooltip: string, spin = false): StatusBarView {
-  return { text: `${spin ? '$(sync~spin)' : '$(shield)'} Bio-STEWARD: ${text}`, tooltip: [tooltip], accessibility: `Bio-STEWARD: ${text}` };
-}
-
-function gateLine(gate: Gate): string {
-  const badge = gateBadge(gate, false);
-  return `Gate ${gate.name}: ${badgeText(badge)} · ${gate.blocking.length} blocking of ${gate.required_count} required · ${gate.reason}`;
-}
-
-const FRESHNESS_NOTES: Readonly<Record<Freshness, string>> = Object.freeze({
-  fresh: 'Fresh: no project file has changed since this run.',
-  stale: 'Stale: a project file changed, the CLI changed, or a newer run did not replace this verdict. Run check again.',
-  unknown: 'Freshness unknown: the extension cannot tell whether project files changed since this report was made.',
-});
-
 export function cliRequirement(minimum: string): string {
-  return `Bio-STEWARD for VS Code 1.0 needs steward ${minimum} or newer`;
+  return `Bio-STEWARD needs command-line tool version ${minimum} or newer`;
 }
 
 export function upgradeRequiredNode(root: string, minimum: string): ViewNode {
   return { id: `upgrade-required/${root}`, kind: 'cli', root, label: cliRequirement(minimum),
-    description: 'Upgrade CLI', command: 'upgradeCli', icon: { codicon: 'warning', tone: 'warning' } };
-}
-
-export function statusBarView(state: ProjectState, gateName: string): StatusBarView {
-  if (!state.trusted) return message('Restricted Mode', 'The workspace is not trusted, so no check runs. Trust it to run checks.');
-  switch (state.cli.kind) {
-    case 'detecting': return message('starting', 'Looking for the steward CLI.', true);
-    case 'missing': return message('CLI not found', 'No steward program was found. Install bio-steward, or set bioSteward.cliPath.');
-    case 'invalid-setting': return message('CLI path invalid', 'bioSteward.cliPath does not name a program.');
-    case 'too-old': return message('Upgrade CLI', cliRequirement(state.cli.minimum));
-    case 'failed': return message('CLI not working', 'The steward CLI did not answer; see the log.');
-    case 'ready': break;
-  }
-  const icon = state.run === 'running' ? '$(sync~spin)' : '$(shield)';
-  const name = literal(gateName);
-  const notes: string[] = [];
-  if (state.run === 'running') notes.push('A check is running.');
-  if (state.run === 'unreadable') notes.push('The last run\'s output was unreadable; see the log.');
-  if (state.run === 'not-configured') notes.push('The last run found no steward.toml the CLI accepts.');
-  if (state.run === 'failed') notes.push('The last run did not finish; see the log.');
-  if (state.partial) {
-    notes.push(`A newer partial run (${state.partial.scope ?? 'scoped check'}) did not evaluate gates; the verdict is from the last full run.`);
-  }
-
-  const full = state.full;
-  if (!full) {
-    const why = state.run === 'unreadable' ? 'output unreadable'
-      : state.run === 'not-configured' ? 'not set up'
-        : state.partial ? 'no full report' : 'no report';
-    return {
-      text: `${icon} ${name} ? · ${why}`,
-      tooltip: [...notes, 'Run check to see the verdict.'],
-      accessibility: `Bio-STEWARD: gate ${gateName}, ${why}`,
-    };
-  }
-
-  const { report, freshness } = full;
-  const { counts } = report.verdict.summary;
-  const tooltip = [
-    ...report.verdict.gates.map(gateLine),
-    `Counts: ${COUNT_ORDER.map((s) => `${counts[s]} ${STATUS_LOOK[s].text}`).join(' · ')}`,
-    `Worst status: ${STATUS_LOOK[report.verdict.summary.worst].text}`,
-    `Report: ${freshness} · created ${report.envelope.created} · steward ${report.envelope.tool_version}`,
-    FRESHNESS_NOTES[freshness],
-    `Coverage: ${report.verdict.coverage.statement}`,
-    ...notes,
-    'Click to open the Overview.',
-  ];
-  const gate = report.verdict.gates.find((g) => g.name === gateName);
-  if (!gate) {
-    return {
-      text: `${icon} ${name} ? · not in report · ${freshness}`,
-      tooltip: [`The report has no gate named ${gateName} (bioSteward.gate).`, ...tooltip],
-      accessibility: `Bio-STEWARD: gate ${gateName} is not in the report, ${freshness}`,
-      tone: 'warning',
-    };
-  }
-  const badge = gateBadge(gate, false);
-  const blocking = gate.evaluated && !gate.eligible && gate.blocking.length > 0
-    ? [`${gate.blocking.length} blocking`] : [];
-  return {
-    text: [`${icon} ${name} ${badgeText(badge)}`, ...blocking, freshness].join(' · '),
-    badge: badgeText(badge),
-    tooltip,
-    accessibility: [`Bio-STEWARD: gate ${gateName} ${badge.text}`, ...blocking, freshness].join(', '),
-    tone: badge.text === 'NOT ELIGIBLE' ? 'error' : undefined,
-  };
+    description: 'Update', command: 'upgradeCli', icon: { codicon: 'warning', tone: 'warning' } };
 }

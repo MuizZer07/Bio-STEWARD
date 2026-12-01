@@ -177,6 +177,7 @@
           "id": "DEMO-REQ-001",
           "kind": "request",
           "place": "outbox",
+          "reply_options": [],
           "state": "(none)",
           "title": "Example request"
         }
