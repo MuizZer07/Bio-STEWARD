@@ -78,7 +78,7 @@ export class NotificationsBell implements vscode.Disposable {
 
   constructor(
     readonly readStore: NotificationsReadStore,
-    private readonly open: (entry: InboxEntry) => Promise<vscode.Uri | undefined>,
+    private readonly open: (entry: InboxEntry) => Promise<vscode.Uri | true | undefined>,
     private readonly hasVisited: (root: string) => boolean,
   ) {
     this.#item.name = 'Bio-STEWARD notifications';
@@ -158,7 +158,7 @@ export class NotificationsBell implements vscode.Disposable {
         'Mark Read',
       ).then(async (choice) => {
         if (choice === 'Open Item') {
-          await this.openDetails(projects, trusted, { root: entry.root, id: entry.item.id });
+          await this.openToast(projects, trusted, record);
         } else if (choice === 'Mark Read') {
           await this.#markRead([entry]);
         }
@@ -174,13 +174,20 @@ export class NotificationsBell implements vscode.Disposable {
       && (entry.item.id === resolved.id || entry.legacy?.id === resolved.id));
   }
 
+  openToast(projects: readonly Project[], trusted: boolean, toast: ShownToast): Promise<vscode.Uri | undefined> | undefined {
+    const target = { root: toast.root, id: toast.id };
+    const entry = this.findEntry(projects, trusted, target);
+    if (entry?.hash === toast.hash) return this.openDetails(projects, trusted, target);
+    return undefined;
+  }
+
   async openDetails(projects: readonly Project[], trusted: boolean, target: unknown): Promise<vscode.Uri | undefined> {
     if (!trusted) return;
     const entry = this.findEntry(projects, trusted, target);
     if (!entry) return;
-    const uri = await this.open(entry);
-    if (uri && !entry.read) await this.#markRead([entry]);
-    return uri;
+    const opened = await this.open(entry);
+    if (opened && !entry.read) await this.#markRead([entry]);
+    return opened === true ? undefined : opened;
   }
 
   async markRead(projects: readonly Project[], trusted: boolean, target: unknown): Promise<boolean> {

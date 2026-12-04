@@ -37,6 +37,19 @@
           "default": null,
           "title": "Idle Minutes"
         },
+        "mem_mb": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mem Mb"
+        },
         "wall_minutes": {
           "default": 60,
           "exclusiveMinimum": 0,
@@ -96,8 +109,24 @@
           "default": null,
           "title": "Milestone"
         },
+        "resources": {
+          "$ref": "#/$defs/SprintResources"
+        },
+        "watchdog": {
+          "$ref": "#/$defs/SprintWatchdog"
+        },
         "window": {
           "$ref": "#/$defs/Window"
+        },
+        "worktree": {
+          "default": "full",
+          "enum": [
+            "full",
+            "sparse",
+            "none"
+          ],
+          "title": "Worktree",
+          "type": "string"
         },
         "worktree_root": {
           "anyOf": [
@@ -110,6 +139,12 @@
           ],
           "default": null,
           "title": "Worktree Root"
+        },
+        "worktree_timeout_s": {
+          "default": 300,
+          "minimum": 1,
+          "title": "Worktree Timeout S",
+          "type": "integer"
         }
       },
       "required": [
@@ -117,6 +152,99 @@
         "window"
       ],
       "title": "SprintMeta",
+      "type": "object"
+    },
+    "SprintResources": {
+      "additionalProperties": false,
+      "properties": {
+        "mem_budget_mb": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mem Budget Mb"
+        },
+        "min_free_disk_mb": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Free Disk Mb"
+        },
+        "min_free_mem_mb": {
+          "default": 2048,
+          "minimum": 0,
+          "title": "Min Free Mem Mb",
+          "type": "number"
+        }
+      },
+      "title": "SprintResources",
+      "type": "object"
+    },
+    "SprintWatchdog": {
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "default": true,
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "hard_mem_mb": {
+          "default": 512,
+          "minimum": 0,
+          "title": "Hard Mem Mb",
+          "type": "number"
+        },
+        "interval_s": {
+          "default": 15,
+          "exclusiveMinimum": 0,
+          "title": "Interval S",
+          "type": "number"
+        },
+        "max_pause_minutes": {
+          "default": 30,
+          "exclusiveMinimum": 0,
+          "title": "Max Pause Minutes",
+          "type": "number"
+        },
+        "recovery_margin_mb": {
+          "default": 256,
+          "minimum": 0,
+          "title": "Recovery Margin Mb",
+          "type": "number"
+        },
+        "soft_mem_mb": {
+          "default": 1536,
+          "exclusiveMinimum": 0,
+          "title": "Soft Mem Mb",
+          "type": "number"
+        },
+        "swap_growth_mb": {
+          "default": 64,
+          "exclusiveMinimum": 0,
+          "title": "Swap Growth Mb",
+          "type": "number"
+        },
+        "swap_intervals": {
+          "default": 3,
+          "minimum": 1,
+          "title": "Swap Intervals",
+          "type": "integer"
+        }
+      },
+      "title": "SprintWatchdog",
       "type": "object"
     },
     "Task": {
@@ -209,6 +337,13 @@
           "title": "Needs",
           "type": "array"
         },
+        "paths": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Paths",
+          "type": "array"
+        },
         "permissions": {
           "default": "edit",
           "enum": [
@@ -253,6 +388,19 @@
           },
           "title": "Requires",
           "type": "array"
+        },
+        "slot": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Slot"
         },
         "title": {
           "title": "Title",

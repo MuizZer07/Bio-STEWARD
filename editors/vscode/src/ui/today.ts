@@ -2,17 +2,21 @@
 // project; "Where am I?" is a read-only virtual markdown document holding the page of src/model/today.ts, and
 // **Copy as Agent Brief** copies the same page with the handoff cut short. Read-only: the CLI calls are
 // `next --format json`, `audit progress --format json` and `timeline --format json`.
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import * as vscode from 'vscode';
 import { installCliArgs, INSTALL_TOOLS, pullPeerArgs, upgradeCliArgs } from '../cli/commands';
 import {
-  BRIEF_HANDOFF_LINES, orderProjects, pendingSummary, whereAmIText, type HandoffInfo,
+  BRIEF_HANDOFF_LINES, historySprintTarget, orderProjects, pendingSummary, whereAmIText, type HandoffInfo,
   type WhereAmIInput,
 } from '../model/today';
+import { isMachineEvidence } from '../model/findings';
+import { closedEntry, sprintTargetOf, type SprintTarget } from '../model/sprintSummary';
+import { SprintReader } from '../sprints';
 import type { ViewNode } from '../model/views';
 import type { Project } from '../project';
 import { copyText } from './clipboard';
 import { type InboxEntry } from '../model/inbox';
+import { newestFirst } from '../model/order';
 import { handoffRows, inboxRow, tidyRows, todaySections, unreadRows, type TodayList } from '../model/todaySections';
 import { scriptFreeStyle } from '../model/webviewStyle';
 import { escapeHtml } from './explain';
@@ -25,18 +29,30 @@ export const COPY_BRIEF_COMMAND = 'bioSteward.whereAmI.copyBrief';
 export const WHERE_SCHEME = 'bio-steward-where';
 
 async function handoffOf(project: Project): Promise<HandoffInfo> {
-  return project.readHandoff();
+  const handoff = await project.readHandoff();
+  if (handoff.kind !== 'found') return handoff;
+  return isMachineEvidence(handoff.path, project.root) || isMachineEvidence(handoff.resolvedPath)
+    ? { kind: 'machine' }
+    : handoff;
 }
 
 export const OPEN_TODAY_LIST_COMMAND = 'bioSteward.today.openList';
 export const OPEN_TODAY_LIST_ROW_COMMAND = 'bioSteward.today.openListRow';
 
-export async function offerCliInstall(trusted: () => boolean, update = false): Promise<vscode.Terminal | undefined> {
+interface InstallerChoice extends vscode.QuickPickItem {
+  readonly tool?: typeof INSTALL_TOOLS[number];
+}
+
+export type InstallerPicker = (choices: readonly InstallerChoice[], options: vscode.QuickPickOptions) =>
+  Thenable<InstallerChoice | undefined>;
+
+export async function offerCliInstall(trusted: () => boolean, update = false,
+  pick: InstallerPicker = (choices, options) => vscode.window.showQuickPick(choices, options)): Promise<vscode.Terminal | undefined> {
   if (!trusted()) return;
   const redetect = { label: 'Re-detect' };
   const verb = update ? 'Update' : 'Install';
   const choices = INSTALL_TOOLS.map((tool) => ({ label: `${verb} with ${tool}`, tool }));
-  const choice = await vscode.window.showQuickPick([...choices, redetect], {
+  const choice = await pick([...choices, redetect], {
     title: `${verb} the Bio-STEWARD command-line tool`,
     placeHolder: update ? 'Choose how it was installed, or re-detect it' : 'Choose an installer or re-detect the command-line tool',
   });
@@ -72,7 +88,8 @@ export class TodayView implements vscode.Disposable {
 
   constructor(private readonly firstUse: () => ViewNode | undefined) {}
 
-  update(projects: readonly Project[], trusted: boolean, inbox: readonly InboxEntry[]): void {
+  update(projects: readonly Project[], trusted: boolean, inbox: readonly InboxEntry[],
+    watchdog: readonly { row: ViewNode; time?: string }[] = []): void {
     this.#trusted = trusted;
     if (!trusted) {
       this.#lists = { inbox: [], handoffs: [], tidy: [] };
@@ -83,10 +100,16 @@ export class TodayView implements vscode.Disposable {
     // The count names only rows Today lists, so expanding it never shows fewer.
     const { rows: tidy } = tidyRows(available);
     const handoffs = handoffRows(available);
-    const inboxRows = trusted ? inbox.map((entry) => inboxRow(entry, available.length > 1, now)) : [];
+    const includeWatchdog = (rows: ViewNode[]) => {
+      if (!watchdog.length) return rows;
+      const times = new Map(inbox.map((entry) => [entry.key, entry.item.time]));
+      const entries = rows.map((row) => ({ row, time: times.get(row.messageKeys?.[0] ?? row.id) }));
+      return newestFirst([...entries, ...watchdog], (entry) => entry.time, ({ row }) => row.id).map(({ row }) => row);
+    };
+    const inboxRows = trusted ? includeWatchdog(inbox.map((entry) => inboxRow(entry, available.length > 1, now))) : [];
     this.#lists = { handoffs, tidy, inbox: inboxRows };
-    this.tree.set(todaySections(this.firstUse(), handoffs,
-      trusted ? unreadRows(inbox, available.length > 1, now) : [], trusted && inbox.some((entry) => entry.read), tidy, tidy.length));
+    this.tree.set(todaySections(this.firstUse(), handoffs, trusted ? includeWatchdog(unreadRows(inbox, available.length > 1, now)) : [],
+      trusted && inbox.some((entry) => entry.read), tidy, tidy.length));
     for (const [list, panel] of this.#panels) this.#render(list, panel);
   }
 
@@ -173,12 +196,14 @@ export class TodayView implements vscode.Disposable {
 export interface WhereAmIContext {
   readonly gate: (project: Project) => string;
   readonly lastSeen: (project: Project) => string | undefined;
+  readonly extensionId: string;
 }
 
 // The page as a read-only document, one per project (the query keeps two projects apart, as in Resume).
 export class WhereAmIView implements vscode.TextDocumentContentProvider, vscode.Disposable {
   readonly #texts = new Map<string, string>();
   readonly #roots = new Map<string, string>();
+  readonly #links = new Map<string, { root: string; target?: SprintTarget }>();
   readonly #changed = new vscode.EventEmitter<vscode.Uri>();
   readonly onDidChange = this.#changed.event;
   readonly #registration = vscode.workspace.registerTextDocumentContentProvider(WHERE_SCHEME, this);
@@ -203,15 +228,37 @@ export class WhereAmIView implements vscode.TextDocumentContentProvider, vscode.
   async input(project: Project): Promise<WhereAmIInput> {
     await Promise.all([project.refreshAudit(), project.refreshTimeline(), project.refreshNext()]);
     const { state } = project;
+    const next = state.next?.kind === 'ready' ? state.next.doc : undefined;
+    const targets = [
+      ...(next?.since ?? []).map(historySprintTarget),
+      ...[...(next?.waiting_on_human ?? []), ...(next?.waiting_on_agents ?? [])]
+        .map((entry) => entry.kind.startsWith('task_') ? sprintTargetOf(entry.action, entry.id) : undefined),
+    ];
+    const sprints = [...new Set(targets.flatMap((target) => target ? [target.sprint] : []))];
+    const reader = new SprintReader(project.root);
+    const sprintHistory = new Map<string, { closed: boolean; titles: Map<string, string> }>();
+    if (state.trusted) for (const id of sprints) {
+      const snapshot = await reader.readOne(id);
+      sprintHistory.set(id, { closed: Boolean(closedEntry(snapshot)),
+        titles: new Map(snapshot?.plan?.tasks.map(({ id, title }) => [id, title])) });
+    }
     return {
       root: project.root, name: project.name, trusted: state.trusted, audit: state.audit, timeline: state.timeline, next: state.next,
       handoff: await handoffOf(project), gate: this.context.gate(project), report: state.full,
-      lastSeen: this.context.lastSeen(project), now: new Date(),
+      lastSeen: this.context.lastSeen(project), now: new Date(), sprintHistory,
     };
   }
 
   async show(project: Project): Promise<vscode.TextDocument> {
-    const text = whereAmIText(await this.input(project));
+    const input = await this.input(project);
+    for (const [key, value] of this.#links) if (value.root === project.root) this.#links.delete(key);
+    const link = (target?: SprintTarget) => {
+      const key = randomUUID();
+      const path = `/${target ? 'sprint' : 'handoff'}/${key}`;
+      this.#links.set(path, { root: project.root, target });
+      return vscode.Uri.from({ scheme: vscode.env.uriScheme, authority: this.context.extensionId, path }).toString();
+    };
+    const text = whereAmIText(input, { sprintLink: link, handoffLink: () => link() });
     const uri = vscode.Uri.from({ scheme: WHERE_SCHEME, path: `/${project.name}/Where am I.md`, query: encodeURIComponent(project.root) });
     const key = uri.toString();
     const changed = this.#texts.has(key) && this.#texts.get(key) !== text;
@@ -227,6 +274,14 @@ export class WhereAmIView implements vscode.TextDocumentContentProvider, vscode.
     return this.#last;
   }
 
+  link(uri: vscode.Uri) {
+    // An extension ID is case-insensitive, and a parsed URI's authority is lower case.
+    if (uri.scheme === vscode.env.uriScheme && uri.authority.toLowerCase() === this.context.extensionId.toLowerCase()) {
+      return this.#links.get(uri.path);
+    }
+    return undefined;
+  }
+
   async brief(project: Project): Promise<string> {
     return whereAmIText(await this.input(project), { brief: true, handoffLines: BRIEF_HANDOFF_LINES });
   }
@@ -234,6 +289,7 @@ export class WhereAmIView implements vscode.TextDocumentContentProvider, vscode.
   dispose(): void {
     this.#registration.dispose();
     this.#changed.dispose();
+    this.#links.clear();
   }
 }
 

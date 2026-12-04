@@ -539,6 +539,7 @@ class Choice:
     model: str | None
     until: str | None
     why: str
+    refused: bool = False
 
 
 def _entries(root: Path) -> list[dict[str, Any]]:
@@ -555,7 +556,7 @@ def _entries(root: Path) -> list[dict[str, Any]]:
 
 def states_now(root: Path, names: list[str], now: dt.datetime) -> dict[str, dict[str, Any]]:
     """Each named agent's availability now: installed (looked up, nothing run) and the ledger's records."""
-    entries = _entries(root)
+    entries = _entries(root) if names else []
     return {n: availability(entries, n, locate(n)[1] is not None, now) for n in dict.fromkeys(names)}
 
 
@@ -567,12 +568,14 @@ def said(name: str, a: dict[str, Any]) -> str:
 
 
 def choose(root: Path, cfg: Any, requires: list[str], now: dt.datetime, tried: list[str] | tuple[str, ...] = (),
-           prefer: str | None = None, only: tuple[str, ...] | None = None) -> Choice:
+           prefer: str | None = None, only: tuple[str, ...] | None = None,
+           refused: dict[str, str] | None = None) -> Choice:
     """The agent that takes an `agent = "auto"` task (D02): the first available worker in `[delegation] workers` that
     can offer what the task requires and has not been tried in this round. When none can, `on_limit` decides: the
     master ("next"; "master" also as soon as a worker could not run), or a wait until the earliest reset time
     ("wait"). `prefer` (a rework sent to one agent) is taken first when it is available; `only` limits the workers to
     those agents (a headless dispatch has no Claude Code worker)."""
+    from . import blackouts
     from .sprint import OFFERS
 
     d = cfg.delegation
@@ -581,7 +584,10 @@ def choose(root: Path, cfg: Any, requires: list[str], now: dt.datetime, tried: l
                       'agent = "auto" needs [delegation] in steward.toml (steward agents setup writes it)')
     need = set(requires)
     workers = [w for w in d.workers if only is None or w in only]
-    avail = states_now(root, list(dict.fromkeys([*workers, d.master, *([prefer] if prefer else [])])), now)
+    blocked = {agent: blackouts.describe(row) for agent, row in blackouts.snapshot(now).items()}
+    blocked.update(refused or {})
+    names = list(dict.fromkeys([*workers, d.master, *([prefer] if prefer else [])]))
+    avail = states_now(root, [name for name in names if name not in blocked], now)
 
     def fits(n: str) -> bool:
         return need <= OFFERS[n]
@@ -592,6 +598,10 @@ def choose(root: Path, cfg: Any, requires: list[str], now: dt.datetime, tried: l
     if prefer and prefer in avail and prefer not in tried and fits(prefer) and avail[prefer]["state"] == "available":
         return Choice(prefer, role(prefer), d.models.get(prefer), None, f"{prefer} (asked for)")
     skipped: list[str] = []
+    manual = False
+    if prefer and prefer in blocked and fits(prefer):
+        skipped.append(blocked[prefer])
+        manual = True
     if d.on_limit == "master" and tried:
         skipped.append("on_limit = master")
     else:
@@ -600,6 +610,9 @@ def choose(root: Path, cfg: Any, requires: list[str], now: dt.datetime, tried: l
                 skipped.append(f"{w} could not run")
             elif not fits(w):
                 skipped.append(f"{w} cannot offer {', '.join(sorted(need - OFFERS[w]))}")
+            elif w in blocked:
+                skipped.append(blocked[w])
+                manual = True
             elif avail[w]["state"] != "available":
                 skipped.append(said(w, avail[w]))
             else:
@@ -607,19 +620,23 @@ def choose(root: Path, cfg: Any, requires: list[str], now: dt.datetime, tried: l
                               w + (f" (skipped: {'; '.join(skipped)})" if skipped else ""))
     m = d.master
     if d.on_limit in ("next", "master"):
-        if m not in tried and fits(m) and avail[m]["state"] == "available":
+        if m not in tried and fits(m) and m not in blocked and avail[m]["state"] == "available":
             return Choice(m, "master", d.models.get(m), None,
-                          f"the master {m}" + (f" (no worker can run: {'; '.join(skipped)})" if skipped else ""))
+                          f"the master {m}" + (f" (no worker can run: {'; '.join(skipped)})" if skipped else ""),
+                          refused=manual)
         skipped.append(f"the master {m} could not run" if m in tried else
                        f"the master {m} cannot offer {', '.join(sorted(need - OFFERS[m]))}" if not fits(m) else
-                       "the master " + said(m, avail[m]))
-        return Choice(None, None, None, None, "no agent can run: " + "; ".join(skipped))
+                       blocked[m] if m in blocked else "the master " + said(m, avail[m]))
+        return Choice(None, None, None, None, "no agent can run: " + "; ".join(skipped),
+                      refused=manual or (m in blocked and m not in tried and fits(m)))
     untils = sorted(a["until"] for n, a in avail.items()
                     if n in workers and fits(n) and a["state"] == "limited" and a["until"])
     if untils:
         return Choice(None, None, None, untils[0],
-                      f"no worker can run ({'; '.join(skipped)}); waits until {untils[0]} (on_limit = wait)")
-    return Choice(None, None, None, None, "no worker can run and none has a reset time: " + "; ".join(skipped))
+                      f"no worker can run ({'; '.join(skipped)}); waits until {untils[0]} (on_limit = wait)",
+                      refused=manual)
+    return Choice(None, None, None, None, "no worker can run and none has a reset time: " + "; ".join(skipped),
+                  refused=manual)
 
 
 def order_text(cfg: Any) -> str:

@@ -20,14 +20,16 @@ def _summary(root: Path, path: Path, sf: sprint.SprintFile) -> dict:
     agents: dict[str, set[str]] = {}
     accepted: set[str] = set()
     reworked: set[str] = set()
+    for event in reversed(sprint._worker_starts(events)):
+        task = event.get("task")
+        if task in tasks:
+            agent = event.get("agent") or tasks[task].agent
+            if agent != sprint.AUTO:
+                agents.setdefault(agent, set()).add(task)
     for event in reversed(events):
         task = event.get("task")
         if event.get("kind") != "state" or task not in tasks:
             continue
-        if event.get("state") == "running":
-            agent = event.get("agent") or tasks[task].agent
-            if agent != sprint.AUTO:
-                agents.setdefault(agent, set()).add(task)
         if event.get("state") == "done" and event.get("accepted") is True:
             accepted.add(task)
         if event.get("state") == "rework":

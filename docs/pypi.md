@@ -33,7 +33,7 @@ controlled operations (runs, unsealing, spend, policy changes) that you did not 
 | | Where |
 |---|---|
 | **The CLI** (`steward`, this package) | `uv tool install bio-steward` or `pipx install bio-steward` |
-| **The VS Code extension** (the verdict, results and cockpit panels in the editor) | [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) · [Open VSX](https://open-vsx.org/extension/MuizZer07/bio-steward) (listing pending) |
+| **The VS Code extension** (the verdict, results and cockpit panels in the editor) | [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) · [Open VSX](https://open-vsx.org/extension/MuizZer07/bio-steward) |
 | **Source, releases, issues** | [GitHub: MuizZer07/Bio-STEWARD](https://github.com/MuizZer07/Bio-STEWARD) |
 | **Cite it** | [doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977) |
 

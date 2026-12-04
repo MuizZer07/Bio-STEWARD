@@ -20,8 +20,9 @@
 <text x="290" y="259" fill="#cccccc" font-size="13">Agent Skills</text>
 <text x="290" y="281" fill="#cccccc" font-size="13">Handoffs</text>
 <text x="290" y="303" fill="#cccccc" font-size="13">Sprint History</text>
-<text x="290" y="325" fill="#cccccc" font-size="13">Tokens</text>
-<text x="290" y="347" fill="#cccccc" font-size="13">Token Trends</text>
+<text x="290" y="325" fill="#cccccc" font-size="13">Worker Availability</text>
+<text x="290" y="347" fill="#cccccc" font-size="13">Tokens</text>
+<text x="290" y="369" fill="#cccccc" font-size="13">Token Trends</text>
 <text x="565" y="34" fill="#ffffff" font-weight="700" font-size="14">Editor tabs</text>
 <text x="565" y="61" fill="#cccccc" font-size="13">Where am I?</text>
 <text x="565" y="83" fill="#cccccc" font-size="13">Release Readiness</text>

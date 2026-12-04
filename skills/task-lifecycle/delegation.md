@@ -7,11 +7,19 @@ Companion to the `task-lifecycle` skill (constitution, Article VIII).
 When `[delegation]` is configured in `steward.toml` (written by `steward agents setup`), the project's **master**
 (named in `AGENTS.md`) delegates well-specified subtasks to the configured **workers** and reviews the result.
 
+When planning a batch, run `steward agents status --availability` once. Use governed brief or sprint dispatch.
+Report a blocked worker, the reason and the explicit resume step. Continue independent work where allowed and leave
+any gate that needs an independent reviewer waiting. Avoid blind retries and external workarounds.
+
+Run `steward agents blackout` or `steward agents resume` only on the researcher's explicit instruction and relay the
+result. Convert a requested local expiry to a dated timestamp with a UTC offset. Ask which instant they mean when
+a daylight-saving transition makes the local time ambiguous or nonexistent. Expiry displays **Resume required**
+and the worker stays blocked until the researcher instructs you to resume that blackout ID.
+
 - **When to delegate:** a self-contained, specified subtask with clear file scope and checkable acceptance commands.
 - **How to delegate:**
   - Brief dispatch: `steward task dispatch TASK --to auto` (tries available headless workers in order).
-  - Sprint task: set `agent = "auto"` in the sprint file; `steward sprint check` shows the order it will try, and
-    `steward agents status` shows who can run.
+  - Sprint task: set `agent = "auto"` in the sprint file. `steward sprint check` shows the order it will try.
   - When a worker hits a usage limit, is signed out, is missing or fails to start its sandbox, steward records the
     ending in `.steward/agents/availability.jsonl` and hands the task to the next available worker on the same branch
     (keeping earlier commits), or follows `on_limit` (`next`, `master`, or `wait`).

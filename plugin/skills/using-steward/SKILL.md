@@ -25,6 +25,10 @@ steward report .steward/report.json --format md   # human report
 - `--summary` lists non-PASS results, counts and gates, keeping statuses and exit codes.
 - **Read each FAIL with `--rule` before editing.** Never guess fixes.
 - Never emulate checks; tell the human when steward is missing.
+- **Optional, routine output only:** if the person has installed the open-source build of RTK, you may filter
+  routine display output with it (a directory listing, routine `git status`, a successful build). Never filter a
+  check, a test, a run or anything that is evidence: run those directly and read them whole. Without RTK, run the
+  command as it is. Measure with `steward tokens report`; claim no savings.
 
 ## Read the whole result
 Reports end with summary and gate lines:
@@ -54,10 +58,11 @@ Exit codes: 0 eligible; 1 FAIL; 2 INCOMPLETE; 3 UNKNOWN or empty gate; 64 usage;
 - File toolkit defects with `steward issue`; keep project issues local.
 
 ## Delegating subtasks
-With `[delegation]` in `steward.toml`, the project's **master** (named in `AGENTS.md`) delegates self-contained,
-specified subtasks that have their own checkable acceptance commands. Use `steward task dispatch TASK --to auto` for a
-brief, or `agent = "auto"` in a sprint; `steward agents status` shows who can run. The master always keeps review
-(`steward sprint accept` / `rework`), merging, and anything that needs a signature.
+Delegate self-contained tasks with acceptance commands. Check `steward agents status --availability` once per batch.
+Use `steward task dispatch TASK --to auto` or `agent = "auto"` in sprints. Run `steward agents blackout` or
+`steward agents resume` only on explicit researcher instruction and relay the result. Keep blocked independent review waiting. Follow
+[the delegation companion](../task-lifecycle/delegation.md) for expiry and refusals. The master keeps
+`steward sprint accept`, merging and anything needing a signature.
 
 ## Adopting, cleaning up, signing while away
 [adopting.md](adopting.md) (parity first, then removal); [away-and-cleanup.md](away-and-cleanup.md).

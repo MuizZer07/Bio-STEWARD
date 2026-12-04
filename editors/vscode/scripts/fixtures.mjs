@@ -68,7 +68,7 @@ const COCKPIT_NORMALISED = {
     'sha256("fixture-nonce:<workspace>:<label>")[:32] (file name and nonce line) before it is listed',
   paths: 'the scratch folder is replaced by <workspace> or <inputs> in argv; no output names it',
   volatile: `full/next: the time of each waiting or since entry whose source is a file written with the time of the run (an ` +
-    `exchange item, a queued payload) is ${VOLATILE_TIME}, and each since commit's short ID is zeros (CLI 0.24); ` +
+    `exchange item, a queued payload) is ${VOLATILE_TIME}, and each since commit's short ID is zeros with a stable item key; ` +
     `full/authorize-pending: each baseline (the peer's is a ` +
     `commit made after such a file) is ${'0'.repeat(40)} and each payload_sha256 (the payload holds the baseline) is ` +
     `${'0'.repeat(64)}; full/timeline: each drift change's commit (the example's first commit differs from run to ` +
@@ -82,7 +82,10 @@ const volatileTimes = (doc) => [
   ...[...doc.waiting_on_human, ...doc.waiting_on_agents, ...(doc.since ?? [])]
     .filter((row) => row.time !== null && VOLATILE(row.source)).map((row) => ['time', row.time, VOLATILE_TIME]),
   // CLI 0.24 (`since`): a commit's short ID; the example's first commit differs from run to run, so every later one does.
-  ...(doc.since ?? []).filter((row) => row.kind === 'commit').map((row) => ['id', row.id, '0'.repeat(row.id.length)]),
+  ...(doc.since ?? []).filter((row) => row.kind === 'commit').flatMap((row, index) => [
+    ['id', row.id, '0'.repeat(row.id.length)],
+    ...(typeof row.item_key === 'string' ? [['item_key', row.item_key, `commit:${(index + 1).toString(16).padStart(12, '0')}`]] : []),
+  ]),
 ];
 const volatileBaselines = (doc) => doc.items.flatMap((item) => [['baseline', item.baseline, '0'.repeat(40)],
   ['payload_sha256', item.payload_sha256, '0'.repeat(64)]]);

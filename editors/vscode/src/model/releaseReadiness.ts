@@ -2,10 +2,15 @@ import Ajv from 'ajv';
 import { parseJson } from '../cli/output';
 import type { FullRead } from './full';
 import { todayAction, type TodayAction } from './todayActions';
+import { sprintTarget } from './sprintSummary';
 import type { ViewNode } from './views';
 
 export const RELEASE_READINESS_SOURCE = 'steward release readiness --format json';
 export const RELEASE_READINESS_EXITS = [0, 1, 3] as const;
+export const staleChecklistMessage = {
+  panel: 'The checklist changed. Review the current item below and use its link.',
+  closed: 'Open Release Readiness and review the current item.',
+};
 
 interface ReadinessItem {
   readonly id: string;
@@ -14,6 +19,11 @@ interface ReadinessItem {
   readonly detail: string;
   readonly fix: string | null;
   readonly action?: unknown;
+  readonly version_values?: readonly { readonly path: string; readonly current: string; readonly expected: string }[];
+  readonly schema_check?: {
+    readonly current: string; readonly expected: string; readonly exit_code: number | null;
+    readonly outdated_files: readonly string[];
+  };
 }
 
 export interface ReleaseReadinessDocument {
@@ -43,6 +53,11 @@ const validate = new Ajv({ ownProperties: true }).compile<ReleaseReadinessDocume
         properties: {
           id: { enum: ['versions', 'changelog', 'gate', 'schemas', 'sprints', 'findings', 'worktree', 'tag', 'public-release', 'notices'] },
           title: string, state: { enum: ['pass', 'fail', 'unknown', 'not applicable'] }, detail: string, fix: nullableText,
+          version_values: { type: 'array', items: { type: 'object', required: ['path', 'current', 'expected'],
+            properties: { path: string, current: string, expected: string } } },
+          schema_check: { type: 'object', required: ['current', 'expected', 'exit_code', 'outdated_files'],
+            properties: { current: string, expected: string, exit_code: { type: ['integer', 'null'] },
+              outdated_files: { type: 'array', items: string } } },
         },
       },
     },
@@ -56,7 +71,7 @@ export function parseReleaseReadiness(stdout: string): ReleaseReadinessDocument 
 
 export function readinessAction(item: ReadinessItem): TodayAction | undefined {
   const action = todayAction(item.action);
-  return action?.kind === 'open_file' || action?.kind === 'run_check' ? action : undefined;
+  return action?.kind === 'open_file' || action?.kind === 'run_check' || action?.kind === 'open_sprint' ? action : undefined;
 }
 
 const TITLES: Readonly<Record<string, string>> = {
@@ -64,6 +79,21 @@ const TITLES: Readonly<Record<string, string>> = {
   sprints: 'Sprint work', findings: 'Review findings', worktree: 'Working tree', tag: 'Release tag',
   'public-release': 'Release settings', notices: 'Release notices',
 };
+
+function readinessFacts(item: ReadinessItem): string {
+  if (item.id === 'versions' && item.version_values?.length) {
+    return item.version_values.map(({ path, current, expected }) =>
+      `${path} records version ${current}. The expected version is ${expected}.`).join('\n');
+  }
+  if (item.id === 'schemas' && item.schema_check) {
+    const { current, expected, exit_code, outdated_files } = item.schema_check;
+    return [`${current}. Expected result: ${expected}.`,
+      ...(exit_code !== null ? [`The check exited with code ${exit_code}.`] : []),
+      ...outdated_files.map((path) => `${path} needs to be regenerated.`),
+    ].join('\n');
+  }
+  return item.detail;
+}
 
 export interface ReadinessProject {
   readonly root: string;
@@ -90,7 +120,8 @@ export function releaseReadinessNodes(inputs: readonly ReadinessProject[]): View
           id: `${prefix}/item/${item.id}`, kind: 'release-readiness-item', root, code: item.id,
           label: TITLES[item.id] ?? 'Release check',
           description: item.state === 'fail' ? 'Needs attention' : item.state === 'unknown' ? 'Unknown' : undefined,
-          details: item.detail,
+          details: readinessFacts(item),
+          sprintTarget: action?.kind === 'open_sprint' ? sprintTarget(action.target) : undefined,
           contexts: action ? [action.kind] : undefined,
         };
       };

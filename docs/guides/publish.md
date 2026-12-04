@@ -40,6 +40,21 @@ What publishing does:
 The public history reads one commit per release; the changelog is its timeline. Outside pull requests on the public
 repository are carried back to the private one by hand.
 
+## Bio-STEWARD release-day checklist
+
+1. Create the GitHub Release from the public tag. **Publish release** builds the Python distributions and the VSIX,
+   records their SHA-256 checksums in the job summary and checks which versions are new.
+2. Review the build summary and the version decisions. The maintainer reviews the `pypi` and `marketplace` deployments
+   in GitHub Actions and approves the jobs that should publish. Open VSX also uses the `marketplace` environment.
+3. Verify the published versions and the VSIX and checksum attached to the GitHub Release. To exercise the version
+   checks without uploading, dispatch **Publish release** on a tag whose versions are already live using
+   `gh workflow run publish.yml --ref vX.Y.Z` from the public checkout.
+
+If a publish job fails after another succeeds, use **Re-run failed jobs** to keep the original build and version
+decisions. For a manual fallback, verify the checksums and use the same checked files. Upload the wheel and source
+distribution with `twine` using an authorized PyPI credential, upload the VSIX through the Marketplace publisher
+portal or with `vsce publish --azure-credential`, and upload the same VSIX to Open VSX with `ovsx publish`.
+
 ## Confirm a release or authorize it for CI
 
 `release publish --push` and `release go-public --apply` show the release tag, the SHA-256 digest of the

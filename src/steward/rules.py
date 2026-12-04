@@ -2403,15 +2403,20 @@ def r38(ctx: Ctx) -> list[Result]:
     gated = []
     if (ctx.root / cfg.integrity.ledger).is_file():
         st = ig.state(ctx.root, cfg)
-        gated = [e for e in st.entries if e.get("kind") in ("amend", "unseal") or (e.get("kind") == "freeze" and e.get("confirmatory"))]
+        gated = [e for e in st.entries if e.get("kind") in ("amend", "unseal")
+                 or (e.get("kind") == "freeze" and e.get("confirmatory"))
+                 or (e.get("kind") == "supersede" and (e.get("cited") or e.get("authorization")))]
     for e in gated:
-        action = {"amend": "amend", "unseal": "unseal", "freeze": "freeze.confirmatory"}[e["kind"]]
+        action = {"supersede": "freeze.supersede", "amend": "amend", "unseal": "unseal",
+                  "freeze": "freeze.confirmatory"}[e["kind"]]
+        obj = (ig.supersede_object(e["supersedes"], e["snapshot"]["hash"])
+               if e["kind"] == "supersede" else e.get("object"))
         if not pol_on:
             causes.append(Status.UNKNOWN)
             details.append({"code": "R-38.no_policy", "value": e["seq"]})
             continue
         try:
-            az.verify(ctx.root, cfg, e.get("authorization", ""), action=action, expected_object=e.get("object"),
+            az.verify(ctx.root, cfg, e.get("authorization") or "", action=action, expected_object=obj,
                       now=sp.entry_time(e), consumed=set(), require_pinned=True)
         except az.AuthError as err:
             causes.append(Status.UNKNOWN if err.step in ("trust_root", "unavailable") else Status.FAIL)
@@ -2906,9 +2911,11 @@ def r45(ctx: Ctx) -> list[Result]:
         causes = [Status(st) for st, _, _ in a["problems"]]
         details = [{"code": code, **d} for _, code, d in a["problems"]]
         what = {"ids": "sample IDs", "groups": "groups", "time": "time order"}
-        details.append({"code": "R-45.checked", "value": sum(a["counts"].values()),  # 0.20.2: in words
-                        "message": f"checked {', '.join(what.get(c, c) for c in a['checked'])} across "
-                                   f"{sum(a['counts'].values())} sample(s)"})
+        sample_count = sum(a["counts"].values())
+        checked = ", ".join(what.get(kind, kind) for kind in a["checked"])
+        details.append({"code": "R-45.checked", "value": sample_count,
+                        "message": f"checked {checked} across {sample_count} sample(s)" if checked
+                        else "No split samples were available to check."})
         status = combine(causes)
         reason = _reason(status, "splits overlap or are out of order, as declared",
                          "split metadata or files are incomplete", "split checks could not run",
@@ -3298,13 +3305,17 @@ def r53(ctx: Ctx) -> list[Result]:
         inbox = {i for i, (pl, _) in parsed.items() if pl == "inbox" and Path(rel_of[i]).stem == i}  # AD3
         answers: dict[str, list[Any]] = {}
         for i, (pl, it_) in parsed.items():
-            if pl == "responses" and it_.kind == "response" and it_.responds_to:
+            if (pl == "responses" and it_.kind == "response" and it_.responds_to
+                    and not xc.response_withdrawn(early.get(i, []), it_.from_)):
                 answers.setdefault(it_.responds_to, []).append(
                     xc.answered((ctx.root / rel_of[i]).read_text("utf-8", "replace")))
         return xc.removable(iid, early, inbox, answers)
     for iid, (place, it) in parsed.items():
         # a response answers an item the responder received (inbox), or, received here, this project's own item
         # (outbox); DEF-026
+        if it.kind == "response" and xc.response_withdrawn(early.get(iid, []), it.from_):
+            details.append({"code": "R-53.response_withdrawn", "value": iid, "message": "response withdrawn by its sender"})
+            continue
         target = parsed.get(it.responds_to or "")
         if it.kind == "response" and target is None and place == "responses" and it.responds_to not in parsed and \
                 xc.retired_receipt(it.responds_to or "", early.get(it.responds_to or "", [])):
@@ -3315,9 +3326,9 @@ def r53(ctx: Ctx) -> list[Result]:
                 bad("response_target_mismatch", value=iid,
                     message=f"answers {it.responds_to}, removed; its Answers binding does not name the bytes received")
             continue
-        if it.kind == "response" and (target is None or target[0] not in ("inbox", "outbox")
+        if it.kind == "response" and (target is None or target[1].kind == "response" or target[0] not in ("inbox", "outbox")
                                       or (target[0] == "outbox") != (place == "inbox")):
-            bad("orphan_response", value=iid, message=f"responds to {it.responds_to}, which is not in inbox/ or outbox/")
+            bad("orphan_response", value=iid, message=f"responds to {it.responds_to}, which is not an eligible inbox/ or outbox/ item")
         elif it.kind == "response" and target[0] == "outbox" and target[1].to != it.from_:  # Q11
             bad("wrong_counterparty", value=iid, message=f"answers {it.responds_to}, addressed to {target[1].to}")
         elif it.kind == "response" and place == "inbox" and \
@@ -3357,6 +3368,8 @@ def r53(ctx: Ctx) -> list[Result]:
             if e["state"] not in machine.get(prev, set()):
                 bad("bad_transition", value=iid, message=f"{prev or '(new)'} → {e['state']}")
             prev = e["state"]
+        if parsed[iid][1].kind == "response" and xc.response_withdrawn(entries, parsed[iid][1].from_):
+            continue
         shipped = [e for e in entries if e["state"] == "shipped"]  # review N6: also when a later state follows
         if shipped and parsed[iid][0] == "outbox":  # DEF-027: the receiver's tag, in another repository
             details.append({"code": "R-53.tag_not_verified", "value": iid,

@@ -146,6 +146,14 @@ steward timeline --events --now 2026-11-28T12:00:00Z    # today as of then, to r
 | `sprint` | `development/sprints/<id>.toml` | its window, start to end |
 | `task` | the sprint's ledger | when the task started, and when it ended |
 
+In JSON, milestone events give `milestone_id` and `milestone_title` and an `open_milestone` action.
+A move uses the title at the recorded change, gives both dates and includes `decision_source` when
+a decision log entry is linked. An outcome supplies its `outcome` and recorded `decision` text.
+Milestone changes in plan drift also carry `milestone_title`.
+Sprint window and task events give `sprint_id` and, for a task, `task_id`. Their `open_sprint` action
+targets the sprint or `sprint/task` for the corresponding summary. Use the event's `project` for
+peer context and keep `path`, `line` and `ref` as source references.
+
 A record without a date is left out, and the notes say what could not be dated. Nothing is fetched: tags and history
 come from the local Git repository, and with `--all-projects` a peer is read only when its checkout is on disk (a peer
 given as a URL is listed as not fetched). Another project's gates are not run, so its milestones carry no state.
@@ -171,3 +179,6 @@ decision = "2026-12-01: moved to the March deadline"
 ## On the documentation site
 Add `"timeline"` to `[docs] publish` for a Milestones page: titles, kinds, due dates and recorded outcomes. Days
 left and progress change every day, so they stay in `steward timeline`.
+
+*Record — 2026-12-03 · 2026-12-03-s1 C3, edit-and-run · Codex (harness version unknown) · OpenAI ·
+exact model ID unknown · Scope is JSON milestone and sprint events.*

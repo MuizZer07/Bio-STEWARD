@@ -44,8 +44,10 @@ antigravity = "gemini-4-neon-high"
 ## 2. Check who can run
 
 ```bash
-steward agents status                # available, limited until a time, signed out, or missing
-steward agents status --format json  # steward.agents_status/0.1
+steward agents status --availability                # local blackouts and active sprint workers
+steward agents status --availability --format json  # steward.agents_availability/0.1
+steward agents status                               # project observations
+steward agents status --format json                 # steward.agents_status/0.1
 ```
 
 Steward learns availability from what actually happened, never from a paid probe. When a worker run ends because of a
@@ -53,6 +55,36 @@ usage or rate limit, sign-out, missing executable, or sandbox start failure, ste
 only error events of a JSON-lines log) against one table of endings per agent, extracts any printed reset time (default
 one hour when none is printed), and appends the record to the hash-chained local availability ledger
 `.steward/agents/availability.jsonl`. Any other exit is a task failure and is not re-delegated.
+
+### Pause a coworker on this machine
+
+Run these commands on the CLI host. Replace the example expiry with a future instant and use the ID printed by
+`blackout` when you resume.
+
+```bash
+steward agents blackout codex --until 2027-07-01T14:00:00-04:00 --reason "Subscription hold"
+steward agents resume codex --id BLACKOUT_ID --reason "Ready to run again"
+```
+
+The timestamp needs an explicit UTC offset. Give a short operational reason and keep credentials, account
+identifiers, file paths and provider output out of it. The policy uses the canonical coworker across projects,
+linked worktrees and model choices on the same CLI host. `claude` names `claude-code`, and `agy` and `gemini`
+name `antigravity`. Use `agents status --availability` to see open blackouts and active sprint providers, each
+newest first. The response includes the clock used for the countdown, expiry, reason and remaining seconds.
+`AVAILABLE` indicates eligibility under the local policy. Project observations such as usage limits and sign-out
+appear separately. Status reads local state and performs no provider calls.
+
+At expiry the countdown reaches zero and status says **Resume required**. The worker stays blocked until you
+resolve that ID. Resume works before or after expiry. A repeat can report a newer restriction, and leaves that
+restriction in force. Resuming a worker leaves any project usage hold in effect. A provider already in flight
+can finish, even if the availability screen shows a blackout next to it.
+
+The owner-only store is in `$XDG_STATE_HOME/bio-steward` or `~/.local/state/bio-steward`. It contains
+`blackouts.jsonl` and `blackouts.initialized`. The store uses a hash chain checked against its recorded head.
+If the CLI reports damaged, linked or unreadable state, governed launches refuse. Inspect the local diagnostic
+and restore both files together from a known-good backup with directory mode `0700` and file mode `0600`.
+After interrupted first initialization, confirm any restrictions that need to be entered before setting both
+files aside and re-entering those restrictions. Project configuration cannot select another store.
 
 ## 3. When the master delegates, and what it keeps
 
@@ -74,10 +106,10 @@ The privacy screen refuses to export a task brief that contains a controlled-acc
 steward task dispatch development/tasks/T-007.md --to auto
 ```
 
-Steward tries the configured headless workers (`codex`, `antigravity`, `muse`) in order, skipping any worker currently limited,
-signed out or missing. If a run ends in "cannot run", steward records the ending in `.steward/agents/availability.jsonl`
-and runs the next worker. When no worker can run, it names the master (and the earliest reset time under
-`on_limit = "wait"`) and exits `75`. See [Dispatch a task to another agent](dispatch.md) for brief templates and
+Steward tries the configured headless workers (`codex`, `antigravity`, `muse`) in order and skips workers who
+are blacked out, limited, signed out or missing. If a run ends in "cannot run", steward records the ending in `.steward/agents/availability.jsonl`
+and runs the next worker. When no worker can run, it exits `75` and explains the block. A manual blackout
+requires explicit resume, including with `on_limit = "wait"`. See [Dispatch a task to another agent](dispatch.md) for brief templates and
 `--inline`.
 
 **Supervised sprint tasks (`agent = "auto"`):**
@@ -101,6 +133,13 @@ steward sprint status day1 --format json       # shows review, waiting until, re
 When a worker cannot run, the supervisor records `redelegated` (with the worker, reason and reset time) in both the
 sprint ledger and `.steward/agents/availability.jsonl`, then starts the next available worker on the **same branch**,
 keeping any earlier commits. A limited worker is skipped until its reset time passes.
+
+The CLI checks manual policy before preparing a checkout and again while starting the provider. Automatic
+selection filters blackouts during normal dispatch, retry, rework, re-delegation and master fallback. A named
+launch refuses and waits for a new explicit attempt. A refusal consumes no worker attempt or token spend.
+A task awaiting independent review stays in review until an eligible independent reviewer can verify it.
+Keep using governed dispatch when a worker is blocked. Raw provider clients, generic `steward run`, shell
+tasks and externally launched briefs fall outside identity-aware enforcement.
 
 **What counts as "cannot run" (0.25.0 additions).** Besides a limit, signing out, a missing CLI or a sandbox that did
 not start: a headless Antigravity run that ends because a tool needed a permission it could not prompt for
@@ -158,3 +197,5 @@ With `[delegation]` configured, the sprint supervisor records each attempt in `d
 `<sprint>/<task>` with its agent, provider, model, timestamps and outcome. `steward tokens report` reports each attempt
 of the task—including re-delegated ones—with the tokens recorded in that agent's session logs. See
 [Track tokens per task](tokens.md).
+
+*Record — 2026-12-03 · S3 C3, edit-and-run · Codex (harness version unknown) · OpenAI · exact model ID unknown · Scope covers CLI coworker policy and status.*

@@ -15,6 +15,7 @@ from pydantic import Field
 
 from . import __version__, exchange, privacy
 from .fsutil import canonical_json, find_root, open_dir_beneath, owner_lock, release_owner_lock, safe_write, sha256_bytes
+from .integrity import SnapshotReadError
 from .models import Hex64, StewardConfig, Strict
 
 LAST_ERROR = ".steward/last-error.json"
@@ -40,6 +41,8 @@ class LastError(Strict):
     exit_code: int
     error_type: str = Field(pattern=r"^[a-zA-Z][a-zA-Z0-9_]*$")
     frames: list[ErrorFrame]
+    path: str | None = None
+    errno: int | None = None
 
 
 def fingerprint(error_type: str, frames: list[ErrorFrame]) -> str:
@@ -64,8 +67,9 @@ def breadcrumb(command: str, flags: list[str], code: int, error: Exception | str
             rel = code_path.relative_to(PACKAGE).as_posix()
             frames.append(ErrorFrame(file=f"steward/{rel}", line=trace.tb_lineno))
         trace = trace.tb_next
+    details = {"path": error.filename, "errno": error.errno} if isinstance(error, SnapshotReadError) else {}
     return LastError(schema=LAST_ERROR_SCHEMA, fingerprint=fingerprint(name, frames), tool_version=__version__,
-                     command=command, flags=flags, exit_code=code, error_type=name, frames=frames)
+                     command=command, flags=flags, exit_code=code, error_type=name, frames=frames, **details)
 
 
 class FaultHint:
@@ -83,7 +87,7 @@ class FaultHint:
             root = self.repo.resolve() if self.repo else find_root(Path.cwd())
             if root is not None and (root / "steward.toml").is_file():
                 record = breadcrumb(self.command, self.flags, code, error)
-                safe_write(root, LAST_ERROR, canonical_json(record.model_dump(by_alias=True)).encode("utf-8"),
+                safe_write(root, LAST_ERROR, canonical_json(record.model_dump(by_alias=True, exclude_unset=True)).encode("utf-8"),
                            mode=0o600)
                 saved = True
         except (OSError, ValueError, RuntimeError):
@@ -124,8 +128,9 @@ class IssueError(ValueError):
 
 def _screen(root: Path, cfg: StewardConfig, text: str, rel: str = "") -> None:
     lists = privacy.load(root, cfg)
-    if any(source.errors or source.state not in ("ok", "empty") for source in lists):
-        raise IssueError("the report could not be screened against the project's term lists")
+    broken = [repr(source.file) for source in lists if source.unavailable]
+    if broken:
+        raise IssueError(f"report refused because these term list files cannot be used: {', '.join(broken)}")
     terms = [term for source in lists for term in source.terms]
     hits, _ = privacy.scan_text(f"{rel}\n{text}", terms, local_paths=True, honour_marker=False, controlled_access=True)
     if any(h["kind"] == "controlled_access" for h in hits):

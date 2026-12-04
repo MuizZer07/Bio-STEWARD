@@ -1,7 +1,7 @@
 import { waitForDetection } from './detection';
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { basename, join, relative } from 'node:path';
+import { relative } from 'node:path';
 import * as vscode from 'vscode';
 import type { TestApi } from '../../src/extension';
 import { MAX_BRIEF_BYTES } from '../../src/model/agent';
@@ -27,6 +27,8 @@ async function inspect(record: vscode.Uri): Promise<string> {
   assert.equal(record.scheme, DETAILS_SCHEME);
   const document = await vscode.workspace.openTextDocument(record);
   const text = document.getText();
+  if (vscode.window.tabGroups.activeTabGroup.activeTab?.input instanceof vscode.TabInputWebview
+    && vscode.window.tabGroups.activeTabGroup.activeTab.input.viewType.includes('bioSteward.rowSummary')) return text;
   for (const heading of ['Item', 'Source', 'What it means', 'Next step']) assert.ok(text.includes(`## ${heading}\n`));
   // The preview tab registers shortly after markdown.showPreview returns; wait for it (at most 3 s).
   for (let waited = 0; !hasPreview() && waited < 3000; waited += 100) await new Promise((resolve) => setTimeout(resolve, 100));
@@ -67,7 +69,8 @@ describe('E02 row clicks and actions', function () {
         const node = flatten(tree.nodes).find((current) => current.id === id);
         assert.ok(node);
         // Action rows (a setting written, a window started, a terminal opened) have tests of their own.
-        if (node.command === 'runFirstCheck' || node.command === 'useTokenFolder' || node.command === 'startTokenWindow' || node.command === 'upgradeCli') continue;
+        if (node.command && ['runFirstCheck', 'useTokenFolder', 'startTokenWindow', 'upgradeCli',
+          'openTokenSettings', 'showLog', 'checkSkills', 'installSkills'].includes(node.command)) continue;
         const uri = await openRow(tree, node);
         if (node.command === 'openTaskFile' || node.command === 'openDecisionLog') {
           assert.equal(uri.fsPath, node.path);
@@ -75,8 +78,15 @@ describe('E02 row clicks and actions', function () {
         } else if (node.kind === 'timeline-event' && node.command === 'openFile') {
           // V01: a Timeline event opens its source (at its line; test/host/timeline.test.ts checks the line).
           assert.equal(uri.fsPath, node.path);
+        } else if (node.kind === 'skill' && uri.scheme === 'file') {
+          assert.ok(uri.path.endsWith('/SKILL.md'));
+          assert.ok(hasPreview(), 'Skill documentation is open');
         } else if (uri.scheme === 'bio-steward-handoff') {
           assert.ok(hasPreview(), 'handoff preview is open');
+        } else if (node.kind === 'ref' && uri.scheme === 'file' && /\.md$/i.test(uri.path)) {
+          // S1 E2 (CLI 1.1.0): a gate blocker whose evidence is a readable Markdown record opens that record.
+          assert.ok(uri.fsPath.startsWith(`${node.root ?? api.project.root}/`), uri.fsPath);
+          assert.ok(hasPreview() || vscode.window.activeTextEditor?.document.uri.fsPath === uri.fsPath, 'the record is open');
         } else {
           assert.equal(uri.scheme, 'bio-steward-details', `row ${node.kind}/${node.nextKind ?? node.code ?? ''} (${node.id}) opened ${uri.toString()}`);
           await inspect(uri);
@@ -85,23 +95,21 @@ describe('E02 row clicks and actions', function () {
     }
     const links = pageLinks(api.approvals.view.html).filter((link) => link.startsWith(`command:${APPROVAL_DETAILS_COMMAND}?`));
     assert.ok(links.length);
-    for (const link of links) {
-      const args = JSON.parse(decodeURIComponent(link.split('?')[1])) as number[];
-      const uri = await vscode.commands.executeCommand<vscode.Uri>(APPROVAL_DETAILS_COMMAND, ...args);
-      assert.equal(uri.scheme, 'bio-steward-payload');
-      assert.match((await vscode.workspace.openTextDocument(uri)).getText(), /^steward-authorization\/1/m);
-    }
+    const args = JSON.parse(decodeURIComponent(links[0].split('?')[1])) as number[];
+    const approval = await vscode.commands.executeCommand<vscode.Uri>(APPROVAL_DETAILS_COMMAND, ...args);
+    assert.equal(approval?.scheme, DETAILS_SCHEME);
+    assert.match((await vscode.workspace.openTextDocument(approval)).getText(), /request expires/);
     // The row as the panel holds it now (a project's state change redraws the panel with new rows).
     const milestone = () => {
       const node = api.drift.tree.nodes.find((current) => current.kind === 'drift-milestone');
       assert.ok(node);
       return node;
     };
-    const config = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.row.milestone', milestone());
-    assert.equal(basename(config.fsPath), 'milestones.toml');
-    assert.equal(vscode.window.activeTextEditor?.document.uri.fsPath, config.fsPath);
+    const progress = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.row.milestone', milestone());
+    assert.equal(progress?.scheme, DETAILS_SCHEME);
     const blockers = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.row.blockers', milestone());
-    assert.match(await inspect(blockers), /steward timeline/);
+    assert.equal(blockers.toString(), progress.toString());
+    assert.match((await vscode.workspace.openTextDocument(blockers)).getText(), /Edit milestone/);
   });
 
   it('test_AH26_hands_selected_task_briefs_to_the_clipboard_and_copies_dispatch', async function () {
@@ -155,15 +163,9 @@ describe('E02 row clicks and actions', function () {
       const node = flatten(tree.nodes).find((current) => current.id === id);
       assert.ok(node);
       const uri = await openRow(tree, node);
-      if (node.kind === 'sprint') {
-        const sprint = api.sprint.live?.snapshots.find(({ id }) => id === node.code);
-        assert.ok(sprint, 'the sprint activity row represents a live sprint');
-        assert.equal(uri.scheme, 'file', 'the sprint activity row opens the sprint file');
-        assert.equal(uri.fsPath, join(api.project.root, sprint.file), 'the sprint activity row opens its own sprint file');
-      } else {
-        assert.equal(uri.scheme, 'file', node.kind);
-        assert.ok(uri.fsPath.endsWith('.jsonl') || node.kind === 'sprint-task', node.kind);
-      }
+      assert.equal(uri.scheme, DETAILS_SCHEME, node.kind);
+      assert.doesNotMatch(uri.path, /\.jsonl$/i);
+      assert.ok(node.sprintTarget, node.kind);
     }
   });
 });

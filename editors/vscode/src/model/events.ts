@@ -1,3 +1,5 @@
+import { todayAction } from './todayActions';
+import { sprintStateSentence, sprintTargetOf } from './sprintSummary';
 // The research timeline and the schedule (RELEASE_v0.24.0_SPEC V01): the Timeline panel of the Direction group, read
 // from `steward timeline --events --format json` (steward.timeline_events/0.1), and the Schedule page, which shows the
 // SVG `steward timeline --events --format svg` draws, as an image, with its text alternative.
@@ -20,6 +22,13 @@ export type EventKind = 'milestone' | 'milestone_moved' | 'milestone_outcome' | 
   | 'research' | 'sprint' | 'task';
 
 export interface TimelineEvent {
+  readonly action?: unknown;
+  readonly milestone_id?: string;
+  readonly milestone_title?: string;
+  readonly decision?: string;
+  readonly decision_source?: { readonly path: string; readonly line: number; readonly heading: string };
+  readonly sprint_id?: string;
+  readonly task_id?: string;
   readonly id: string;
   readonly kind: EventKind | string;
   readonly project: string | null;
@@ -73,7 +82,10 @@ const validateEvents = ajv.compile<TimelineEventsDocument>({
         required: ['id', 'kind', 'project', 'time', 'day', 'end', 'internal', 'moved_from', 'moved_to', 'state', 'title', 'path',
           'line', 'ref'],
         properties: {
-          id: text, kind: text, project: nullableText, time: text, day: { type: 'boolean' }, end: nullableText,
+          id: text, kind: text, project: nullableText, time: text,
+          milestone_id: text, milestone_title: text, decision: text, sprint_id: text, task_id: text,
+          decision_source: { type: 'object', required: ['path', 'line', 'heading'],
+            properties: { path: text, line: { type: 'integer', minimum: 1 }, heading: text } }, day: { type: 'boolean' }, end: nullableText,
           internal: nullableText, moved_from: nullableText, moved_to: nullableText, state: nullableText, title: text,
           path: nullableText, line: { type: ['integer', 'null'], minimum: 1 }, ref: nullableText,
         },
@@ -114,8 +126,8 @@ export const TIMELINE_SOURCE = 'steward timeline --events';
 
 export const TIMELINE_NOTE = 'Everything the records date, on one time axis, as `steward timeline --events --format json` ' +
   'gives it: milestones (with their moves and outcomes), decisions, releases, papers and their reviews, research ' +
-  'records, sprint windows and their tasks. Newest first, grouped by month (UTC). Click an event to open its source ' +
-  'at its line. Show Schedule draws the same events as the CLI\'s chart. Nothing is computed here.';
+  'records, sprint windows and their tasks. Newest first, grouped by month (UTC). Select an event to see its summary ' +
+  'or open its source. Show Schedule draws the same events as the CLI\'s chart. Nothing is computed here.';
 
 
 // One open project, its CLI, and its read of `steward timeline --events --format json` (with --all-projects when
@@ -149,6 +161,7 @@ interface Placed {
   readonly owner: Owner;
   readonly reader: string;
   readonly order: number;
+  readonly milestoneTitle?: string;
 }
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
@@ -179,12 +192,23 @@ function eventTone(event: TimelineEvent): { codicon: string; tone?: Tone } {
 
 function eventNode(placed: Placed, id: string, several: boolean): ViewNode {
   const { event, owner } = placed;
+  const prefix = `${event.kind}:`;
+  const at = event.id.indexOf(prefix);
+  const legacyId = at >= 0 ? event.id.slice(at + prefix.length) : event.id;
+  const sprintEvent = event.kind === 'sprint' || event.kind === 'task';
+  const legacySprint = event.sprint_id
+    ? [event.sprint_id, event.task_id].filter(Boolean).join('/')
+    : legacyId;
+  const target = sprintEvent ? sprintTargetOf(event.action, legacySprint) : undefined;
+  const title = event.kind === 'task' ? event.title.replace(/^\S+ \S+:\s*/, '') : event.title;
   const day = (value: string | null) => value?.slice(0, 10);
   const facts = [
     several || owner.kind === 'elsewhere' ? owner.label : undefined,
     eventWhen(event),
     kindWords(event.kind),
-    event.state ?? undefined,
+    event.kind === 'milestone_moved' && event.moved_from && event.moved_to
+      ? `${day(event.moved_from)} → ${day(event.moved_to)}` : undefined,
+    event.kind === 'task' && event.state ? sprintStateSentence(event.state) : event.state ?? undefined,
     event.kind === 'milestone_moved' && event.moved_from && event.moved_to ? undefined
       : event.moved_from ? `first due ${day(event.moved_from)}` : undefined,
     event.end ? `until ${day(event.end)}` : undefined,
@@ -202,6 +226,42 @@ function eventNode(placed: Placed, id: string, several: boolean): ViewNode {
       ? [`${owner.label} is not open in this window${owner.at ? ` (${owner.at})` : ''}; open it to open its files.`] : []),
   ].join('\n');
   const opens = owner.kind === 'open' && event.path !== null;
+  if (sprintEvent) return {
+    id, kind: 'timeline-event', label: title, description: facts.join(' · '),
+    tooltip: owner.kind === 'elsewhere' ? `Open ${owner.label} in this window to see this sprint.` : facts.join(' · '),
+    icon: eventTone(event), root: owner.kind === 'open' ? owner.root : placed.reader,
+    details: [`${title} was recorded on ${eventWhen(event)}.`,
+      ...(event.end ? [`The recorded window runs through ${eventWhen({ time: event.end, day: event.day })}.`] : []),
+      ...(event.kind === 'task' && event.state ? [sprintStateSentence(event.state)] : [])].join('\n'),
+    sprintTarget: owner.kind === 'open' ? target : undefined,
+    next: owner.kind === 'open' && target ? 'Open the sprint summary.' : 'Open the project to see the sprint.',
+  };
+  if (event.kind === 'milestone' || event.kind === 'milestone_moved' || event.kind === 'milestone_outcome') {
+    const action = todayAction(event.action);
+    const milestone = action?.kind === 'open_milestone' ? action.target : event.milestone_id ?? legacyId.split(':')[0];
+    const legacyMoveTitle = /\((.*)\)$/.exec(event.title)?.[1];
+    const label = event.milestone_title || (event.kind === 'milestone_moved' ? legacyMoveTitle : undefined)
+      || (event.kind === 'milestone_outcome' ? placed.milestoneTitle : undefined) || event.title;
+    const date = eventWhen(event);
+    return {
+      id, kind: 'timeline-event', label, description: facts.join(' · '), icon: eventTone(event),
+      root: owner.kind === 'open' ? owner.root : placed.reader,
+      code: event.kind, nextItemId: owner.kind === 'open' ? milestone : undefined,
+      path: opens ? join(owner.root, event.path!) : undefined, line: event.line ?? undefined,
+      anchor: owner.kind === 'open' && event.decision_source
+        ? { path: event.decision_source.path, line: event.decision_source.line } : undefined,
+      details: [
+        event.kind === 'milestone' ? `This milestone is due on ${date}.` : `This event was recorded on ${date}.`,
+        ...(event.moved_from && event.moved_to ? [`The deadline moved from ${day(event.moved_from)} to ${day(event.moved_to)}.`] : []),
+        ...(event.internal ? [`The internal deadline was ${day(event.internal)}.`] : []),
+        ...(event.state ? [`The recorded state is ${event.state}.`] : []),
+        ...(event.moved_from && !event.moved_to ? [`The original deadline was ${day(event.moved_from)}.`] : []),
+        ...(event.decision_source ? [`The move refers to “${event.decision_source.heading}”.`] : []),
+        ...(event.decision ? [event.decision] : event.kind !== 'milestone' && !event.milestone_title ? [event.title] : []),
+        ...(owner.kind === 'elsewhere' ? [`Open ${owner.label} in this window to see the source.`] : []),
+      ].join('\n'),
+    };
+  }
   return {
     id, kind: 'timeline-event', label: event.title, description: facts.join(' · '), tooltip, icon: eventTone(event),
     root: opens ? owner.root : placed.reader,
@@ -235,6 +295,7 @@ export function placeEvents(inputs: readonly EventsInput[], options: EventsOptio
     if (input.read?.kind !== 'ready') continue;
     const doc = input.read.doc;
     const selfCode = doc.projects[0]?.code ?? null;
+    const dueTitles = new Map(doc.events.filter(({ kind }) => kind === 'milestone').map(({ id, title }) => [id, title]));
     for (const event of doc.events) {
       let owner: Owner;
       if (event.project === null) {
@@ -247,7 +308,8 @@ export function placeEvents(inputs: readonly EventsInput[], options: EventsOptio
           ? { kind: 'open', root: opened.root, label: opened.name, code: event.project }
           : { kind: 'elsewhere', root: input.root, label: event.project, code: null, at: folder === undefined ? null : canonical(folder) };
       }
-      (event.project === null ? own : others).push({ event, owner, reader: input.root, order: order++ });
+      (event.project === null ? own : others).push({ event, owner, reader: input.root, order: order++,
+        milestoneTitle: event.kind === 'milestone_outcome' ? dueTitles.get(event.id.replace('milestone_outcome:', 'milestone:')) : undefined });
     }
   }
   const seen = new Set<string>();

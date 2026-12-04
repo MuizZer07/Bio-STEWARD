@@ -2,7 +2,9 @@ import { strict as assert } from 'node:assert';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { TestApi } from '../../src/extension';
+import { escapeHtml } from '../../src/model/events';
 import type { ViewNode } from '../../src/model/views';
+import { DETAILS_SCHEME } from '../../src/ui/preview';
 import { OPEN_ROW_COMMAND } from '../../src/ui/tree';
 
 describe('N01 research map and charts in VS Code', () => {
@@ -46,22 +48,27 @@ describe('N01 research map and charts in VS Code', () => {
       const row: ViewNode | undefined = api.researchMap.chartsTree.nodes.find(({ code }) => code === entry.id);
       assert.ok(row);
       const start = project.recentRuns.length;
-      const page: vscode.WebviewPanel | undefined =
-        await vscode.commands.executeCommand<vscode.WebviewPanel | undefined>(OPEN_ROW_COMMAND, row);
+      const page: vscode.WebviewPanel | vscode.Uri | undefined = await vscode.commands.executeCommand(OPEN_ROW_COMMAND, row);
       try {
         const argv = entry.argv.slice(1).join(' ');
         const calls = project.recentRuns.slice(start).filter((run) => run.args === argv);
         if (entry.available) {
-          assert.ok(page, entry.title);
+          assert.ok(page && !(page instanceof vscode.Uri), entry.title);
           assert.equal(calls.length, 1, entry.title);
           assertImage(page);
         } else {
-          assert.equal(page, undefined);
+          assert.ok(page instanceof vscode.Uri, entry.title);
+          assert.equal(page.scheme, DETAILS_SCHEME);
           assert.equal(calls.length, 0);
           assert.equal(row.description, entry.reason);
+          const reason = entry.reason ?? 'This chart is unavailable.';
+          const summary = await vscode.workspace.openTextDocument(page);
+          assert.ok(summary.getText().includes(reason), entry.title);
+          assert.ok(api.details.summaryHtml?.includes(escapeHtml(reason)), entry.title);
         }
       } finally {
-        page?.dispose();
+        if (page instanceof vscode.Uri) await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+        else page?.dispose();
       }
     }
   });

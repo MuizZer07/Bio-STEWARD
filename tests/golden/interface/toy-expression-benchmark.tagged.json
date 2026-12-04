@@ -189,6 +189,16 @@
     "exit": 0,
     "stdout": {
       "commands": {
+        "agents blackout": {
+          "argv": [
+            "AGENT",
+            "--until",
+            "TIMESTAMP",
+            "--reason",
+            "TEXT"
+          ],
+          "schema": null
+        },
         "agents list": {
           "argv": [
             "--format",
@@ -196,12 +206,30 @@
           ],
           "schema": "steward.agents_list/0.1"
         },
+        "agents resume": {
+          "argv": [
+            "AGENT",
+            "--id",
+            "ID",
+            "--reason",
+            "TEXT"
+          ],
+          "schema": null
+        },
         "agents status": {
           "argv": [
             "--format",
             "json"
           ],
           "schema": "steward.agents_status/0.1"
+        },
+        "agents status --availability": {
+          "argv": [
+            "--availability",
+            "--format",
+            "json"
+          ],
+          "schema": "steward.agents_availability/0.1"
         },
         "audit progress": {
           "argv": [
@@ -785,6 +813,7 @@
       "interface_version": 1,
       "schema": "steward.interface/1",
       "schema_files": {
+        "steward.agents_availability/0.1": "steward.agents_availability-0.1.schema.json",
         "steward.agents_list/0.1": "steward.agents_list-0.1.schema.json",
         "steward.agents_status/0.1": "steward.agents_status-0.1.schema.json",
         "steward.artifacts/0.1": "steward.artifacts-0.1.schema.json",

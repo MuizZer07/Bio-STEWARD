@@ -436,6 +436,7 @@ def _dispatch(args: argparse.Namespace) -> int:
     """0.20.4 (STW-046): `steward task dispatch TASK --to codex|antigravity|muse` (muse: STW-069)."""
     import datetime as _dt
 
+    from . import blackouts
     from . import briefs as br
     from . import dispatch as dp
     from .fsutil import find_root, git_run
@@ -462,6 +463,9 @@ def _dispatch(args: argparse.Namespace) -> int:
         git["commit"] = h.stdout.strip()
     if args.agent == "auto":
         return _dispatch_auto(args, root)
+    args.agent = blackouts.canonical(args.agent)
+    if not args.dry_run:
+        blackouts.check(args.agent, blackouts.utcnow())
     agent_key = args.agent if args.agent in ("codex", "muse") else "gemini"
     prompt = br.brief(task_text, agent_key, root, git, include_run=False)
     if not args.implement:
@@ -474,7 +478,6 @@ def _dispatch(args: argparse.Namespace) -> int:
     name = re.sub(r"[^A-Za-z0-9_.-]+", "-", br.parse_task(task_text)["fields"].get("ID") or src.stem).strip("-") or "task"
     stamp = _dt.date.today().isoformat()
     report = args.output or root / dp.DIR / f"{stamp}-{name}-{args.agent}.md"
-    args.report_path = report  # D02: where `--to auto` reads this run's ending
     try:
         cwd = root if args.dry_run else dp.checkout(root, name) if args.implement else dp.review_clone(root, name)
         cmd = dp.command(args.agent, prompt, cwd, root, args.implement, args.model, args.inline)
@@ -489,14 +492,37 @@ def _dispatch(args: argparse.Namespace) -> int:
     if args.dry_run:
         print("(dry run: nothing was run)")
         return EXIT_OK
-    report.parent.mkdir(parents=True, exist_ok=True)
+    import shutil
+    import tempfile
+
     errors = report.with_suffix(".err")
-    with open(report, "w", encoding="utf-8") as out, open(errors, "w", encoding="utf-8") as err:
-        code = subprocess.run(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=err).returncode
-    text_out, text_err = report.read_text(encoding="utf-8"), errors.read_text(encoding="utf-8")
-    dirty = dp.changed(cwd)
-    if not args.implement:
-        dp.remove_checkout(root, cwd)
+    try:
+        report.parent.mkdir(parents=True, exist_ok=True)
+        if report.is_dir() or errors.is_dir():
+            raise IsADirectoryError("a dispatch report destination is a directory")
+        with tempfile.TemporaryFile(dir=report.parent) as out, tempfile.TemporaryFile(dir=report.parent) as err:
+            with blackouts.spawn(args.agent, lambda: subprocess.Popen(
+                    cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=err)) as proc:
+                try:
+                    code = proc.wait()
+                except BaseException:
+                    proc.kill()
+                    proc.wait()
+                    raise
+            for stream, target in ((out, report), (err, errors)):
+                stream.seek(0)
+                with target.open("wb") as destination:
+                    shutil.copyfileobj(stream, destination)
+        args.report_path = report  # where automatic dispatch reads this attempt’s ending
+        text_out, text_err = report.read_text(encoding="utf-8"), errors.read_text(encoding="utf-8")
+        dirty = dp.changed(cwd)
+    except blackouts.Refused:
+        if args.implement:
+            dp.remove_checkout(root, cwd)
+        raise
+    finally:
+        if not args.implement:
+            dp.remove_checkout(root, cwd)
     if args.agent == "antigravity" and not text_out.strip() and dp.AGY_DENIED.search(text_err):
         print("steward: Antigravity produced no report: its headless mode refused a command it was not allowed to "
               "run. Run again with --inline (the documents in the prompt, an answer in text only); never "
@@ -521,10 +547,10 @@ def _dispatch_auto(args: argparse.Namespace, root: Path) -> int:
     headless dispatch runs it; a run that ends in "cannot run" is recorded in the availability ledger and the next
     worker runs it. When none can, the command says who (the master) or until when (on_limit = wait), and exits 75."""
     import copy
-    import datetime as _dt
 
     from pydantic import ValidationError
 
+    from . import blackouts
     from . import delegation as dg
     from .models import load_config
 
@@ -538,23 +564,35 @@ def _dispatch_auto(args: argparse.Namespace, root: Path) -> int:
         return EXIT_USAGE
     d = cfg.delegation
     tried: list[str] = []
+    refused: dict[str, str] = {}
     while True:
-        now = _dt.datetime.now(_dt.timezone.utc)
+        now = blackouts.utcnow()
         try:
-            c = dg.choose(root, cfg, [], now, tried, only=HEADLESS)
+            c = dg.choose(root, cfg, [], now, tried, only=HEADLESS, refused=refused)
         except ValueError as e:
             print(f"steward: {e}", file=sys.stderr)
             return EXIT_DATAERR
         if c.agent is None or c.role == "master":  # the master is the caller here: it is named, never run
             brief = {"claude-code": "claude", "codex": "codex", "muse": "muse"}.get(d.master, "gemini")
-            what = (f"try again after {c.until}, or " if c.until else "") + (
-                f"the master {d.master} does it itself (steward task brief {args.task} --for {brief})")
-            print(f"steward: no worker can run this dispatch ({c.why}); {what}", file=sys.stderr)
+            what = f"; try again after {c.until}" if c.until else ""
+            if c.refused and not args.implement:
+                what += "; independent review waits for an eligible reviewer"
+            elif c.role == "master" or (not c.refused and d.master not in refused
+                                        and d.master not in blackouts.snapshot(now)):
+                what += f"; the master {d.master} does it itself (steward task brief {args.task} --for {brief})"
+            print(f"steward: no worker can run this dispatch ({c.why}){what}", file=sys.stderr)
             return 75
         print(f"delegation: {c.agent} takes it ({c.why})")
         one = copy.copy(args)
         one.agent, one.model = c.agent, args.model or d.models.get(c.agent)
-        code = _dispatch(one)
+        try:
+            code = _dispatch(one)
+        except blackouts.StoreError:
+            raise
+        except blackouts.Refused as exc:
+            refused[c.agent] = str(exc)
+            print(f"steward: {exc}", file=sys.stderr)
+            continue
         report = getattr(one, "report_path", None)
         if code == EXIT_OK or args.dry_run or report is None:
             return code
@@ -583,7 +621,13 @@ def cmd_task(args: argparse.Namespace) -> int:
     from . import briefs as br
 
     if args.task_command == "dispatch":
-        return _dispatch(args)
+        from . import blackouts
+
+        try:
+            return _dispatch(args)
+        except blackouts.Refused as exc:
+            print(f"steward: {exc}", file=sys.stderr)
+            return blackouts.EXIT_REFUSED
 
     if args.task_command == "board":
         from .cockpit import parse_now, task_board
@@ -678,7 +722,7 @@ def cmd_task(args: argparse.Namespace) -> int:
             print("steward: steward.toml is not valid, so the brief cannot be screened; nothing written", file=sys.stderr)
             return EXIT_DATAERR
         lists = pv.load(root, cfg)
-        broken = [x.name for x in lists if x.state in ("missing", "unreadable") or x.errors]
+        broken = [repr(source.file) for source in lists if source.unavailable]
         if broken:
             print(f"steward: term list(s) {', '.join(broken)} cannot be used, so the brief cannot be screened",
                   file=sys.stderr)

@@ -134,8 +134,11 @@ def _changes(root, path, kind, current, parse, records):
                     outcome = after["outcome"] if after else None
                     if outcome and any(key in fields for key in ("outcome", "added")):
                         reference = outcome["decision"]
-                changes.append({"kind": kind, "id": subject, "path": path, "commit": oid, "time": when,
-                                "fields": fields, "due": due, "decision": _decision(records, subject, title, reference, when)})
+                change = {"kind": kind, "id": subject, "path": path, "commit": oid, "time": when,
+                          "fields": fields, "due": due, "decision": _decision(records, subject, title, reference, when)}
+                if kind == "milestone":
+                    change["milestone_title"] = title
+                changes.append(change)
         if text is not None or previous is not None:
             previous = snapshot
     return changes, baseline, notes

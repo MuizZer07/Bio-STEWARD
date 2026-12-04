@@ -1,3 +1,4 @@
+import { sprintClipboard } from '../cli/commands';
 // The live sprint view, minimal (S9; DESIGN_vscode_extension_v0.4 §1, §2, §4; VX22). Pure: no VS Code, no I/O.
 //
 // Everything shown comes from two files only (T12, decision D1: no git):
@@ -29,9 +30,9 @@ export const MAX_TASKS = 500;
 export const MAX_DEPENDENCIES = 10_000;
 export const MAX_LEDGER_EVENTS = 50_000;
 
-export type TaskStateName = 'planned' | 'ready' | 'running' | 'checking' | 'done' | 'failed' | 'blocked' | 'skipped';
-const STATE_NAMES: ReadonlySet<string> = new Set(['planned', 'ready', 'running', 'checking', 'done', 'failed', 'blocked', 'skipped']);
-const TERMINAL: ReadonlySet<string> = new Set(['done', 'failed', 'blocked', 'skipped']);
+export type TaskStateName = 'planned' | 'ready' | 'running' | 'checking' | 'done' | 'failed' | 'blocked' | 'skipped' | 'review' | 'waiting' | 'redelegated' | 'rework' | 'proposed' | 'paused' | 'stopped by watchdog' | 'refused';
+const STATE_NAMES: ReadonlySet<string> = new Set(['planned', 'ready', 'running', 'checking', 'done', 'failed', 'blocked', 'skipped', 'review', 'waiting', 'redelegated', 'rework', 'proposed', 'paused', 'stopped by watchdog', 'refused']);
+const TERMINAL: ReadonlySet<string> = new Set(['done', 'failed', 'blocked', 'skipped', 'stopped by watchdog', 'refused']);
 const ADAPTERS: ReadonlySet<string> = new Set(['claude-code', 'codex', 'antigravity', 'muse', 'shell', 'auto']);
 const SIGNATURES: ReadonlySet<string> = new Set(['policy.change', 'spend', 'unseal', 'amend', 'waiver']);
 
@@ -94,6 +95,18 @@ function strings(v: TomlValue | undefined, what: string): string[] {
   return v as string[];
 }
 
+function doneCommands(value: TomlValue | undefined, task: string): string[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error(`task ${task} done is not a list`);
+  return value.map((entry) => {
+    if (typeof entry === 'string') return textField(entry, `task ${task} check`);
+    if (!isTable(entry)) throw new Error(`task ${task} check is not text or a table`);
+    onlyKeys(entry, ['command', 'serial'], `task ${task} check`);
+    if (entry.serial !== undefined && typeof entry.serial !== 'boolean') throw new Error(`task ${task} check serial is not true or false`);
+    return textField(entry.command, `task ${task} check command`);
+  });
+}
+
 function positive(v: TomlValue | undefined, fallback: number | undefined, what: string): number | undefined {
   if (v === undefined) return fallback;
   if (typeof v !== 'number' || !(v > 0) || !Number.isFinite(v)) throw new Error(`${what} is not a positive number`);
@@ -105,9 +118,12 @@ function instant(v: TomlValue | undefined, what: string): number {
   return v.epochMs;
 }
 
-const TASK_FIELDS = ['id', 'title', 'ref', 'agent', 'model', 'prompt', 'command', 'after', 'worktree', 'limits', 'done', 'needs'];
+const TASK_FIELDS = [
+  'id', 'title', 'ref', 'agent', 'model', 'prompt', 'command', 'after', 'worktree', 'limits', 'done', 'needs',
+  'permissions', 'requires', 'allow', 'deny', 'paths', 'slot',
+];
 
-// The sprint file, validated as the pinned CLI validates it (sprint.py: Window, Limits, Task, SprintMeta,
+// The sprint file fields used by Work, validated as the CLI validates them (sprint.py: Window, Limits, Task, SprintMeta,
 // SprintFile): unknown fields, types, the window order, max_parallel a whole number from 1 to 16, the adapters,
 // at least one done-command, the task graph and its cycles. Anything malformed throws.
 export function parsePlan(text: string): SprintPlan {
@@ -116,7 +132,11 @@ export function parsePlan(text: string): SprintPlan {
   if (doc.schema !== 'steward.sprint/0.1') throw new Error('schema is not steward.sprint/0.1');
   const meta = doc.sprint;
   if (!isTable(meta)) throw new Error('no [sprint] table');
-  onlyKeys(meta, ['id', 'window', 'max_parallel', 'dispatch', 'milestone'], '[sprint]');
+  // Dispatch settings are interpreted by the CLI. Work uses the recorded task state and readings.
+  onlyKeys(meta, ['id', 'window', 'max_parallel', 'dispatch', 'milestone', 'base', 'worktree_root',
+    'worktree', 'worktree_timeout_s', 'resources', 'watchdog'], '[sprint]');
+  optionalStr(meta.base, 'sprint.base');
+  optionalStr(meta.worktree_root, 'sprint.worktree_root');
   const id = str(meta.id, 'sprint.id');
   if (!SPRINT_ID.test(id)) throw new Error('sprint.id is not a sprint id');
   if (!isTable(meta.window)) throw new Error('sprint.window is missing');
@@ -141,7 +161,7 @@ export function parsePlan(text: string): SprintPlan {
     onlyKeys(t, TASK_FIELDS, `task ${tid}`);
     const limits = t.limits === undefined ? {} : t.limits;
     if (!isTable(limits)) throw new Error(`task ${tid} limits is not a table`);
-    onlyKeys(limits, ['wall_minutes', 'idle_minutes'], `task ${tid} limits`);
+    onlyKeys(limits, ['wall_minutes', 'idle_minutes', 'mem_mb'], `task ${tid} limits`);
     const agent = t.agent === undefined ? 'shell' : str(t.agent, `task ${tid} agent`);
     if (!ADAPTERS.has(agent)) throw new Error(`task ${tid} agent must be one of: ${[...ADAPTERS].join(', ')}`);
     optionalStr(t.ref, `task ${tid} ref`);
@@ -149,7 +169,14 @@ export function parsePlan(text: string): SprintPlan {
     const command = optionalStr(t.command, `task ${tid} command`);
     if (agent === 'shell' && !command) throw new Error(`task ${tid}: the shell adapter needs a command`);
     if (t.worktree !== undefined && typeof t.worktree !== 'boolean') throw new Error(`task ${tid} worktree is not true or false`);
-    const done = strings(t.done, `task ${tid} done`);
+    const permissions = optionalStr(t.permissions, `task ${tid} permissions`);
+    if (permissions && !['read-only', 'edit', 'edit-and-run'].includes(permissions)) throw new Error(`task ${tid} permissions are unknown`);
+    if (strings(t.requires, `task ${tid} requires`).some((value) => value !== 'display' && value !== 'network')) {
+      throw new Error(`task ${tid} has an unknown requirement`);
+    }
+    strings(t.allow, `task ${tid} allow`);
+    strings(t.deny, `task ${tid} deny`);
+    const done = doneCommands(t.done, tid);
     if (!done.length) throw new Error(`task ${tid}: done needs at least one command`);
     const needs = strings(t.needs, `task ${tid} needs`);
     if (needs.some((n) => !SIGNATURES.has(n.split(':')[0]))) throw new Error(`task ${tid} needs an unknown signature kind`);
@@ -275,6 +302,7 @@ export function entryProblem(raw: Record<string, unknown>): string | undefined {
     }
     if ('checks' in raw && raw.checks !== null) return checksProblem(raw.checks);
   } else if (raw.kind === 'order') {
+    if (raw.order === 'reload') return raw.by === 'human' ? undefined : 'a reload without a human order';
     if (typeof raw.task !== 'string') return 'an order without its task';
     if (raw.order !== 'go' && raw.order !== 'hold' && raw.order !== 'skip') return 'order is not go, hold or skip';
     if ('retry' in raw && typeof raw.retry !== 'boolean') return 'retry is not true or false';
@@ -332,6 +360,7 @@ export interface TaskState {
   readonly endedTime: string | undefined;
   // The time of the last ledger entry about this task (any kind), as `steward sprint status` takes it for its order.
   readonly changedTime: string | undefined;
+  readonly watchdog?: { readonly time: string | undefined; readonly readings: string | undefined };
 }
 
 const text = (v: unknown) => (typeof v === 'string' ? v : undefined);
@@ -343,6 +372,43 @@ function checksOf(v: unknown): Check[] | undefined {
     exit: c.exit as number | null,
     ...(typeof c.note === 'string' ? { note: c.note } : {}),
   }));
+}
+
+function watchdogReadings(value: unknown): string | undefined {
+  if (!value || typeof value !== 'object') return;
+  const { available_mem_mb, swap_used_mb, swap_growth_mb, free_disk_mb, load_1m } = value as Record<string, unknown>;
+  const number = (reading: unknown): reading is number => typeof reading === 'number' && Number.isFinite(reading) && reading >= 0;
+  if (!number(available_mem_mb) || !number(swap_used_mb) || !number(free_disk_mb)) return;
+  const swap = number(swap_growth_mb) ? `${swap_used_mb.toFixed(0)} MiB of swap in use, up ${swap_growth_mb.toFixed(0)} MiB`
+    : `${swap_used_mb.toFixed(0)} MiB of swap in use`;
+  const load = number(load_1m) ? ` and a one-minute load of ${load_1m.toFixed(2)}` : '';
+  return `The system had ${available_mem_mb.toFixed(0)} MiB of memory available, ${swap}, and ${free_disk_mb.toFixed(0)} MiB of free disk space${load}.`;
+}
+
+function watchdogSentence(action: 'paused' | 'stopped' | 'resumed', target: string, readings?: string): string {
+  return `The watchdog ${action} ${target}.${readings ? ` ${readings}` : ''}`;
+}
+
+function watchdogDescription(task: TaskState, target: string): string | undefined {
+  if (task.state === 'paused' || task.state === 'stopped by watchdog') {
+    return watchdogSentence(task.state === 'paused' ? 'paused' : 'stopped', target, task.watchdog?.readings);
+  }
+  return undefined;
+}
+
+export function watchdogRows(snapshots: readonly SprintSnapshot[], root: string): { row: ViewNode; time?: string }[] {
+  return snapshots.flatMap((sprint) => {
+    if (!sprint.plan || sprint.incomplete || sprint.ledger?.partialTail) return [];
+    return [...sprint.states.values()].flatMap((task) => {
+      const title = sprint.plan!.byId.get(task.id)?.title ?? task.id;
+      const label = watchdogDescription(task, `“${title}” in sprint ${sprint.id}`);
+      if (!label) return [];
+      return [{ time: task.watchdog?.time, row: {
+        id: `today/watchdog/${root}/${sprint.id}/${task.id}`, kind: 'today-watchdog', root, label,
+        tooltip: label, command: 'showWorkTask', sprintTarget: { sprint: sprint.id, task: task.id },
+      } }];
+    });
+  });
 }
 
 // Task -> state, folded from the ledger with the rules of `steward sprint status` (CLI 0.20.6, sprint.states).
@@ -362,14 +428,19 @@ export function foldStates(plan: SprintPlan, entries: readonly LedgerEntry[]): M
       const order = e.raw.order;
       if (order === 'go') {
         s.go = true;
-        s.hold = false;
-        if (e.raw.retry && (s.state === 'failed' || s.state === 'blocked')) {
+        if (!e.raw.recovery) s.hold = false;
+        const retryable = s.state === 'failed' || s.state === 'blocked' || s.state === 'refused';
+        const interrupted = e.raw.recovery === true && (live(s) || s.state === 'stopped by watchdog');
+        if (e.raw.retry && (retryable || interrupted)) {
+          if (s.watchdog) s.note = undefined;
+          s.watchdog = undefined;
           s.state = 'planned';
           s.derived = true;
         }
       } else if (order === 'hold') {
         s.hold = true;
       } else if (order === 'skip') {
+        s.watchdog = undefined;
         s.state = 'skipped';
         s.derived = false;
         s.note = text(e.raw.reason);
@@ -378,15 +449,18 @@ export function foldStates(plan: SprintPlan, entries: readonly LedgerEntry[]): M
       }
     } else if (e.kind === 'state') {
       const state = e.raw.state as TaskStateName;
+      if (s.watchdog || e.raw.watchdog_action === 'resumed') s.note = undefined;
+      s.watchdog = state === 'paused' || state === 'stopped by watchdog'
+        ? { time: e.time, readings: watchdogReadings(e.raw.readings) } : undefined;
       s.state = state;
       s.derived = false;
       if ('branch' in e.raw) s.branch = text(e.raw.branch);
       if ('checks' in e.raw) s.checks = checksOf(e.raw.checks);
-      if ('note' in e.raw) s.note = text(e.raw.note);
+      if ('note' in e.raw && !e.raw.watchdog_action) s.note = text(e.raw.note);
       if ('worktree' in e.raw) s.worktree = text(e.raw.worktree);
       if ('commit' in e.raw) s.commit = text(e.raw.commit);
       if ('agent' in e.raw) s.agent = text(e.raw.agent);
-      if (state === 'running') {
+      if (state === 'running' && e.raw.watchdog_action !== 'resumed') {
         s.runningAt = e.epochMs;
         s.runningTime = e.time;
         s.endedAt = undefined;
@@ -459,7 +533,9 @@ export function snapshotOf(id: string, planText: string | undefined, ledgerText:
   const states = plan && ledger ? foldStates(plan, ledger.entries) : new Map<string, TaskState>();
   let stopped: LedgerEntry | undefined;
   for (let i = (ledger?.entries.length ?? 0) - 1; i >= 0 && !stopped; i--) {
-    if (ledger!.entries[i].kind === 'stop') stopped = ledger!.entries[i];
+    const entry = ledger!.entries[i];
+    if (entry.kind === 'dispatch_resumed') break;
+    if (entry.kind === 'stop') stopped = entry;
   }
   const incomplete = errors.ledger ? `the ledger could not be read (${errors.ledger})`
     : ledger?.unreadableLine !== undefined ? `ledger line ${ledger.unreadableLine} is unreadable; states as of line ${ledger.unreadableLine - 1}`
@@ -489,7 +565,7 @@ export function sprintsNewestFirst(snapshots: readonly SprintSnapshot[]): Sprint
 }
 
 const opened = (s: SprintSnapshot) => s.ledger?.entries.some((e) => e.kind === 'opened') ?? false;
-const live = (t: TaskState) => t.state === 'running' || t.state === 'checking';
+const live = (t: TaskState) => t.state === 'running' || t.state === 'checking' || t.state === 'paused';
 
 // A sprint the view shows: opened by `steward sprint start` and either inside its window or with a task still
 // running or checking. An unreadable sprint file with a ledger is shown too, as unreadable, and so is a ledger
@@ -498,7 +574,9 @@ export function isShown(s: SprintSnapshot, now: number): boolean {
   if (!s.ledger) return s.ledgerError !== undefined && s.plan !== undefined && now < s.plan.windowEnd;
   if (!s.plan) return s.ledger.entries.length > 0 || s.ledger.unreadableLine !== undefined;
   for (const t of s.states.values()) if (live(t)) return true;
-  return opened(s) && now < s.plan.windowEnd;
+  const pendingWatchdogStop = !s.ledger.entries.some((entry) => entry.kind === 'closed')
+    && [...s.states.values()].some((task) => task.state === 'stopped by watchdog');
+  return pendingWatchdogStop || (opened(s) && now < s.plan.windowEnd);
 }
 
 // ------------------------------------------------------------------------------------------------ words
@@ -525,6 +603,8 @@ function windowText(plan: SprintPlan, now: number): string {
 const STATE_ICON: Readonly<Record<string, NonNullable<ViewNode['icon']>>> = Object.freeze({
   planned: { codicon: 'circle-large-outline', tone: 'disabled' },
   ready: { codicon: 'circle-large-outline', tone: 'info' },
+  paused: { codicon: 'debug-pause', tone: 'warning' },
+  'stopped by watchdog': { codicon: 'debug-stop', tone: 'warning' },
   running: { codicon: 'sync~spin', tone: 'info' },
   checking: { codicon: 'loading~spin', tone: 'info' },
   done: { codicon: 'pass', tone: 'passed' },
@@ -536,7 +616,20 @@ const STATE_ICON: Readonly<Record<string, NonNullable<ViewNode['icon']>>> = Obje
 export const waitsForOrder = (plan: SprintPlan, t: TaskState) =>
   t.state === 'ready' && plan.dispatch === 'order' && !t.go && !t.hold;
 
-export const orderCommand = (sprint: string, task: string) => `steward sprint go ${sprint} ${task}`;
+export const canHold = (plan: SprintPlan, task: TaskState) =>
+  waitsForOrder(plan, task) || (task.state === 'ready' && task.go && !task.hold);
+
+export function canOrderTask(snapshot: SprintSnapshot, status: SprintStatusDocument | undefined,
+  id: string, action: 'go' | 'hold', closed: boolean): boolean {
+  if (!snapshot.plan || snapshot.stopped || snapshot.incomplete || closed || status?.closed) return false;
+  const recorded = snapshot.states.get(id);
+  if (!recorded || !(action === 'hold' ? canHold(snapshot.plan, recorded) : waitsForOrder(snapshot.plan, recorded))) return false;
+  const current = status?.tasks.find((task) => task.id === id);
+  return !current || (current.state === 'ready' && current.held === false
+    && ((action === 'hold' && current.ordered === true) || (status?.dispatch === 'order' && current.ordered === false)));
+}
+
+export const orderCommand = (sprint: string, task: string) => `steward ${sprintClipboard.order('go', sprint, task).join(' ')}`;
 
 export function isWatchdogStop(t: TaskState): boolean {
   return t.state === 'failed' && t.note === `steward run exited ${WATCHDOG_EXIT}`;
@@ -584,6 +677,7 @@ export interface SprintEvent {
   readonly epochMs: number;
   readonly time: string;
   readonly text: string;
+  readonly task?: string;
 }
 
 function eventText(e: LedgerEntry): string | undefined {
@@ -591,15 +685,27 @@ function eventText(e: LedgerEntry): string | undefined {
   const task = text(r.task) ?? '';
   if (e.kind === 'genesis') return undefined;
   if (e.kind === 'opened') return `sprint opened (dispatch ${text(r.dispatch) ?? '?'})`;
+  if (e.kind === 'dispatch_resumed') return 'The sprint resumed dispatching tasks.';
+  if (e.kind === 'watchdog_reading') return watchdogReadings(r.readings);
+  if (e.kind === 'watchdog_reading_error') return 'The watchdog could not read system resources.';
+  if (e.kind === 'watchdog_pause_alert') {
+    return `Task ${task} exceeded the watchdog pause limit. ${watchdogReadings(r.readings) ?? ''}`.trimEnd();
+  }
+  if (e.kind === 'stop' && r.by === 'watchdog') return watchdogSentence('stopped', 'the sprint', watchdogReadings(r.readings));
   if (e.kind === 'stop') return `sprint stopped by ${text(r.by) ?? '?'}${r.now ? ' (running tasks too)' : ''}`;
   if (e.kind === 'order') {
     const by = text(r.by) ?? '?';
+    if (r.order === 'reload') return 'A sprint plan reload was requested.';
     if (r.order === 'go') return `Start requested for ${task} by the ${by}${r.retry ? ' (retry)' : ''}`;
     if (r.order === 'hold') return `${task} held by the ${by}`;
     return `${task} skipped by the ${by}${text(r.reason) ? `: ${oneLine(text(r.reason)!, 80)}` : ''}`;
   }
   if (e.kind === 'state') {
     const state = text(r.state) ?? '?';
+    if (state === 'paused' || state === 'stopped by watchdog' || r.watchdog_action === 'resumed') {
+      const action = r.watchdog_action === 'resumed' ? 'resumed' : state === 'paused' ? 'paused' : 'stopped';
+      return watchdogSentence(action, `task ${task}`, watchdogReadings(r.readings));
+    }
     if (state === 'running') return `${task} running on ${text(r.branch) ?? '?'}`;
     const checks = checksOf(r.checks);
     const passed = checks ? ` (${checks.filter((c) => c.exit === 0).length} of ${checks.length} checks passed)` : '';
@@ -617,7 +723,7 @@ export function sprintEvents(s: SprintSnapshot, limit = 10): SprintEvent[] {
   for (let i = entries.length - 1; i >= 0 && out.length < limit * 4; i--) {
     const e = entries[i];
     const t = eventText(e);
-    if (t && e.epochMs !== undefined && e.time) out.push({ e: { epochMs: e.epochMs, time: e.time, text: t }, i });
+    if (t && e.epochMs !== undefined && e.time) out.push({ e: { epochMs: e.epochMs, time: e.time, text: t, task: text(e.raw.task) }, i });
   }
   return out.sort((a, b) => b.e.epochMs - a.e.epochMs || b.i - a.i).slice(0, limit).map(({ e }) => e);
 }
@@ -715,11 +821,13 @@ export function sprintNodes(snapshots: readonly SprintSnapshot[], { now, clock =
         children.push({ id: `${tp}/commit`, kind: 'sprint-detail', label: 'Recorded commit', icon: { codicon: 'git-commit' },
           tooltip: `${t.commit}: the commit the sprint ledger records when ${id} ended${t.endedTime ? ` (${t.endedTime})` : ''}` });
       }
-      if ((t.state !== 'planned' && t.state !== 'ready') || t.runningAt !== undefined) {
+      if (!t.watchdog && ((t.state !== 'planned' && t.state !== 'ready') || t.runningAt !== undefined)) {
         children.push({ id: `${tp}/limits`, kind: 'sprint-detail', label: limitsText(task, t, now), icon: { codicon: 'watch' },
           tooltip: t.runningTime ? `running since ${t.runningTime} (ledger)${t.endedTime ? ` · ended ${t.endedTime}` : ''}` : undefined });
       }
       if (t.checks && !live(t)) children.push(...checkNodes(tp, t.checks));
+      const watchdog = watchdogDescription(t, 'this task');
+      if (watchdog) children.unshift({ id: `${tp}/watchdog`, kind: 'sprint-detail', label: watchdog, tooltip: watchdog });
       if (t.note) children.push({ id: `${tp}/note`, kind: 'sprint-detail', label: isWatchdogStop(t) ? 'The task reached a run limit' : `Note: ${oneLine(t.note)}`, tooltip: t.note, icon: { codicon: 'note' } });
       const full = statuses?.get(s.id)?.tasks.find((row) => row.id === id);
       if (full) children.push(...statusNodes(tp, full));
@@ -727,8 +835,8 @@ export function sprintNodes(snapshots: readonly SprintSnapshot[], { now, clock =
       return {
         id: tp, kind: waitsForOrder(plan, t) ? 'sprint-task-waiting' : 'sprint-task',
         label: `${id} ${task.title}`,
-        description: `${stateText(plan, t, now)}${live(t) ? ` · ${agent}` : ''}`,
-        tooltip: [`${id}: ${task.title}`, `state: ${t.state} (${stateSource(t)})`,
+        description: watchdog ?? `${stateText(plan, t, now)}${live(t) ? ` · ${agent}` : ''}`,
+        tooltip: [`${id}: ${task.title}`, watchdog ?? `state: ${t.state} (${stateSource(t)})`,
           s.incomplete ? `incomplete: ${s.incomplete}` : undefined,
           live(t) ? (full ? STATUS_NOTE : STATUS_UNAVAILABLE) : undefined,
           waitsForOrder(plan, t) ? `Waiting for you to start this task.\nStart command: ${orderCommand(plan.id, id)}` : undefined].filter(Boolean).join('\n'),
@@ -743,7 +851,7 @@ export function sprintNodes(snapshots: readonly SprintSnapshot[], { now, clock =
       id: `${prefix}/events`, kind: 'sprint-events', label: 'Last events', expanded: true, icon: { codicon: 'history' },
       children: events.map((e, i) => ({
         id: `${prefix}/events/${i}`, kind: 'sprint-event', label: `${clock(e.epochMs)} ${e.text}`,
-        tooltip: `${e.time} (sprint ledger)`,
+        tooltip: `${e.time} (sprint ledger)`, details: `This event was recorded at ${e.time}.`, code: e.task,
       })),
     };
     return {

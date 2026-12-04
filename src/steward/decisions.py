@@ -16,7 +16,7 @@ INLINE_EFFECT = re.compile(r'(?<=["”])[.;]?\s+(?:→|->)\s+')
 BULLET = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$")
 OPEN = re.compile(r"\b(?:open|remaining|unresolved)\s+(?:(?:design|owner)\s+)?(?:decisions|questions)\b", re.I)
 CLOSED = re.compile(r"^\W*(?:decided|resolved|closed|accepted|approved)\b", re.I)
-EMPTY = {"", "none", "none.", "(none)", "—", "n/a"}
+EMPTY = {"", "none", "none.", "(none)", "(none given)", "—", "n/a"}
 
 
 def index_path(cfg) -> str:

@@ -37,6 +37,7 @@ TAGGED_COMMANDS = {
 
 # 0.21.0 (W02): documents of commands that have no legacy --json flag, and the error document (C6).
 OTHER_SCHEMAS = {
+    "agents status --availability": "steward.agents_availability/0.1",
     "authorize verify": "steward.authorize_verify/0.1",
     "constitution": "steward.constitution/0.1",
     "hooks status": "steward.hooks_status/0.1",
@@ -157,6 +158,10 @@ def describe() -> dict[str, Any]:
         for name, schema in TAGGED_COMMANDS.items()
     }
     commands.update({
+        "agents status --availability": {"argv": ["--availability", "--format", "json"],
+                                         "schema": OTHER_SCHEMAS["agents status --availability"]},
+        "agents resume": {"argv": ["AGENT", "--id", "ID", "--reason", "TEXT"], "schema": None},
+        "agents blackout": {"argv": ["AGENT", "--until", "TIMESTAMP", "--reason", "TEXT"], "schema": None},
         "authorize verify": {"argv": ["TAG", "--format", "json"], "schema": OTHER_SCHEMAS["authorize verify"]},
         "constitution": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["constitution"]},
         "hooks status": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["hooks status"]},

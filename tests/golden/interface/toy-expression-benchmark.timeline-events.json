@@ -1,12 +1,18 @@
 {
   "events": [
     {
+      "action": {
+        "kind": "open_milestone",
+        "target": "review"
+      },
       "day": false,
       "end": null,
       "id": "milestone:review",
       "internal": null,
       "kind": "milestone",
       "line": 3,
+      "milestone_id": "review",
+      "milestone_title": "Review the example",
       "moved_from": null,
       "moved_to": null,
       "path": "development/milestones.toml",

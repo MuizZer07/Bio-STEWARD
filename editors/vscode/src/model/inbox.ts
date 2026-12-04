@@ -1,8 +1,8 @@
-import type { FullRead, NextDocument, NextEntry } from './full';
+import type { FullRead, NextDocument, NextEntry, OpenDecision } from './full';
 import { isNotificationRead, isUrgentKind, notificationContentHash, notificationKey, type NotificationItem,
   type NotificationKind, type NotificationsInput, type ProjectNotification, type ReadState } from './notifications';
 import { newestFirst, whenMs } from './order';
-import { SPRINT_DIR } from './sprint';
+import { sprintTargetOf, type SprintTarget } from './sprintSummary';
 import { projectRelativePath, todayAction } from './todayActions';
 
 export interface InboxInput extends NotificationsInput {
@@ -11,10 +11,31 @@ export interface InboxInput extends NotificationsInput {
 
 export interface InboxEntry extends ProjectNotification {
   readonly path?: string;
-  readonly fallbackPath?: string;
+  readonly approvalNonce?: string;
+  readonly milestoneId?: string;
+  readonly decision?: { readonly path: string; readonly question: string; readonly options?: readonly string[]; readonly line?: number };
+  readonly sprintTarget?: SprintTarget;
   readonly checks: boolean;
   readonly readItems: readonly NotificationItem[];
   readonly legacy?: NotificationItem;
+}
+
+export function handoffDecisionSummary(decision: NonNullable<InboxEntry['decision']>, entries: readonly OpenDecision[]) {
+  let { question, options, line } = decision;
+  if (!options || line === undefined) {
+    const questions = entries.filter((entry) => entry.path === decision.path);
+    const exact = questions.filter((entry) => entry.question === question);
+    // Older Next feeds list nested bullets as separate questions.
+    const matches = exact.length || options ? exact : questions.filter((entry) => entry.options.includes(question));
+    if (matches.length === 1) {
+      question = matches[0].question;
+      options ??= matches[0].options;
+      line ??= matches[0].line;
+    } else if (!options) {
+      return { title: 'Open the handoff to review this decision', lines: [], line };
+    }
+  }
+  return { title: question, lines: options?.length ? options : ['No options were listed for this question.'], line };
 }
 
 const kindOf = (kind: string): NotificationKind | 'decision' | 'task_review' | undefined => {
@@ -47,10 +68,34 @@ function fallbackKey(item: NotificationItem): string {
   return `${kind}:${id}`;
 }
 
-function destination(item: NotificationItem): Pick<InboxEntry, 'path' | 'fallbackPath' | 'checks'> | undefined {
+function destination(item: NotificationItem): Pick<InboxEntry, 'path' | 'approvalNonce' | 'milestoneId' | 'decision' | 'sprintTarget' | 'checks'> | undefined {
   const action = todayAction(item.action);
   if (item.kind === 'gate') return { checks: true };
   if (action?.kind === 'pull_peer') return;
+  if (item.kind === 'approval') {
+    const legacy = /^\.steward\/pending\/([0-9a-f]{32})\.txt$/.exec(item.source)?.[1];
+    const nonce = action?.kind === 'review_approval' ? action.target : legacy;
+    return nonce && (!legacy || nonce === legacy) ? { approvalNonce: nonce, path: item.source, checks: false } : undefined;
+  }
+  if (item.kind === 'milestone') {
+    const legacy = /^(?:milestone:)?([^:]+):(?:late|at-risk)$/.exec(item.id)?.[1];
+    const id = action?.kind === 'open_milestone' ? action.target
+      : typeof item.milestone_id === 'string' ? item.milestone_id : legacy;
+    return { milestoneId: id, checks: false };
+  }
+  if (action?.kind === 'open_decision' || item.id.startsWith('decision:')) {
+    if (!projectRelativePath(item.source)) return;
+    const options = Array.isArray(item.options) && item.options.every((value) => typeof value === 'string')
+      ? item.options as string[] : undefined;
+    const line = typeof item.line === 'number' && Number.isSafeInteger(item.line) && item.line > 0 ? item.line : undefined;
+    return { decision: { path: item.source, question: typeof item.question === 'string' ? item.question : item.title,
+      options, line }, checks: false };
+  }
+  if (action?.kind === 'open_sprint' || item.kind.startsWith('task_')) {
+    const target = sprintTargetOf(item.action, item.id.replace(/^task_[^:]+:/, ''));
+    if (target) return { sprintTarget: target, checks: false };
+    if (item.source.endsWith('.jsonl')) return;
+  }
   const path = action?.kind === 'open_file' ? action.target : item.source;
   if (!projectRelativePath(path)) return;
   if (item.kind === 'exchange' || item.kind === 'upgrade') {
@@ -58,22 +103,13 @@ function destination(item: NotificationItem): Pick<InboxEntry, 'path' | 'fallbac
     const target = action && ['open_message', 'reply', 'record_noted'].includes(action.kind) ? action.target : id;
     if (!target || !['inbox', 'outbox', 'responses'].some((place) => path === `exchange/${place}/${target}.md`)) return;
   }
-  if (item.kind === 'approval') {
-    const nonce = /^\.steward\/pending\/([0-9a-f]{32})\.txt$/.exec(path)?.[1];
-    if (!nonce || (action?.kind === 'review_approval' && nonce !== action.target)) return;
-  }
-  if (item.kind.startsWith('task_') && path.endsWith('.jsonl')) {
-    const target = action?.kind === 'open_sprint' ? action.target : item.id.split(':')[1];
-    const sprint = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}(?=\/|$)/.exec(target ?? '')?.[0];
-    if (sprint && path === `${SPRINT_DIR}/${sprint}.jsonl`) {
-      return { path, fallbackPath: `${SPRINT_DIR}/${sprint}.toml`, checks: false };
-    }
-  }
   return { path, checks: false };
 }
 
 function readItem(item: NotificationItem, id: string): NotificationItem {
-  return { ...item, id, command: JSON.stringify([item.decision, item.excerpt, todayAction(item.action)]) };
+  const facts = [item.decision, item.excerpt, todayAction(item.action)];
+  return { ...item, id, command: JSON.stringify(item.question === undefined && item.options === undefined
+    ? facts : [...facts, item.question, item.options]) };
 }
 
 export function inboxEntries(inputs: readonly InboxInput[], read: ReadState): InboxEntry[] {
@@ -82,7 +118,10 @@ export function inboxEntries(inputs: readonly InboxInput[], read: ReadState): In
     if (!input.trusted) continue;
     const candidates: Candidate[] = [];
     if (input.state?.kind === 'ready') {
-      for (const item of input.state.document.items) candidates.push({ item, notification: true });
+      for (const item of input.state.document.items) {
+        // The current task rows come from the sprint ledger, including pauses before the alert threshold.
+        if (item.kind !== 'watchdog_stop' && item.kind !== 'watchdog_pause') candidates.push({ item, notification: true });
+      }
     }
     if (input.next?.kind === 'ready') {
       for (const next of input.next.doc.waiting_on_human) {
@@ -171,10 +210,16 @@ export function inboxTitle(entry: InboxEntry): string {
     return /could not be verified/i.test(title) ? 'An approval could not be verified.' : 'An approval needs your review.';
   }
   const task = /^sprint \S+ task \S+:\s*(.+)$/i.exec(title);
-  if (task && /^[A-Z]{2,8}-\d+ (?:waits|failed|is done|passed)\b/.test(task[1])) return plainSentence(
-    task[1].replace(/^[A-Z]{2,8}-\d+/, 'A sprint task')) ?? 'A sprint task needs your attention.';
+  if (entry.sprintTarget && task) {
+    const readable = task[1].replace(/ waits for an order$/, ' is waiting for you to start it')
+      .replace(/ passed its checks; the master reviews it.*$/, ' passed its checks and needs review')
+      .replace(/ is done; branch .* waits for your review$/, ' is ready for review')
+      .replace(/ failed: .*$/, ' failed');
+    return plainSentence(readable) ?? 'A sprint task needs your attention.';
+  }
   const milestone = /^\S+ "(.*)" (is .*)$/i.exec(title);
-  return plainSentence(task?.[1] ?? (milestone ? `${milestone[1]} ${milestone[2]}` : title)) ?? 'A record needs your attention.';
+  const milestoneTitle = typeof entry.item.milestone_title === 'string' ? entry.item.milestone_title : milestone?.[1];
+  return plainSentence(task?.[1] ?? (milestone && milestoneTitle ? `${milestoneTitle} ${milestone[2]}` : title)) ?? 'A record needs your attention.';
 }
 
 export function timeAgo(when: string | null, now: number): string | undefined {

@@ -8,6 +8,25 @@ import { PANELS } from './panels';
 import type { TomlTable } from './toml';
 
 export type ApprovalsState = FullRead<PendingDocument>;
+const PAYLOAD_LABEL = 'See exactly what you approve';
+
+export function approvalSummary(item: PendingItem, project: string) {
+  const present = (value: string) => value && value !== '-';
+  return {
+    title: approvalTitle(item.action),
+    payloadLabel: PAYLOAD_LABEL,
+    lines: [
+      `This request is for ${project}.`,
+      ...(item.action === 'waive' ? ['Approval allows the finding to be waived within the requested scope.'] : []),
+      item.summary || 'No reason was supplied with this request.',
+      ...(present(item.object) ? [`The request applies to ${item.object}.`] : []),
+      ...(present(item.scope) ? [`The requested scope is ${item.scope}.`] : []),
+      ...(present(item.budget) ? [`The requested budget is ${item.budget}.`] : []),
+      `The request expires on ${item.expires}.`,
+      ...(item.state === 'unverified' ? ['The signature on this request could not be verified.'] : []),
+    ],
+  };
+}
 
 const PROBLEMS: Readonly<Record<Exclude<ApprovalsState['kind'], 'ready'>, string>> = Object.freeze({
   none: 'Approvals have not loaded yet',
@@ -275,11 +294,11 @@ function card(item: PendingItem, block: ApprovalsBlock, generation: number, posi
   const status = item.state === 'unverified' ? 'signature could not be verified'
     : history ? item.state : expiryText(item.expires, now);
   const summary = [status, item.requester && `asked by ${item.requester}`].filter(Boolean).join(' · ');
-  const heading = history || read?.kind !== 'read' || item.state === 'unverified' ? title
+  const heading = history || read?.kind !== 'read' ? title
     : `<a href="${escapeHtml(details)}">${title}</a>`;
   const parts = [`<h3>${heading}${summary ? ` <small>· ${escapeHtml(summary)}</small>` : ''}</h3>`];
   if (!history && read?.kind === 'read') {
-    parts.push(`<p><a href="${escapeHtml(cardUri(VIEW_PAYLOAD_COMMAND, read.nonce, block.index, generation))}">See exactly what you approve</a></p>`);
+    parts.push(`<p><a href="${escapeHtml(cardUri(VIEW_PAYLOAD_COMMAND, read.nonce, block.index, generation))}">${PAYLOAD_LABEL}</a></p>`);
   }
   if (!history && item.state === 'waiting') {
     if (read?.kind === 'read' && bound) {
@@ -354,6 +373,7 @@ ${scriptFreeStyle()}
 <title>Bio-STEWARD Approvals</title>
 </head>
 <body>
+${history ? '<h1>Approval History</h1>' : ''}
 ${body}
 </body>
 </html>`;

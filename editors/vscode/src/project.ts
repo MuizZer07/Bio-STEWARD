@@ -1,3 +1,4 @@
+import { readBounded, SprintReader } from './sprints';
 // One project (a folder with steward.toml): finds the CLI, runs `steward check`, holds the state the views show.
 // Several projects in one window (S2) are several of these, each with its own runner, report, watcher and
 // timeline (src/projects.ts).
@@ -5,9 +6,9 @@ import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { homedir } from 'node:os';
 import { lstat, mkdir, open, realpath } from 'node:fs/promises';
-import { basename, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import * as vscode from 'vscode';
-import { commands, isRuleId, type Area, type Invocation, type Rule, type ValidationDraft } from './cli/commands';
+import { namedChart, commands, isRuleId, type Area, type Invocation, type Rule, type ValidationDraft } from './cli/commands';
 import { FeatureDetector } from './cli/features';
 import { reportIgnored } from './cli/git';
 import { locateCli } from './cli/locator';
@@ -32,8 +33,9 @@ import { parseReleaseReadiness, RELEASE_READINESS_EXITS } from './model/releaseR
 import { parseChartImage, parseCharts, parseResearchMap, RESEARCH_MAP_SVG, type ChartImage } from './model/researchMap';
 import { parseHandoffs, parseSprints, parseTokensTrend, type TrendGrouping } from './model/agentWorkspace';
 import { parseAuditProgress, type AuditState } from './model/today';
-import { NO_LOGS, parseTokensReport, type LogSelection, type TokensState } from './model/tokens';
+import { ALL_ACTIVITY, NO_LOGS, parseTokensReport, tokenSprintTask, type LogSelection, type MeteredTask, type TokensState } from './model/tokens';
 import { type ApprovalsState } from './model/approvals';
+import { parseWorkerAvailability } from './model/workerAvailability';
 import { parseNotifications, type NotificationsState } from './model/notifications';
 import { peerSetting, parseMessageStatus, type MessageStatus } from './model/messageWrites';
 import { parseUpgradeCheck, type UpgradeState } from './model/upgrade';
@@ -66,7 +68,7 @@ interface Options {
 export const HANDOFF_LIMIT_BYTES = 1024 * 1024;
 
 export type Handoff =
-  | { readonly kind: 'found'; readonly path: string; readonly text: string }
+  | { readonly kind: 'found'; readonly path: string; readonly resolvedPath: string; readonly text: string }
   | { readonly kind: 'missing'; readonly path: string }
   | { readonly kind: 'unreadable'; readonly reason: string };
 
@@ -103,6 +105,7 @@ export class Project implements vscode.Disposable {
   #cliPath: string | undefined;
   #notificationsRunner: CliRunner | undefined;
   #notificationsGeneration = 0;
+  #offersWorkerAvailability = false;
   #upgradeRunner: CliRunner | undefined;
   #upgradeGeneration = 0;
   #tasksGeneration = 0;
@@ -304,7 +307,7 @@ export class Project implements vscode.Disposable {
     this.#set({ ...this.#state, trusted: true, plans: undefined, validations: undefined, papers: undefined, talks: undefined,
       releaseReadiness: undefined, publicationPath: undefined, reviews: undefined, reviewImpacts: undefined, researchMap: undefined,
       researchMapImage: undefined, charts: undefined, researchRecords: undefined, studies: undefined, recordPaths: undefined,
-      handoffs: undefined, sprintHistory: undefined, tokensTrend: undefined, tokensTrendImage: undefined,
+      handoffs: undefined, workerAvailability: undefined, sprintHistory: undefined, tokensTrend: undefined, tokensTrendImage: undefined,
       cli: { kind: 'detecting' } });
     const { log } = this.options;
     const config = vscode.workspace.getConfiguration('bioSteward', vscode.Uri.file(this.root));
@@ -358,6 +361,7 @@ export class Project implements vscode.Disposable {
       const changedCli = this.#cliVersion !== undefined && this.#cliVersion !== detected.version;
       this.#cliVersion = detected.version;
       this.#authorizePrune = detected.capabilities.authorizePrune;
+      this.#offersWorkerAvailability = detected.capabilities.workerAvailability;
       const state = changedCli ? downgrade(this.#state, 'stale') : this.#state;
       this.#set({
         ...state,
@@ -871,8 +875,8 @@ export class Project implements vscode.Disposable {
     const index = this.#state.charts;
     const chart = index?.kind === 'ready' && index.doc.charts.find((entry) => entry.id === id);
     if (!this.cliPath || !chart || !chart.available) return Promise.resolve(undefined);
-    // The runner restricts argv to the CLI's known stdout-only chart forms.
-    return this.#readDocument(`chart-svg:${chart.id}`, chart.argv, parseChartImage);
+    const invocation = namedChart(chart.id);
+    return invocation ? this.#readDocument(`chart-svg:${chart.id}`, invocation, parseChartImage) : Promise.resolve(undefined);
   }
 
   // B01 Handoffs: `steward session history --format json`, when the CLI offers it. Read-only.
@@ -908,6 +912,24 @@ export class Project implements vscode.Disposable {
     return { kind: 'ready', commit, path: handoff.path, text: result.stdout };
   }
 
+  async refreshWorkerAvailability(): Promise<void> {
+    if (this.#state.cli.kind !== 'ready' || !this.#trusted()) return;
+    if (!this.#offersWorkerAvailability) {
+      if (this.#state.workerAvailability?.kind !== 'update-cli') {
+        this.#set({ ...this.#state, workerAvailability: { kind: 'update-cli' } });
+      }
+      return;
+    }
+    const previous = this.#state.workerAvailability;
+    if (!previous) this.#set({ ...this.#state, workerAvailability: { kind: 'loading' } });
+    const read = await this.#readDocument('worker-availability', commands.workerAvailability(), parseWorkerAvailability);
+    if (!read || !this.#trusted()) return;
+    const workerAvailability = read.kind === 'ready' ? { ...read, receivedAt: performance.now() }
+      : previous?.kind === 'ready' || previous?.kind === 'stale' ? { ...previous, kind: 'stale' as const }
+      : { kind: 'unavailable' as const };
+    this.#set({ ...this.#state, workerAvailability });
+  }
+
   // B01 Sprint History: `steward sprint list --format json`, when the CLI offers it. Read-only.
   async refreshSprintHistory(): Promise<void> {
     if (!this.cliPath) return;
@@ -918,8 +940,11 @@ export class Project implements vscode.Disposable {
 
   // B01 Token Trends: `steward tokens trend --by BY` as JSON and as the chart the CLI draws, when the CLI offers it.
   // With `by`, the grouping changes and both are read again. Read-only.
+  #tokenTrendGeneration = 0;
+
   async refreshTokensTrend(by?: TrendGrouping): Promise<void> {
     if (!this.cliPath) return;
+    const generation = ++this.#tokenTrendGeneration;
     const grouping = by ?? this.#state.tokensTrendBy ?? 'sprint';
     if (!this.#state.tokensTrend || grouping !== this.#state.tokensTrendBy) {
       this.#set({ ...this.#state, tokensTrendBy: grouping, tokensTrend: { kind: 'loading' }, tokensTrendImage: { kind: 'loading' } });
@@ -931,8 +956,13 @@ export class Project implements vscode.Disposable {
     if (this.#state.tokensTrendLogs !== files) this.#set({ ...this.#state, tokensTrendLogs: files });
     // The two reads publish independently; a read for a grouping no longer chosen is dropped.
     await Promise.all([
-      this.#readDocument('tokens-trend-json', commands.tokensTrend(grouping, 'json', logs), parseTokensTrend).then((tokensTrend) => {
-        if (tokensTrend && this.#state.tokensTrendBy === grouping) this.#set({ ...this.#state, tokensTrend });
+      this.#readDocument('tokens-trend-json', commands.tokensTrend(grouping, 'json', logs), parseTokensTrend).then(async (tokensTrend) => {
+        if (!tokensTrend || this.#state.tokensTrendBy !== grouping) return;
+        const tokenTrendTaskTitles = tokensTrend.kind === 'ready'
+          ? await this.tokenTaskTitles(tokensTrend.doc.tasks_without_usage.map(({ task }) => task)) : undefined;
+        if (this.#trusted() && generation === this.#tokenTrendGeneration && this.#state.tokensTrendBy === grouping) {
+          this.#set({ ...this.#state, tokensTrend, tokenTrendTaskTitles });
+        }
       }),
       this.#readDocument('tokens-trend-svg', commands.tokensTrend(grouping, 'svg', logs), parseChartImage).then((tokensTrendImage) => {
         if (tokensTrendImage && this.#state.tokensTrendBy === grouping) this.#set({ ...this.#state, tokensTrendImage });
@@ -1056,6 +1086,44 @@ export class Project implements vscode.Disposable {
   }
 
   // P4: `steward tokens report --format json` with the agent logs of the settings, on its own flight. Read-only.
+  private async tokenTaskTitles(ids: readonly string[]): Promise<ReadonlyMap<string, MeteredTask>> {
+    const unique = [...new Set(ids)].filter((id) => id !== ALL_ACTIVITY);
+    if (!unique.length) return new Map();
+    const board = unique.some((id) => !tokenSprintTask(id)) && (this.#state.board?.kind === 'ready'
+      ? this.#state.board : await this.refreshTasks());
+    const byId = new Map<string, string[]>();
+    if (board && board.kind === 'ready') {
+      for (const { id, path } of board.doc.tasks) {
+        const paths = byId.get(id) ?? [];
+        paths.push(path);
+        byId.set(id, paths);
+      }
+    }
+    const reader = new SprintReader(this.root);
+    const sprints = new Map<string, Awaited<ReturnType<SprintReader['readOne']>>>();
+    const titles = new Map<string, MeteredTask>();
+    for (const id of unique) {
+      if (!this.#trusted()) break;
+      const target = tokenSprintTask(id);
+      if (target?.task) {
+        if (!sprints.has(target.sprint)) sprints.set(target.sprint, await reader.readOne(target.sprint));
+        const task = sprints.get(target.sprint)?.plan?.byId.get(target.task);
+        if (task) titles.set(id, { title: task.title, sprint: target });
+        continue;
+      }
+      const matches = byId.get(id);
+      if (matches?.length !== 1) continue;
+      const [path] = matches;
+      const file = await unlinkedFile(this.root, path);
+      if (!file) continue;
+      const read = await readBounded(dirname(file), basename(file), HANDOFF_LIMIT_BYTES);
+      const heading = 'text' in read ? /^#\s+([^\r\n]+)/m.exec(read.text)?.[1]?.trim() : undefined;
+      const title = heading?.startsWith(id) ? heading.slice(id.length).replace(/^[\s:\-–—]+/u, '') : heading;
+      titles.set(id, { title: title || 'Task window', path });
+    }
+    return titles;
+  }
+
   async refreshTokens(logs: LogSelection = NO_LOGS): Promise<TokensState | undefined> {
     const runner = this.#tokensRunner;
     if (!runner || this.#state.cli.kind !== 'ready' || !this.#trusted()) return this.#state.tokens;
@@ -1079,7 +1147,9 @@ export class Project implements vscode.Disposable {
     if (tokens.kind !== 'ready') {
       this.options.log.warn(`[${this.name}] steward tokens report: ${tokens.kind}${result.kind === 'completed' ? ` (exit ${result.exitCode})` : ''}`);
     }
-    this.#set({ ...this.#state, tokens });
+    const tokenTaskTitles = tokens.kind === 'ready' ? await this.tokenTaskTitles(tokens.report.tasks.map(({ task }) => task)) : undefined;
+    if (generation !== this.#tokensGeneration || runner !== this.#tokensRunner || !this.#trusted()) return this.#state.tokens;
+    this.#set({ ...this.#state, tokens, tokenTaskTitles });
     return tokens;
   }
 
@@ -1190,7 +1260,8 @@ export class Project implements vscode.Disposable {
         : { kind: 'unreadable', reason: `${setting.path} is outside the project` };
     }
     try {
-      return { kind: 'found', path: setting.path, text: await readText(path, HANDOFF_LIMIT_BYTES) };
+      const resolvedPath = relative(await realpath(this.root), path);
+      return { kind: 'found', path: setting.path, resolvedPath, text: await readText(path, HANDOFF_LIMIT_BYTES) };
     } catch (error) {
       return { kind: 'unreadable', reason: `${setting.path}: ${error instanceof Error ? error.message : String(error)}` };
     }
@@ -1198,8 +1269,8 @@ export class Project implements vscode.Disposable {
 
   async explain(rule: unknown, signal: AbortSignal): Promise<RunResult | undefined> {
     const runner = this.#runner;
-    if (!runner || !this.#trusted() || !isRuleId(rule)) return undefined;
-    const result = await runner.run(commands.explain(rule), {
+    if (!runner || !this.#trusted() || (rule !== undefined && !isRuleId(rule))) return undefined;
+    const result = await runner.run(rule === undefined ? commands.explainCatalog() : commands.explain(rule), {
       signal: AbortSignal.any([signal, this.#lifetime.signal]),
     });
     return runner === this.#runner && this.#trusted() ? result : undefined;

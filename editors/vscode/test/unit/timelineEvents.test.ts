@@ -1,3 +1,4 @@
+import type { TimelineEvent } from '../../src/model/events';
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,6 +32,15 @@ const PEER_ROOT = '/w/geo-cockpit-peer';
 // The fixtures write another project's folder as `<workspaces>/NAME`; here the projects sit side by side in /w.
 const canonical = (folder: string) => folder.replace(/^.*<workspaces>/, '/w');
 
+function displayedTitle(event: TimelineEvent, events: readonly TimelineEvent[]): string {
+  if (event.kind === 'task') return event.title.replace(/^\S+ \S+:\s*/, '');
+  if (event.kind === 'milestone_moved') return /\((.*)\)$/.exec(event.title)?.[1] ?? event.title;
+  if (event.kind === 'milestone_outcome') {
+    return events.find(({ id }) => id === event.id.replace('milestone_outcome:', 'milestone:'))?.title ?? event.title;
+  }
+  return event.title;
+}
+
 describe('the research timeline and the schedule (V01)', () => {
   it('builds timeline --events read-only, as JSON or SVG, with --all-projects only when asked', () => {
     assert.deepEqual(commands.timelineEvents({ format: 'json' }).args, ['timeline', '--events', '--format', 'json']);
@@ -61,7 +71,7 @@ describe('the research timeline and the schedule (V01)', () => {
 
     it('shows every event once, in the CLI\'s order, which is newest first', () => {
       const shown = rows(nodes);
-      assert.deepEqual(shown.map((row) => row.label), doc.events.map((event) => event.title));
+      assert.deepEqual(shown.map((row) => row.label), doc.events.map((event) => displayedTitle(event, doc.events)));
       const times = doc.events.map((event) => Date.parse(event.time));
       for (let i = 1; i < times.length; i++) assert.ok(times[i - 1] >= times[i], `event ${i} is not newer than the one above it`);
     });
@@ -76,7 +86,7 @@ describe('the research timeline and the schedule (V01)', () => {
         const inMonth = doc.events.filter((event) => monthKey(event) === key);
         assert.equal(group.label, monthLabel(key));
         assert.equal(group.description, `${inMonth.length} event${inMonth.length === 1 ? '' : 's'}`);
-        assert.deepEqual(group.children?.map((row) => row.label), inMonth.map((event) => event.title));
+        assert.deepEqual(group.children?.map((row) => row.label), inMonth.map((event) => displayedTitle(event, doc.events)));
       }
       assert.equal(groups[0].label, 'January 2100');
       assert.equal(groups.at(-1)?.label, 'January 2000');
@@ -84,7 +94,15 @@ describe('the research timeline and the schedule (V01)', () => {
 
     it('opens each event\'s source at its line, and says the CLI\'s state in its words', () => {
       for (const [row, event] of rows(nodes).map((row, i) => [row, doc.events[i]] as const)) {
-        assert.equal(row.command, 'openFile', event.id);
+        if (event.kind === 'sprint' || event.kind === 'task') {
+          const [sprint, task] = event.id.replace(/^(?:sprint|task):/, '').split('/');
+          assert.deepEqual(row.sprintTarget, { sprint, task });
+          assert.equal(row.path, undefined);
+          assert.equal(row.root, ROOT);
+          assert.ok(row.description?.startsWith(eventWhen(event)));
+          continue;
+        }
+        assert.equal(row.command, event.kind.startsWith('milestone') ? undefined : 'openFile', event.id);
         assert.equal(row.path, join(ROOT, event.path!), event.id);
         assert.equal(row.line, event.line ?? undefined, event.id);
         assert.equal(row.root, ROOT);
@@ -95,8 +113,9 @@ describe('the research timeline and the schedule (V01)', () => {
       assert.equal(decision?.path, `${ROOT}/development/DECISIONS.md`);
       assert.equal(decision?.line, 10);
       const moved = rows(nodes).find((row) => row.code === 'milestone_moved');
-      assert.match(moved?.label ?? '', /^review moved: 2099-06-01 → 2099-07-01/);
-      assert.match(rows(nodes).find((row) => row.label === 'Internal review')?.description ?? '', /on track · first due 2099-06-01/);
+      assert.equal(moved?.label, 'Internal review');
+      assert.match(moved?.details ?? '', /2099-06-01 to 2099-07-01/);
+      assert.match(rows(nodes).find((row) => row.label === 'Internal review' && row.code === 'milestone')?.description ?? '', /on track · first due 2099-06-01/);
     });
 
     it('opens with a note naming the command, and lists no project row', () => {
@@ -111,7 +130,7 @@ describe('the research timeline and the schedule (V01)', () => {
     for (const name of ['geo', 'toy']) {
       const doc = events(name);
       const nodes = timelineNodes([{ root: `/w/${name}`, name, read: { kind: 'ready', doc } }]);
-      assert.deepEqual(rows(nodes).map((row) => row.label), doc.events.map((event) => event.title), name);
+      assert.deepEqual(rows(nodes).map((row) => row.label), doc.events.map((event) => displayedTitle(event, doc.events)), name);
       assert.ok(doc.events.length > 0, `${name} has a dated record`);
     }
   });
@@ -137,7 +156,7 @@ describe('the research timeline and the schedule (V01)', () => {
       assert.equal(peerPaper?.command, 'openFile');
       for (const row of shown.filter((row) => row.description?.startsWith('geo-cockpit ·'))) {
         assert.equal(row.root, ROOT, row.label);
-        assert.ok(row.path?.startsWith(`${ROOT}/`), row.label);
+        assert.ok(row.sprintTarget || row.path?.startsWith(`${ROOT}/`), row.label);
       }
       assert.equal(nodes[0].label, 'Research timeline across the open projects');
       assert.equal(nodes[0].description, 'Newest first');

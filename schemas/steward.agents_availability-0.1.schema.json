@@ -1,0 +1,245 @@
+{
+  "$defs": {
+    "ActiveCoworker": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "title": "Agent",
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Model"
+        },
+        "run": {
+          "title": "Run",
+          "type": "string"
+        },
+        "sprint": {
+          "title": "Sprint",
+          "type": "string"
+        },
+        "started": {
+          "title": "Started",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "running",
+            "paused"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "task": {
+          "title": "Task",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sprint",
+        "task",
+        "run",
+        "agent",
+        "model",
+        "started",
+        "state"
+      ],
+      "title": "ActiveCoworker",
+      "type": "object"
+    },
+    "CoworkerAvailability": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "title": "Agent",
+          "type": "string"
+        },
+        "installed": {
+          "title": "Installed",
+          "type": "boolean"
+        },
+        "observed_state": {
+          "anyOf": [
+            {
+              "enum": [
+                "available",
+                "limited",
+                "signed_out",
+                "missing"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Observed State"
+        },
+        "observed_until": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Observed Until"
+        },
+        "policy_state": {
+          "enum": [
+            "AVAILABLE",
+            "BLACKOUT",
+            "RECOVERY_PENDING"
+          ],
+          "title": "Policy State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "policy_state",
+        "installed",
+        "observed_state",
+        "observed_until"
+      ],
+      "title": "CoworkerAvailability",
+      "type": "object"
+    },
+    "CoworkerBlackout": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "title": "Agent",
+          "type": "string"
+        },
+        "created": {
+          "title": "Created",
+          "type": "string"
+        },
+        "expires": {
+          "title": "Expires",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "enum": [
+            "Blackout",
+            "Resume required"
+          ],
+          "title": "Label",
+          "type": "string"
+        },
+        "provider": {
+          "title": "Provider",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "remaining_s": {
+          "minimum": 0,
+          "title": "Remaining S",
+          "type": "number"
+        },
+        "resume_required": {
+          "const": true,
+          "title": "Resume Required",
+          "type": "boolean"
+        },
+        "state": {
+          "enum": [
+            "BLACKOUT",
+            "RECOVERY_PENDING"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "agent",
+        "provider",
+        "reason",
+        "created",
+        "expires",
+        "resume_required",
+        "state",
+        "remaining_s",
+        "label"
+      ],
+      "title": "CoworkerBlackout",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: its lists are not ordered by date; each keeps the order of its source (a file, a declaration, a name).",
+  "properties": {
+    "active": {
+      "items": {
+        "$ref": "#/$defs/ActiveCoworker"
+      },
+      "title": "Active",
+      "type": "array"
+    },
+    "agents": {
+      "items": {
+        "$ref": "#/$defs/CoworkerAvailability"
+      },
+      "title": "Agents",
+      "type": "array"
+    },
+    "as_of": {
+      "title": "As Of",
+      "type": "string"
+    },
+    "blackouts": {
+      "items": {
+        "$ref": "#/$defs/CoworkerBlackout"
+      },
+      "title": "Blackouts",
+      "type": "array"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.agents_availability/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "scope": {
+      "const": "local-user-machine",
+      "title": "Scope",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "as_of",
+    "scope",
+    "blackouts",
+    "active",
+    "agents",
+    "notes"
+  ],
+  "title": "AgentsAvailability",
+  "type": "object"
+}

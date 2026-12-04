@@ -8,6 +8,7 @@
 import type { TimelineDrift } from './full';
 import { highestFirst, newestFirst } from './order';
 import { daysText, progressLines, type MilestoneRow, type TimelineState } from './timeline';
+import { projectRelativePath } from './todayActions';
 import type { Tone, ViewNode } from './views';
 
 export const MILESTONES_FILE = 'development/milestones.toml';
@@ -79,7 +80,7 @@ function projectNodes(input: DriftInput, prefix: string): ViewNode[] {
     }];
   }
   const rows = milestonesLatestFirst(state.rows).map((row, index) => milestoneNode(input.root, row, prefix, index));
-  return state.drift ? [...rows, ...driftGroups(input.root, state.drift, prefix)] : rows;
+  return state.drift ? [...rows, ...driftGroups(input.root, state.drift, prefix, state.rows)] : rows;
 }
 
 // ── P7 full form: the drift fields of steward timeline --format json (E04) ────────────────────────────────────
@@ -95,40 +96,49 @@ const SCOPE_WORDS: Readonly<Record<string, string>> = Object.freeze({
   roadmap_without_task: 'on the roadmap, with no task',
 });
 
-function driftGroups(root: string, drift: TimelineDrift, prefix: string): ViewNode[] {
+function driftGroups(root: string, drift: TimelineDrift, prefix: string, rows: readonly MilestoneRow[]): ViewNode[] {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const title = (id: string) => byId.get(id)?.title ?? id;
   const group = (key: string, label: string, tooltip: string, children: ViewNode[], warn = true): ViewNode => ({
     id: `${prefix}/drift/${key}`, kind: 'drift-group', label: `${label} (${children.length})`,
     description: children.length ? undefined : 'None', tooltip,
     icon: { codicon: children.length && warn ? 'warning' : 'pass', tone: children.length && warn ? 'warning' : undefined },
     expanded: children.length > 0 && children.length <= 5, root, children,
   });
-  const file = { command: 'openFile' as const, path: `${root}/${MILESTONES_FILE}`, root };
   const moved = newestFirst(drift.date, (row) => row.current_due, (row) => row.id).map((row, i): ViewNode => ({
-    id: `${prefix}/drift/date/${i}`, kind: 'drift-item', label: row.id,
+    id: `${prefix}/drift/date/${i}`, kind: 'drift-item', label: title(row.id), nextItemId: row.id, root,
     description: `${row.first_due ?? '?'} → ${row.current_due}${row.days === null ? '' : ` (${row.days >= 0 ? '+' : ''}${row.days} days)`}` +
       `${row.recorded_move ? '' : ' · no decision recorded'}`,
-    tooltip: `${row.id}: due ${row.first_due ?? 'unknown'} first, ${row.current_due} now; moved ${row.moves} time${row.moves === 1 ? '' : 's'}` +
-      `${row.recorded_move ? ', with a recorded decision' : ', with no recorded decision'} (steward timeline).`,
-    icon: { codicon: 'calendar', tone: row.recorded_move ? undefined : 'warning' }, ...file,
+    details: `The due date moved from ${row.first_due ?? 'an unknown date'} to ${row.current_due}.`
+      + (row.recorded_move ? '' : ' No decision was recorded.'),
+    icon: { codicon: 'calendar', tone: row.recorded_move ? undefined : 'warning' },
   }));
   const scope = highestFirst(drift.scope, (row) => row.id).map((row, i): ViewNode => ({
-    id: `${prefix}/drift/scope/${i}`, kind: 'drift-item', label: row.id,
-    description: `${SCOPE_WORDS[row.reason] ?? row.reason}${row.milestone ? ` · ${row.milestone}` : ''}`,
-    tooltip: `${row.id} (${row.reason}) · ${row.path}${row.line === null ? '' : `:${row.line}`} (steward timeline)`,
+    id: `${prefix}/drift/scope/${i}`, kind: 'drift-item', label: row.milestone ? `${title(row.milestone)} · ${row.id}` : row.id,
+    root, path: projectRelativePath(row.path) ? `${root}/${row.path}` : undefined, line: row.line ?? undefined,
+    description: `${SCOPE_WORDS[row.reason] ?? row.reason}${row.milestone ? ` · ${title(row.milestone)}` : ''}`,
+    details: `The plan reports that ${row.id} ${SCOPE_WORDS[row.reason] ?? row.reason}.`,
     icon: { codicon: 'list-unordered' },
   }));
-  const order = drift.order.map((row, i): ViewNode => ({
-    id: `${prefix}/drift/order/${i}`, kind: 'drift-item', label: `${row.later} before ${row.earlier}`,
+  const order = newestFirst(drift.order, ({ later }) => byId.get(later)?.due, ({ earlier }) => earlier).map((row, i): ViewNode => ({
+    id: `${prefix}/drift/order/${i}`, kind: 'drift-item', label: `${title(row.later)} started before ${title(row.earlier)} finished`,
+    nextItemId: row.later, root, contexts: ['order-drift'],
     description: `started: ${highestFirst(row.started_tasks, (id) => id).join(', ')}`,
-    tooltip: `Work for ${row.later} started while ${row.earlier}, due earlier, is still open (steward timeline).`,
+    details: [`Work for ${title(row.later)} started while ${title(row.earlier)} was still open.`,
+      ...highestFirst(row.started_tasks, (id) => id).map((id) => `Work started on ${id}.`)].join('\n'),
     icon: { codicon: 'arrow-swap' },
   }));
   const changes = newestFirst(drift.changes, (row) => row.time, (row) => row.id).filter((row) => row.decision === null)
     .map((row, i): ViewNode => ({
-      id: `${prefix}/drift/changes/${i}`, kind: 'drift-item', label: `${row.id}: ${row.fields.join(', ')} changed`,
+      id: `${prefix}/drift/changes/${i}`, kind: 'drift-item',
+      label: `${typeof row.milestone_title === 'string' && row.kind === 'milestone' ? row.milestone_title : title(row.id)} changed`,
+      nextItemId: row.kind === 'milestone' ? row.id : undefined, root,
+      path: typeof row.path === 'string' && projectRelativePath(row.path) ? `${root}/${row.path}` : undefined,
       description: [row.due ? `${row.due.before} → ${row.due.after}` : undefined, row.time?.slice(0, 10)].filter(Boolean).join(' · '),
-      tooltip: `${row.kind} ${row.id} in ${row.path}: ${row.fields.join(', ')} changed${row.commit ? ` in ${row.commit}` : ''}` +
-        `${row.time ? ` (${row.time})` : ''}, with no decision recorded (steward timeline).`,
+      details: [`The plan changed ${row.fields.join(', ')} without a recorded decision.`,
+        ...(row.time ? [`The change was recorded on ${row.time.slice(0, 10)}.`] : []),
+        ...(row.due ? [`The deadline changed from ${row.due.before} to ${row.due.after}.`] : []),
+      ].join('\n'),
       icon: { codicon: 'git-commit', tone: 'warning' },
     }));
   return [

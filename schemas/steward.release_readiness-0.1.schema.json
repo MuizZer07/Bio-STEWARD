@@ -166,6 +166,13 @@
           "title": "Id",
           "type": "string"
         },
+        "schema_check": {
+          "$ref": "#/$defs/ReadinessSchemaCheck"
+        },
+        "sprint_id": {
+          "title": "Sprint Id",
+          "type": "string"
+        },
         "state": {
           "enum": [
             "pass",
@@ -176,9 +183,20 @@
           "title": "State",
           "type": "string"
         },
+        "task_id": {
+          "title": "Task Id",
+          "type": "string"
+        },
         "title": {
           "title": "Title",
           "type": "string"
+        },
+        "version_values": {
+          "items": {
+            "$ref": "#/$defs/ReadinessVersion"
+          },
+          "title": "Version Values",
+          "type": "array"
         }
       },
       "required": [
@@ -189,6 +207,70 @@
         "fix"
       ],
       "title": "ReadinessItem",
+      "type": "object"
+    },
+    "ReadinessSchemaCheck": {
+      "additionalProperties": false,
+      "properties": {
+        "current": {
+          "title": "Current",
+          "type": "string"
+        },
+        "exit_code": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Exit Code"
+        },
+        "expected": {
+          "title": "Expected",
+          "type": "string"
+        },
+        "outdated_files": {
+          "items": {
+            "pattern": "^(?!/)(?!~)(?!(?:.*/)?\\.{1,2}(?:/|$))[^/:\\\\\\x00-\\x1f\\x7f]+(?:/[^/:\\\\\\x00-\\x1f\\x7f]+)*$",
+            "type": "string"
+          },
+          "title": "Outdated Files",
+          "type": "array"
+        }
+      },
+      "required": [
+        "current",
+        "expected",
+        "exit_code",
+        "outdated_files"
+      ],
+      "title": "ReadinessSchemaCheck",
+      "type": "object"
+    },
+    "ReadinessVersion": {
+      "additionalProperties": false,
+      "properties": {
+        "current": {
+          "title": "Current",
+          "type": "string"
+        },
+        "expected": {
+          "title": "Expected",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "current",
+        "expected"
+      ],
+      "title": "ReadinessVersion",
       "type": "object"
     },
     "SprintAction": {

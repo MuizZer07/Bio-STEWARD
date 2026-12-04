@@ -1,12 +1,18 @@
 {
   "events": [
     {
+      "action": {
+        "kind": "open_milestone",
+        "target": "release"
+      },
       "day": false,
       "end": null,
       "id": "milestone:release",
       "internal": null,
       "kind": "milestone",
       "line": 33,
+      "milestone_id": "release",
+      "milestone_title": "Data release",
       "moved_from": null,
       "moved_to": null,
       "path": "development/milestones.toml",
@@ -17,12 +23,18 @@
       "title": "Data release"
     },
     {
+      "action": {
+        "kind": "open_milestone",
+        "target": "review"
+      },
       "day": false,
       "end": null,
       "id": "milestone:review",
       "internal": "2099-06-17T00:00:00Z",
       "kind": "milestone",
       "line": 24,
+      "milestone_id": "review",
+      "milestone_title": "Internal review",
       "moved_from": "2099-06-01T00:00:00Z",
       "moved_to": null,
       "path": "development/milestones.toml",
@@ -33,6 +45,10 @@
       "title": "Internal review"
     },
     {
+      "action": {
+        "kind": "open_sprint",
+        "target": "fixture-sprint"
+      },
       "day": false,
       "end": "2099-01-05T17:00:00Z",
       "id": "sprint:fixture-sprint",
@@ -44,6 +60,7 @@
       "path": "development/sprints/fixture-sprint.toml",
       "project": null,
       "ref": null,
+      "sprint_id": "fixture-sprint",
       "state": "not open",
       "time": "2099-01-05T09:00:00Z",
       "title": "sprint fixture-sprint"
@@ -81,12 +98,18 @@
       "title": "paper main: venue requirements retrieved (Generic preprint server (example))"
     },
     {
+      "action": {
+        "kind": "open_milestone",
+        "target": "preprint"
+      },
       "day": false,
       "end": null,
       "id": "milestone:preprint",
       "internal": null,
       "kind": "milestone",
       "line": 17,
+      "milestone_id": "preprint",
+      "milestone_title": "Preprint",
       "moved_from": null,
       "moved_to": null,
       "path": "development/milestones.toml",
@@ -97,12 +120,18 @@
       "title": "Preprint"
     },
     {
+      "action": {
+        "kind": "open_milestone",
+        "target": "abstract"
+      },
       "day": false,
       "end": null,
       "id": "milestone:abstract",
       "internal": null,
       "kind": "milestone",
       "line": 10,
+      "milestone_id": "abstract",
+      "milestone_title": "Conference abstract",
       "moved_from": null,
       "moved_to": null,
       "path": "development/milestones.toml",
@@ -113,14 +142,22 @@
       "title": "Conference abstract"
     },
     {
+      "action": {
+        "kind": "open_milestone",
+        "target": "kickoff"
+      },
       "day": true,
+      "decision": "development/DECISIONS.md, 2000-03-01",
       "end": null,
       "id": "milestone_outcome:kickoff",
       "internal": null,
       "kind": "milestone_outcome",
       "line": 4,
+      "milestone_id": "kickoff",
+      "milestone_title": "Kick-off",
       "moved_from": null,
       "moved_to": null,
+      "outcome": "met",
       "path": "development/milestones.toml",
       "project": null,
       "ref": null,
@@ -129,12 +166,18 @@
       "title": "kickoff: met (development/DECISIONS.md, 2000-03-01)"
     },
     {
+      "action": {
+        "kind": "open_milestone",
+        "target": "kickoff"
+      },
       "day": false,
       "end": null,
       "id": "milestone:kickoff",
       "internal": null,
       "kind": "milestone",
       "line": 4,
+      "milestone_id": "kickoff",
+      "milestone_title": "Kick-off",
       "moved_from": null,
       "moved_to": null,
       "path": "development/milestones.toml",
@@ -193,12 +236,18 @@
       "title": "Use the series as published"
     },
     {
+      "action": {
+        "kind": "open_milestone",
+        "target": "review"
+      },
       "day": false,
       "end": null,
       "id": "milestone_moved:review:000000000000",
       "internal": null,
       "kind": "milestone_moved",
       "line": 24,
+      "milestone_id": "review",
+      "milestone_title": "Internal review",
       "moved_from": "2099-06-01T00:00:00Z",
       "moved_to": "2099-07-01T00:00:00Z",
       "path": "development/milestones.toml",

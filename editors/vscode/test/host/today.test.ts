@@ -61,7 +61,7 @@ describe('Today and Where am I? (U02)', () => {
       [true, false, false, base, 'Trust this workspace to use Bio-STEWARD', 'manageTrust'],
       [true, true, false, { ...base, cli: { kind: 'missing' } }, 'Install the Bio-STEWARD command-line tool', 'installCli'],
       [true, true, false, { ...base, cli: { kind: 'too-old', version: '0.19.0', minimum: '1.0.0' } },
-        'Update the Bio-STEWARD command-line tool', 'installCli'],
+        'Update the Bio-STEWARD command-line tool', 'upgradeCli'],
       [true, true, false, base, 'Set up this project', 'setupProject'],
       [true, true, true, base, 'Run your first check', 'runFirstCheck'],
       [true, true, true, ready(fail), '2 check problems need attention', 'showChecks'],
@@ -127,7 +127,10 @@ describe('Today and Where am I? (U02)', () => {
           '> Next: run the model comparison `$(bug)` <b>not HTML</b>\n'));
         const liveNext = next(root());
         for (const entry of liveNext.waiting_on_human) {
-          assert.ok(page.includes(entry.title), entry.id);
+          if (entry.kind.startsWith('task_')) {
+            assert.ok(page.includes(`${vscode.env.uriScheme}://`));
+            assert.ok(!page.includes(entry.source), entry.id);
+          } else assert.ok(page.includes(entry.title), entry.id);
           assert.ok(!page.includes(`\`${entry.command}\``), entry.id);
         }
         if (liveNext.since !== undefined) assert.ok(page.includes('\n## Since then\n'));
@@ -206,7 +209,8 @@ describe('Today and Where am I? (U02)', () => {
       assert.ok(api.whereAmI.document?.getText().startsWith('# Where am I? · geo-cockpit-peer\n'));
       const page = api.whereAmI.document?.getText() ?? '';
       for (const entry of next(peer.root).waiting_on_human) {
-        assert.ok(page.includes(entry.title), entry.id);
+        if (entry.kind.startsWith('task_')) assert.ok(!page.includes(entry.source), entry.id);
+        else assert.ok(page.includes(entry.title), entry.id);
         assert.ok(!page.includes(`\`${entry.command}\``), entry.id);
       }
       await vscode.commands.executeCommand('workbench.action.closeAllEditors');

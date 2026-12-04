@@ -17,6 +17,7 @@ from subprocess import TimeoutExpired
 from typing import Any
 
 from .cockpit import _day, _parse_time, iso
+from .cockpit_actions import action
 from .fsutil import git_run
 
 KINDS = ("milestone", "milestone_moved", "milestone_outcome", "decision", "release", "paper", "review", "research",
@@ -90,14 +91,16 @@ def _milestones(root, cfg, now, project, progress, notes) -> list[dict[str, Any]
         internal = m.due - dt.timedelta(days=m.buffer_days)
         old = first.get(m.id)
         state = states.get(m.id) or (m.outcome.state if m.outcome else None)
+        subject = {"milestone_id": m.id, "milestone_title": m.title, **action(root, "open_milestone", m.id)}
         out.append(_event("milestone", m.id, m.due, m.title, ms.FILE, line, project=project,
                           internal=internal if m.buffer_days else None,
-                          moved_from=old if old is not None and old != m.due else None, state=state))
+                          moved_from=old if old is not None and old != m.due else None, state=state) | subject)
         if m.outcome is not None and m.outcome.on is not None:
             out.append(_event("milestone_outcome", m.id, _day(m.outcome.on), f"{m.id}: {m.outcome.state} "
                               f"({m.outcome.decision})", ms.FILE, line, project=project, day=True,
-                              state=m.outcome.state))
-    titles = {m.id: (m.title, line_of(text, "id", m.id)) for m in mf.milestone}
+                              state=m.outcome.state) | subject |
+                       {"outcome": m.outcome.state, "decision": m.outcome.decision})
+    current = {m.id: (m.title, line_of(text, "id", m.id)) for m in mf.milestone}
     for c in moves["changes"]:
         if c["kind"] != "milestone" or c["due"] is None:
             continue
@@ -105,11 +108,16 @@ def _milestones(root, cfg, now, project, progress, notes) -> list[dict[str, Any]
         if when is None:  # a change in the working tree has no commit time
             notes.append(f"{ms.FILE}: an uncommitted move of {c['id']} is not dated")
             continue
-        title, line = titles.get(c["id"], (c["id"], None))
-        out.append(_event("milestone_moved", f"{c['id']}:{c['commit'][:12]}", when,
-                          f"{c['id']} moved: {c['due']['before'][:10]} → {c['due']['after'][:10]} ({title})",
-                          ms.FILE, line, project=project, moved_from=_parse_time(c["due"]["before"]),
-                          moved_to=_parse_time(c["due"]["after"]), ref=c["commit"]))
+        mid = c["id"]
+        title, line = current.get(mid, (mid, None))
+        event = _event("milestone_moved", f"{mid}:{c['commit'][:12]}", when,
+                       f"{mid} moved: {c['due']['before'][:10]} → {c['due']['after'][:10]} ({title})",
+                       ms.FILE, line, project=project, moved_from=_parse_time(c["due"]["before"]),
+                       moved_to=_parse_time(c["due"]["after"]), ref=c["commit"])
+        event.update(milestone_id=mid, milestone_title=c["milestone_title"], **action(root, "open_milestone", mid))
+        if c["decision"]:
+            event["decision_source"] = c["decision"]
+        out.append(event)
     return out
 
 
@@ -221,7 +229,8 @@ def _sprints(root, now, project, notes) -> list[dict[str, Any]]:
         if text is None:
             rel, text = s["ledger"], None
         out.append(_event("sprint", sid, sf.sprint.window.start, f"sprint {sid}", rel, line_of(text, "window"),
-                          project=project, end=sf.sprint.window.end, state=sp.window_state(sf, now)))
+                          project=project, end=sf.sprint.window.end, state=sp.window_state(sf, now)) |
+                   {"sprint_id": sid, **action(root, "open_sprint", sid)})
         for t in sf.task:
             st = s["states"][t.id]
             started = _parse_time(st.get("started"))
@@ -230,7 +239,8 @@ def _sprints(root, now, project, notes) -> list[dict[str, Any]]:
             ended = _parse_time(st.get("ended")) if st["state"] in ("done", "failed", "review") else None
             out.append(_event("task", f"{sid}/{t.id}", started, f"{sid} {t.id}: {t.title}", rel,
                               line_of(text, "id", t.id, after=r"\[\[task\]\]"), project=project, end=ended,
-                              state=st["state"]))
+                              state=st["state"]) |
+                       {"sprint_id": sid, "task_id": t.id, **action(root, "open_sprint", f"{sid}/{t.id}")})
     return out
 
 

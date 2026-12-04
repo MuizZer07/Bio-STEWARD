@@ -1,13 +1,28 @@
 {
   "items": [
     {
+      "action": {
+        "kind": "open_file",
+        "target": "pyproject.toml"
+      },
       "detail": "1.0.0 in pyproject.toml",
       "fix": null,
       "id": "versions",
       "state": "pass",
-      "title": "The version is the same in every place the project writes it"
+      "title": "The version is the same in every place the project writes it",
+      "version_values": [
+        {
+          "current": "1.0.0",
+          "expected": "1.0.0",
+          "path": "pyproject.toml"
+        }
+      ]
     },
     {
+      "action": {
+        "kind": "open_file",
+        "target": "CHANGELOG.md"
+      },
       "detail": "the top entry of CHANGELOG.md is `0.9.0`, not 1.0.0",
       "fix": "CHANGELOG.md",
       "id": "changelog",
@@ -15,6 +30,10 @@
       "title": "The CHANGELOG has an entry for this version on top"
     },
     {
+      "action": {
+        "kind": "run_check",
+        "target": "default"
+      },
       "detail": "ELIGIBLE (PASS 28, FAIL 0, INCOMPLETE 0, UNKNOWN 0)",
       "fix": null,
       "id": "gate",
@@ -25,6 +44,12 @@
       "detail": "the project has no tools/regenerate_schemas.py",
       "fix": null,
       "id": "schemas",
+      "schema_check": {
+        "current": "Schema check tool unavailable",
+        "exit_code": null,
+        "expected": "Generated schemas are current",
+        "outdated_files": []
+      },
       "state": "not applicable",
       "title": "The schemas are current"
     },
@@ -57,6 +82,10 @@
       "title": "No tag for this version exists yet"
     },
     {
+      "action": {
+        "kind": "open_file",
+        "target": "steward.toml"
+      },
       "detail": "no [publish] table in steward.toml",
       "fix": null,
       "id": "public-release",

@@ -96,7 +96,7 @@ export class TokensView implements vscode.Disposable {
     const empty = emptySettings();
     const home = homedir();
     this.tree.set(tokensNodes(ordered.map((project) => ({
-      root: project.root, name: project.name, tokens: project.state.tokens, logs, empty, hints: logFolderHints(project.root, home),
+      root: project.root, name: project.name, tokens: project.state.tokens, names: project.state.tokenTaskTitles, logs, empty, hints: logFolderHints(project.root, home),
     }))));
   }
 
@@ -124,14 +124,14 @@ export function windowTarget(projects: readonly Project[], first: unknown, secon
   const node = typeof first === 'object' && first !== null ? first as Partial<ViewNode> : undefined;
   if (node?.kind === 'tokens-task' && typeof node.id === 'string') {
     const project = projects.find((p) => node.id!.startsWith(`tokens/${p.root}/`)) ?? (projects.length === 1 ? projects[0] : undefined);
-    return { project, id: node.label };
+    return { project, id: node.code ?? node.label };
   }
   if (node?.kind === 'task-file' && typeof node.path === 'string') {
     const project = projects.find((p) => node.path!.startsWith(`${p.root}/`));
     const candidate = windowCandidates(project?.state.board, project?.state.taskChanges).find((c) => `${project?.root}/${c.path}` === node.path);
     return { project, id: candidate?.id };
   }
-  if (typeof first === 'string' && typeof second === 'string') return { project: projects.find((p) => p.root === first), id: second };
+  if (typeof first === 'string') return { project: projects.find((p) => p.root === first), id: typeof second === 'string' ? second : undefined };
   return {};
 }
 

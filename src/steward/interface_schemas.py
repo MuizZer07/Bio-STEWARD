@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, create_model
 from typing_extensions import NotRequired, TypedDict
 
 from .audit import WITHHELD
-from .cockpit_actions import Action, ProjectPath
+from .cockpit_actions import Action, DecisionAction, MilestoneAction, ProjectPath, RunAction, SprintAction
 from .interface import ERROR_SCHEMA, INTERFACE_SCHEMA, OTHER_SCHEMAS, READ_COMMANDS, TAGGED_COMMANDS
 from .issues import LastError
 from .milestones import Outcome
@@ -309,6 +309,7 @@ class PlanChange(TypedDict):
     fields: list[str]
     due: DueChange | None
     decision: DecisionSource | None
+    milestone_title: NotRequired[str]
 
 
 class TimelineDrift(TypedDict):
@@ -511,6 +512,11 @@ def _add_tag(tag, name, **fields):
     SCHEMAS[f"{stem}-{version}.schema.json"] = _document(name, tag, **fields)
 
 
+class ResearchMapOutput(TypedDict):
+    path: ProjectPath
+    state: Literal["recorded", "missing"]
+
+
 class ResearchMapNode(TypedDict):
     id: str
     kind: ResearchMapKind
@@ -518,6 +524,10 @@ class ResearchMapNode(TypedDict):
     path: str
     state: str
     marks: list[Literal["dead-end", "contradicts", "superseded", "stale"]]
+    run_id: NotRequired[str]
+    action: NotRequired[RunAction]
+    inputs: NotRequired[list[ProjectPath]]
+    outputs: NotRequired[list[ResearchMapOutput]]
 
 
 ResearchMapEdge = TypedDict("ResearchMapEdge", {"from": str, "to": str, "relation": str})
@@ -752,6 +762,7 @@ _add_tag(OTHER_SCHEMAS["validation list"], "Validations", dir=str, records=list[
 _add_tag(OTHER_SCHEMAS["decisions"], "Decisions", entries=list[RecordedDecision], open_decisions=list[OpenDecision])
 _add_tag(OTHER_SCHEMAS["upgrade --check"], "Upgrade", installed_version=str, latest_version=str | None,
          source=Literal["exchange", "pypi"] | None, install_method=Literal["uv-tool", "pipx", "pip", "channel", "unknown"],
+         install_source=(Literal["index", "git", "direct"] | None, None),
          channel=Literal["dev", "stable"] | None, upgrade_available=bool, command=list[str] | None, note=str | None)
 
 
@@ -886,7 +897,7 @@ class NextMilestone(TypedDict):
     blockers: list[Blocker]
     command: str
     item_key: NotRequired[str]
-    action: NotRequired[Action]
+    action: NotRequired[Action | MilestoneAction]
 
 
 class NextEntry(TypedDict):
@@ -898,10 +909,13 @@ class NextEntry(TypedDict):
     command: str
     time: str | None
     item_key: NotRequired[str]
-    action: NotRequired[Action]
+    action: NotRequired[Action | DecisionAction]
     excerpt: NotRequired[Annotated[str, Field(max_length=200)] | None]
     decision: NotRequired[str | None]
     reply_options: NotRequired[list[ReplyOption]]
+    question: NotRequired[str]
+    options: NotRequired[list[str]]
+    line: NotRequired[int]
 
 
 class SinceEntry(TypedDict):
@@ -928,17 +942,19 @@ class NextTidy(TypedDict):
 class Notification(TypedDict):
     id: str
     kind: Literal["upgrade", "exchange", "task_finished", "task_failed", "task_waiting", "approval", "gate",
-                  "milestone"]
+                  "milestone", "watchdog_stop", "watchdog_pause"]
     time: str | None
     source: str
     title: str
     command: str
     urgent: bool
     item_key: NotRequired[str]
-    action: NotRequired[Action]
+    action: NotRequired[Action | MilestoneAction]
     excerpt: NotRequired[Annotated[str, Field(max_length=200)] | None]
     decision: NotRequired[str | None]
     reply_options: NotRequired[list[ReplyOption]]
+    milestone_id: NotRequired[str]
+    milestone_title: NotRequired[str]
 
 
 _add_tag(OTHER_SCHEMAS["next"], "Next", tool_version=str, now=str, project=str, resume=Resume | None,
@@ -1059,6 +1075,14 @@ class SprintDelegation(TypedDict):
     attempts: list[SprintAttempt]
 
 
+class WatchdogReadings(TypedDict):
+    available_mem_mb: float
+    swap_used_mb: float
+    swap_growth_mb: float
+    free_disk_mb: float
+    load_1m: float | None
+
+
 class SprintTask(TypedDict):
     id: str
     title: str
@@ -1084,6 +1108,7 @@ class SprintTask(TypedDict):
     last_commit_subject: str | None
     last_step: SprintStep | None
     uncommitted: list[str]
+    watchdog_readings: NotRequired[WatchdogReadings]
     delegation: NotRequired[SprintDelegation]  # D02: only for a delegated task
 
 
@@ -1363,6 +1388,42 @@ class AgentsStatus(BaseModel):
 SCHEMAS[OTHER_SCHEMAS["agents status"].replace("/", "-") + ".schema.json"] = AgentsStatus
 
 
+class CoworkerBlackout(TypedDict):
+    id: str
+    agent: str
+    provider: str
+    reason: str
+    created: str
+    expires: str
+    resume_required: Literal[True]
+    state: Literal["BLACKOUT", "RECOVERY_PENDING"]
+    remaining_s: Annotated[float, Field(ge=0)]
+    label: Literal["Blackout", "Resume required"]
+
+
+class CoworkerAvailability(TypedDict):
+    agent: str
+    policy_state: Literal["AVAILABLE", "BLACKOUT", "RECOVERY_PENDING"]
+    installed: bool
+    observed_state: Literal["available", "limited", "signed_out", "missing"] | None
+    observed_until: str | None
+
+
+class ActiveCoworker(TypedDict):
+    sprint: str
+    task: str
+    run: str
+    agent: str
+    model: str | None
+    started: str
+    state: Literal["running", "paused"]
+
+
+_add_tag(OTHER_SCHEMAS["agents status --availability"], "AgentsAvailability",
+         as_of=str, scope=Literal["local-user-machine"], blackouts=list[CoworkerBlackout],
+         active=list[ActiveCoworker], agents=list[CoworkerAvailability], notes=list[str])
+
+
 # 0.24.0 (P02): `steward timeline --events --format json`, every dated record on one time axis.
 class TimelineEvent(TypedDict):
     id: str
@@ -1380,6 +1441,14 @@ class TimelineEvent(TypedDict):
     path: str | None
     line: int | None
     ref: str | None
+    action: NotRequired[MilestoneAction | SprintAction]
+    milestone_id: NotRequired[str]
+    milestone_title: NotRequired[str]
+    outcome: NotRequired[str]
+    decision: NotRequired[str]
+    decision_source: NotRequired[DecisionSource]
+    sprint_id: NotRequired[str]
+    task_id: NotRequired[str]
 
 
 class TimelineProject(TypedDict):
@@ -1497,6 +1566,19 @@ class TokensTrend(BaseModel):
 SCHEMAS[OTHER_SCHEMAS["tokens trend"].replace("/", "-") + ".schema.json"] = TokensTrend
 
 
+class ReadinessVersion(TypedDict):
+    path: str
+    current: str
+    expected: str
+
+
+class ReadinessSchemaCheck(TypedDict):
+    current: str
+    expected: str
+    exit_code: int | None
+    outdated_files: list[ProjectPath]
+
+
 class ReadinessItem(TypedDict):
     id: Literal["versions", "changelog", "gate", "schemas", "sprints", "findings", "worktree", "tag",
                 "public-release", "notices"]
@@ -1505,6 +1587,10 @@ class ReadinessItem(TypedDict):
     detail: str
     fix: str | None
     action: NotRequired[Action]
+    version_values: NotRequired[list[ReadinessVersion]]
+    schema_check: NotRequired[ReadinessSchemaCheck]
+    sprint_id: NotRequired[str]
+    task_id: NotRequired[str]
 
 
 class ReleaseReadiness(BaseModel):

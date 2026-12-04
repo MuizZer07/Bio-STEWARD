@@ -151,7 +151,7 @@ describe('Upgrade CLI from the extension (E03)', () => {
     await until(() => api?.project.state.cli.kind === 'ready', 'initial CLI detection', 60000);
   });
 
-  it('shows Upgrade CLI in Overview, confirms the exact command in a modal, runs steward upgrade --to VERSION in a visible terminal, then detects the new CLI and runs its contract check', async function () {
+  it('test_s111_e3_f44_opens_the_guided_update_picker_and_preserves_ready_cli_upgrade', async function () {
     this.timeout(90000);
     assert.ok(api);
     const config = vscode.workspace.getConfiguration('bioSteward');
@@ -179,7 +179,30 @@ describe('Upgrade CLI from the extension (E03)', () => {
           [[message, 'Update', 'upgradeCli']]);
       }
       const start = api.today.tree.nodes.find((node) => node.label === 'Getting started');
-      assert.equal(start?.children?.[0]?.command, 'installCli');
+      assert.equal(start?.children?.[0]?.command, 'upgradeCli');
+      const pickerTitles: string[] = [];
+      api.upgrade.setInstallerPicker(async (choices, options) => {
+        assert.ok(choices.some(({ label }) => label === 'Update with pipx'));
+        assert.ok(choices.some(({ label }) => label === 'Re-detect'));
+        pickerTitles.push(options.title ?? '');
+        return undefined;
+      });
+      try {
+        const terminals = vscode.window.terminals.length;
+        for (const [tree, row] of [[api.today.tree, start?.children?.[0]], [api.checks.tree, api.checks.tree.nodes[0]]] as const) {
+          assert.ok(row);
+          const click = tree.getTreeItem(row).command;
+          assert.ok(click);
+          await vscode.commands.executeCommand(click.command, ...click.arguments ?? []);
+        }
+        const updateLink = /href="command:(bioSteward\.upgradeCli)"/.exec(api.approvals.view.html);
+        assert.ok(updateLink);
+        await vscode.commands.executeCommand(updateLink[1]);
+        assert.deepEqual(pickerTitles, Array(3).fill('Update the Bio-STEWARD command-line tool'));
+        assert.equal(vscode.window.terminals.length, terminals);
+      } finally {
+        api.upgrade.setInstallerPicker();
+      }
       assert.equal(api.project.recentRuns.some((run) => !runsBefore.has(run) && run.args.startsWith('interface')), false,
         'a CLI below the minimum is never asked for its interface');
       assert.match(api.approvals.view.html, /command:bioSteward.upgradeCli/);

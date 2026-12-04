@@ -26,7 +26,7 @@ steward upgrade --check --online --format json
 
 ```console
 $ steward upgrade --check
-Installed version 0.27.0 (uv-tool)
+Installed version 0.27.0 (uv-tool) from Git
 Newest known version 1.0.1 (exchange)
 Install command uv tool install --no-config --force 'bio-steward @ git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.1'
 ```
@@ -46,6 +46,7 @@ The JSON result (`steward.upgrade/0.1`) reports:
 | `latest_version`, `source` | the newest version known, and where it came from: `exchange` (a release notice) or `pypi` |
 | `upgrade_available` | `true` when the newest known version is newer than the installed one |
 | `install_method` | `uv-tool`, `pipx`, `pip`, `channel` (the install matches a `[[channel]]` declaration) or `unknown` |
+| `install_source` | optional installed origin: `index` (a package index such as PyPI), `git` or `direct` |
 | `channel` | `stable` or `dev` when the install matches a `[[channel]]` declaration of the project |
 | `command` | the install command as an argument array, or null when there is nothing newer or the installer is unknown |
 | `note` | set when the online lookup failed |
@@ -64,8 +65,12 @@ The JSON result (`steward.upgrade/0.1`) reports:
 }
 ```
 
-The command detects uv tool, pipx and pip installations. For a Git install it uses the installed repository URL and
-the toolkit's `vVERSION` tag. An editable install is updated through its own checkout or environment.
+The check detects the installed origin for uv tool, uv environment, pipx and pip installations. Package-index
+installs typically store the installer without recording the index hostname. The check identifies these as
+package-index installations and reports PyPI separately as the source of the online version lookup.
+A uv-managed project upgrades through its own dependency configuration. For a Git install with a supported
+install method, Steward uses the installed repository URL and the toolkit's `vVERSION` tag.
+An editable install is updated through its checkout or environment.
 
 ## Install
 

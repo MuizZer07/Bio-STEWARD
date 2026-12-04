@@ -100,7 +100,10 @@ describe('the full forms on the pinned CLI (E04)', () => {
       assert.ok(!page.includes('Not on this page yet'));
       const brief = whereAmIText({ ...input, gate: 'default', now: new Date('2026-11-27T00:00:00Z') }, { brief: true });
       for (const entry of next.waiting_on_human) {
-        assert.ok(page.includes(entry.title), entry.id);
+        if (entry.kind.startsWith('task_')) {
+          assert.ok(page.includes('The task is waiting for you to start it.'));
+          assert.ok(!page.includes(entry.source), entry.id);
+        } else assert.ok(page.includes(entry.title), entry.id);
         assert.ok(!page.includes(`\`${entry.command}\``), entry.id);
         assert.ok(brief.includes(`\`${entry.command}\``), entry.id);
       }
@@ -212,15 +215,28 @@ describe('the full forms on the pinned CLI (E04)', () => {
       assert.deepEqual(dates, [...dates].sort().reverse(), 'latest date first');
       const sameDay = decisionsNewestFirst(doc.entries).filter((e) => e.date === '2000-03-01').map((e) => e.line);
       assert.deepEqual(sameDay, [...sameDay].sort((a, b) => b - a), 'on one date, the later entry first');
-      // A decision in a listed log opens it; a question on the index page has no open link here.
-      assert.equal(entries?.children?.[0].command, 'openDecisionLog');
-      assert.equal(open?.children?.[0].command, undefined);
+      assert.equal(entries?.children?.[0].line, decisionsNewestFirst(doc.entries)[0].line);
+      assert.equal(open?.children?.[0].children?.[0].path, `${ROOT}/${doc.open_decisions[0].path}`);
+      assert.equal(open?.children?.[0].children?.[0].line, doc.open_decisions[0].line);
     });
 
     it('refuses a document that is not the decisions document', () => {
       assert.equal(parseDecisions(raw('task-board/geo-cockpit')), undefined);
       const nodes = decisionsNodes([{ root: ROOT, name: 'geo-cockpit', decisions, doc: { kind: 'unreadable' } }]);
       assert.ok(nodes.some((n) => n.label === 'Could not read decisions. Open the log for details.'));
+    });
+
+    it('test_s111_e4_f34_keeps_question_ids_when_displaying_newer_lines_first', () => {
+      const earlier = { ...doc.open_decisions[0], question: 'Which source?' };
+      const later = { ...earlier, line: earlier.line + 2, question: 'Which output?' };
+      const nodes = decisionsNodes([{ root: ROOT, name: 'Example', decisions,
+        doc: { kind: 'ready', doc: { ...doc, open_decisions: [earlier, later] } } }]);
+      const group = nodes.find((node) => node.id.endsWith('/open'));
+      assert.ok(group);
+      assert.deepEqual(group.children?.map(({ id, label, path, line }) => ({ id, label, path, line })), [
+        { id: `${group.id}/1`, label: later.question, path: `${ROOT}/${later.path}`, line: later.line },
+        { id: `${group.id}/0`, label: earlier.question, path: `${ROOT}/${earlier.path}`, line: earlier.line },
+      ]);
     });
   });
 
@@ -237,7 +253,11 @@ describe('the full forms on the pinned CLI (E04)', () => {
       assert.match(group('date')?.children?.[0].description ?? '', /2099-06-01T00:00:00\+00:00 → 2099-07-01T00:00:00\+00:00 \(\+30 days\) · no decision recorded/);
       assert.equal(group('scope')?.label, `Scope (${drift.scope.length})`);
       assert.equal(group('order')?.label, `Order (${drift.order.length})`);
-      assert.deepEqual(group('order')?.children?.map((n) => n.label), drift.order.map((o) => `${o.later} before ${o.earlier}`));
+      assert.deepEqual(group('order')?.children?.map((n) => n.label), [
+        'Data release started before Internal review finished',
+        'Data release started before Preprint finished',
+        'Internal review started before Preprint finished',
+      ]);
       assert.equal(group('changes')?.label, `Changes without a decision (${drift.changes.filter((c) => !c.decision).length})`);
       assert.equal(nodes.filter((n) => n.kind === 'drift-milestone').length, rows.length);
     });
@@ -302,9 +322,9 @@ describe('token counts that work (E04, roadmap §3)', () => {
   it('shows each task\'s total, then its tokens by model with the estimated cost where the CLI gives one; the totals equal the CLI\'s', () => {
     const nodes = tokensNodes([input(report, claude)]);
     const rows = nodes.filter((n) => n.kind === 'tokens-task');
-    assert.deepEqual(new Set(rows.map((n) => n.label)), new Set(cli.tasks.map((t) => t.task)));
+    assert.deepEqual(new Set(rows.map((n) => n.code)), new Set(cli.tasks.map((t) => t.task)));
     for (const task of cli.tasks) {
-      const row = rows.find((n) => n.label === task.task);
+      const row = rows.find((n) => n.code === task.task);
       const total = task.tokens === null ? 'no counts' : `${task.tokens.toLocaleString('en-US')} tokens`;
       assert.ok(row?.description?.startsWith(total), `${task.task}: ${row?.description}`);
       assert.equal(row?.description?.includes('estimated cost'), task.cost !== null, `${task.task}: a cost only where given`);
@@ -330,7 +350,7 @@ describe('token counts that work (E04, roadmap §3)', () => {
     const priced = cli.tasks.filter((t) => t.cost !== null);
     assert.match(total?.description ?? '', new RegExp(`\\(${priced.length} of ${cli.tasks.length} tasks priced\\)`));
     // Each total says which windows and logs it covers.
-    const t01 = rows.find((n) => n.label.endsWith(' T01'));
+    const t01 = rows.find((n) => n.code?.endsWith(' T01'));
     assert.match(t01?.tooltip ?? '', /Covers 1 window from development\/sprints\/2026-11-27-vscode-0\.1\.jsonl; logs read: claude \(1 log, available\)\./);
     assert.equal(nodes.some((n) => n.kind === 'tokens-empty'), false, 'nothing is missing');
   });
@@ -371,7 +391,7 @@ describe('token counts that work (E04, roadmap §3)', () => {
   });
 
   it('keeps the windows of each task, newest first, under the task', () => {
-    const row = tokensNodes([input(report, claude)]).find((n) => n.label.endsWith(' T02'));
+    const row = tokensNodes([input(report, claude)]).find((n) => n.kind === 'tokens-task' && n.code?.endsWith(' T02'));
     const windows = row?.children?.find((n) => n.id.endsWith('/windows'));
     assert.equal(windows?.label, 'Windows (1)');
     assert.equal(windows?.children?.[0].label, '2026-11-26T20:33:48+00:00 → 2026-11-26T20:41:40+00:00');

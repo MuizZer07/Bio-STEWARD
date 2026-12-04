@@ -5,14 +5,14 @@ by `npm run fixtures -- --verify`). The files here are recorded once and kept un
 
 ## `release-readiness/` (E3)
 
-The synthetic 1.1.0 checklist adds the typed file and check actions to the 1.0.0 document shape. Unit and
-host tests use it to exercise those actions with the installed CLI pinned to 1.0.0.
+The synthetic 1.1.0 checklist includes typed file and check actions alongside an action-less item. Unit and
+host tests use it to exercise those variants independently of the generated checklist.
 
 ## `today/` (E2a)
 
 Synthetic 1.1.0 documents exercise optional handoff summaries, shared inbox keys, message facts, and
-validated destinations. Host tests still run the pinned 1.0.0 CLI. They use these documents to exercise
-the fields that version does not produce.
+validated destinations. These documents fix individual cases in place while the host tests use the
+installed CLI for live reads and writes.
 
 ## `research-map/` (N01)
 

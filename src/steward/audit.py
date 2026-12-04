@@ -277,9 +277,19 @@ def _section(fn, *a) -> dict[str, Any]:
         return {"unavailable": f"could not be gathered ({type(e).__name__})"}
 
 
+class ProgressScreenError(ValueError):
+    """The progress audit could not be screened, with a diagnostic safe to print."""
+
+
 def progress(root: Path, cfg: Any) -> dict[str, Any]:
     from . import authorize as az
     from . import privacy as pv
+
+    lists = pv.load(root, cfg)
+    broken = [repr(source.file) for source in lists if source.unavailable]
+    if broken:
+        raise ProgressScreenError(f"progress audit refused because these term list files cannot be used: {', '.join(broken)}")
+    terms = [term for source in lists for term in source.terms]
 
     # The pending section verifies tags using temporary files unless the caller already selected read-only mode.
     pending_work = _section(pending, root, cfg)
@@ -290,7 +300,6 @@ def progress(root: Path, cfg: Any) -> dict[str, Any]:
                "pending": pending_work, "reach": _section(reach, root)}
     finally:
         az.READ_ONLY = was
-    terms = [t for s_ in pv.load(root, cfg) if s_.state == "ok" for t in s_.terms]
     return _redact(doc, terms)
 
 

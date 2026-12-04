@@ -20,8 +20,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-ACTIONS = ("release.go-public", "release.publish", "spend", "amend", "unseal", "freeze.confirmatory", "waive", "policy.change", "anchor", "pin.retire")
-SINGLE_USE = ("release.go-public", "release.publish", "amend", "unseal", "freeze.confirmatory", "waive", "policy.change", "pin.retire")
+ACTIONS = ("freeze.supersede", "release.go-public", "release.publish", "spend", "amend", "unseal", "freeze.confirmatory", "waive", "policy.change", "anchor", "pin.retire")
+SINGLE_USE = ("freeze.supersede", "release.go-public", "release.publish", "amend", "unseal", "freeze.confirmatory", "waive", "policy.change", "pin.retire")
 HEADER = "steward-authorization/1"
 PENDING_MAX_BYTES = 1 << 20
 PENDING_ACTION_STATES = ("waiting", "unverified")

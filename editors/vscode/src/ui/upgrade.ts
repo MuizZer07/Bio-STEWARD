@@ -12,12 +12,13 @@ import {
   summarizeContractCheck, localReleaseMessage, UPGRADE_BUTTON, upgradeDialog, type ContractCheckItem, type ContractCheckResult,
   type UpgradeDialogDetails,
 } from '../model/upgrade';
-import { cliRequirement } from '../model/views';
+import { offerCliInstall, type InstallerPicker } from './today';
 import type { Project } from '../project';
 
 export const UPGRADE_CLI_COMMAND = 'bioSteward.upgradeCli';
 
 export interface UpgradeHooks {
+  pickInstaller?: InstallerPicker;
   confirm?: (details: UpgradeDialogDetails) => Promise<boolean>;
   openTerminal?: (options: vscode.TerminalOptions) => vscode.Terminal;
 }
@@ -53,10 +54,7 @@ export async function upgradeCli(
     : active ?? projects[0];
   if (!project || !project.state.trusted) return undefined;
   if (project.state.cli.kind === 'too-old') {
-    void vscode.window.showInformationMessage(cliRequirement(project.state.cli.minimum), {
-      modal: true,
-      detail: 'Upgrade the bio-steward package with the tool you used to install it. Then run Bio-STEWARD: Re-detect Command-Line Tool.',
-    });
+    await offerCliInstall(() => vscode.workspace.isTrusted && project.state.trusted, true, hooks.pickInstaller);
     return undefined;
   }
   if (project.state.cli.kind !== 'ready' || !project.cliPath) {

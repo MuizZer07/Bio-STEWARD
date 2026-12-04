@@ -85,8 +85,9 @@ describe('Papers and Talks (W01)', () => {
     assert.equal(children[1].children!.length, doc.readiness.results.length);
     assert.deepEqual(children[1].children!.map((c) => c.label), doc.readiness.results.map((r) => r.name),
       'the results keep the order the CLI evaluated them in');
-    assert.deepEqual(children.slice(3).map((c) => [c.label, c.path, c.command]),
-      [['Spec', 'paper/spec.toml', 'openFile'], ['Venue', 'paper/venue.toml', 'openFile']]);
+    assert.deepEqual(children.slice(3).map((c) => [c.label, c.path]),
+      [['Spec', 'paper/spec.toml'], ['Venue', 'paper/venue.toml']]);
+    assert.ok(children.slice(3).every(({ details }) => details?.includes('is recorded')));
 
     const [draft] = papersNodes([{ root: '/w/geo', name: 'geo', pinned: none,
       papers: { kind: 'ready', doc: papersDoc('geo') } }]);

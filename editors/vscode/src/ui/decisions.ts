@@ -2,13 +2,12 @@ import { toolView } from '../model/cockpit';
 // P6 Decisions (RELEASE_vscode_0.2.0_SPEC §3): **Open DECISIONS.md**. The panel names each
 // open project's decisions log for preview. The owner can open the source or start an entry in the editor.
 import * as vscode from 'vscode';
-import { unlinkedFile } from '../cli/paths';
 import { decisionsNodes, firstLog, primaryLog, type DecisionLog, type DecisionsState } from '../model/decisions';
 import { orderProjects } from '../model/today';
 import type { ViewNode } from '../model/views';
 import type { Project } from '../project';
 import { NodeTree } from './tree';
-import { openFile } from './preview';
+import type { ProjectFileOpener } from './preview';
 
 export const DECISIONS_VIEW = 'bioSteward.decisions';
 export const DECISIONS_REFRESH_COMMAND = 'bioSteward.decisions.refresh';
@@ -68,7 +67,7 @@ function rowLog(state: DecisionsState | undefined, root: string, input: unknown)
 // Open or draft an entry in the first existing decisions log, or the log selected by the row.
 // Returns the file opened, or undefined. A missing log is reported, never created. The file is checked again when
 // it is opened (U09): a regular file inside the project, reached without a link and not through `.git`.
-export async function openDecisions(projects: readonly Project[], input: unknown, asText = false, draft = false): Promise<vscode.Uri | undefined> {
+export async function openDecisions(projects: readonly Project[], input: unknown, open: ProjectFileOpener, draft = false): Promise<vscode.Uri | undefined> {
   if (!vscode.workspace.isTrusted) return undefined;
   const project = await chooseProject(projects, input);
   if (!project || !project.state.trusted) return undefined;
@@ -85,13 +84,8 @@ export async function openDecisions(projects: readonly Project[], input: unknown
       `Set up the project or create the file yourself. Expected: ${describe(state) ?? 'a decisions log'}.`);
     return undefined;
   }
-  if (!await unlinkedFile(project.root, log.path)) {
-    void vscode.window.showWarningMessage(`Bio-STEWARD: Could not open the decisions log. It may be missing or reached through a link. File: ${log.path}`);
-    return undefined;
-  }
-  // Checked under the canonical root; opened under the project's root as the session names it (the root itself is
-  // taken as given, as the CLI takes `--repo`).
-  const uri = vscode.Uri.file(`${project.root}/${log.path}`);
+  const uri = await open(project, log.path);
+  if (!uri || uri.scheme !== 'file') return uri;
   if (draft) {
     const editor = await vscode.window.showTextDocument(uri, { preview: false });
     const end = editor.document.positionAt(editor.document.getText().length);
@@ -99,8 +93,6 @@ export async function openDecisions(projects: readonly Project[], input: unknown
     const date = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
       .map((part) => String(part).padStart(2, '0')).join('-');
     await editor.insertSnippet(new vscode.SnippetString(`\n\n## ${date}: \${1:short title}\n- **Quote:** "$2"\n- **Decision:** $3\n- **Consequences:** $0\n`), end);
-  } else {
-    await openFile(uri, asText);
   }
   if (!row && state?.kind === 'ready' && log.path !== primaryLog(state.settings)) {
     vscode.window.setStatusBarMessage(`Bio-STEWARD: Opened the first available decisions log (${log.path}). First configured path: ${primaryLog(state.settings)}.`, 10000);

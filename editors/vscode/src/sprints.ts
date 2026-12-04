@@ -4,14 +4,28 @@
 // sprint.
 import { constants } from 'node:fs';
 import { open, readdir, realpath } from 'node:fs/promises';
-import { join } from 'node:path';
-import { isWithin } from './cli/paths';
+import { basename, join } from 'node:path';
+import { isWithin, unlinkedFile } from './cli/paths';
+import { isMachineEvidence } from './model/findings';
 import { MAX_LEDGER_BYTES, MAX_SPRINT_FILE_BYTES, snapshotOf, SPRINT_DIR, SPRINT_ID, type SprintSnapshot } from './model/sprint';
+import { projectRelativePath } from './model/todayActions';
 
 // At most this many sprints (the newest ids; sprint ids start with their date) are read per refresh (T11-03).
 export const MAX_SPRINTS = 32;
 
 type Read = { text: string } | { missing: true } | { error: string };
+
+export async function openRecordedRunLog<T>(root: string, paths: readonly unknown[],
+  openLog: (path: string, file: string) => Promise<T | undefined>): Promise<T | undefined> {
+  for (const path of new Set(paths)) {
+    if (typeof path !== 'string' || !projectRelativePath(path) || isMachineEvidence(basename(path))) continue;
+    const file = await unlinkedFile(root, path);
+    if (!file) continue;
+    const opened = await openLog(path, file).catch(() => undefined);
+    if (opened !== undefined) return opened;
+  }
+  return undefined;
+}
 
 // A regular file in `dir` (canonical, inside the project), up to `max` bytes: opened without following a link and
 // without blocking on a FIFO, then checked and read through the same descriptor, so a file that is swapped or grows
@@ -84,15 +98,30 @@ export class SprintReader {
     const found = await sprintIds(root);
     if (!found) return [];
     const out: SprintSnapshot[] = [];
-    for (const id of found.ids) {
-      const planRead = await readBounded(found.dir, `${id}.toml`, MAX_SPRINT_FILE_BYTES);
-      const ledgerRead = await readBounded(found.dir, `${id}.jsonl`, MAX_LEDGER_BYTES, true);
-      const errors = {
-        plan: 'error' in planRead ? planRead.error : 'missing' in planRead ? 'missing' : undefined,
-        ledger: 'error' in ledgerRead ? ledgerRead.error : undefined,
-      };
-      out.push(snapshotOf(id, 'text' in planRead ? planRead.text : undefined, 'text' in ledgerRead ? ledgerRead.text : undefined, errors));
-    }
+    for (const id of found.ids) out.push(await this.#snapshot(found.dir, id));
     return out;
+  }
+
+  async readOne(id: string): Promise<SprintSnapshot | undefined> {
+    if (!SPRINT_ID.test(id)) return;
+    try {
+      const root = await realpath(this.root);
+      const dir = await realpath(join(root, SPRINT_DIR));
+      return isWithin(root, dir) ? this.#snapshot(dir, id) : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  async #snapshot(dir: string, id: string): Promise<SprintSnapshot> {
+    const [planRead, ledgerRead] = await Promise.all([
+      readBounded(dir, `${id}.toml`, MAX_SPRINT_FILE_BYTES),
+      readBounded(dir, `${id}.jsonl`, MAX_LEDGER_BYTES, true),
+    ]);
+    const errors = {
+      plan: 'error' in planRead ? planRead.error : 'missing' in planRead ? 'missing' : undefined,
+      ledger: 'error' in ledgerRead ? ledgerRead.error : undefined,
+    };
+    return snapshotOf(id, 'text' in planRead ? planRead.text : undefined, 'text' in ledgerRead ? ledgerRead.text : undefined, errors);
   }
 }

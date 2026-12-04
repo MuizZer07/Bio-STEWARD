@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { projectFiles, resultAnchors, severityFor } from '../../src/model/findings';
+import { isMachineEvidence, projectFiles, resultAnchors, severityFor } from '../../src/model/findings';
 import { STATUSES, type ResultItem } from '../../src/model/report';
 
 describe('Problems mapping', () => {
@@ -47,6 +47,19 @@ describe('Problems mapping', () => {
       { path: 'paper.tex', line: 1, code: undefined },
       { path: 'data.tsv', line: 1, code: undefined },
     ]);
+  });
+
+  it('test_s111_e2_classifies_paths_relative_to_the_project_root', () => {
+    const worktree = join(root, '.steward', 'worktree');
+    for (const path of ['run.JSONL', 'uv.lock', 'schema/report.schema.json', 'schemas/contract.schema', 'report.json',
+      '.steward/review.md', 'nested/.STEWARD/notes.txt']) {
+      assert.equal(isMachineEvidence(path), true, path);
+      assert.equal(isMachineEvidence(join(worktree, path), worktree), true, path);
+    }
+    for (const path of ['development/HANDOFF.md', 'development/sprints/plan.toml', 'uv.lock-notes.md']) {
+      assert.equal(isMachineEvidence(path), false, path);
+      assert.equal(isMachineEvidence(join(worktree, path), worktree), false, path);
+    }
   });
 
   it('uses a file subject as a fallback and drops unsafe or non-file paths (T5)', async () => {

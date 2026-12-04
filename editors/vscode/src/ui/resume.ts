@@ -1,8 +1,9 @@
 // Resume (S4; design v0.2 §5): the last session handoff, shown on demand as a read-only document holding the
 // file's text unchanged (AC-S4). Read from the `[session] handoff` file; no CLI call, nothing written.
+import { isMachineEvidence } from '../model/findings';
 import * as vscode from 'vscode';
 import type { Project } from '../project';
-import { openFile } from './preview';
+import { openFile, type ProjectFileOpener } from './preview';
 
 export const RESUME_COMMAND = 'bioSteward.resume';
 export const RESUME_SCHEME = 'bio-steward-handoff';
@@ -23,7 +24,7 @@ export class ResumeView implements vscode.TextDocumentContentProvider, vscode.Di
     return this.#texts.get(uri.toString()) ?? '';
   }
 
-  async show(project: Project | undefined, asText = false): Promise<vscode.Uri | undefined> {
+  async show(project: Project | undefined, asText: boolean, openMachine: ProjectFileOpener): Promise<vscode.Uri | undefined> {
     if (!project) {
       void vscode.window.showInformationMessage('Bio-STEWARD: Open a project folder to resume.');
       return;
@@ -38,6 +39,8 @@ export class ResumeView implements vscode.TextDocumentContentProvider, vscode.Di
       void vscode.window.showWarningMessage(`Bio-STEWARD: The handoff of ${project.name} could not be read: ${handoff.reason}.`);
       return;
     }
+    if (isMachineEvidence(handoff.path, project.root)) return openMachine(project, handoff.path);
+    if (isMachineEvidence(handoff.resolvedPath)) return openMachine(project, handoff.resolvedPath);
     // One document per project and file; the query keeps two projects' handoffs apart.
     const uri = vscode.Uri.from({
       scheme: RESUME_SCHEME,

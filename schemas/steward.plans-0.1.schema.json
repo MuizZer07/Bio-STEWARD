@@ -245,6 +245,10 @@
           "title": "Kind",
           "type": "string"
         },
+        "milestone_title": {
+          "title": "Milestone Title",
+          "type": "string"
+        },
         "path": {
           "title": "Path",
           "type": "string"

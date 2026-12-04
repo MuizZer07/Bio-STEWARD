@@ -6,6 +6,7 @@ Enforced only within its boundary: the command's process group and its process t
 
 from __future__ import annotations
 
+import errno
 import fcntl
 import hashlib
 import os
@@ -31,6 +32,53 @@ LOCK_FILES = ("uv.lock", "poetry.lock", "Pipfile.lock", "requirements.txt", "req
               "environment.yml", "environment.yaml", "conda-lock.yml", "renv.lock", "pixi.lock")
 
 
+SPRINT_FD = "STEWARD_SPRINT_DISPATCH_FD"
+
+
+@dataclass
+class SprintControl:
+    """The dispatcher's per-attempt instruction and its lifetime pipe."""
+
+    root: Path
+    run_id: str
+    dispatcher: int | None = None
+
+    @staticmethod
+    def relative(run_id: str) -> str:
+        return f".steward/sprint-controls/{run_id}"
+
+    @classmethod
+    def write(cls, root: Path, run_id: str, state: str) -> None:
+        from .fsutil import safe_write
+
+        safe_write(root, cls.relative(run_id), state.encode(), mode=0o600)
+
+    def abandoned(self) -> bool:
+        if self.dispatcher is None:
+            return False
+        try:
+            return os.read(self.dispatcher, 1) == b""
+        except BlockingIOError:
+            return False
+
+    def paused(self) -> bool:
+        from .fsutil import open_dir_beneath
+
+        rel = Path(self.relative(self.run_id))
+        try:
+            fd = open_dir_beneath(self.root, rel.parts[:-1])
+            try:
+                flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+                with os.fdopen(os.open(rel.name, flags, dir_fd=fd), "rb") as file:
+                    return file.read(8) == b"paused"
+            finally:
+                os.close(fd)
+        except OSError as e:
+            if e.errno == errno.ENOENT:
+                return False
+            raise
+
+
 @dataclass
 class Limits:
     wall_s: float | None = None
@@ -50,7 +98,7 @@ class Limits:
 
 @dataclass
 class Outcome:
-    status: str  # finished | failed | killed | interrupted
+    status: str  # finished | failed | killed | interrupted | refused
     exit_code: int | None
     duration_s: float
     peak_rss_mb: float
@@ -150,8 +198,9 @@ class Slot:
 def _tree(proc: psutil.Process) -> list[psutil.Process]:
     try:
         return [proc, *proc.children(recursive=True)]
-    except psutil.Error:
-        return []
+    except (psutil.Error, OSError):
+        # Some systems restrict enumeration even when the job leader is accessible.
+        return [proc]
 
 
 def _rss_mb(procs: list[psutil.Process]) -> float:
@@ -164,12 +213,12 @@ def _rss_mb(procs: list[psutil.Process]) -> float:
     return total / (1 << 20)
 
 
-def _terminate(proc: subprocess.Popen, grace: float = 5.0) -> None:
+def _terminate(proc: subprocess.Popen, grace: float = 5.0, *, paused: bool = False) -> None:
     """TERM, then KILL, to the job's group and its observed tree. The group is signalled by the leader's pid only
     while the leader is not yet reaped (this runs before `proc.wait()`), so the group id cannot have been reused (R20).
     A failure to list the tree never stops the group from being signalled (R20, S1)."""
     try:
-        tree = _tree(psutil.Process(proc.pid))
+        tree = [child for child in _tree(psutil.Process(proc.pid)) if child.pid != proc.pid]
     except (psutil.Error, OSError):
         tree = []
     for sig in (signal.SIGTERM, signal.SIGKILL):
@@ -183,14 +232,16 @@ def _terminate(proc: subprocess.Popen, grace: float = 5.0) -> None:
             except psutil.Error:
                 pass
         if sig == signal.SIGTERM:
-            if not tree:  # U13 (0.12.0): the tree is not visible: give the leader its grace, then escalate anyway
-                if _leader_exits(proc.pid, grace):
-                    return
-                continue
-            _, alive = psutil.wait_procs(tree, timeout=grace)
-            if not alive:
-                return
-            tree = alive
+            if paused:
+                try:
+                    os.killpg(proc.pid, signal.SIGCONT)
+                except (ProcessLookupError, PermissionError):
+                    pass
+            deadline = time.monotonic() + grace
+            _leader_exits(proc.pid, grace)
+            if tree:
+                _, tree = psutil.wait_procs(tree, timeout=max(0, deadline - time.monotonic()))
+            # The leader is still unreaped. The group may contain children we could not enumerate.
 
 
 def _leader_exits(pid: int, grace: float) -> bool:
@@ -250,13 +301,31 @@ class StopSignals:
 
 
 def execute(cmd: list[str], cwd: Path, limits: Limits, log_path: Path, poll: float = 0.5,
-            env: dict[str, str] | None = None, stop: dict[str, int] | None = None) -> Outcome:
+            env: dict[str, str] | None = None, stop: dict[str, int] | None = None,
+            control: SprintControl | None = None, *, spawn=None, on_started=None,
+            after: list[str] | None = None) -> Outcome:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     start = time.monotonic()
+
+    def supervise(signals):
+        first = _supervise(cmd, cwd, limits, log_path, poll, start, signals, env, control, spawn, on_started)
+        if after is None or first.status != "finished":
+            return first
+        paused = first.details.get("paused_s", 0)
+        result = _supervise(after, cwd, limits, log_path, poll, start + paused, signals, env, control, append=True)
+        result.duration_s += paused
+        result.peak_rss_mb = max(first.peak_rss_mb, result.peak_rss_mb)
+        if paused:
+            result.details["paused_s"] = result.details.get("paused_s", 0) + paused
+            result.details["active_wall_s"] = result.duration_s - result.details["paused_s"]
+        if first.details.get("cleanup") == "incomplete":
+            result.details["cleanup"] = "incomplete"
+        return result
+
     if stop is not None:  # the caller holds the signals already (DEF-012)
-        return _supervise(cmd, cwd, limits, log_path, poll, start, stop, env)
+        return supervise(stop)
     with StopSignals() as held:
-        return _supervise(cmd, cwd, limits, log_path, poll, start, held.stop, env)
+        return supervise(held.stop)
 
 
 def _cpu_progress(ps: psutil.Process, now: float, limit: float, state: dict[str, Any]) -> bool:
@@ -337,22 +406,33 @@ def _kill_group(pgid: int, token: str = "", seen: set[tuple[int, float]] | None 
 
 
 def _supervise(cmd: list[str], cwd: Path, limits: Limits, log_path: Path, poll: float, start: float,
-               stop: dict[str, int], env: dict[str, str] | None = None) -> Outcome:
-    last_output = start
-    cpu_state: dict[str, Any] = {"at": start}
-    peak = 0.0
-    breached = None
-    with open(log_path, "wb") as log:
+               stop: dict[str, int], env: dict[str, str] | None = None,
+               control: SprintControl | None = None, spawn=None, on_started=None, *, append: bool = False) -> Outcome:
+    last_output = time.monotonic() if append else start
+    cpu_state: dict[str, Any] = {"at": last_output}
+    with open(log_path, "ab" if append else "wb") as log:
+        if control and control.abandoned():
+            stop.setdefault("sig", signal.SIGTERM)
+        if "sig" in stop:
+            signal_name = signal.Signals(stop["sig"]).name
+            return Outcome("interrupted", None, time.monotonic() - start, 0.0,
+                           f"interrupted by {signal_name} before launch", {"signal": stop["sig"]})
         token = uuid.uuid4().hex  # R20: marks the job's processes, so cleanup can tell them from a reused group
-        proc = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True,
-                                env={**os.environ, **(env or {}), "STEWARD_RUN_TOKEN": token})
+        proc = (spawn or subprocess.Popen)(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                           start_new_session=True,
+                                           env={**os.environ, **(env or {}), "STEWARD_RUN_TOKEN": token})
         seen: set[tuple[int, float]] = set()
         cpu_state["seen"] = seen
         try:
+            if on_started is not None:
+                on_started(proc)
             assert proc.stdout is not None
             os.set_blocking(proc.stdout.fileno(), False)  # R20: inside the guarded interval
-            res = _watch(proc, cwd, limits, log, poll, start, stop, cpu_state, last_output)
+            res = _watch(proc, cwd, limits, log, poll, start, stop, cpu_state, last_output, control)
         except BaseException:
+            if control is not None and proc.poll() is None:
+                _terminate(proc, paused=True)
+                proc.wait()
             _kill_group(proc.pid, token, seen)  # Q32: on every exit path, also when discovery failed after launch
             raise
         if not _kill_group(proc.pid, token, seen):  # S1: the outcome stands, and says cleanup was incomplete
@@ -361,9 +441,12 @@ def _supervise(cmd: list[str], cwd: Path, limits: Limits, log_path: Path, poll: 
 
 
 def _watch(proc: subprocess.Popen, cwd: Path, limits: Limits, log: Any, poll: float, start: float,
-           stop: dict[str, int], cpu_state: dict[str, Any], last_output: float) -> Outcome:
+           stop: dict[str, int], cpu_state: dict[str, Any], last_output: float,
+           control: SprintControl | None = None) -> Outcome:
     peak = 0.0
     breached = None
+    paused_at: float | None = None
+    paused_s = 0.0
     if True:
         sel = selectors.DefaultSelector()
         sel.register(proc.stdout, selectors.EVENT_READ)
@@ -372,13 +455,14 @@ def _watch(proc: subprocess.Popen, cwd: Path, limits: Limits, log: Any, poll: fl
         except psutil.Error:
             ps = None
         while True:
-            for key, _ in sel.select(timeout=poll):
+            for key, _ in sel.select(timeout=min(poll, 0.1) if control else poll):
                 chunk = key.fileobj.read(65536)  # type: ignore[union-attr]
                 if chunk:
                     last_output = time.monotonic()
                     log.write(chunk)
                     sys.stdout.buffer.write(chunk)
                     sys.stdout.flush()
+            now = time.monotonic()
             if proc.poll() is not None:
                 rest = proc.stdout.read() or b""
                 log.write(rest)
@@ -386,12 +470,32 @@ def _watch(proc: subprocess.Popen, cwd: Path, limits: Limits, log: Any, poll: fl
                 if "sig" in stop:  # Q32: an interruption that came with the leader's exit is still one
                     breached = f"interrupted by {signal.Signals(stop['sig']).name}"
                 break
+            if control and control.abandoned():
+                stop.setdefault("sig", signal.SIGTERM)
             if "sig" in stop:
                 breached = f"interrupted by {signal.Signals(stop['sig']).name}"
-                _terminate(proc)
+                _terminate(proc, paused=paused_at is not None)
                 proc.wait()
                 break
-            now = time.monotonic()
+            if control is not None:
+                pause = control.paused()
+                if pause != (paused_at is not None):
+                    try:
+                        os.killpg(proc.pid, signal.SIGSTOP if pause else signal.SIGCONT)
+                    except ProcessLookupError:
+                        continue  # the job ended before the instruction arrived
+                    if paused_at is None:
+                        paused_at = now
+                    else:
+                        paused_s += now - paused_at
+                        paused_at = None
+                        last_output = cpu_state["at"] = now
+            active_wall = (paused_at if paused_at is not None else now) - start - paused_s
+            if limits.wall_s is not None and active_wall > limits.wall_s:
+                breached = f"wall time > {limits.wall_s:g} s"
+                _terminate(proc, paused=paused_at is not None)
+                proc.wait()
+                break
             if ps is None:
                 continue
             try:
@@ -405,27 +509,28 @@ def _watch(proc: subprocess.Popen, cwd: Path, limits: Limits, log: Any, poll: fl
             except psutil.Error:
                 continue
             peak = max(peak, rss)
-            if limits.wall_s is not None and now - start > limits.wall_s:
-                breached = f"wall time > {limits.wall_s:g} s"
-            elif limits.mem_mb is not None and rss > limits.mem_mb:
+            if limits.mem_mb is not None and rss > limits.mem_mb:
                 breached = f"memory {rss:.0f} MB > {limits.mem_mb:g} MB"
-            elif limits.hang_s is not None and now - last_output > limits.hang_s:
+            elif paused_at is None and limits.hang_s is not None and now - last_output > limits.hang_s:
                 breached = f"no output for > {limits.hang_s:g} s"
-            elif limits.hang_cpu_s is not None and _cpu_progress(ps, now, limits.hang_cpu_s, cpu_state):
+            elif paused_at is None and limits.hang_cpu_s is not None and _cpu_progress(ps, now, limits.hang_cpu_s, cpu_state):
                 breached = f"no CPU progress for > {limits.hang_cpu_s:g} s"
             elif limits.disk_free_mb is not None and shutil.disk_usage(cwd).free / (1 << 20) < limits.disk_free_mb:
                 breached = f"free disk < {limits.disk_free_mb:g} MB"
             if breached:
-                _terminate(proc)
+                _terminate(proc, paused=paused_at is not None)
                 proc.wait()
                 break
         sel.close()
     duration = time.monotonic() - start
+    if paused_at is not None:
+        paused_s += now - paused_at
+    details = {"paused_s": paused_s, "active_wall_s": duration - paused_s} if paused_s else {}
     if "sig" in stop:  # DEF-012: the job's own status, or null; a stopped job never reads as a clean exit 0
-        return Outcome("interrupted", proc.returncode or None, duration, peak, breached, {"signal": stop["sig"]})
+        return Outcome("interrupted", proc.returncode or None, duration, peak, breached, {**details, "signal": stop["sig"]})
     if breached:
-        return Outcome("killed", proc.returncode, duration, peak, breached)
-    return Outcome("finished" if proc.returncode == 0 else "failed", proc.returncode, duration, peak)
+        return Outcome("killed", proc.returncode, duration, peak, breached, details)
+    return Outcome("finished" if proc.returncode == 0 else "failed", proc.returncode, duration, peak, details=details)
 
 
 def new_run_id() -> str:

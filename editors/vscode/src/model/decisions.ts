@@ -11,6 +11,7 @@ import { fullProblem, type DecisionsDocument, type FullRead, type RecordedDecisi
 import { newestFirst } from './order';
 import { escapesRoot, globMatch } from './globs';
 import { parseToml, TomlDateTime, TomlError, type TomlTable, type TomlValue } from './toml';
+import { projectRelativePath } from './todayActions';
 import type { ViewNode } from './views';
 
 export const DEFAULT_DECISIONS = 'development/DECISIONS.md';
@@ -162,8 +163,8 @@ function logNode(root: string, log: DecisionLog, settings: DecisionsSettings, pr
 
 export const DECISIONS_COMMAND = 'steward decisions';
 export const DECISIONS_FULL_NOTE = 'The decisions log steward.toml names, then what steward decisions reads from the ' +
-  'records: the open questions with their options, and every dated decision, newest first. Click a decision to open ' +
-  'its log. The extension never writes a decision: you write it in the log.';
+  'records: the open questions with their options, and every dated decision, newest first. Select a decision to read ' +
+  'it and open its source at the recorded line.';
 
 // Newest first: the latest date first; on one date, the entry written later in its log first.
 export function decisionsNewestFirst(entries: readonly RecordedDecision[]): RecordedDecision[] {
@@ -172,22 +173,26 @@ export function decisionsNewestFirst(entries: readonly RecordedDecision[]): Reco
 
 const firstLine = (text: string | null) => (text ?? '').split(/\r?\n/)[0];
 
-function documentNodes(input: DecisionsInput, doc: DecisionsDocument, state: Extract<DecisionsState, { kind: 'ready' }>,
-  prefix: string): ViewNode[] {
-  const logs = new Set(state.logs.filter((log) => log.exists).map((log) => log.path));
-  const opens = (path: string) => (logs.has(path) ? { command: 'openDecisionLog' as const, path: `${input.root}/${path}`, root: input.root } : {});
+function documentNodes(input: DecisionsInput, doc: DecisionsDocument, prefix: string): ViewNode[] {
+  const source = (path: string, line: number) => ({
+    root: input.root, path: projectRelativePath(path) ? `${input.root}/${path}` : undefined, line,
+  });
+  const questions = doc.open_decisions.map((item, index) => ({ item, index }));
   const open: ViewNode = {
     id: `${prefix}/open`, kind: 'decisions-group', label: `Open decisions (${doc.open_decisions.length})`,
     description: doc.open_decisions.length ? undefined : 'None',
     tooltip: `Questions still open in the records (the index page and the handoff), as ${DECISIONS_COMMAND} reads them.`,
     icon: { codicon: 'question', tone: doc.open_decisions.length ? 'warning' : undefined }, expanded: doc.open_decisions.length > 0,
-    children: doc.open_decisions.map((item, i): ViewNode => ({
+    children: newestFirst(questions, () => undefined, ({ item }) => `${item.path} ${item.line}`).map(({ item, index: i }): ViewNode => ({
       id: `${prefix}/open/${i}`, kind: 'decisions-entry', label: item.question,
       description: item.options.length ? `${item.options.length} option${item.options.length === 1 ? '' : 's'}` : `${item.path}:${item.line}`,
       tooltip: [item.question, ...item.options.map((option) => `- ${option}`), `${item.path}:${item.line} (${DECISIONS_COMMAND})`].join('\n'),
-      icon: { codicon: 'question' }, ...opens(item.path),
+      icon: { codicon: 'question' }, ...source(item.path, item.line),
+      details: item.options.length ? item.options.join('\n') : 'No options were recorded.',
       children: item.options.length ? item.options.map((option, j): ViewNode => ({
         id: `${prefix}/open/${i}/${j}`, kind: 'decisions-entry', label: option, description: 'option',
+        ...source(item.path, item.line), code: item.question,
+        details: item.options.join('\n'),
       })) : undefined,
     })),
   };
@@ -202,7 +207,8 @@ function documentNodes(input: DecisionsInput, doc: DecisionsDocument, state: Ext
         ...entry.quotes.map((quote) => `${quote.who ?? 'Quote'}: ${quote.text}`),
         entry.consequences ? `Consequences: ${entry.consequences}` : undefined,
         `${entry.path}:${entry.line} (${DECISIONS_COMMAND})`].filter(Boolean).join('\n'),
-      icon: { codicon: 'law' }, ...opens(entry.path),
+      icon: { codicon: 'law' }, ...source(entry.path, entry.line),
+      details: entry.body || [entry.decision, entry.consequences].filter(Boolean).join('\n') || 'No decision text was recorded.',
     })),
   };
   return [open, recorded];
@@ -237,7 +243,7 @@ function projectNodes(input: DecisionsInput, prefix: string): ViewNode[] {
       description: 'the walk stopped at its entry limit', tooltip: 'Some decisions logs a glob names may be missing here.',
       icon: { codicon: 'warning', tone: 'warning' } });
   }
-  if (input.doc?.kind === 'ready') nodes.push(...documentNodes(input, input.doc.doc, state, prefix));
+  if (input.doc?.kind === 'ready') nodes.push(...documentNodes(input, input.doc.doc, prefix));
   else if (input.doc && input.doc.kind !== 'none' && input.doc.kind !== 'loading') {
     nodes.push({ id: `${prefix}/doc`, kind: 'decisions-note', label: fullProblem(input.doc.kind, 'decisions'),
       description: 'the entries are not listed', icon: { codicon: 'warning', tone: 'warning' } });

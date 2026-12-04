@@ -23,6 +23,12 @@ placeholders are filled in.
 The report goes to `.steward/dispatch/DATE-ID-AGENT.md` (or `--output`). Read it, then record it in
 `development/assessment/`. `--dry-run` prints what would run.
 
+Governed brief dispatch checks the coworker's local policy before creating a checkout and again when starting
+the provider. A named blackout refusal exits `75`, including when the project has no delegation roster.
+`--to auto` can try another eligible worker under the usual delegation rules. `--to agy` and `--to gemini`
+select the same coworker as `--to antigravity`. See [local coworker policy](delegation.md#pause-a-coworker-on-this-machine).
+A dry run prints the planned command without starting a provider.
+
 ## What a dispatch takes care of
 
 | Pitfall | What happens without it | What `dispatch` does |
@@ -203,4 +209,7 @@ changes stay in the worktree, as before.
 
 **`--to auto` for a dispatch.** The workers with a headless dispatch (Codex, Antigravity) are tried in order; a run
 that ends in "cannot run" is recorded in the availability ledger and the next one runs. When none can, the command
-names the master (and the earliest reset time with `on_limit = "wait"`) and exits 75.
+exits 75 and reports the earliest applicable observed reset or an explicit resume step. It only suggests the
+master when that fits the dispatch rules and the coworker policy.
+
+*Record — 2026-12-03 · S3 C3, edit-and-run · Codex (harness version unknown) · OpenAI · exact model ID unknown · Scope covers CLI coworker launch policy.*

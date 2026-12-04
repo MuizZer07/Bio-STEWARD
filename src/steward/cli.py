@@ -436,6 +436,13 @@ def build_parser() -> argparse.ArgumentParser:
                      help="the agent that reviews, fixes and merges (default: the configured one, else claude-code)")
     ast_ = agsub.add_parser("status", parents=[common],
                             help="each agent: available, limited until a time, signed out or missing; and the master")
+    ast_.add_argument("--availability", action="store_true", help="show local coworker blackouts and active sprint workers")
+    for action, help_text, option in (("resume", "resolve a local coworker blackout by ID", "--id"),
+                                      ("blackout", "block a coworker on this machine until explicit resume", "--until")):
+        policy = agsub.add_parser(action, parents=[common], help=help_text)
+        policy.add_argument("agent")
+        policy.add_argument(option, required=True)
+        policy.add_argument("--reason", required=True)
     ast_.add_argument("--now", metavar="TIME", help="the time to judge reset times against (ISO 8601 with a zone)")
     add_json_format(ast_, "agents status")
     asc = agsub.add_parser("score", parents=[common], help="score an attempt (never by its author)")
@@ -515,8 +522,11 @@ def build_parser() -> argparse.ArgumentParser:
             add_json_format(x, "sprint status")
     sst = spsub.add_parser("start", parents=[common], help="dispatch tasks as their orders come, through steward run")
     sst.add_argument("id")
+    sst.add_argument("--force", action="store_true", help="start below the resource floors (terminal only)")
     sst.add_argument("--watch", action="store_true", help="keep waiting for orders, retries and rechecks until the "
                      "window ends, every task is finished, or `sprint stop`")
+    srs = spsub.add_parser("resume", parents=[common], help="recover unfinished sprint tasks and start dispatching")
+    srs.add_argument("id")
     for name, hlp in (("go", "order a task to start (or --retry a failed one)"), ("hold", "hold a task"),
                       ("skip", "skip a task, with a reason")):
         x = spsub.add_parser(name, parents=[common], help=hlp)
@@ -663,7 +673,7 @@ def build_parser() -> argparse.ArgumentParser:
     tkx = tksub.add_parser("dispatch", parents=[common],
                            help="run a task's brief with Codex, Antigravity or Muse Code, headless, and keep the report")
     tkx.add_argument("task", type=Path)
-    tkx.add_argument("--to", dest="agent", required=True, choices=["codex", "antigravity", "muse", "auto"],
+    tkx.add_argument("--to", dest="agent", required=True, choices=["codex", "antigravity", "agy", "gemini", "muse", "auto"],
                      help="auto: the first available worker of [delegation] that has a headless dispatch; muse is in beta")
     tkx.add_argument("--implement", action="store_true",
                      help="let it change files (in a checkout of its own; nothing is committed); default: a review")
@@ -927,13 +937,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     pf = sub.add_parser("freeze", parents=[common], help="freeze protocol files, cohorts and parameters (signed if confirmatory)")
     pf.add_argument("name")
-    pf.add_argument("--files", nargs="*", default=[], metavar="PATH")
+    pf.add_argument("--supersede", action="store_true", help="replace a non-confirmatory set with a different file list")
+    pf.add_argument("--files", nargs="*", metavar="PATH")
     pf.add_argument("--cohort", nargs="*", default=[], metavar="IDS_FILE")
     pf.add_argument("--params", metavar="FILE", help="confirmatory parameters (.toml or .json)")
     pf.add_argument("--contract", metavar="ID")
-    pf.add_argument("--authorization", metavar="TAG", help="freeze.confirmatory authorization (confirmatory contracts)")
+    pf.add_argument("--authorization", metavar="TAG", help="signed authorization for confirmatory freezes or cited supersedes")
     pf.add_argument("--decision", help="the DECISIONS.md entry that approves it (heading text)")
-    pf.add_argument("--dry-run", action="store_true", help="print the snapshot hash to authorize; record nothing")
+    pf.add_argument("--dry-run", action="store_true", help="print the snapshot and any authorization object; record nothing")
     pam = sub.add_parser("amend", parents=[common], help="propose or apply an amendment to a frozen set")
     amsub = pam.add_subparsers(dest="amend_command", required=True, parser_class=_Parser)
     amp = amsub.add_parser("propose", parents=[common])
@@ -1974,7 +1985,7 @@ def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop
 
     import psutil as _ps
 
-    from . import runner
+    from . import blackouts, runner
     from .ledger import LedgerError
 
     run_id = args.run_id or runner.new_run_id()
@@ -1982,6 +1993,35 @@ def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop
 
     run_lock = owner_lock(root, f"run-{run_id}")  # K1: `session close --end` stops a run only while it holds this
     cwd = Path.cwd().resolve()
+    sprint_run = args.run_id and (args.label or "").startswith("sprint:")
+    inherited = _os.environ.pop(runner.SPRINT_FD, None) if sprint_run else None
+    agent = _os.environ.pop(blackouts.SPRINT_AGENT, None) if sprint_run else None
+    control = None
+    if inherited is not None:
+        pipe = int(inherited)
+        _os.set_blocking(pipe, False)
+        control = runner.SprintControl(root, run_id, pipe)
+    after = None
+    if agent in ("codex", "muse"):
+        from .sprint import COMMIT_ONLY, COMMIT_STEP
+
+        if cmd[:4] == ["/bin/sh", "-c", COMMIT_STEP, "steward-sprint-commit"]:
+            after = ["/bin/sh", "-c", COMMIT_ONLY, "steward-sprint-commit", cmd[4]]
+            cmd = cmd[5:]
+
+    def spawn(argv, **kwargs):
+        import subprocess
+
+        return blackouts.spawn(agent, lambda: subprocess.Popen(argv, **kwargs))
+
+    def provider_started(proc):
+        try:
+            created = _ps.Process(proc.pid).create_time()
+        except _ps.Error:
+            created = None  # a provider that has already exited is never shown as active
+        led.append("provider_started", {"run": run_id, "agent": agent, "pid": proc.pid,
+                                        "pid_created": created, "started": blackouts.utcnow().isoformat()})
+
     try:
         led.append("started", {
             "run": run_id, "label": args.label, "command": [runner.tilde(a) for a in cmd],
@@ -2003,7 +2043,14 @@ def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop
                                      {"signal": stop["sig"]})
         else:
             try:
-                outcome = runner.execute(cmd, cwd, limits, root / log_rel, env=job_env, stop=stop)
+                outcome = runner.execute(cmd, cwd, limits, root / log_rel, env=job_env, stop=stop,
+                                         **({"control": control} if control else {}),
+                                         **({"spawn": spawn, "on_started": provider_started, "after": after} if agent else {}))
+            except blackouts.Refused as e:
+                print(f"steward: {e}", file=sys.stderr)
+                note = e.note if isinstance(e, blackouts.StoreError) else str(e)
+                outcome = runner.Outcome("refused", blackouts.EXIT_REFUSED, 0.0, 0.0, None,
+                                         {"launch_refusal": note})
             except FileNotFoundError as e:
                 outcome = runner.Outcome("failed", None, 0.0, 0.0, None, {"error": str(e)})
             except Exception as e:  # noqa: BLE001 - R20 (0.12.0): a supervision error still records an outcome
@@ -2024,8 +2071,10 @@ def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop
             "metrics": metrics, "metrics_text": metrics_text, "metrics_file": args.metrics,
             "run": run_id, "status": outcome.status, "exit_code": outcome.exit_code,
             "duration_s": round(outcome.duration_s, 3), "peak_rss_mb": round(outcome.peak_rss_mb, 1),
+            **{k: round(outcome.details[k], 3) for k in ("paused_s", "active_wall_s") if k in outcome.details},
             "breached": outcome.breached, "log": log_rel, "log_sha256": runner.sha_file(root / log_rel),
             **({"cleanup": outcome.details["cleanup"]} if outcome.details.get("cleanup") else {}),  # S1
+            **({"launch_refusal": outcome.details["launch_refusal"]} if outcome.status == "refused" else {}),
             "outputs": {o: runner.sha_file(root / o) for o in sorted(args.output)},
             "outputs_mtime_ns": {o: (root / o).stat().st_mtime_ns if (root / o).is_file() else None for o in sorted(args.output)},
             "actual_min": round(outcome.duration_s / 60, 3),
@@ -2036,7 +2085,11 @@ def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop
     finally:
         if slot:
             slot.release()
+        if control is not None:
+            _os.close(control.dispatcher)
         release_owner_lock(root, f"run-{run_id}", run_lock)
+    if outcome.status == "refused":
+        return blackouts.EXIT_REFUSED
     print(f"steward: run {run_id} {outcome.status}" + (f" ({outcome.breached})" if outcome.breached else "")
           + f", {outcome.duration_s:.1f} s, peak {outcome.peak_rss_mb:.0f} MB", file=sys.stderr)
     if outcome.status == "interrupted":  # DEF-002: the job's tree is gone and the slot released; 128 + signal
@@ -2358,32 +2411,55 @@ def cmd_integrity(args: argparse.Namespace) -> int:
             raise ig.IntegrityError(f"decision {decision!r} not found in {cfg.integrity.primary_decisions}")
         return v
 
-    try:
-        st = ig.state(root, cfg)
-        led = ig.ledger(root, cfg)
-        if args.command == "freeze":
-            if args.name in st.frozen:
-                raise ig.IntegrityError(f"'{args.name}' is already frozen; propose an amendment instead")
-            if args.contract and _contract_analysis(root, cfg, args.contract) is None:
-                raise ig.IntegrityError(f"no contract with id {args.contract!r}")
-            snap = ig.snapshot(root, args.files, args.cohort, args.params, args.contract)
-            confirmatory = bool(args.contract and _contract_analysis(root, cfg, args.contract) == "confirmatory")
-            if args.dry_run:
-                print(f"snapshot {snap['hash']} ({'confirmatory: needs a signed freeze.confirmatory' if confirmatory else 'not confirmatory'})")
-                if confirmatory:
-                    print(f"steward authorize prepare freeze.confirmatory --object {snap['hash']} --expires ... --summary ...")
-                return EXIT_OK
-            entry = {"name": args.name, "snapshot": snap, "object": snap["hash"], "confirmatory": confirmatory,
-                     "authorization": None, "decision": args.decision}
-            if confirmatory:
-                if not args.authorization:
-                    raise ig.IntegrityError("a confirmatory freeze needs --authorization (run with --dry-run for the object hash)")
-                v = authorized(args.authorization, "freeze.confirmatory", snap["hash"], args.decision)
-                az.consume(root, cfg, v, f"freeze {args.name}")
-                entry["authorization"] = args.authorization
-            led.append("freeze", entry)
-            print(f"frozen '{args.name}': {snap['hash']}")
-        elif args.command == "amend" and args.amend_command == "propose":
+    def freeze(st):
+        files = args.files or []
+        previous = st.frozen.get(args.name)
+        if args.supersede:
+            if previous is None:
+                raise ig.IntegrityError(f"'{args.name}' is not frozen")
+            if previous.get("confirmatory"):
+                raise ig.IntegrityError(f"'{args.name}' is confirmatory; use steward amend propose {args.name}")
+            if args.files is None or ig.file_keys(root, files) == ig.file_keys(root, previous["snapshot"]["files"]):
+                raise ig.IntegrityError("--supersede needs a different file list supplied with --files")
+        elif previous is not None:
+            raise ig.IntegrityError(f"'{args.name}' is already frozen; propose an amendment instead")
+
+        analysis = _contract_analysis(root, cfg, args.contract) if args.contract else None
+        if args.contract and analysis is None:
+            raise ig.IntegrityError(f"no contract with id {args.contract!r}")
+        confirmatory = analysis == "confirmatory"
+        if args.supersede and confirmatory:
+            raise ig.IntegrityError("--supersede cannot attach a confirmatory contract; freeze a new confirmatory set")
+
+        snap = ig.snapshot(root, files, args.cohort, args.params, args.contract)
+        entry = {"name": args.name, "snapshot": snap, "object": snap["hash"], "confirmatory": confirmatory,
+                 "authorization": None, "decision": args.decision}
+        kind, action = "freeze", "freeze.confirmatory" if confirmatory else None
+        if args.supersede:
+            kind = "supersede"
+            cited = ig.ever_cited(root, cfg, st, args.name)
+            entry.update(supersedes=previous["hash"], cited=cited, object=ig.supersede_object(previous["hash"], snap["hash"]))
+            if cited or args.authorization is not None:
+                action = "freeze.supersede"
+        if args.dry_run:
+            print(f"snapshot {snap['hash']} ({'confirmatory: needs a signed freeze.confirmatory' if confirmatory else 'not confirmatory'})")
+            if action:
+                print(f"steward authorize prepare {action} --object {entry['object']} --expires ... --summary ...")
+        elif action:
+            if args.supersede and (not args.decision or not args.authorization):
+                raise ig.IntegrityError("a signed supersede needs --decision and --authorization (use --dry-run for the object)")
+            if not args.authorization:
+                raise ig.IntegrityError("a confirmatory freeze needs --authorization (run with --dry-run for the object hash)")
+            v = authorized(args.authorization, action, entry["object"], args.decision)
+            az.consume(root, cfg, v, f"{kind} {args.name}")
+            entry["authorization"] = args.authorization
+        return kind, entry
+
+    principal = None
+
+    def amend(st):
+        nonlocal principal
+        if args.amend_command == "propose":
             if args.name not in st.frozen:
                 raise ig.IntegrityError(f"'{args.name}' is not frozen")
             frozen = st.frozen[args.name]["snapshot"]
@@ -2391,24 +2467,63 @@ def cmd_integrity(args: argparse.Namespace) -> int:
             diffs = ig.differences(frozen, now)
             if not diffs:
                 raise ig.IntegrityError("nothing changed since the freeze; nothing to propose")
-            now["hash"] = ig._canon_hash({k: v for k, v in now.items()})
-            led.append("proposal", {"name": args.name, "proposal": now["hash"], "snapshot": now, "diff": diffs, "reason": args.reason})
-            print(f"proposed amendment {now['hash']} to '{args.name}' ({len(diffs)} change(s)). To approve, the human runs:")
-            print(f"  steward authorize prepare amend --object {now['hash']} --expires ... --summary \"{args.reason}\"")
+            now["hash"] = ig._canon_hash(now)
+            return "proposal", {"name": args.name, "proposal": now["hash"], "snapshot": now, "diff": diffs,
+                                "reason": args.reason}
+        prop = st.proposals.get(args.name)
+        if prop is None:
+            raise ig.IntegrityError(f"no pending proposal for '{args.name}'")
+        now = ig.recompute(root, prop["snapshot"])
+        if ig._canon_hash(now) != prop["proposal"]:
+            raise ig.IntegrityError("files changed since the proposal; propose again")
+        v = authorized(args.authorization, "amend", prop["proposal"], args.decision)
+        az.consume(root, cfg, v, f"amend {args.name}")
+        principal = v.principal
+        return "amend", {"name": args.name, "snapshot": prop["snapshot"], "object": prop["proposal"],
+                         "confirmatory": bool(st.frozen.get(args.name, {}).get("confirmatory")),
+                         "authorization": args.authorization, "decision": args.decision, "proposal": prop["proposal"]}
+
+    try:
+        led = ig.ledger(root, cfg)
+
+        def write_snapshot(prepare):
+            def write():
+                st = ig.state(root, cfg)
+                if not st.intact:
+                    raise LedgerError(f"{led.path}: ledger tail is not valid; run `steward ledger recover {led.path}`")
+                kind, body = prepare(st)
+                return led.append(kind, body)
+
+            # Authorization consumption can append to the same ledger in some configurations.
+            return led.serialize(write)
+
+        if args.command == "freeze":
+            overlaps = []
+
+            def prepare(st):
+                overlaps.extend(ig.overlaps(root, st, args.name, args.files or []))
+                return freeze(st)
+
+            if args.dry_run:
+                st = ig.state(root, cfg)
+                if args.supersede and not st.intact:
+                    raise ig.IntegrityError(f"{cfg.integrity.ledger} is not intact")
+                prepare(st)
+            else:
+                entry = write_snapshot(prepare)
+                verb = "superseded" if args.supersede else "frozen"
+                print(f"{verb} '{args.name}': {entry['snapshot']['hash']}")
+            for path, owner in overlaps:
+                print(f"steward: warning: {path!r} already belongs to frozen set {owner!r}", file=sys.stderr)
         elif args.command == "amend":
-            prop = st.proposals.get(args.name)
-            if prop is None:
-                raise ig.IntegrityError(f"no pending proposal for '{args.name}'")
-            now = ig.recompute(root, prop["snapshot"])
-            now["hash"] = ig._canon_hash({k: v for k, v in now.items()})
-            if now["hash"] != prop["proposal"]:
-                raise ig.IntegrityError("files changed since the proposal; propose again")
-            v = authorized(args.authorization, "amend", prop["proposal"], args.decision)
-            az.consume(root, cfg, v, f"amend {args.name}")
-            led.append("amend", {"name": args.name, "snapshot": prop["snapshot"], "object": prop["proposal"],
-                                 "authorization": args.authorization, "decision": args.decision, "proposal": prop["proposal"]})
-            print(f"amended '{args.name}' (authorized by {v.principal})")
+            entry = write_snapshot(amend)
+            if entry["kind"] == "proposal":
+                print(f"proposed amendment {entry['proposal']} to '{args.name}' ({len(entry['diff'])} change(s)). To approve, the human runs:")
+                print(f"  steward authorize prepare amend --object {entry['proposal']} --expires ... --summary \"{args.reason}\"")
+            else:
+                print(f"amended '{args.name}' (authorized by {principal})")
         elif args.command in ("seal", "unseal"):
+            st = ig.state(root, cfg)
             ds = ig.load_datasets(root, cfg)
             if ds is None or args.dataset not in ds.datasets:
                 raise ig.IntegrityError(f"dataset {args.dataset!r} is not declared in {cfg.integrity.datasets}")
@@ -2434,6 +2549,7 @@ def cmd_integrity(args: argparse.Namespace) -> int:
                                       "decision": args.decision})
                 print(f"unsealed '{args.dataset}' (now spent); set role = \"spent\" in {cfg.integrity.datasets}")
         else:
+            st = ig.state(root, cfg)
             if wants_json(args):
                 write_json(args, {
                     "frozen": [{"name": name, "sha256": e["snapshot"]["hash"],
@@ -2449,6 +2565,10 @@ def cmd_integrity(args: argparse.Namespace) -> int:
                 print(f"dataset {n}: {role}")
             if not st.frozen and not st.roles:
                 print("nothing frozen or sealed")
+    except ig.SnapshotReadError as e:
+        print(f"steward: {e}", file=sys.stderr)
+        args.fault_hint(EXIT_SOFTWARE, e)
+        return EXIT_SOFTWARE
     except (ig.IntegrityError, LedgerError) as e:
         print(f"steward: REFUSED: {e}", file=sys.stderr)
         return 1
@@ -2832,6 +2952,11 @@ def cmd_docs(args: argparse.Namespace) -> int:
 
 
 def cmd_agents(args: argparse.Namespace) -> int:
+    if args.agents_command in ("blackout", "resume"):
+        return _agents_blackout_mutation(args)
+    if args.agents_command == "status" and args.availability:
+        return _agents_availability(args)
+
     from .ledger import Ledger, LedgerError
     from .models import AgentsSection
     from .process import agent_entries
@@ -3079,6 +3204,63 @@ def _agents_setup(args: argparse.Namespace, root: Path, cfg: Any) -> int:
         print(f"steward: the availability ledger was not updated: {e}", file=sys.stderr)
         return EXIT_DATAERR
     print(f"recorded what was found in {dg.LEDGER}")
+    return EXIT_OK
+
+
+def _agents_blackout_mutation(args: argparse.Namespace) -> int:
+    from . import blackouts
+
+    try:
+        if args.agents_command == "blackout":
+            row = blackouts.open_blackout(args.agent, args.until, args.reason)
+            print(f"Blackout {row['id']} recorded for {row['agent']} on this machine "
+                  f"until {blackouts.local_time(row['expires'])}; after that it needs an explicit resume.")
+        else:
+            agent = blackouts.canonical(args.agent)
+            remaining = blackouts.resume(agent, args.id, args.reason)
+            print(f"{agent}: blackout {args.id} resolved · {blackouts.SCOPE}")
+            if remaining is not None:
+                print(blackouts.describe(remaining))
+            from . import delegation
+
+            root = args.repo.resolve() if args.repo else find_root(Path.cwd())
+            if root is not None:
+                try:
+                    observation = delegation.states_now(root, [agent], blackouts.utcnow())[agent]
+                except (OSError, ValueError):
+                    print("Project observations unavailable. Check the agent observation ledger.", file=sys.stderr)
+                else:
+                    if observation["state"] in ("limited", "signed_out"):
+                        print(delegation.said(agent, observation))
+    except (blackouts.Refused, blackouts.Conflict) as exc:
+        print(f"steward: {exc}", file=sys.stderr)
+        return EXIT_DATAERR
+    except (ValueError, OverflowError) as exc:
+        print(f"steward: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    return EXIT_OK
+
+
+def _agents_availability(args: argparse.Namespace) -> int:
+    from . import blackouts, coworker_status
+    from .cockpit import parse_now
+    from .interface import OTHER_SCHEMAS
+
+    try:
+        now = parse_now(args.now) if args.now else blackouts.utcnow()
+    except (ValueError, OverflowError) as exc:
+        print(f"steward: --now: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    root = args.repo.resolve() if args.repo else find_root(Path.cwd())
+    try:
+        doc = coworker_status.document(root, now)
+    except blackouts.Refused as exc:
+        print(f"steward: {exc}", file=sys.stderr)
+        return EXIT_DATAERR
+    if wants_json(args):
+        write_document({**doc, "schema": OTHER_SCHEMAS["agents status --availability"]})
+    else:
+        coworker_status.show(doc)
     return EXIT_OK
 
 
@@ -3419,7 +3601,10 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
         for st, code, d in a["problems"]:
             if code not in ("R-45.id_overlap", "R-45.group_overlap"):
                 print(f"{st} {code}: {d.get('path') or ''} {d.get('message') or d.get('value') or ''}".rstrip())
-        print(f"checked: {', '.join(a['checked'])}. Undeclared leakage types are not checked.")
+        if a["checked"]:
+            print(f"checked: {', '.join(a['checked'])}. Undeclared leakage types are not checked.")
+        else:
+            print("No split samples were available to check.")
     return EXIT_OK if not blocking(a["problems"]) else 1
 
 
@@ -3507,7 +3692,7 @@ def cmd_sprint(args: argparse.Namespace) -> int:
             print("note: the window has ended")
         tasks = {t.id: t for t in sf.task}
         for tid in sp.order(sf):  # STW-051: the permissions each task runs with
-            print(f"permissions: {tid}: {sp.permission_summary(tasks[tid])}")
+            print(f"permissions: {tid}: {sp.permission_summary(tasks[tid], guarded=sf.sprint.worktree == 'none')}")
         print("denied for every agent task: " + ", ".join(sp.DEFAULT_DENY))
         for tid in sp.order(sf):  # Q06: the done commands that run one at a time across the sprint
             t_ = tasks[tid]
@@ -3517,6 +3702,7 @@ def cmd_sprint(args: argparse.Namespace) -> int:
                       f"{sp.serial_lock_rel(sf.sprint.id)})")
         auto = [tid for tid in sp.order(sf) if tasks[tid].agent == sp.AUTO]
         if auto:  # D02: the order an auto task is tried in, and who can run now
+            from . import blackouts
             from . import delegation as _dg
 
             print(f"delegation: {', '.join(auto)}: " + _dg.order_text(cfg))
@@ -3528,11 +3714,12 @@ def cmd_sprint(args: argparse.Namespace) -> int:
                 try:
                     now_ = _dt.datetime.now(_dt.timezone.utc)
                     names = [*cfg.delegation.workers, cfg.delegation.master]
-                    avail = _dg.states_now(root, names, now_)
+                    blocked = blackouts.snapshot(now_)
+                    avail = _dg.states_now(root, [n for n in names if n not in blocked], now_)
                     print("delegation: now " + "; ".join(
-                        _dg.said(n, a) +(" (master)" if n == cfg.delegation.master else "")
-                        for n, a in avail.items()))
-                except ValueError as e:
+                        (blackouts.describe(blocked[n]) if n in blocked else _dg.said(n, avail[n]))
+                        + (" (master)" if n == cfg.delegation.master else "") for n in names))
+                except (ValueError, blackouts.Refused) as e:
                     print(f"warning: {e}")
             else:
                 print(f"warning: {', '.join(auto)} cannot start: there is no [delegation] in steward.toml")
@@ -3555,9 +3742,16 @@ def cmd_sprint(args: argparse.Namespace) -> int:
         return EXIT_OK
     try:
         if c == "start":
+            if args.force and not sys.stdin.isatty():
+                print("steward: sprint start --force requires an interactive terminal", file=sys.stderr)
+                return EXIT_USAGE
+            if not sp.preflight(root, sf, force=args.force):
+                return EXIT_DATAERR
             for line in sp.signing_advice(sf):
                 print(f"signatures: {line}")
             return sp.dispatch(root, cfg, sf, watch=args.watch, on_fault=lambda e: args.fault_hint(EXIT_OK, e))
+        if c == "resume":
+            return sp.dispatch(root, cfg, sf, resume=True, on_fault=lambda e: args.fault_hint(EXIT_OK, e))
         lg = sp.led(root, sf.sprint.id, cfg.steward.repo_id)
         if c in ("go", "hold", "skip"):
             if args.task not in {t.id for t in sf.task}:
@@ -3618,7 +3812,7 @@ def cmd_sprint(args: argparse.Namespace) -> int:
             for tid in newest_first(sp.order(sf), latest.get, str):  # X05: the task changed last first
                 s = st[tid]
                 extra = "; ordered" if s.get("go") else "; held" if s.get("hold") else ""
-                if s["state"] in ("running", "checking") and s.get("log"):
+                if s["state"] in sp.BUSY and s.get("log"):
                     extra += f"; log {s['log']}"  # S7: where its output is
                 print(f"{tid:<10} {s['state']:<9} {s.get('branch') or ''}{extra}" + (f"  ({s['note']})" if s.get("note") else ""))
             evs_ = sp.events(root, sf.sprint.id)
@@ -3734,6 +3928,9 @@ def cmd_audit(args: argparse.Namespace) -> int:
         return EXIT_USAGE
     try:
         doc = au.progress(root, cfg)
+    except au.ProgressScreenError as e:
+        print(f"steward: {e}", file=sys.stderr)
+        return EXIT_DATAERR
     except Exception as e:  # noqa: BLE001 - W3: the cause is named, never its text (it can hold a path)
         print(f"steward: the audit could not be completed ({type(e).__name__})", file=sys.stderr)
         return EXIT_DATAERR
@@ -4545,9 +4742,10 @@ def cmd_exchange(args: argparse.Namespace) -> int:
                         files = [("outbox", f, d) for f, d in xc.peer_outbox(path, sha)] + \
                             [("responses", f, d) for f, d in responses]
                         peer_inbox = dict(xc.peer_outbox(path, sha, "inbox")) if responses else {}
-                        peer_history = (xc.peer_history(path, sha) or {}) if peer_inbox else {}
-                        if xc._peer_source(peers[name])[2]:  # AH2: a URL peer's IDs are recorded for offline numbering
-                            verified = xc.peer_history(path, sha)
+                        remote = xc._peer_source(peers[name])[2]
+                        verified = xc.peer_history(path, sha) if responses or remote else None
+                        peer_history = verified or {}
+                        if remote:  # AH2: a URL peer's IDs are recorded for offline numbering
                             if verified is None:  # an unverifiable ledger is never recorded as an empty one
                                 xc.forget_peer_ids(root, name)
                                 print(f"steward: {label}: its ledger cannot be verified; its IDs are not recorded, so "
@@ -4576,6 +4774,9 @@ def cmd_exchange(args: argparse.Namespace) -> int:
                         print(f"{label}: {fname}: protocol {head.get('schema')!r} differs from steward.exchange/{xc.PROTOCOL_MAJOR}; skipped")
                         continue
                     hid = head.get("id")
+                    withdrawn = (sub == "responses" and head.get("kind") == "response" and head.get("from") == name
+                                 and xc.valid_id(hid) and fname == f"{hid}.md"
+                                 and xc.response_withdrawn(peer_history.get(hid, []), name))
                     if xc.valid_id(hid) and not xc.states(root).get(hid) and \
                             (find(hid) is None or find(hid)[0] == "inbox"):  # AC3: new, or left without a receipt
                         # AD1: the format rule, then the term lists, both before anything is written for it
@@ -4586,7 +4787,7 @@ def cmd_exchange(args: argparse.Namespace) -> int:
                             status = EXIT_DATAERR
                             continue
                     target = head.get("responds_to") if head.get("kind") == "response" else None
-                    if target and xc.valid_id(target) and find(target) is None:  # U4: a checked ID before any path  # DEF-011: our own item, held only in the peer's inbox
+                    if target and not withdrawn and xc.valid_id(target) and find(target) is None:  # DEF-011: own item held by peer
                         orig = peer_inbox.get(f"{target}.md")
                         try:
                             oh = xc.parse(orig.decode("utf-8"))[0] if orig is not None else {}
@@ -4637,7 +4838,8 @@ def cmd_exchange(args: argparse.Namespace) -> int:
                     try:
                         iid, outcome = xc.receive(root, cfg.steward.repo_id, code, data,
                                                   {"from": name, "commit": sha, "path": f"{xc.FOLDER}/{sub}/{fname}",
-                                                   **({"terms_allowed": True} if args.allow_terms else {})}, screen)
+                                                   **({"terms_allowed": True} if args.allow_terms else {})}, screen,
+                                                  withdrawn=withdrawn)
                     except xc.ItemSkipped as e:  # FB-018: one refused item never stops the others
                         print(f"{label}: {e}", file=sys.stderr)
                         status = EXIT_DATAERR
@@ -4661,8 +4863,24 @@ def cmd_exchange(args: argparse.Namespace) -> int:
             return False
 
         if args.exchange_command == "respond":
+            if not xc.ITEM_ID.fullmatch(args.id):
+                print(f"steward: invalid exchange item ID {args.id!r}", file=sys.stderr)
+                return EXIT_USAGE
             hit = find(args.id)
-            if hit is None or hit[0] != "inbox":
+            if hit is None or hit[0] not in ("inbox", "responses"):
+                print(f"steward: {args.id} is not in inbox/", file=sys.stderr)
+                return EXIT_USAGE
+            source = xc.guard(root, hit[0], hit[1].name)
+            head, _ = xc.parse(source.read_text(encoding="utf-8"))
+            if head.get("kind") == "response":
+                target = head.get("responds_to")
+                own = find(target) if xc.valid_id(target) else None
+                item = target if own is not None and own[0] == "outbox" else "ID"
+                print(f"steward: {args.id}: replying to a response is not a valid transition. "
+                      f"Use `steward exchange state {item} STATE --note TEXT` on your own outbox item.",
+                      file=sys.stderr)
+                return EXIT_USAGE
+            if hit[0] != "inbox":
                 print(f"steward: {args.id} is not in inbox/", file=sys.stderr)
                 return EXIT_USAGE
             if not shipped_tag_ok(hit):
@@ -4671,14 +4889,13 @@ def cmd_exchange(args: argparse.Namespace) -> int:
             if got is None:
                 return EXIT_USAGE
             note, extra = got
-            head, _ = xc.parse(hit[1].read_text(encoding="utf-8"))
             peers, _ = xc.discover_peers(root, cfg.exchange)
             rid = xc.next_id(root, code, "response", peers)
             fields = {"schema": "steward.exchange/1", "id": rid, "kind": "response", "from": code, "to": head.get("from"),
                       "title": f"Re: {args.id}", "filed": _dt.date.today(), "responds_to": args.id}
             import hashlib as _hl
 
-            answers = f"{args.id} sha256:{_hl.sha256(hit[1].read_bytes()).hexdigest()}"  # FB-017: which bytes
+            answers = f"{args.id} sha256:{_hl.sha256(source.read_bytes()).hexdigest()}"  # FB-017: which bytes
             header = xc.render(fields, "")
             decision = f"{args.state}: {note}\n"
             answer_body = f"\n## Answers\n{answers}\n"
@@ -4726,6 +4943,11 @@ def cmd_exchange(args: argparse.Namespace) -> int:
             if not shipped_tag_ok(hit):
                 return EXIT_USAGE
             kind = xc.parse(hit[1].read_text(encoding="utf-8"))[0].get("kind")
+            if hit[0] == "inbox" and kind == "response" and args.state == xc.WITHDRAWN_RESPONSE:
+                print(f"steward: {iid}: withdrawal is not a valid transition here. "
+                      "Use `steward exchange pull` to receive the sender's withdrawal.",
+                      file=sys.stderr)
+                return EXIT_USAGE
             got = retire_extra(iid) if hit[0] == "inbox" else (args.note, None)
             if got is None:
                 return EXIT_USAGE

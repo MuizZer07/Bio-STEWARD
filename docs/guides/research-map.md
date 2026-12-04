@@ -15,6 +15,11 @@ appear newest first and undated records follow in descending ID order. The JSON 
 marks. Edges name the source node, target node and recorded relation. The `dangling` list gives the reference and
 the path of the file that names it, including when an ID matches multiple nodes.
 
+Run nodes give the recorded `run_id`, label and `state`. The `open_run` action names the run, and
+the node's `path` identifies its ledger as evidence. When the ledger lists project-relative
+`inputs` or `outputs`, the node includes those paths. Each output has a `state` of `recorded` or
+`missing` according to whether the run outcome recorded a fingerprint for it.
+
 The map reads questions from research reviews, prior-work records and paper specs. It reads results from files
 declared by studies, benchmark contracts and recorded runs. A benchmark contract can name a study record ID
 in `study` and a prior-work record ID in `prior_work`. The text, JSON and SVG views show an edge to each resolved
@@ -34,6 +39,9 @@ ends, and a warning colour and label for contradicting validations. The text alt
 edge. Large drawings show up to eight nodes per column and report how many were omitted.
 
 ![Research map of the worked public-data reanalysis, showing one question, the study, its three result files and the paper](../assets/research-map.svg)
+
+*Record — 2026-12-03 · 2026-12-03-s1 C3, edit-and-run · Codex (harness version unknown) · OpenAI ·
+exact model ID unknown · Scope is JSON run node details.*
 
 *Signature — 2026-11-28 · M01 implementation · Codex (harness version unknown) · OpenAI · model ID unknown ·
 The figure shows the records in the worked example.*

@@ -4,6 +4,40 @@ The extension has its own version numbers and tags (`vscode-vX.Y.Z`). The builds
 numbered 0.0.x. Since then each extension version names the CLI it was tested with and is built as a `.vsix` that is
 sideloaded in the adopting projects; it goes to the Marketplace only after v1.0. Newest first.
 
+## 1.2.0 (2026-12-04): every row for a person, Worker Availability
+
+It requires `bio-steward` 1.0.0 or newer; Worker Availability needs 1.2.0. **Update:** from the Marketplace
+(Extensions, Bio-STEWARD, Update, or `code --install-extension MuizZer07.bio-steward --force`), and the command-line
+tool from PyPI (`uv tool upgrade bio-steward` or `pipx upgrade bio-steward`).
+
+Every row, link and button was walked by two independent audits; each now lands on something a person can read.
+
+- **Worker Availability** (Tools, Agents, or the Work toolbar): blackouts with their reason, local expiry and time
+  left, "Resume required" when the time is over, and the workers running now. Needs `bio-steward` 1.2.0; with an
+  older tool the view offers the update. Work and Needs you say when the sprint watchdog paused or stopped a task,
+  with the memory readings.
+- **Nine smaller fixes from a second opinion** (S3). Where am I? links to the saved handoff when it cannot show it;
+  an approval summary has its own "See exactly what you approve" link; an order-drift row opens the milestone whose
+  work started early; a handoff option of an older CLI opens the handoff instead of posing as a question; the full
+  skills list links each skill; token windows without a title show when they started; build and export help names
+  the README it opens; a stale release checklist link says what to do; a sprint task tries the next log when the
+  first cannot be opened.
+- **A check result about a binary file** (a data file, for example) opens it in VS Code's own editor, which says it
+  is binary, instead of failing to open it as text. Found by walking every row on real projects.
+
+- **No row opens a machine file.** Sprint items in Needs you, Sprint activity, Work, Timeline, Sprint History,
+  Release Readiness and Where am I? open one sprint summary: a closed sprint opens its saved report; a task shows
+  its title, state, agent, checks, recorded commit and whether the report records a merge. The raw ledger is only
+  behind "Open raw ledger" under Technical details. The diff action only copies the command.
+- **Today, Checks, Work and Approvals.** "Run a new check" runs the check; an approval opens the same card from
+  Today, the list, a toast or its details, with a plain summary and a separate exact-request view; milestone rows
+  open the milestone clicked; a handoff decision shows its question and options; a finding that points at machine
+  data shows the finding and its evidence; Explain a Check searches by name; the unused grouping button is gone.
+- **Papers & Talks and the Tools panel.** Build, readiness, submission, export and layout rows open readable status
+  pages with next steps; review rounds show comments, impact and the submitted inventory readably; the publication
+  path shows its stages; drift and timeline rows name milestones and dates; map runs, skills and token rows do what
+  they say on a click.
+
 ## 1.1.0 (2026-12-01): the human-first cockpit
 
 Built from a long review by a person using the extension in another project. Everything is quieter, in plain

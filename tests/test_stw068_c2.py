@@ -39,13 +39,13 @@ def test_stw068_c2_offered_states_are_accepted(cli, cockpit_repo, monkeypatch):
         ("request", ("acknowledged", "verified"), {"accepted", "declined", "deferred", "merged", "withdrawn"}),
         ("request", ("acknowledged",), {"verified", "not-reproduced", "merged", "withdrawn"}),
         ("request", (), {"filed", "acknowledged"}),
-        ("response", ("acknowledged",), {"verified", "not-reproduced", "merged", "noted", "closed"}),
+        ("response", ("acknowledged",), set()),
         ("release", ("acknowledged",), {"adopted", "declined"}),
     ]
     number = 0
     for kind, history, expected in cases:
         fixtures = []
-        for _ in sorted(expected):
+        for _ in range(max(1, len(expected))):
             number += 1
             if kind == "release":
                 iid = f"{PEER}-REL-{number:03d}"
@@ -60,6 +60,8 @@ def test_stw068_c2_offered_states_are_accepted(cli, cockpit_repo, monkeypatch):
         rows = _status(cli, root)
         options = rows[fixtures[-1]]["reply_options"]
         assert {opt["state"] for opt in options} == expected
+        if not options:
+            continue
         for iid, option in zip(fixtures, options, strict=True):
             state = option["state"]
             assert rows[iid]["reply_options"] == options

@@ -21,10 +21,12 @@ describe('Project detection without visible panels', function () {
     const root = join(scratch, 'project');
     await mkdir(root);
     log = vscode.window.createOutputChannel('Detection test', { log: true });
+    const versions = vscode.extensions.getExtension('MuizZer07.bio-steward')?.packageJSON.bioSteward;
+    assert.ok(versions);
     project = new Project({
       root, storage: join(scratch, 'storage'), log,
-      detector: new FeatureDetector({ minimumCli: '1.0.0', testedWithCli: '1.0.0' }),
-      minimumCli: '1.0.0', isTrusted: () => true, watch: false,
+      detector: new FeatureDetector(versions),
+      minimumCli: versions.minimumCli, isTrusted: () => true, watch: false,
     });
     await project.detect();
     assert.equal(project.state.cli.kind, 'ready');

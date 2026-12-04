@@ -1,4 +1,5 @@
 import Ajv from 'ajv';
+import { WORKER_AVAILABILITY_SCHEMA } from '../model/workerAvailability';
 import { commands } from './commands';
 import { parseJson } from './output';
 import type { CliRunner, RunResult } from './runner';
@@ -7,7 +8,7 @@ interface PublishedInterface {
   schema: 'steward.interface/1';
   interface_version: 1;
   tool_version: string;
-  commands: Record<string, { argv?: string[] }>;
+  commands: Record<string, { argv?: string[]; schema?: string | null }>;
 }
 
 const ajv = new Ajv({ ownProperties: true });
@@ -22,7 +23,10 @@ const validatePublishedInterface = ajv.compile<PublishedInterface>({
       type: 'object',
       additionalProperties: {
         type: 'object',
-        properties: { argv: { type: 'array', items: { type: 'string', minLength: 1 } } },
+        properties: {
+          argv: { type: 'array', items: { type: 'string', minLength: 1 } },
+          schema: { type: ['string', 'null'] },
+        },
       },
     },
   },
@@ -95,6 +99,7 @@ type Capabilities = {
   readonly sessionHistory: boolean;
   readonly sprintList: boolean;
   readonly tokensTrend: boolean;
+  readonly workerAvailability: boolean;
 };
 type InterfaceFeatures =
   | { mode: 'full'; capabilities: Capabilities }
@@ -156,7 +161,8 @@ export class FeatureDetector {
       const parsed = published.kind === 'valid'
         ? { tool_version: published.value.tool_version, json_commands: publishedCommands(published.value) }
         : undefined;
-      if (parsed && parsed.tool_version === version) {
+      if (published.kind === 'valid' && parsed?.tool_version === version) {
+        const availability = published.value.commands['agents status --availability'];
         const offers = (...prefix: string[]) => parsed.json_commands.some((args) =>
           args.length >= prefix.length && prefix.every((arg, index) => args[index] === arg));
         return {
@@ -198,6 +204,8 @@ export class FeatureDetector {
             sessionHistory: offers('session', 'history', '--format', 'json'),
             sprintList: offers('sprint', 'list', '--format', 'json'),
             tokensTrend: offers('tokens', 'trend', '--format', 'json'),
+            workerAvailability: availability?.schema === WORKER_AVAILABILITY_SCHEMA
+              && availability.argv?.join(' ') === '--availability --format json',
           }),
         };
       }

@@ -9,9 +9,9 @@
 // The example workspaces come from the fixture generator and the pinned CLI (G2).
 // Without .cli/, the suites that do not require the pinned CLI still run.
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, platform, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, delimiter, join, resolve } from 'node:path';
 import { defineConfig } from '@vscode/test-cli';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
 import { buildSprintWorkspace } from './scripts/sprint-workspace.mjs';
@@ -49,6 +49,17 @@ if (cli) {
     folders: [{ path: 'geo' }, { path: 'geo-cockpit-peer' }, { path: 'geo-cockpit' }] }, null, 2));
   // The resource audit (1.0.x): the same three projects in a window of their own, with no other test before it.
   cpSync(multiCockpit, join(scratch, 'audit'), { recursive: true });
+  // S1 E3 (1.1.1): the human-row destination tests run real checks, so they get copies of their own (rows = geo,
+  // rows-multi = multi, rows-cockpit = cockpit) and run alone there, never leaving a report in another suite's folder.
+  cpSync(join(scratch, 'geo'), join(scratch, 'rows'), { recursive: true });
+  cpSync(multi, join(scratch, 'rows-multi'), { recursive: true });
+  cpSync(join(scratch, 'cockpit'), join(scratch, 'rows-cockpit'), { recursive: true });
+  examples.push('rows', 'rows-multi', 'rows-cockpit');
+  cpSync(join(scratch, 'cockpit'), join(scratch, 'walk-cockpit'), { recursive: true });
+  examples.push('walk-cockpit');
+  cpSync(join(scratch, 'toy'), join(scratch, 'rows-publication'), { recursive: true });
+  cpSync(join(scratch, 'geo-agents'), join(scratch, 'rows-metering'), { recursive: true });
+  examples.push('rows-publication', 'rows-metering');
   mkdirSync(join(scratch, 'init'));
   for (const name of ['geo', 'toy']) {
     const offline = join(scratch, `offline-${name}`);
@@ -64,8 +75,39 @@ if (cli) {
 if (spawnSync('git', ['--version']).status === 0) {
   buildSprintWorkspace(join(scratch, 'sprint'));
   examples.push('sprint');
+  if (cli) {
+    const project = join(scratch, 'walk-sprint');
+    const geo = join(scratch, 'geo');
+    cpSync(geo, project, { recursive: true, filter: (path) => path !== join(geo, '.git') });
+    buildSprintWorkspace(project);
+    cpSync(join(geo, 'steward.toml'), join(project, 'steward.toml'));
+    examples.push('walk-sprint');
+  }
 } else {
   console.log('test:host: no git on PATH; the live sprint view tests are not run');
+}
+const realProjects = process.env.BIOSTEWARD_WALK_PROJECTS?.split(delimiter).filter(Boolean) ?? [];
+if (realProjects.length) {
+  if (!cli) throw new Error('BIOSTEWARD_WALK_PROJECTS requires npm run cli:install');
+  const dir = join(scratch, 'walk-real');
+  mkdirSync(dir);
+  const folders = realProjects.map((path, i) => {
+    const source = realpathSync(resolve(path));
+    if (!existsSync(join(source, 'steward.toml'))) throw new Error(`No steward.toml in ${source}`);
+    const name = `project-${i + 1}`;
+    cpSync(source, join(dir, name), {
+      recursive: true,
+      filter: (entry) => {
+        const stat = lstatSync(entry);
+        // A linked file or a worktree's .git pointer can lead back to the original checkout.
+        return !stat.isSymbolicLink() && (basename(entry) !== '.git' || stat.isDirectory())
+          && (stat.isFile() || stat.isDirectory());
+      },
+    });
+    return { path: name };
+  });
+  writeFileSync(join(dir, 'multi.code-workspace'), JSON.stringify({ folders }));
+  examples.push('walk-real');
 }
 const restricted = join(scratch, 'restricted');
 mkdirSync(restricted);
@@ -91,8 +133,8 @@ export default defineConfig(examples.map((example) => {
   const isRestricted = example === 'restricted';
   const offline = example.startsWith('offline-');
   const hardening = isRestricted || offline;
-  let workspaceFolder = example === 'multi' || example === 'multi-cockpit' || example === 'audit' ? join(scratch, example, 'multi.code-workspace')
-    : example === 'cockpit' ? join(scratch, 'cockpit', 'geo-cockpit') : join(scratch, example);
+  let workspaceFolder = ['multi', 'multi-cockpit', 'audit', 'rows-multi', 'walk-real'].includes(example) ? join(scratch, example, 'multi.code-workspace')
+    : ['cockpit', 'rows-cockpit', 'walk-cockpit'].includes(example) ? join(scratch, example, 'geo-cockpit') : join(scratch, example);
   if (offline) {
     // Workspace settings must never override the machine's executable, even in trusted workspaces.
     workspaceFolder = join(scratch, `${example}.code-workspace`);
@@ -107,13 +149,17 @@ export default defineConfig(examples.map((example) => {
     'security.workspace.trust.banner': 'always',
     'bioSteward.cliPath': isRestricted ? spy : cli,
     'bioSteward.registry': 'disable',
+    ...(example.startsWith('walk-') ? { 'bioSteward.notifications.toasts': false } : {}),
   }, null, 2));
   return {
     label: hardening ? example : `trusted-${example}`,
     // B01: the Agents group's workspace (committed handoffs, a recorded sprint, an agent log in [tokens]).
     files: hardening ? 'out/test/host/hardening.test.js' : example === 'geo-records'
-      ? 'out/test/host/records.test.js' : example === 'geo-agents' ? 'out/test/host/agentWorkspace.test.js'
+      ? 'out/test/host/records.test.js' : example === 'geo-agents' ? ['out/test/host/agentWorkspace.test.js', 'out/test/host/s3e2.test.js']
         : example === 'audit' ? 'out/test/host/resourceAudit.test.js'
+        : example === 'rows-publication' || example === 'rows-metering' ? 'out/test/host/humanRowsE4.test.js'
+        : example.startsWith('walk-') ? 'out/test/host/walkRows.test.js'
+        : example.startsWith('rows') ? 'out/test/host/humanRows.test.js'
         : 'out/test/host/**/*.test.js',
     version: VSCODE_VERSION,
     useInstallation: { fromPath: isRestricted ? trustLauncher : vscodeExecutable },

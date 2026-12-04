@@ -5,16 +5,29 @@
 //   a link's target, outside the project is named but never listed.
 // - The check that a `steward init --skills … --dry-run` plan only creates new paths inside the project.
 // Read-only: nothing here writes.
-import { lstat, readdir, readlink, realpath } from 'node:fs/promises';
-import { dirname, relative, resolve } from 'node:path';
-import { confinedPath, isWithin } from './cli/paths';
+import { constants } from 'node:fs';
+import { access, lstat, readdir, readlink, realpath } from 'node:fs/promises';
+import { dirname, posix, relative, resolve } from 'node:path';
+import { confinedPath, isWithin, unlinkedFile } from './cli/paths';
 import {
   MAX_LISTED_SKILLS, SKILLS_POINTER, planLines, type FolderEntry, type FolderListing, type FolderRef,
 } from './model/skills';
 
-async function folderNames(path: string): Promise<{ skills: string[]; more: number }> {
+export async function skillNames(path: string): Promise<string[]> {
   const entries = await readdir(path, { withFileTypes: true });
-  const names = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+}
+
+export async function skillFile(root: string, folder: string, name: string): Promise<string | undefined> {
+  if (!name || name === '.' || name === '..' || posix.basename(name) !== name) return undefined;
+  const path = posix.join(folder, name, 'SKILL.md');
+  const file = await unlinkedFile(root, path);
+  if (file && await access(file, constants.R_OK).then(() => true, () => false)) return path;
+  return undefined;
+}
+
+async function folderNames(path: string): Promise<{ skills: string[]; more: number }> {
+  const names = await skillNames(path);
   return { skills: names.slice(0, MAX_LISTED_SKILLS), more: Math.max(0, names.length - MAX_LISTED_SKILLS) };
 }
 

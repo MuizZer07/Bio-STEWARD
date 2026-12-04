@@ -79,7 +79,7 @@ def audit(dist: Path, exclude: list[str], lists: list[Any] | None = None, local_
     unscanned: list[dict[str, Any]] = []
     list_files = {s.file for s in lists or [] if not isinstance(s, str)}
     for src in lists or []:  # review N7: a list that could not be read leaves the audit incomplete; never a clean verdict
-        if not isinstance(src, str) and (src.errors or (src.public and src.state != "ok")):
+        if not isinstance(src, str) and (src.unavailable or (src.public and src.state == "empty")):
             findings.append({"artifact": "(configuration)", "member": src.file, "code": "terms_unavailable", "term": src.name})
     for art in artifacts(dist):
         if pv.CONTROLLED_ACCESS.search(art.name):

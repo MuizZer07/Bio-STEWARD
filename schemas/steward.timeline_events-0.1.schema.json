@@ -1,11 +1,95 @@
 {
   "$defs": {
+    "DecisionSource": {
+      "additionalProperties": false,
+      "properties": {
+        "heading": {
+          "title": "Heading",
+          "type": "string"
+        },
+        "line": {
+          "title": "Line",
+          "type": "integer"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "line",
+        "heading"
+      ],
+      "title": "DecisionSource",
+      "type": "object"
+    },
+    "MilestoneAction": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "open_milestone",
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target"
+      ],
+      "title": "MilestoneAction",
+      "type": "object"
+    },
+    "SprintAction": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "open_sprint",
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}(?:/[A-Za-z0-9][A-Za-z0-9._-]{0,63})?$",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target"
+      ],
+      "title": "SprintAction",
+      "type": "object"
+    },
     "TimelineEvent": {
       "additionalProperties": false,
       "properties": {
+        "action": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MilestoneAction"
+            },
+            {
+              "$ref": "#/$defs/SprintAction"
+            }
+          ],
+          "title": "Action"
+        },
         "day": {
           "title": "Day",
           "type": "boolean"
+        },
+        "decision": {
+          "title": "Decision",
+          "type": "string"
+        },
+        "decision_source": {
+          "$ref": "#/$defs/DecisionSource"
         },
         "end": {
           "anyOf": [
@@ -60,6 +144,14 @@
           ],
           "title": "Line"
         },
+        "milestone_id": {
+          "title": "Milestone Id",
+          "type": "string"
+        },
+        "milestone_title": {
+          "title": "Milestone Title",
+          "type": "string"
+        },
         "moved_from": {
           "anyOf": [
             {
@@ -81,6 +173,10 @@
             }
           ],
           "title": "Moved To"
+        },
+        "outcome": {
+          "title": "Outcome",
+          "type": "string"
         },
         "path": {
           "anyOf": [
@@ -115,6 +211,10 @@
           ],
           "title": "Ref"
         },
+        "sprint_id": {
+          "title": "Sprint Id",
+          "type": "string"
+        },
         "state": {
           "anyOf": [
             {
@@ -125,6 +225,10 @@
             }
           ],
           "title": "State"
+        },
+        "task_id": {
+          "title": "Task Id",
+          "type": "string"
         },
         "time": {
           "title": "Time",

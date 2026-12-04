@@ -33,8 +33,8 @@ describe('Path and Review Rounds (W02)', () => {
     assert.ok(doc);
     const nodes = pathNodes([{ ...project, path: { kind: 'ready', doc } }]);
     assert.deepEqual(nodes.map(({ label }) => label), ['Review', 'Manuscript']);
-    assert.equal(nodes[0].description, stage.state);
-    assert.equal(nodes[0].path, stage.records[0]);
+    assert.equal(nodes[0].description, 'Work remains');
+    assert.ok(nodes[0].details?.includes(stage.summary));
     assert.deepEqual(nodes[0].children?.filter(({ command }) => command === 'openFile').map(({ path }) => path), stage.records);
     assert.equal(parsePublicationPath(JSON.stringify({ ...json, stages: [{ ...stage, records: [42] }] })), undefined);
   });
@@ -65,13 +65,13 @@ describe('Path and Review Rounds (W02)', () => {
     assert.match(nodes[0].description ?? '', /1 of 2 answered/);
     const comments = nodes[0].children?.filter(({ kind }) => kind === 'review-comment');
     assert.deepEqual(comments?.map(({ label }) => label), [comment.comment, comment.comment]);
-    assert.ok(comments?.every(({ command }) => command === 'openFile'));
+    assert.ok(comments?.every(({ path }) => path === comment.path));
     assert.equal(comments?.[1].description, comment.disposition);
     assert.ok(comments?.[1].details?.includes(comment.response));
     assert.equal(comments?.[1].children?.[0].path, comment.path);
     const changes = nodes[0].children?.find(({ kind }) => kind === 'review-impact')?.children;
     assert.deepEqual(changes?.map(({ label, description, details }) => [label, description, details]),
-      [['value:total', 'number · changed · Unexplained', 'Before · 2\nAfter · 3']]);
+      [['value:total', 'number · changed · Unexplained', 'This number was changed.\nNo reviewer comment explains the change.\nBefore · 2\nAfter · 3']]);
     assert.equal(parseReviewRounds(reviewDocument([{ ...round, id: '--draft' }])), undefined);
   });
 });

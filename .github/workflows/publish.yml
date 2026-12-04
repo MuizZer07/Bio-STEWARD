@@ -1,0 +1,304 @@
+name: Publish release
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'MuizZer07/Bio-STEWARD'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      cli-version: ${{ steps.versions.outputs.cli }}
+      extension-version: ${{ steps.versions.outputs.extension }}
+      artifact-name: ${{ steps.digests.outputs.name }}
+      manifest-sha256: ${{ steps.digests.outputs.manifest-sha256 }}
+    steps:
+      - name: Require a published release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" != tag ]]; then
+            echo 'Select a release tag when dispatching this workflow.' >&2
+            exit 1
+          fi
+          draft=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
+          test "$draft" = false
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - name: Read versions and tag commit time
+        id: versions
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import tomllib
+          from pathlib import Path
+
+          cli = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
+          extension = json.loads(Path("editors/vscode/package.json").read_text())["version"]
+          if os.environ["GITHUB_REF_NAME"] != f"v{cli}":
+              raise SystemExit("The release tag must match the CLI version in pyproject.toml.")
+          if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", extension):
+              raise SystemExit("Expected a numeric major.minor.patch extension version.")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"cli={cli}", f"extension={extension}", sep="\n", file=out)
+          PY
+          epoch=$(git log -1 --format=%ct HEAD)
+          echo "SOURCE_DATE_EPOCH=$epoch" >> "$GITHUB_ENV"
+      - name: Build and check the CLI distributions
+        run: |
+          mkdir release
+          uv build --out-dir release/dist
+          uvx twine check release/dist/*
+      - name: Build and check the extension
+        working-directory: editors/vscode
+        run: |
+          npm ci --ignore-scripts
+          npm run check
+          npm run package -- --twice
+      - name: Record SHA-256 digests
+        id: digests
+        working-directory: release
+        env:
+          EXTENSION_VERSION: ${{ steps.versions.outputs.extension }}
+        run: |
+          vsix="bio-steward-$EXTENSION_VERSION.vsix"
+          cp "../editors/vscode/$vsix" "$vsix"
+          sha256sum dist/*.whl dist/*.tar.gz "$vsix" > SHA256SUMS
+          {
+            echo '### Release artefacts (SHA-256)'
+            echo '~~~text'
+            cat SHA256SUMS
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+          digest=$(sha256sum SHA256SUMS)
+          echo "manifest-sha256=${digest%% *}" >> "$GITHUB_OUTPUT"
+          echo "name=release-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ${{ steps.digests.outputs.name }}
+          path: release/
+          if-no-files-found: error
+
+  decide:
+    if: github.repository == 'MuizZer07/Bio-STEWARD'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      pypi: ${{ steps.versions.outputs.pypi }}
+      extension: ${{ steps.versions.outputs.extension }}
+    steps:
+      - name: Compare versions with PyPI and the Marketplace
+        id: versions
+        env:
+          CLI_VERSION: ${{ needs.build.outputs.cli-version }}
+          EXTENSION_VERSION: ${{ needs.build.outputs.extension-version }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from urllib.error import HTTPError
+          from urllib.parse import quote
+          from urllib.request import Request, urlopen
+
+          def version_tuple(version):
+              if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+                  raise ValueError(f"Unexpected Marketplace version: {version!r}")
+              return tuple(map(int, version.split(".")))
+
+          cli = os.environ["CLI_VERSION"]
+          pypi_url = f"https://pypi.org/pypi/bio-steward/{quote(cli, safe='')}/json"
+          try:
+              with urlopen(pypi_url, timeout=30) as response:
+                  if json.load(response)["info"]["version"] != cli:
+                      raise SystemExit("PyPI returned a version other than the one requested.")
+              pypi = False
+          except HTTPError as error:
+              if error.code != 404:
+                  raise
+              pypi = True
+
+          request = Request(
+              "https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery",
+              data=json.dumps({
+                  "filters": [{
+                      "pageNumber": 1,
+                      "pageSize": 1,
+                      "criteria": [{"filterType": 7, "value": "MuizZer07.bio-steward"}],
+                  }],
+                  "assetTypes": [],
+                  "flags": 1,  # Include versions
+              }).encode(),
+              headers={"Content-Type": "application/json", "Accept": "application/json;api-version=3.0-preview.1"},
+          )
+          with urlopen(request, timeout=30) as response:
+              listing = json.load(response)["results"][0]["extensions"]
+          if len(listing) != 1 or listing[0]["extensionName"].casefold() != "bio-steward" or (
+              listing[0]["publisher"]["publisherName"].casefold() != "muizzer07"
+          ):
+              raise SystemExit("Could not identify the Bio-STEWARD Marketplace listing.")
+          latest = max(version_tuple(item["version"]) for item in listing[0]["versions"])
+          extension = os.environ["EXTENSION_VERSION"]
+          newer = version_tuple(extension) > latest
+
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"pypi={str(pypi).lower()}", f"extension={str(newer).lower()}", sep="\n", file=out)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print(f"- PyPI version `{cli}` is {'new' if pypi else 'already published'}.", file=summary)
+              published = ".".join(map(str, latest))
+              print(f"- Extension version `{extension}`, Marketplace version `{published}`. "
+                    f"Publish extension: {'yes' if newer else 'no'}.", file=summary)
+          PY
+
+  publish-pypi:
+    if: github.repository == 'MuizZer07/Bio-STEWARD' && needs.decide.outputs.pypi == 'true'
+    needs: [build, decide]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.build.outputs.artifact-name }}
+          path: release
+      - name: Verify build digests and distribution inventory
+        working-directory: release
+        env:
+          MANIFEST_SHA256: ${{ needs.build.outputs.manifest-sha256 }}
+        run: |
+          printf '%s  SHA256SUMS\n' "$MANIFEST_SHA256" | sha256sum --check --strict -
+          sha256sum --check --strict SHA256SUMS
+          diff -u <(awk '$2 ~ /^dist\// { print $2 }' SHA256SUMS | sort) <(find dist -mindepth 1 | sort)
+      - uses: pypa/gh-action-pypi-publish@ed0c53931b1dc9bd32cbe73a98c7f6766f8a527e # v1.13.0
+        with:
+          packages-dir: release/dist/
+
+  publish-marketplace:
+    if: github.repository == 'MuizZer07/Bio-STEWARD' && needs.decide.outputs.extension == 'true'
+    needs: [build, decide]
+    runs-on: ubuntu-latest
+    environment: marketplace
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.build.outputs.artifact-name }}
+          path: release
+      - name: Verify build digests
+        working-directory: release
+        env:
+          MANIFEST_SHA256: ${{ needs.build.outputs.manifest-sha256 }}
+        run: |
+          printf '%s  SHA256SUMS\n' "$MANIFEST_SHA256" | sha256sum --check --strict -
+          sha256sum --check --strict SHA256SUMS
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - uses: Azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+      - name: Publish the checked VSIX
+        working-directory: release
+        env:
+          EXTENSION_VERSION: ${{ needs.build.outputs.extension-version }}
+        run: npx --yes --ignore-scripts @vscode/vsce@4.1.1 publish --packagePath "bio-steward-$EXTENSION_VERSION.vsix" --azure-credential
+
+  publish-openvsx:
+    if: github.repository == 'MuizZer07/Bio-STEWARD' && needs.decide.outputs.extension == 'true'
+    needs: [build, decide]
+    runs-on: ubuntu-latest
+    environment: marketplace
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.build.outputs.artifact-name }}
+          path: release
+      - name: Verify build digests
+        working-directory: release
+        env:
+          MANIFEST_SHA256: ${{ needs.build.outputs.manifest-sha256 }}
+        run: |
+          printf '%s  SHA256SUMS\n' "$MANIFEST_SHA256" | sha256sum --check --strict -
+          sha256sum --check --strict SHA256SUMS
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '24'
+      - name: Publish the checked VSIX
+        working-directory: release
+        env:
+          EXTENSION_VERSION: ${{ needs.build.outputs.extension-version }}
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: npx --yes --ignore-scripts ovsx@1.4.0 publish "bio-steward-$EXTENSION_VERSION.vsix"
+
+  attach:
+    if: >-
+      github.repository == 'MuizZer07/Bio-STEWARD' && !cancelled() &&
+      needs.build.result == 'success' && needs.decide.result == 'success' &&
+      (needs.publish-pypi.result == 'success' || needs.publish-pypi.result == 'skipped') &&
+      (needs.publish-marketplace.result == 'success' || needs.publish-marketplace.result == 'skipped') &&
+      (needs.publish-openvsx.result == 'success' || needs.publish-openvsx.result == 'skipped') &&
+      (github.event_name == 'release' || needs.decide.outputs.pypi == 'true' || needs.decide.outputs.extension == 'true')
+    needs: [build, decide, publish-pypi, publish-marketplace, publish-openvsx]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: ${{ needs.build.outputs.artifact-name }}
+          path: release
+      - name: Verify build digests
+        working-directory: release
+        env:
+          MANIFEST_SHA256: ${{ needs.build.outputs.manifest-sha256 }}
+        run: |
+          printf '%s  SHA256SUMS\n' "$MANIFEST_SHA256" | sha256sum --check --strict -
+          sha256sum --check --strict SHA256SUMS
+      - name: Attach the checked VSIX and its checksum
+        working-directory: release
+        env:
+          EXTENSION_VERSION: ${{ needs.build.outputs.extension-version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          vsix="bio-steward-$EXTENSION_VERSION.vsix"
+          sha256sum "$vsix" > "$vsix.sha256"
+          names=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          mkdir existing
+          missing=()
+          for file in "$vsix" "$vsix.sha256"; do
+            if grep -Fxq -- "$file" <<< "$names"; then
+              gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir existing
+              cmp -- "$file" "existing/$file"
+            else
+              missing+=("$file")
+            fi
+          done
+          if ((${#missing[@]})); then
+            gh release upload "$GITHUB_REF_NAME" "${missing[@]}" --repo "$GITHUB_REPOSITORY"
+          fi

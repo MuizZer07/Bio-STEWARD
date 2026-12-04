@@ -2,8 +2,8 @@
   "next": {
     "milestone": {
       "action": {
-        "kind": "open_file",
-        "target": "development/milestones.toml"
+        "kind": "open_milestone",
+        "target": "review"
       },
       "blockers": [],
       "command": "steward timeline",

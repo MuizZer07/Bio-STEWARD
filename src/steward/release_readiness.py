@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import posixpath
 import re
 import subprocess
 import sys
@@ -21,7 +22,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import models as m
-from .cockpit_actions import action
+from .cockpit_actions import action, project_path
 
 SCHEMA = "steward.release_readiness/0.1"
 PASS, FAIL, UNKNOWN, NA = "pass", "fail", "unknown", "not applicable"
@@ -29,6 +30,7 @@ SCHEMA_TOOL = "tools/regenerate_schemas.py"
 PLUGIN_MANIFESTS = ("plugin/.claude-plugin/plugin.json", ".claude-plugin/plugin.json")
 _INIT_VERSION = re.compile(r"""^__version__\s*(?::\s*str\s*)?=\s*["']([^"']+)["']""", re.M)
 _CFF_VERSION = re.compile(r"""^version:\s*["']?([^"'\s#]+)["']?\s*(?:#.*)?$""", re.M)
+_OUTDATED_SCHEMA = re.compile(r"(.+) is out of date; run python tools/regenerate_schemas\.py")
 
 
 def _item(iid: str, title: str, state: str, detail: str, fix: str | None = None) -> dict[str, Any]:
@@ -125,10 +127,13 @@ def versions(root: Path, version: str) -> dict[str, Any]:
         return _item("versions", title, NA, "no pyproject.toml, package __init__, CITATION.cff or plugin manifest "
                      "names a version")
     wrong = [(rel, v) for rel, v in places if normalise(v)[0] != version]
+    facts = {"version_values": [{"path": rel, "current": v, "expected": version}
+                                for rel, v in sorted(places, reverse=True)]}
     if not wrong:
-        return _item("versions", title, PASS, f"{version} in " + ", ".join(rel for rel, _ in places)) | action(root, "open_file", places[0][0])
+        return (_item("versions", title, PASS, f"{version} in " + ", ".join(rel for rel, _ in places))
+                | action(root, "open_file", places[0][0]) | facts)
     return _item("versions", title, FAIL, "; ".join(f"{rel} says {v}" for rel, v in wrong) + f" (expected {version})",
-                 wrong[0][0]) | action(root, "open_file", wrong[0][0])
+                 wrong[0][0]) | action(root, "open_file", wrong[0][0]) | facts
 
 
 def changelog(root: Path, version: str) -> dict[str, Any]:
@@ -173,22 +178,39 @@ def gate(root: Path) -> dict[str, Any]:
 
 def schemas(root: Path, run: Callable[..., subprocess.CompletedProcess] = subprocess.run) -> dict[str, Any]:
     title = "The schemas are current"
+
+    def item(state, detail, current, *, fix=None, exit_code=None, outdated=()):
+        return _item("schemas", title, state, detail, fix) | {"schema_check": {
+            "current": current, "expected": "Generated schemas are current",
+            "exit_code": exit_code, "outdated_files": list(outdated),
+        }}
+
     tool = root / SCHEMA_TOOL
-    if not tool.is_file() or tool.is_symlink():
-        return _item("schemas", title, NA, f"the project has no {SCHEMA_TOOL}")
+    if not project_path(root, SCHEMA_TOOL) or not tool.is_file() or tool.is_symlink():
+        return item(NA, f"the project has no {SCHEMA_TOOL}", "Schema check tool unavailable")
+    destination = action(root, "open_file", SCHEMA_TOOL)
     try:
         r = run([sys.executable, "-I", SCHEMA_TOOL, "--check"], cwd=root, capture_output=True, text=True, timeout=600,
                 stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError) as e:
-        return _item("schemas", title, UNKNOWN, f"{SCHEMA_TOOL} --check could not run ({type(e).__name__})",
-                     f"python {SCHEMA_TOOL} --check")
+        return item(UNKNOWN, f"{SCHEMA_TOOL} --check could not run ({type(e).__name__})",
+                    "Schema check could not run", fix=f"python {SCHEMA_TOOL} --check") | destination
     if r.returncode == 0:
-        return _item("schemas", title, PASS, f"{SCHEMA_TOOL} --check exits 0")
+        return item(PASS, f"{SCHEMA_TOOL} --check exits 0", "Generated schemas are current", exit_code=0) | destination
     if r.returncode == 1:
-        first = next((ln.strip() for ln in (r.stdout + r.stderr).splitlines() if ln.strip()), "")
-        return _item("schemas", title, FAIL, f"{SCHEMA_TOOL} --check exits 1" + (f": {first[:200]}" if first else ""),
-                     f"python {SCHEMA_TOOL}")
-    return _item("schemas", title, UNKNOWN, f"{SCHEMA_TOOL} --check exits {r.returncode}", f"python {SCHEMA_TOOL} --check")
+        lines = [ln.strip() for ln in (r.stdout + "\n" + r.stderr).splitlines() if ln.strip()]
+        paths = set()
+        for line in lines:
+            match = _OUTDATED_SCHEMA.fullmatch(line)
+            if match:
+                rel = posixpath.normpath(match[1].removesuffix(" (rule catalogue)"))
+                if project_path(root, rel):
+                    paths.add(rel)
+        detail = f"{SCHEMA_TOOL} --check exits 1" + (f": {lines[0][:200]}" if lines else "")
+        return item(FAIL, detail, "Schema check found differences", fix=f"python {SCHEMA_TOOL}",
+                    exit_code=1, outdated=sorted(paths, reverse=True)) | destination
+    return item(UNKNOWN, f"{SCHEMA_TOOL} --check exits {r.returncode}", "Schema check could not finish",
+                fix=f"python {SCHEMA_TOOL} --check", exit_code=r.returncode) | destination
 
 
 def sprints(root: Path, now: dt.datetime) -> dict[str, Any]:
@@ -209,7 +231,7 @@ def sprints(root: Path, now: dt.datetime) -> dict[str, Any]:
         try:
             evs = sp.events(root, sf.sprint.id)
             st = sp.states(sf, evs)
-        except ValueError:
+        except (ValueError, OSError):
             open_ids.append(sf.sprint.id)
             unread.append(sf.sprint.id)
             continue
@@ -219,17 +241,18 @@ def sprints(root: Path, now: dt.datetime) -> dict[str, Any]:
         open_ids.append(sf.sprint.id)
         busy += [(sf.sprint.id, tid, s["state"]) for tid, s in st.items() if s["state"] in ("running", "checking", "failed")]
     if busy:
-        sid = busy[0][0]
+        sid, tid, _ = busy[0]
         return _item("sprints", title, FAIL, "; ".join(f"{s} {t} {state}" for s, t, state in busy),
-                     f"steward sprint status {sid}") | action(root, "open_sprint", f"{sid}/{busy[0][1]}")
+                     f"steward sprint status {sid}") | {"sprint_id": sid, "task_id": tid} | action(root, "open_sprint", f"{sid}/{tid}")
     if unread:
         return _item("sprints", title, UNKNOWN, f"the ledger of {', '.join(unread)} is not intact",
-                     f"steward sprint status {unread[0]}") | action(root, "open_sprint", unread[0])
+                     f"steward sprint status {unread[0]}") | {"sprint_id": unread[0]} | action(root, "open_sprint", unread[0])
     also = f"; {len(closed_ids)} closed" if closed_ids else ""
     if not open_ids:
         return _item("sprints", title, PASS, "no sprint window is open" + also)
     shown = ", ".join(open_ids[:3]) + (f" and {len(open_ids) - 3} older" if len(open_ids) > 3 else "")
-    return _item("sprints", title, PASS, f"{len(open_ids)} open ({shown}){also}; no task running or failed") | action(root, "open_sprint", open_ids[0])
+    return (_item("sprints", title, PASS, f"{len(open_ids)} open ({shown}){also}; no task running or failed")
+            | {"sprint_id": open_ids[0]} | action(root, "open_sprint", open_ids[0]))
 
 
 def findings(root: Path, cfg: Any) -> dict[str, Any]:
@@ -422,7 +445,7 @@ def document(root: Path, cfg: Any, version: str, *, now: dt.datetime | None = No
         versions(root, version),
         changelog(root, version),
         gate(root) | action(root, "run_check", "default"),
-        schemas(root, run) | action(root, "open_file", SCHEMA_TOOL),
+        schemas(root, run),
         sprints(root, now),
         findings(root, cfg),
         worktree(root, cfg, git),

@@ -1834,6 +1834,10 @@
           "fix": "a split IDs file could not be read as UTF-8 text"
         },
         {
+          "code": "R-45.split_unspecified",
+          "fix": "a split's IDs file is still a placeholder"
+        },
+        {
           "code": "R-45.temporal_order",
           "fix": "an earlier split contains timestamps on or after a later split"
         },
@@ -2239,7 +2243,7 @@
         },
         {
           "code": "R-53.orphan_response",
-          "fix": "a response item names a target ID not present in inbox/ or outbox/"
+          "fix": "a response names an ineligible or missing inbox or outbox item"
         },
         {
           "code": "R-53.public_term",
@@ -2256,6 +2260,10 @@
         {
           "code": "R-53.response_target_mismatch",
           "fix": "a response's Answers binding does not match the bytes of the target item"
+        },
+        {
+          "code": "R-53.response_withdrawn",
+          "fix": "response withdrawn by its sender"
         },
         {
           "code": "R-53.symlink",

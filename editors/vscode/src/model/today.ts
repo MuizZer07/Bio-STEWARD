@@ -1,3 +1,4 @@
+import { sprintStateSentence, sprintTargetOf, type SprintTarget } from './sprintSummary';
 // Today reads the CLI next-step document. Where am I? also shows the audit, timeline, report and handoff.
 import Ajv from 'ajv';
 import { parseJson } from '../cli/output';
@@ -166,6 +167,7 @@ function auditProblem(kind: 'not-configured' | 'unreadable' | 'failed'): string 
 export type HandoffInfo =
   | { readonly kind: 'found'; readonly path: string; readonly text: string }
   | { readonly kind: 'missing'; readonly path: string }
+  | { readonly kind: 'machine' }
   | { readonly kind: 'unreadable'; readonly reason: string };
 
 export interface TodayInput {
@@ -220,18 +222,73 @@ export interface WhereAmIInput extends TodayInput {
   // When the extension last saw this project open (ISO time), and now.
   readonly lastSeen?: string;
   readonly now: Date;
+  readonly sprintHistory?: ReadonlyMap<string, { readonly closed: boolean; readonly titles: ReadonlyMap<string, string> }>;
 }
 
 export interface PageOptions {
   // At most this many handoff lines (the agent brief); the page shows them all.
   readonly handoffLines?: number;
   readonly brief?: boolean;
+  readonly sprintLink?: (target: SprintTarget) => string;
+  readonly handoffLink?: () => string;
 }
 
 const quote = (text: string) => text.split(/\r?\n/).map((line) => (line ? `> ${line}` : '>')).join('\n');
 const or = (value: string | null | undefined, none: string) => (value === null || value === undefined || value === '' ? none : value);
 
 export const BRIEF_HANDOFF_LINES = 40;
+
+export function historySprintTarget(entry: SinceEntry): SprintTarget | undefined {
+  return entry.kind === 'sprint' ? sprintTargetOf(entry.action, entry.id.replace(/#\d+$/, '')) : undefined;
+}
+
+const sprintEventWords: Readonly<Record<string, string>> = {
+  'order go': 'A start was requested.', 'order hold': 'The task was put on hold.',
+  'order skip': 'The task was skipped.', added: 'The task was added to the sprint.',
+  opened: 'The sprint opened.', reloaded: 'The sprint plan was reloaded.',
+  stop: 'The sprint was stopped.', closed: 'The sprint closed.',
+};
+
+function sprintEventSentence(title: string): string {
+  const value = title.replace(/^sprint \S+(?: task \S+)?:?\s*/i, '').split(':', 1)[0];
+  if (Object.hasOwn(sprintEventWords, value)) return sprintEventWords[value];
+  const state = sprintStateSentence(value);
+  return state === sprintStateSentence() ? 'The sprint recorded an update.' : state;
+}
+
+function sprintLine(title: string, target: SprintTarget, options: PageOptions): string {
+  const label = title.replace(/\s+/g, ' ').replace(/[\\`*_[\]<>#]/g, '\\$&');
+  const href = options.sprintLink?.(target);
+  return href ? `[${label}](${href})` : label;
+}
+
+function sinceLines(entries: readonly SinceEntry[], input: WhereAmIInput, options: PageOptions): string[] {
+  const closed = new Map<string, string[]>();
+  const output: (string | string[])[] = [];
+  for (const entry of sinceNewestFirst(entries)) {
+    if (entry.kind !== 'sprint') {
+      const where = entry.line !== null ? `${entry.source}:${entry.line}` : entry.source;
+      output.push(`- ${entry.title} (${SINCE_KIND_WORDS[entry.kind] ?? entry.kind}${entry.time ? `, ${entry.time}` : ''}; ${where})`);
+      continue;
+    }
+    const target = historySprintTarget(entry);
+    const history = target && input.sprintHistory?.get(target.sprint);
+    const title = target?.task ? history?.titles.get(target.task) ?? 'Sprint task' : 'Sprint';
+    const outcome = `${sprintEventSentence(entry.title)}${entry.time ? ` Recorded at ${entry.time}.` : ''}`;
+    if (target && history?.closed) {
+      let grouped = closed.get(target.sprint);
+      if (!grouped) {
+        grouped = [`- ${sprintLine('Open closed sprint report', { sprint: target.sprint }, options)}`];
+        closed.set(target.sprint, grouped);
+        output.push(grouped);
+      }
+      grouped.push(`  - ${sprintLine(title, target, {})}. ${outcome}`);
+      continue;
+    }
+    output.push(`- ${target ? sprintLine(title, target, options) : title}. ${outcome}`);
+  }
+  return output.flat();
+}
 
 export function whereAmIText(input: WhereAmIInput, options: PageOptions = {}): string {
   const out: string[] = [];
@@ -274,6 +331,10 @@ export function whereAmIText(input: WhereAmIInput, options: PageOptions = {}): s
   } else if (handoff.kind === 'missing') {
     section('You left off', SOURCES.handoff, ['No session handoff yet. Use Update handoff to create one.',
       `Expected file: ${handoff.path}`]);
+  } else if (handoff.kind === 'machine') {
+    const href = options.brief ? undefined : options.handoffLink?.();
+    section('You left off', SOURCES.handoff, ['The handoff points to a file that stores data for the command-line tool.',
+      ...(href ? ['', `[Open saved handoff](${href})`] : [])]);
   } else {
     section('You left off', SOURCES.handoff, [`The handoff could not be read: ${handoff.reason}.`]);
   }
@@ -292,16 +353,19 @@ export function whereAmIText(input: WhereAmIInput, options: PageOptions = {}): s
 
   if (next) {
     if (next.since !== undefined) {
-      const sinceLines = next.since.length
-        ? sinceNewestFirst(next.since).map((entry) => {
-          const where = entry.line !== null ? `${entry.source}:${entry.line}` : entry.source;
-          return `- ${entry.title} (${SINCE_KIND_WORDS[entry.kind] ?? entry.kind}${entry.time ? `, ${entry.time}` : ''}; ${where})`;
-        })
-        : ['- nothing since the last handoff'];
-      section('Since then', NEXT_SOURCE, sinceLines);
+      section('Since then', NEXT_SOURCE, next.since.length ? sinceLines(next.since, input, options) : ['- nothing since the last handoff']);
     }
     const entryLines = (entries: readonly NextEntry[]) => entries.length
-      ? entriesNewestFirst(entries).map((e) => `- ${e.title} (${KIND_WORDS[e.kind] ?? e.kind}${e.time ? `, ${e.time}` : ''})${options.brief ? `: \`${e.command}\`` : ''}`)
+      ? entriesNewestFirst(entries).map((e) => {
+        const target = e.kind.startsWith('task_') ? sprintTargetOf(e.action, e.id) : undefined;
+        if (!target || options.brief) return `- ${e.title} (${KIND_WORDS[e.kind] ?? e.kind}${e.time ? `, ${e.time}` : ''})${options.brief ? `: \`${e.command}\`` : ''}`;
+        const title = (target.task && input.sprintHistory?.get(target.sprint)?.titles.get(target.task)) ?? 'Sprint task';
+        const state = { task_waiting: 'The task is waiting for you to start it.', task_review: 'The task is ready for review.',
+          task_failed: 'The task failed.', task_done: 'The task is ready for review.', task_running: 'The task is running.',
+          task_limited: 'The task is waiting for an agent.', task_ordered: 'A start was requested.' };
+        const words = Object.hasOwn(state, e.kind) ? state[e.kind as keyof typeof state] : 'The sprint recorded an update.';
+        return `- ${sprintLine(title, target, options)}. ${words}${e.time ? ` Recorded at ${e.time}.` : ''}`;
+      })
       : ['- nothing'];
     section('Waiting on you', NEXT_SOURCE, entryLines(next.waiting_on_human));
     section('Waiting on agents', NEXT_SOURCE, entryLines(next.waiting_on_agents));

@@ -1,0 +1,28 @@
+schema = "steward.sprint/0.1"
+
+[sprint]
+id = "worker-demo"
+window = { start = 2026-12-03T14:00:00+00:00, end = 2026-12-03T16:30:00+00:00 }
+max_parallel = 2
+dispatch = "order"
+worktree = "sparse"
+resources = { mem_budget_mb = 4096 }
+watchdog = { enabled = true, interval_s = 15 }
+
+[[task]]
+id = "T1"
+title = "Review the draft"
+agent = "muse"
+paths = ["docs"]
+slot = "review"
+limits = { wall_minutes = 120, mem_mb = 1024 }
+done = ["true"]
+
+[[task]]
+id = "T2"
+title = "Check the report"
+agent = "codex"
+paths = ["docs"]
+slot = "review"
+limits = { wall_minutes = 120, mem_mb = 1024 }
+done = ["true"]

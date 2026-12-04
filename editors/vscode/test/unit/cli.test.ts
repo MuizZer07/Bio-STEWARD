@@ -229,11 +229,11 @@ describe('CLI layer', () => {
     const builders = Object.keys(commands);
     assert.deepEqual(builders.sort(), [
       'agentsStatus', 'auditProgress', 'authorizePendingJson', 'charts', 'check', 'decisions', 'exchangeNoted',
-      'exchangePull', 'exchangeRespond', 'exchangeStatus', 'explain',
+      'exchangePull', 'exchangeRespond', 'exchangeStatus', 'explain', 'explainCatalog',
       'init', 'interface', 'next', 'nextBrief', 'notifications', 'paperStatus', 'path', 'plans', 'recordPaths', 'releaseReadiness', 'report', 'researchList', 'researchMap', 'reviewImpact',
       'reviewLetter', 'reviewStatus', 'sessionHistory', 'sessionHistoryShow', 'skillsList', 'sprintList', 'sprintStatus', 'studyList', 'talkStatus', 'taskBoard',
       'taskBrief', 'taskDone', 'taskStart', 'tidy', 'timeline', 'timelineEvents', 'tokensReport', 'tokensTrend', 'upgradeCheck',
-      'validationList', 'validationNew', 'version',
+      'validationList', 'validationNew', 'version', 'workerAvailability',
     ]);
     for (const name of denied) {
       assert.equal(Object.hasOwn(commands, name), false, name);
@@ -455,12 +455,12 @@ describe('CLI layer', () => {
     answer = completed('{"schema":"steward.interface/1","commands":null}');
     assert.equal((await detector.detect({ ...runner, cliPath: '/another/steward' })).mode, 'unreadable');
     assert.deepEqual(published.capabilities, { checkReport: true, explainJson: true, digest: true,
-      initPreviewJson: true, skillsInventory: true, next: true, taskBoard: false, plans: false, pendingJson: false, authorizePrune: false, decisionsJson: false,
+      initPreviewJson: true, skillsInventory: true, next: true, taskBoard: false, plans: false, pendingJson: false, authorizePrune: true, decisionsJson: false,
       timelineJson: false, sprintStatusJson: false, tokensJson: false,
       publicationPath: false, reviewImpact: false, reviewStatus: false, researchRecords: false, studies: false, recordPaths: true,
       notifications: true, upgradeCheck: true, nextBrief: true, timelineEvents: false, paperStatus: false,
       talkStatus: false, validationList: false, researchMap: true, charts: true, releaseReadiness: false,
-      sessionHistory: false, sprintList: false, tokensTrend: true });
+      sessionHistory: false, sprintList: false, tokensTrend: true, workerAvailability: false });
     // Clearing the cache forces a fresh interface probe (used after Upgrade CLI).
     const beforeClear = interfaceCalls;
     detector.clear();

@@ -33,16 +33,22 @@ serial lock (`.steward/sprints/<id>/serial.lock`), so parallel tasks run such ch
 from __future__ import annotations
 
 import datetime as dt
+import errno
 import hashlib
 import json
 import os
 import re
 import shlex
+import shutil
+import stat
 import subprocess
 import sys
 import time
 import tomllib
-from pathlib import Path
+from collections import deque
+from dataclasses import asdict, dataclass
+from math import ceil, fsum
+from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Literal
 
 from pydantic import Field, ValidationError, field_validator, model_validator
@@ -52,9 +58,11 @@ from .models import Strict, Text
 
 DIR = "development/sprints"
 WORK = ".steward/sprints"  # worktrees (by default) and task logs; git-ignored
+MB = 1024 * 1024
+INDEX_MARKER = ".metadata_never_index"
 ADAPTERS = ("claude-code", "codex", "antigravity", "muse", "shell")
 AUTO = "auto"  # D02 (STW-061): the first available worker of [delegation] takes the task
-TERMINAL = {"done", "failed", "blocked", "skipped"}
+TERMINAL = {"done", "failed", "blocked", "skipped", "refused"}
 SIGNATURES = ("policy.change", "spend", "unseal", "amend", "waiver")
 PERMISSIONS = ("read-only", "edit", "edit-and-run")
 # STW-051: commands no agent task may run, whatever its `allow` says. A task's `deny` adds to them; nothing removes one.
@@ -104,6 +112,7 @@ class Window(Strict):
 class Limits(Strict):
     wall_minutes: float = Field(default=60, gt=0)
     idle_minutes: float | None = Field(default=None, gt=0)  # no CPU progress for this long is a hang
+    mem_mb: float | None = Field(default=None, gt=0, allow_inf_nan=False)
 
 
 # W12b (F8): commands that only run another command. Each is removed from the front of an entry before it is compared
@@ -288,6 +297,8 @@ class Task(Strict):
     requires: list[Literal["display", "network"]] = Field(default_factory=list)  # what its run must offer
     after: list[str] = Field(default_factory=list)
     worktree: bool = True                        # SP2: each task in its own worktree and branch
+    paths: list[str] = Field(default_factory=list)
+    slot: str | None = Field(default=None, min_length=1)
     limits: Limits = Field(default_factory=Limits)
     # acceptance commands: every one must exit 0. Q06: an entry may be a table, { command = "...", serial = true }
     done: list[str | DoneCommand] = Field(default_factory=list)
@@ -328,6 +339,15 @@ class Task(Strict):
         command of a task that requires a display."""
         return [("display" in self.requires) or (not isinstance(c, str) and c.serial) for c in self.done]
 
+    @field_validator("paths")
+    @classmethod
+    def _paths(cls, paths: list[str]) -> list[str]:
+        normal = [PurePosixPath(p) for p in paths]
+        if any(p.is_absolute() or not p.parts or ".." in p.parts or any(c in raw for c in "\x00\r\n\\")
+               for raw, p in zip(paths, normal)):
+            raise ValueError("paths must name relative paths inside the checkout")
+        return [p.as_posix() for p in normal]
+
     @field_validator("needs")
     @classmethod
     def _needs(cls, v: list[str]) -> list[str]:
@@ -335,6 +355,29 @@ class Task(Strict):
         if bad:
             raise ValueError(f"unknown signature kind(s) {bad}; use {', '.join(SIGNATURES)}")
         return v
+
+
+class SprintResources(Strict):
+    min_free_disk_mb: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    min_free_mem_mb: float = Field(default=2048, ge=0, allow_inf_nan=False)
+    mem_budget_mb: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+
+
+class SprintWatchdog(Strict):
+    enabled: bool = True
+    soft_mem_mb: float = Field(default=1536, gt=0, allow_inf_nan=False)
+    hard_mem_mb: float = Field(default=512, ge=0, allow_inf_nan=False)
+    interval_s: float = Field(default=15, gt=0, allow_inf_nan=False)
+    max_pause_minutes: float = Field(default=30, gt=0, allow_inf_nan=False)
+    recovery_margin_mb: float = Field(default=256, ge=0, allow_inf_nan=False)
+    swap_growth_mb: float = Field(default=64, gt=0, allow_inf_nan=False)
+    swap_intervals: int = Field(default=3, ge=1)
+
+    @model_validator(mode="after")
+    def _limits(self) -> "SprintWatchdog":
+        if self.hard_mem_mb >= self.soft_mem_mb:
+            raise ValueError("hard_mem_mb must be below soft_mem_mb")
+        return self
 
 
 class SprintMeta(Strict):
@@ -345,6 +388,16 @@ class SprintMeta(Strict):
     milestone: str | None = None
     base: str | None = Field(default=None, pattern=r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$")  # S9; default: HEAD's branch
     worktree_root: str | None = None  # S8: where task worktrees go (default .steward/sprints); ~ is expanded
+    worktree_timeout_s: int = Field(default=300, ge=1)
+    worktree: Literal["full", "sparse", "none"] = "full"
+    resources: SprintResources = Field(default_factory=SprintResources)
+    watchdog: SprintWatchdog = Field(default_factory=SprintWatchdog)
+
+    @model_validator(mode="after")
+    def _none_is_serial(self) -> "SprintMeta":
+        if self.worktree == "none" and self.max_parallel != 1:
+            raise ValueError('worktree = "none" requires max_parallel = 1')
+        return self
 
     @field_validator("worktree_root")
     @classmethod
@@ -369,6 +422,9 @@ class SprintFile(Strict):
             unknown = [a for a in t.after if a not in ids]
             if unknown:
                 raise ValueError(f"task {t.id} waits for unknown task(s) {unknown}")
+            budget = self.sprint.resources.mem_budget_mb
+            if budget is not None and (t.limits.mem_mb or 0) > budget:
+                raise ValueError(f"task {t.id}: mem_mb ({t.limits.mem_mb:g}) exceeds mem_budget_mb ({budget:g})")
         deps = {t.id: set(t.after) for t in self.task}
         seen: set[str] = set()
         while len(seen) < len(ids):  # Kahn: a cycle leaves tasks that never become free
@@ -385,7 +441,14 @@ def deny_list(t: Task) -> list[str]:
 
 def task_sha(t: Task) -> str:
     """S1: the hash of a task's definition as the dispatcher read it, recorded when it starts."""
-    return hashlib.sha256(json.dumps(t.model_dump(mode="json"), sort_keys=True).encode()).hexdigest()
+    data = t.model_dump(mode="json")
+    if not t.paths:
+        del data["paths"]
+    if t.slot is None:
+        del data["slot"]
+    if t.limits.mem_mb is None:
+        del data["limits"]["mem_mb"]
+    return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
 def path(root: Path, sid: str) -> Path:
@@ -482,39 +545,68 @@ def plan(evs: list[dict[str, Any]]) -> list[str] | None:
 
 
 STATE_KEYS = ("state", "run", "branch", "checks", "note", "worktree", "commit", "log", "run_log", "agent", "model",
-              "task_sha256", "base", "base_commit", "uncommitted")
+              "task_sha256", "base", "base_commit", "head_commit", "uncommitted")
 # D02: what re-delegation, a wait and the master's review add to a task's state
 DELEGATION_KEYS = ("role", "until", "review", "reason", "reset", "to")
 # D02: the states a dispatcher starts a task from (a wait only once its time has come)
 STARTABLE = ("ready", "redelegated", "rework")
 
 
+def _without_refused_starts(evs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    refused = {e["run"] for e in evs if e.get("kind") == "launch_refusal"}
+    return [e for e in evs if e.get("state") not in ("running", "paused") or e.get("run") not in refused]
+
+
+def _attempt_events(evs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    confirmed = {e["run"] for e in evs if e.get("kind") == "provider_started"}
+    return [e for e in _without_refused_starts(evs) if not e.get("provider_guarded") or e.get("run") in confirmed]
+
+
+def _worker_starts(evs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [e for e in _attempt_events(evs) if e.get("state") == "running" and e.get("watchdog_action") != "resumed"]
+
+
 def states(sf: SprintFile, evs: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
     """Task -> {state, orders, run, branch, checks, note, times, …}, folded from the ledger."""
     out = {t.id: {"state": "planned", "go": False, "hold": False} for t in sf.task}
-    for e in evs:
+    for e in _without_refused_starts(evs):
         t = e.get("task")
         if t not in out:
             continue
         if e.get("kind") == "order":
             o = e.get("order")
             if o == "go":
-                out[t]["go"], out[t]["hold"] = True, False
-                if e.get("retry") and out[t]["state"] in ("failed", "blocked"):
+                out[t]["go"] = True
+                if not e.get("recovery"):
+                    out[t]["hold"] = False
+                if e.get("retry") and (out[t]["state"] in ("failed", "blocked", "refused")
+                                       or e.get("recovery") and out[t]["state"] in (*BUSY, "stopped by watchdog")):
                     out[t]["state"] = "planned"
+                    for key in ("recovery_pending", "watchdog_readings", "note"):
+                        out[t].pop(key, None)
             elif o == "hold":
                 out[t]["hold"] = True
             elif o == "skip":
                 out[t]["state"] = "skipped"
                 out[t]["note"] = e.get("reason")
+        elif e.get("kind") == "launch_refusal":
+            if not out[t].get("branch"):
+                out[t]["branch"] = e.get("branch")
         elif e.get("kind") == "state":
-            if e.get("state") == "running":  # a new attempt: the last one's results no longer describe the task
-                for k in ("checks", "note", "commit", "uncommitted", "ended", *DELEGATION_KEYS):
+            if e.get("state") == "running" and e.get("watchdog_action") != "resumed":  # a new attempt: the last one's results no longer describe the task
+                for k in ("checks", "note", "commit", "head_commit", "uncommitted", "ended", "guarded_checkout",
+                          "watchdog_readings", "recovery_pending", *DELEGATION_KEYS):
                     out[t].pop(k, None)
                 out[t]["started"] = e.get("time")
-            elif e.get("state") in ("done", "failed", "review"):
+            elif e.get("state") in ("done", "failed", "review", "stopped by watchdog", "refused"):
                 out[t]["ended"] = e.get("time")
             out[t].update({k: v for k, v in e.items() if k in STATE_KEYS or k in DELEGATION_KEYS})
+            if "readings" in e:
+                out[t]["watchdog_readings"] = e["readings"]
+            if e.get("recovery_pending"):
+                out[t]["recovery_pending"] = True
+            if e.get("guarded_checkout"):
+                out[t]["guarded_checkout"] = True
     planned = plan(evs)
     if planned is not None:  # S6: a task in the file that the sprint never opened with, nor added, waits for `add`
         for tid, s in out.items():
@@ -537,10 +629,11 @@ def states(sf: SprintFile, evs: list[dict[str, Any]]) -> dict[str, dict[str, Any
 
 
 def stopped(evs: list[dict[str, Any]]) -> dict[str, Any] | None:
-    return next((e for e in reversed(evs) if e.get("kind") == "stop"), None)
+    latest = next((e for e in reversed(evs) if e.get("kind") in ("stop", "dispatch_resumed")), None)
+    return latest if latest and latest["kind"] == "stop" else None
 
 
-BUSY = ("running", "checking")  # S7 (C04): the states `sprint close` refuses
+BUSY = ("running", "checking", "paused")  # S7 (C04): the states `sprint close` refuses
 
 
 def closed(evs: list[dict[str, Any]], st: dict[str, dict[str, Any]]) -> dict[str, Any] | None:
@@ -555,7 +648,8 @@ def closed(evs: list[dict[str, Any]], st: dict[str, dict[str, Any]]) -> dict[str
         return {"time": rec.get("time"), "via": "close"}
     stop = stopped(evs)
     planned = [s for s in st.values() if s["state"] != "proposed"]
-    if stop is not None and planned and all(s["state"] in ("done", "skipped") for s in planned):
+    if stop is not None and stop.get("by") != "watchdog" and planned and all(
+            s["state"] in ("done", "skipped") for s in planned):
         return {"time": stop.get("time"), "via": "stop"}
     return None
 
@@ -605,7 +699,7 @@ def close(root: Path, cfg: Any, sf: SprintFile, out=print) -> int:
 
 
 # ---------------------------------------------------------------- adapters (SP3; STW-051)
-def permission_summary(t: Task) -> str:
+def permission_summary(t: Task, *, guarded: bool = False) -> str:
     """One line for the sprint brief: what a task's agent may do."""
     if t.agent == "shell":
         return "shell: the task's own command, with the permissions of the user who runs the sprint"
@@ -618,7 +712,7 @@ def permission_summary(t: Task) -> str:
     if t.agent == "muse":  # STW-069: like Codex, a sandbox and no list of commands; the sprint commits
         if t.permissions == "edit":
             parts.append("Muse Code's sandbox also runs commands, so edit and edit-and-run are the same there")
-        if t.permissions != "read-only":
+        if t.permissions != "read-only" and not guarded:
             parts.append("committed by the sprint after Muse Code exits")
         parts.append("network " + ("on" if "network" in t.requires else "off (sandbox network restricted, web tools off)"))
         extra = [d for d in t.deny if d not in DEFAULT_DENY]
@@ -627,7 +721,7 @@ def permission_summary(t: Task) -> str:
         return "; ".join(parts)
     if t.agent == "codex" and t.permissions == "edit":
         parts.append("Codex's workspace-write sandbox also runs commands, so edit and edit-and-run are the same there")
-    if t.agent == "codex" and t.permissions != "read-only":
+    if t.agent == "codex" and t.permissions != "read-only" and not guarded:
         parts.append("committed by the sprint after Codex exits")
     parts.append("network " + ("on" if "network" in t.requires else "off"))
     if t.allow:
@@ -657,6 +751,9 @@ def agent_prompt(t: Task, sf: SprintFile) -> str:
     lines.append("These commands are refused: " + ", ".join(deny_list(t)) + ".")
     if t.permissions == "read-only":
         lines.append("Report what you found in your output.")
+    elif sf.sprint.worktree == "none":
+        lines.append("Leave changes for the human to review in the main checkout. Do not commit or stage them. "
+                     f"Create new files or edit only these paths: {', '.join(t.paths) or '(none listed)'}.")
     elif t.agent == "codex":
         lines.append("Do not commit: your sandbox cannot write .git. When you exit, the sprint commits every change in "
                      "this worktree to its branch.")
@@ -667,6 +764,10 @@ def agent_prompt(t: Task, sf: SprintFile) -> str:
     if "display" in t.requires:  # S7 (C04): one display host at a time across the sprint
         lines.append("Run anything that opens a display (an editor's test host, for example) through "
                      "`steward sprint serial -- CMD…`, so such commands run one at a time across the sprint.")
+    if sf.sprint.worktree == "sparse" and t.worktree:
+        lines.append("For files outside this sparse checkout, read the directory named by "
+                     "the STEWARD_SPRINT_MAIN_CHECKOUT environment variable. "
+                     "Treat that checkout as read-only.")
     lines.append("Never merge, push, sign an approval or edit the sprint file.")
     return "\n".join(lines)
 
@@ -709,7 +810,7 @@ def codex_argv(t: Task, sf: SprintFile, prompt: str) -> list[str]:
     if "network" in t.requires:
         argv += ["-c", "sandbox_workspace_write.network_access=true"]
     argv += (["-m", t.model] if t.model else []) + [prompt]
-    if t.permissions == "read-only":
+    if t.permissions == "read-only" or sf.sprint.worktree == "none":
         return argv
     msg = f"{t.title} (sprint {sf.sprint.id}, {t.id}; written by Codex, committed by the sprint task)"
     return ["/bin/sh", "-c", COMMIT_STEP, "steward-sprint-commit", msg, *argv]
@@ -722,7 +823,7 @@ def muse_sprint_argv(t: Task, sf: SprintFile, prompt: str) -> list[str]:
 
     argv = muse_argv(muse_path() or "muse", prompt, write=t.permissions != "read-only",
                      network="network" in t.requires, model=t.model, events=True)
-    if t.permissions == "read-only":
+    if t.permissions == "read-only" or sf.sprint.worktree == "none":
         return argv
     msg = f"{t.title} (sprint {sf.sprint.id}, {t.id}; written by Muse Code, committed by the sprint task)"
     return ["/bin/sh", "-c", COMMIT_STEP, "steward-sprint-commit", msg, *argv]
@@ -848,13 +949,87 @@ def base_ref(root: Path, sf: SprintFile) -> str:
     return r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else "HEAD"
 
 
-def worktree_dir(root: Path, sf: SprintFile, tid: str) -> Path:
-    """S8: `[sprint] worktree_root` (relative to the repository, or absolute, ~ expanded); default .steward/sprints."""
+def _worktree_root(root: Path, sf: SprintFile) -> Path:
     wr = sf.sprint.worktree_root
     if not wr:
-        return root / WORK / sf.sprint.id / tid
+        return root / WORK
     base = Path(os.path.expanduser(wr))
-    return (base if base.is_absolute() else root / base) / sf.sprint.id / tid
+    return base if base.is_absolute() else root / base
+
+
+def worktree_dir(root: Path, sf: SprintFile, tid: str) -> Path:
+    """S8: `[sprint] worktree_root` (relative to the repository, or absolute, ~ expanded); default .steward/sprints."""
+    return _worktree_root(root, sf) / sf.sprint.id / tid
+
+
+def _resource_readings(directory: Path) -> tuple[int, int, int]:
+    """Total disk, free disk and available memory, all in bytes."""
+    import psutil
+
+    disk = psutil.disk_usage(directory)
+    return disk.total, disk.free, psutil.virtual_memory().available
+
+
+def _checkout_bytes(root: Path, sf: SprintFile) -> int:
+    """Size from Git tree metadata, including the files Git's cone includes on the way to a directory."""
+    from .fsutil import git_run
+
+    trees: dict[str, list[tuple[PurePosixPath, int]]] = {}
+    total = 0
+    for t in sf.task:
+        if sf.sprint.worktree == "none" or not t.worktree or worktree_dir(root, sf, t.id).exists():
+            continue  # a checkout that already exists uses no more disk
+        branch = f"sprint/{sf.sprint.id}/{t.id}"
+        ref = _rev(root, f"refs/heads/{branch}") or sf.sprint.base or "HEAD"
+        if ref not in trees:
+            tree = git_run(root, "ls-tree", "-r", "-l", "-z", "--full-tree", ref)
+            if tree.returncode:
+                raise ValueError(f"cannot estimate the checkout at {ref}: {os.fsdecode(tree.stderr).strip()}")
+            blobs = []
+            for row in tree.stdout.split(b"\0"):
+                if row:
+                    meta, name = row.split(b"\t", 1)
+                    size = meta.split()[-1]
+                    if size != b"-":  # submodules are not checked out
+                        blobs.append((PurePosixPath(os.fsdecode(name)), int(size)))
+            trees[ref] = blobs
+        if sf.sprint.worktree == "full":
+            total += sum(size for _, size in trees[ref])
+        else:
+            cones = {PurePosixPath(p) for p in t.paths}
+            if any(path in cones for path, _ in trees[ref]):
+                raise ValueError(f"task {t.id}: sparse paths must name directories")
+            total += sum(size for path, size in trees[ref] if path.parent == PurePosixPath(".") or
+                         any(path.parent.is_relative_to(cone) or cone.is_relative_to(path.parent) for cone in cones))
+    return total
+
+
+def _resource_location(root: Path, sf: SprintFile) -> Path:
+    location = root if sf.sprint.worktree == "none" else _worktree_root(root, sf)
+    while not location.exists() and location != location.parent:
+        location = location.parent
+    return location
+
+
+def preflight(root: Path, sf: SprintFile, *, force: bool = False, out=print) -> bool:
+    location = _resource_location(root, sf)
+    try:
+        checkout = _checkout_bytes(root, sf)
+        disk_total, disk_free, mem_available = _resource_readings(location)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise ValueError(f"sprint pre-flight could not read checkout or resources: {e}") from e
+    settings = sf.sprint.resources
+    disk_floor = disk_total * 0.1 / MB if settings.min_free_disk_mb is None else settings.min_free_disk_mb
+    mem_floor = settings.min_free_mem_mb
+    # At most max_parallel tasks run together: the largest declared caps that can coincide.
+    caps = sorted((t.limits.mem_mb or 0 for t in sf.task), reverse=True)
+    mem = fsum(caps[:max(1, sf.sprint.max_parallel)])
+    enough = disk_free - checkout >= disk_floor * MB and mem_available / MB - mem >= mem_floor
+    result = "sprint pre-flight" if enough else "sprint pre-flight (forced)" if force else "sprint pre-flight refused"
+    out(f"{result}: {len(sf.task)} task(s), {sf.sprint.worktree}, {ceil(checkout / MB)} MB checkout "
+        f"({disk_free / MB:.2f} MB free, {disk_floor:g} MB floor), "
+        f"{mem:g} MB declared ({mem_available / MB:.2f} MB available, {mem_floor:g} MB floor)")
+    return enough or force
 
 
 def shown(root: Path, sf: SprintFile, wt: Path) -> str:
@@ -877,6 +1052,44 @@ class WorktreeSetupError(RuntimeError):
     """Git could not create the supervisor's task worktree."""
 
 
+def _clean_worktree_timeout(root: Path, wt: Path, new_branch: str | None) -> list[str]:
+    from .fsutil import git_run
+
+    def run(*args: str):
+        try:
+            return git_run(root, *args)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+
+    # Two force flags let Git remove a locked checkout, including its registration and lock.
+    remove = ("worktree", "remove", "--force", "--force", str(wt))
+    removed = run(*remove)
+    if removed is None or removed.returncode:
+        # A missing or incomplete .git link makes Git refuse to remove an existing directory.
+        # The timeout occurred creating this path, which was absent before the attempt.
+        try:
+            shutil.rmtree(wt)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            return ["the partial worktree directory could not be removed"]
+        removed = run(*remove)
+        if removed is None or removed.returncode:
+            listed = run("worktree", "list", "--porcelain", "-z")
+            record = b"worktree " + os.path.realpath(os.fsencode(wt))
+            if listed is None or listed.returncode or record in listed.stdout.split(b"\0"):
+                return ["the partial worktree registration could not be removed"]
+    if new_branch is not None:
+        ref = f"refs/heads/{new_branch}"
+        exists = run("show-ref", "--verify", "--quiet", ref)
+        if exists is not None and exists.returncode == 1:
+            return []
+        deleted = run("branch", "-D", "--", new_branch)
+        if deleted is None or deleted.returncode:
+            return ["the new task branch could not be removed"]
+    return []
+
+
 def _parents_beneath(root: Path, sf: SprintFile, wt: Path) -> None:
     """W12b (F9): make a worktree's parent folders one at a time without following a link, from the repository (the
     default) or from the configured `worktree_root` (trusted as given, as the human wrote it)."""
@@ -893,6 +1106,62 @@ def _parents_beneath(root: Path, sf: SprintFile, wt: Path) -> None:
     except LinkRefused as e:
         raise RuntimeError(f"the folder of {shown(root, sf, wt)} is reached through a link or is not a folder "
                            f"({e.strerror or e}); remove the link") from None
+
+
+def _on_macos() -> bool:
+    return sys.platform == "darwin"
+
+
+def _index_marker(root: Path, rel: str) -> None:
+    from .fsutil import safe_write
+
+    try:
+        safe_write(root, rel, b"", exclusive=True)
+    except FileExistsError:
+        pass
+
+
+def _exclude_index_marker(root: Path) -> None:
+    """Keep the generated marker out of Git status and a normal git add."""
+    import fcntl
+
+    from .fsutil import git_run, open_at, open_dir_beneath
+
+    common = git_run(root, "rev-parse", "--path-format=absolute", "--git-common-dir", text=True, check=True)
+    fd = open_dir_beneath(Path(common.stdout.rstrip("\n")), ("info",), create=True)
+    try:
+        flags = os.O_CREAT | os.O_RDWR | os.O_APPEND | os.O_NOFOLLOW | os.O_NONBLOCK
+        with os.fdopen(open_at("exclude", flags, 0o644, fd), "a+b") as exclude:
+            info = os.fstat(exclude.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("Git info/exclude must be a regular file without other links")
+            fcntl.flock(exclude, fcntl.LOCK_EX)
+            exclude.seek(0)
+            pattern = f"/{INDEX_MARKER}".encode()
+            if pattern not in exclude.read().splitlines():
+                exclude.write(b"\n" + pattern + b"\n")
+    finally:
+        os.close(fd)
+
+
+def _configure_checkout(wt: Path, sf: SprintFile, t: Task, *, new: bool) -> None:
+    from .fsutil import git_run
+
+    def setup(*args: str) -> None:
+        result = git_run(wt, *args, text=True, timeout=sf.sprint.worktree_timeout_s, kill_group_on_timeout=True)
+        if result.returncode:
+            raise WorktreeSetupError(f"cannot configure the checkout for {t.id}: {result.stderr.strip()[:200]}")
+
+    if sf.sprint.worktree == "sparse":
+        setup("sparse-checkout", "set", "--cone", "--", *t.paths)
+        if new:
+            setup("read-tree", "-mu", "HEAD")
+    elif not new:
+        sparse = git_run(wt, "config", "--bool", "--get", "core.sparseCheckout", text=True)
+        if sparse.stdout.strip() == "true":
+            setup("sparse-checkout", "disable")
+    if _on_macos():
+        _index_marker(wt, INDEX_MARKER)
 
 
 def _worktree(root: Path, sf: SprintFile, t: Task) -> tuple[Path, str, str | None]:
@@ -912,17 +1181,31 @@ def _worktree(root: Path, sf: SprintFile, t: Task) -> tuple[Path, str, str | Non
         if top.returncode != 0 or os.path.realpath(top.stdout.strip()) != os.path.realpath(wt) or \
                 head.returncode != 0 or head.stdout.strip() != branch:
             raise RuntimeError(f"{shown(root, sf, wt)} exists but is not the worktree of {branch}; remove it")
+        _configure_checkout(wt, sf, t, new=False)
         mb = git_run(root, "merge-base", base, branch, text=True)
         return wt, branch, (mb.stdout.strip() if mb.returncode == 0 else None)
-    exists =git_run(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").returncode == 0
+    exists = git_run(root, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}").returncode == 0
     start = sf.sprint.base  # unset: the checkout's HEAD, as before 0.21.0
     if exists:
         args = ["worktree", "add", str(wt), branch]
     else:
         args = ["worktree", "add", "-b", branch, str(wt)] + ([start] if start else [])
-    out = git_run(root, *args, text=True)
-    if out.returncode != 0:
-        raise WorktreeSetupError(f"cannot create the worktree for {t.id}: {out.stderr.strip()[:200]}")
+    sparse = sf.sprint.worktree == "sparse"
+    if sparse:
+        args.insert(2, "--no-checkout")
+    timeout = sf.sprint.worktree_timeout_s
+    try:
+        out = git_run(root, *args, text=True, timeout=timeout, kill_group_on_timeout=True)
+        if out.returncode != 0:
+            raise WorktreeSetupError(f"cannot create the worktree for {t.id}: {out.stderr.strip()[:200]}")
+        _configure_checkout(wt, sf, t, new=True)
+    except subprocess.TimeoutExpired:
+        cleanup = _clean_worktree_timeout(root, wt, None if exists else branch)
+        reason = f"worktree creation for {t.id} timed out after {timeout} s"
+        raise WorktreeSetupError(". ".join([reason, *cleanup])) from None
+    except (OSError, WorktreeSetupError) as e:
+        cleanup = _clean_worktree_timeout(root, wt, None if exists else branch) if sparse else []
+        raise WorktreeSetupError(". ".join([str(e), *cleanup])) from None
     if exists:
         mb = git_run(root, "merge-base", base, branch, text=True)
         return wt, branch, (mb.stdout.strip() if mb.returncode == 0 else None)
@@ -1123,7 +1406,8 @@ def take_serial(root: Path, sid: str, cancelled, deadline: dt.datetime, poll: fl
 
 
 def _checks(cwd: Path, t: Task, cancelled, deadline: dt.datetime, env: dict[str, str] | None = None,
-            capture: bool = False, lock: tuple[Path, str] | None = None) -> list[dict[str, Any]]:
+            capture: bool = False, lock: tuple[Path, str] | None = None,
+            inherited: tuple[int, ...] = ()) -> list[dict[str, Any]]:
     """Each done command, polled: a stop or the end of the window ends it (V13). An unfinished command has exit None.
     D02: with `capture`, each result also holds the end of the command's output (`output`, for the review brief;
     never written to the ledger). Q06: a serial command (Task.serial) first waits for the sprint's serial lock
@@ -1149,7 +1433,7 @@ def _checks(cwd: Path, t: Task, cancelled, deadline: dt.datetime, env: dict[str,
         try:  # S7 (C04): a `steward sprint serial` inside the command sees that the lock is held for it
             res.append(_one_check(cwd, c, cancelled, deadline,
                                   {**(env or {}), SERIAL_ENV: serial_lock_rel(lock[1])} if held is not None and lock
-                                  else env, capture))
+                                  else env, capture, inherited))
         finally:
             if held is not None:
                 os.close(held)  # closing the descriptor releases the flock
@@ -1158,24 +1442,23 @@ def _checks(cwd: Path, t: Task, cancelled, deadline: dt.datetime, env: dict[str,
 
 
 def _one_check(cwd: Path, c: str, cancelled, deadline: dt.datetime, env: dict[str, str] | None,
-               capture: bool) -> dict[str, Any]:
+               capture: bool, inherited: tuple[int, ...] = ()) -> dict[str, Any]:
     """One done command, polled until it exits, a stop comes or the window ends (its exit is then None)."""
     import tempfile
 
     sink = tempfile.TemporaryFile() if capture else None
     proc = subprocess.Popen(c, shell=True, cwd=cwd, stdout=sink or subprocess.DEVNULL,
                             stderr=subprocess.STDOUT if sink else subprocess.DEVNULL,
-                            start_new_session=True, env={**os.environ, **(env or {})})
+                            start_new_session=True, env={**os.environ, **(env or {})}, pass_fds=inherited)
     out: dict[str, Any] | None = None
     while out is None:
         code = proc.poll()
         if code is not None:
             out = {"command": c, "exit": code}
         elif cancelled() or dt.datetime.now(dt.timezone.utc) >= deadline:
-            try:
-                os.killpg(proc.pid, 15)
-            except OSError:
-                pass
+            from .runner import _terminate
+
+            _terminate(proc)
             proc.wait()
             out = {"command": c, "exit": None, "note": "ended: stopped or the window ended"}
         else:
@@ -1200,6 +1483,76 @@ def _clean_commit(wt: Path) -> tuple[bool, str | None, list[str]]:
     head = git_run(wt, "rev-parse", "HEAD", text=True)
     lines = [ln for ln in st.stdout.splitlines() if ln.strip()] if st.returncode == 0 else []
     return (st.returncode == 0 and not lines), (head.stdout.strip() if head.returncode == 0 else None), lines
+
+
+def _checkout_snapshot(root: Path, excluded: set[bytes]) -> dict[bytes, list[object]]:
+    """Porcelain status, index entries and the content of already dirty paths."""
+    from .fsutil import git_run
+
+    saved: dict[bytes, list[object]] = {}
+    index = git_run(root, "ls-files", "--stage", "-z", check=True)
+    for entry in index.stdout.split(b"\0"):
+        if entry:
+            meta, path = entry.split(b"\t", 1)
+            if path not in excluded:
+                saved.setdefault(path, []).append(meta)
+    status = git_run(root, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames",
+                     "--ignore-submodules=none", check=True)
+    for entry in status.stdout.split(b"\0"):
+        if not entry or (path := entry[3:].rstrip(b"/")) in excluded:
+            continue
+        saved.setdefault(path, []).extend((entry[:2], _dirty_content(root, os.fsdecode(path))))
+    return saved
+
+
+def _dirty_content(root: Path, path: str) -> tuple | None:
+    from .fsutil import open_dir_beneath
+
+    *dirs, name = path.split("/")
+    try:
+        fd = open_dir_beneath(root, dirs)
+        try:
+            mode = os.stat(name, dir_fd=fd, follow_symlinks=False).st_mode
+            if stat.S_ISLNK(mode):
+                return mode, os.readlink(name, dir_fd=fd)
+            if stat.S_ISREG(mode):
+                flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+                with os.fdopen(os.open(name, flags, dir_fd=fd), "rb") as file:
+                    if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+                        raise OSError(f"{path} changed while its baseline was read")
+                    return mode, hashlib.file_digest(file, "sha256").hexdigest()
+            return (mode,)
+        finally:
+            os.close(fd)
+    except OSError as e:
+        if e.errno in (errno.ENOENT, errno.ENOTDIR):
+            return None  # also covers a tracked path whose parent was replaced by a link
+        raise
+
+
+def _checkout_changes(t: Task, before: dict[bytes, Any], after: dict[bytes, Any]) -> str | None:
+    allowed = [os.fsencode(p) for p in t.paths]
+    changed = [os.fsdecode(p) for p in sorted(before) if before[p] != after.get(p)
+               and not any(p == name or p.startswith(name + b"/") for name in allowed)]
+    if changed:
+        paths = ", ".join(repr(p) for p in changed[:10])
+        return f"changed files outside its allowed paths: {paths}" + (
+            f" (and {len(changed) - 10} more)" if len(changed) > 10 else "")
+    return None
+
+
+def _checkout_guard(root: Path, t: Task, attempt: dict[str, Any]) -> str | None:
+    try:
+        after = _checkout_snapshot(root, attempt["checkout_excluded"])
+    except (OSError, subprocess.SubprocessError) as e:
+        return f"could not check changes in the main checkout: {e}"
+    return _checkout_changes(t, attempt["checkout_baseline"], after)
+
+
+def _checkout_fingerprints(snapshot: dict[bytes, list[object]]) -> dict[str, str]:
+    # A persisted baseline contains paths and digests, with no file contents.
+    return {os.fsdecode(path): hashlib.sha256(repr(value).encode(errors="backslashreplace")).hexdigest()
+            for path, value in snapshot.items()}
 
 
 def _verdict(checks: list[dict[str, Any]], clean: bool, lines: list[str]) -> tuple[bool, str | None]:
@@ -1228,23 +1581,331 @@ def _open_log(root: Path, rel: str) -> int:
         os.close(dfd)
 
 
+@dataclass(frozen=True)
+class WatchdogReading:
+    available_mem_mb: float
+    swap_used_mb: float
+    free_disk_mb: float
+    load_1m: float | None
+
+
+def _watchdog_readings(location: Path) -> WatchdogReading:
+    import psutil
+
+    try:
+        load = psutil.getloadavg()[0]
+    except (AttributeError, OSError, NotImplementedError):
+        load = None
+    return WatchdogReading(psutil.virtual_memory().available / MB, psutil.swap_memory().used / MB,
+                           psutil.disk_usage(location).free / MB, load)
+
+
+def _readings_text(readings: dict[str, Any]) -> str:
+    load = readings.get("load_1m")
+    return (f"{readings['available_mem_mb']:.0f} MiB memory available, "
+            f"{readings['swap_used_mb']:.0f} MiB swap used, {readings['free_disk_mb']:.0f} MiB disk free"
+            + (f", 1-minute load {load:.2f}" if load is not None else ""))
+
+
+Attempt = tuple[subprocess.Popen, Path, str, Task, str, dict[str, Any]]
+
+
+def _watchdog_can_pause() -> bool:
+    return sys.platform != "win32"
+
+
+class _Watchdog:
+    def __init__(self, root: Path, lg, out):
+        self.root, self.lg, self.out = root, lg, out
+        self.settings: SprintWatchdog | None = None
+        self.swap: deque[float] = deque()
+        self.next_sample = 0.0
+        self.next_log = 0.0
+        self.paused: str | None = None
+        self.paused_at = 0.0
+        self.alerted = False
+        self.recovered = 0
+        self.pressure = False
+        self.readings: dict[str, Any] = {}
+
+    def record(self, tid: str, action: str, state: str, readings: dict[str, Any] | None = None,
+               *, run: str | None = None) -> None:
+        readings = self.readings if readings is None else readings
+        note = f"{action} ({_readings_text(readings)})"
+        self.lg.append("state", {"task": tid, "state": state, "watchdog_action": action,
+                                 "readings": readings, "note": note, **({"run": run} if run else {})})
+        self.out(f"{tid}: {note}")
+
+    def resume(self, running: dict[str, Attempt]) -> None:
+        from .runner import SprintControl
+
+        if self.paused is not None and self.paused in running:
+            SprintControl.write(self.root, running[self.paused][5]["run_id"], "running")
+            self.record(self.paused, "resumed", "running", run=running[self.paused][5]["run_id"])
+        self.paused = None
+
+    def tick(self, sf: SprintFile, running: dict[str, Attempt], checking: str | None = None) -> dict | None:
+        config = sf.sprint.watchdog
+        now = time.monotonic()
+        if self.settings != config:
+            self.settings = config
+            self.swap = deque(maxlen=config.swap_intervals + 1)
+            self.next_sample, self.recovered, self.pressure = 0.0, 0, False
+        if self.paused not in running or (self.paused and running[self.paused][0].poll() is not None):
+            self.paused = None
+        if not config.enabled:
+            self.resume(running)
+            return None
+        if self.paused is not None and not self.alerted and now - self.paused_at >= config.max_pause_minutes * 60:
+            self.alerted = True
+            self.lg.append("watchdog_pause_alert", {"task": self.paused, "readings": self.readings,
+                                                    "paused_s": round(now - self.paused_at, 3)})
+            self.out(f"{self.paused}: watchdog pause exceeds {config.max_pause_minutes:g} minutes")
+        if now < self.next_sample:
+            return None
+        self.next_sample = now + config.interval_s
+        try:
+            sample = _watchdog_readings(_resource_location(self.root, sf))
+        except OSError as e:
+            self.recovered = 0
+            if now >= self.next_log:
+                self.lg.append("watchdog_reading_error", {"note": f"could not read system resources: {e.strerror or type(e).__name__}"})
+                self.next_log = now + 60
+            return None
+
+        self.swap.append(sample.swap_used_mb)
+        growth = sample.swap_used_mb - min(self.swap)
+        self.readings = {**asdict(sample), "swap_growth_mb": growth}
+        recovered_above = config.soft_mem_mb + config.recovery_margin_mb
+        self.pressure = (sample.available_mem_mb <= config.soft_mem_mb or
+                         (sample.available_mem_mb <= recovered_above and growth >= config.swap_growth_mb))
+        hard = sample.available_mem_mb <= config.hard_mem_mb
+        if hard or (self.pressure and not _watchdog_can_pause()):
+            targets = [tid for tid in reversed(running) if running[tid][0].poll() is None]
+            if checking is not None:
+                targets.append(checking)
+            reason = "hard memory limit" if hard else "memory pressure (pause unavailable on Windows)"
+            self.out(f"sprint {sf.sprint.id}: stopped by watchdog at {reason} ({_readings_text(self.readings)})")
+            return self.lg.append("stop", {"by": "watchdog", "now": True, "reason": reason,
+                                           "tasks": targets, "readings": self.readings})
+        if sample.available_mem_mb <= recovered_above and now >= self.next_log:
+            self.lg.append("watchdog_reading", {"readings": self.readings})
+            self.next_log = now + 60
+        if self.paused is not None:
+            self.recovered = self.recovered + 1 if sample.available_mem_mb > recovered_above else 0
+            if self.recovered >= 2:
+                self.resume(running)
+        elif self.pressure:
+            tid = next((tid for tid in reversed(running) if running[tid][0].poll() is None), None)
+            if tid is not None:
+                from .runner import SprintControl
+
+                SprintControl.write(self.root, running[tid][5]["run_id"], "paused")
+                self.paused, self.paused_at, self.alerted, self.recovered = tid, now, False, 0
+                self.record(tid, "paused", "paused", run=running[tid][5]["run_id"])
+        return None
+
+
+def _recover_main_checkout(root: Path, t: Task, start: dict) -> str | None:
+    from .fsutil import open_dir_beneath
+    from .runner import SprintControl
+
+    try:
+        rel = Path(SprintControl.relative(start["run"]) + ".baseline")
+        fd = open_dir_beneath(root, rel.parts[:-1])
+        try:
+            flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+            with os.fdopen(os.open(rel.name, flags, dir_fd=fd), "rb") as file:
+                if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+                    raise OSError("baseline must be a regular file")
+                baseline = file.read()
+        finally:
+            os.close(fd)
+        if hashlib.sha256(baseline).hexdigest() != start["checkout_baseline_sha256"]:
+            return "the interrupted main checkout baseline changed"
+        prior = json.loads(baseline)
+        after = _checkout_fingerprints(_checkout_snapshot(root, {os.fsencode(p) for p in prior["excluded"]}))
+        return _checkout_changes(t, {os.fsencode(p): v for p, v in prior["files"].items()},
+                                 {os.fsencode(p): v for p, v in after.items()})
+    except (KeyError, OSError, ValueError, subprocess.SubprocessError):
+        return "could not check the interrupted attempt's main checkout baseline"
+
+
+def _recovery_problem(root: Path, sf: SprintFile, t: Task, state: dict, start: dict) -> str | None:
+    """Check branch identity and the recorded tip before unlocking a task's registered checkout."""
+    from .fsutil import git_run, open_dir_beneath, owner_lock, release_owner_lock
+
+    run = start.get("run")
+    if run and re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{8}", run):
+        lock = owner_lock(root, f"run-{run}")
+        if lock is None:
+            return f"run {run} still holds its ownership lock or the lock could not be checked"
+        release_owner_lock(root, f"run-{run}", lock)
+    branch = state.get("branch")
+    if (branch == "(no worktree)") != (sf.sprint.worktree == "none" or not t.worktree):
+        return "the configured checkout mode differs from the interrupted attempt"
+    if branch == "(no worktree)":
+        head = _rev(root, "HEAD")
+        if head is None or head != start.get("head_commit"):
+            return f"the main checkout tip {head or '(unknown)'} differs from the interrupted attempt's recorded commit"
+        if state.get("guarded_checkout"):
+            if task_sha(t) != start.get("task_sha256"):
+                return "the interrupted main checkout task definition changed"
+            return _recover_main_checkout(root, t, start)
+        return None
+    expected = f"sprint/{sf.sprint.id}/{t.id}"
+    ref = f"refs/heads/{expected}"
+    head = _rev(root, ref)
+    known = state.get("commit") or state.get("head_commit") or state.get("base_commit")
+    if branch != expected or head is None:
+        return f"cannot identify its branch {expected}"
+    if head != known:
+        return f"branch {expected} is at {head}; its tip differs from the recorded commit {known or '(none)'}"
+    wt = worktree_dir(root, sf, t.id)
+    if state.get("worktree") != shown(root, sf, wt):
+        return f"the recorded checkout of {expected} differs from its configured path"
+    listing = git_run(root, "worktree", "list", "--porcelain", "-z", check=True)
+    for block in listing.stdout.split(b"\0\0"):
+        entry = block.split(b"\0")
+        ours = os.fsencode(f"branch {ref}") in entry
+        if entry[0] != b"worktree " + os.fsencode(wt.resolve()):
+            if ours:
+                return f"branch {expected} is registered at a different checkout"
+            continue
+        if not ours or not wt.is_dir():
+            return f"the checkout at {shown(root, sf, wt)} does not belong to {expected}"
+        base = root if wt.is_relative_to(root) else wt.parent.parent
+        try:
+            os.close(open_dir_beneath(base, wt.relative_to(base).parts))
+        except OSError:
+            return f"cannot open the checkout of {expected} safely"
+        if any(item == b"locked" or item.startswith(b"locked ") for item in entry):
+            top = git_run(wt, "rev-parse", "--show-toplevel", text=True)
+            actual = git_run(wt, "symbolic-ref", "HEAD", text=True)
+            common = ["rev-parse", "--path-format=absolute", "--git-common-dir"]
+            main_dir = git_run(root, *common, text=True, check=True).stdout.rstrip("\n")
+            worktree_git_dir = git_run(wt, *common, text=True)
+            if (top.returncode or Path(top.stdout.rstrip("\n")).resolve() != wt.resolve()
+                    or actual.returncode or actual.stdout.strip() != ref
+                    or worktree_git_dir.returncode or Path(worktree_git_dir.stdout.rstrip("\n")).resolve() != Path(main_dir).resolve()):
+                return f"the locked checkout at {shown(root, sf, wt)} could not be verified for {expected}"
+            result = git_run(root, "worktree", "unlock", str(wt), text=True)
+            if result.returncode:
+                return f"could not unlock the checkout of {expected}: {result.stderr.strip()}"
+        return None
+    if wt.exists() or wt.is_symlink():
+        return f"the checkout at {shown(root, sf, wt)} is not registered for {expected}"
+    return None  # Git may recreate a missing checkout on the same branch.
+
+
+def _remove_control(root: Path, run_id: str, *, baseline: bool = False) -> None:
+    from .fsutil import entry_identity, remove_if_same
+    from .runner import SprintControl
+
+    rel = SprintControl.relative(run_id) + (".baseline" if baseline else "")
+    remove_if_same(root, rel, entry_identity(root, rel))
+
+
+def _recover_sprint(root: Path, sf: SprintFile, lg, evs: list[dict], now, out) -> int:
+    sid = sf.sprint.id
+    st = states(sf, evs)
+    stop = stopped(evs)
+    if plan(evs) is None or closed(evs, st) or (stop and stop.get("by") != "watchdog"):
+        out(f"steward: sprint {sid} must be open to resume")
+        return 65
+    if now() >= sf.sprint.window.end:
+        out(f"steward: the window of sprint {sid} has ended")
+        return 65
+
+    tasks = {t.id: t for t in sf.task}
+    candidates = {tid for tid, s in st.items()
+                  if s["state"] in (*BUSY, "stopped by watchdog") or s.get("recovery_pending")}
+    for e in reversed(evs):
+        tid = e.get("task")
+        if tid not in candidates or e.get("state") != "running" or e.get("watchdog_action"):
+            continue
+        candidates.remove(tid)
+        a = st[tid]
+        reason = _recovery_problem(root, sf, tasks[tid], a, e)
+        if reason is None:
+            lg.append("order", {"task": tid, "order": "go", "by": "human", "retry": True, "recovery": True})
+            if (run := e.get("run")) and re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{8}", run):
+                _remove_control(root, run)
+                if a.get("guarded_checkout"):
+                    _remove_control(root, run, baseline=True)
+            out(f"{tid}: re-ordered after interruption" + (" (still held)" if a.get("hold") else ""))
+        else:
+            note = f"{reason}; review before retrying"
+            lg.append("state", {"task": tid, "state": "failed", "note": note, "recovery_pending": True})
+            out(f"{tid}: {note}")
+    for tid in reversed(order(sf)):
+        if tid in candidates:
+            note = "no recorded start for its interrupted attempt; review before retrying"
+            lg.append("state", {"task": tid, "state": "failed", "note": note, "recovery_pending": True})
+            out(f"{tid}: {note}")
+    def resume_dispatch(latest):
+        last_stop = stopped(latest)
+        if closed(latest, states(sf, latest)) or (last_stop and last_stop.get("by") != "watchdog"):
+            raise ValueError(f"sprint {sid} was stopped while recovering its tasks")
+        return "dispatch_resumed", {"by": "human"}
+
+    lg.transaction(resume_dispatch)
+    return 0
+
+
 def dispatch(root: Path, cfg: Any, sf: SprintFile, *, watch: bool = False, poll: float = 5.0,
              now=lambda: dt.datetime.now(dt.timezone.utc), out=print,
-             on_fault: Callable[[Exception], None] | None = None) -> int:
+             on_fault: Callable[[Exception], None] | None = None, resume: bool = False) -> int:
     """Run the sprint until no task can progress (or, with `watch`, until the window ends, every task is finished,
     or `sprint stop`). A ready task that waits only for its order is waited for, until the window ends or
     `sprint stop` (X05)."""
-    from .fsutil import owner_lock, release_owner_lock
+    from .fsutil import git_run, owner_lock, release_owner_lock
 
     sid = sf.sprint.id
     lock = owner_lock(root, f"sprint-{sid}")  # V12 (0.13.0): one dispatcher per sprint
     if lock is None:
         out(f"steward: another dispatcher is running sprint {sid} (or its lock cannot be made); nothing was started")
         return 75
+    main_lock = None
+    pipe = ()
+    completed = False
     try:
-        return _dispatch(root, cfg, sf, watch, poll, now, out, on_fault)
+        if sf.sprint.worktree == "none":
+            listing = git_run(root, "worktree", "list", "--porcelain", "-z")
+            if listing.returncode or listing.stdout.split(b"\0", 1)[0] != b"worktree " + os.fsencode(root.resolve()):
+                raise ValueError('worktree = "none" must start in the main Git checkout')
+            main_lock = owner_lock(root, "sprint_main_checkout")
+            if main_lock is None:
+                out("steward: another sprint is using the main checkout (or its lock cannot be made)")
+                return 75
+        if _on_macos():
+            try:
+                if sf.sprint.worktree != "none":
+                    _exclude_index_marker(root)
+                _index_marker(root, f".steward/{INDEX_MARKER}")
+            except (OSError, subprocess.SubprocessError) as e:
+                raise ValueError(f"could not set up the macOS index marker: {e}") from e
+        if resume:
+            code = _recover_sprint(root, sf, led(root, sid, cfg.steward.repo_id), events(root, sid), now, out)
+            if code:
+                return code
+        if os.name == "posix":
+            pipe = os.pipe()
+        owned = (lock,) if main_lock is None else (lock, main_lock)
+        code = _dispatch(root, cfg, sf, watch, poll, now, out, on_fault, pipe[0] if pipe else None, owned)
+        completed = True
+        return code
     finally:
-        release_owner_lock(root, f"sprint-{sid}", lock)
+        for fd in pipe:
+            os.close(fd)
+        for name, fd in ((f"sprint-{sid}", lock), ("sprint_main_checkout", main_lock)):
+            if fd is None:
+                continue
+            if completed or not pipe:
+                release_owner_lock(root, name, fd)
+            else:
+                # An exiting supervisor still holds this lock while it tears down its job.
+                os.close(fd)
 
 
 class _Source:
@@ -1303,6 +1964,8 @@ class _Source:
         new, err = validate_file(self.p)
         if new is not None and new.sprint.id != self.sf.sprint.id:
             new, err = None, f"it declares sprint {new.sprint.id!r}"
+        if new is not None and (new.sprint.worktree == "none") != (self.sf.sprint.worktree == "none"):
+            new, err = None, 'switching to or from worktree = "none" needs a new dispatcher'
         by = {"by": "human"} if ordered else {}
         if new is None:
             self.lg.append("reloaded", {"sha256": sha, "valid": False, "note": err, **by})
@@ -1330,19 +1993,34 @@ def _is_reload(e: dict[str, Any]) -> bool:
     return e.get("kind") == "order" and e.get("order") == "reload" and e.get("by") == "human"
 
 
-def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, now, out, on_fault) -> int:
+def _stop_attempt(attempt: Attempt) -> None:
+    proc, *_rest, data = attempt
+    if not data.get("terminated") and proc.poll() is None:
+        proc.terminate()  # steward run stops its own job and records the interruption
+        data["terminated"] = True
+
+
+def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, now, out, on_fault,
+              pipe: int | None, owned: tuple[int, ...]) -> int:
+    from . import blackouts
+
     sid = sf.sprint.id
     lg = led(root, sid, cfg.steward.repo_id)
     source = _Source(root, sf, lg, out)
     run_cfg = getattr(cfg, "run", None)
     run_logs = (getattr(run_cfg, "logs", None) or ".steward/runs").rstrip("/")
-    running: dict[str, tuple[subprocess.Popen, Path, str, Task, str, dict[str, Any]]] = {}
+    guarded = sf.sprint.worktree == "none"
+    checkout_excluded = {os.fsencode(f"{DIR}/{sid}.jsonl"),
+                         os.fsencode(getattr(run_cfg, "ledger", "development/runs.jsonl"))}
+    running: dict[str, Attempt] = {}
+    refused: dict[str, dict[str, str]] = {}
+    watchdog = _Watchdog(root, lg, out)
     if not any(e.get("kind") == "opened" for e in events(root, sid)):
         lg.append("opened", {"sprint": sid, "tasks": order(sf), "dispatch": sf.sprint.dispatch})
     for tid, s in states(sf, events(root, sid)).items():  # V12: work an ended dispatcher left unfinished
-        if s["state"] in ("running", "checking"):
-            lg.append("state", {"task": tid, "state": "failed", "branch": s.get("branch"),
-                                "note": "its dispatcher ended before it finished (see the run ledger); retry with go --retry"})
+        if s["state"] in BUSY:
+            lg.append("state", {"task": tid, "state": "failed", "branch": s.get("branch"), "recovery_pending": True,
+                                "note": f"its dispatcher ended before it finished; recover with steward sprint resume {sid}"})
             out(f"{tid}: failed (left unfinished by an earlier dispatcher)")
     told: set[str] = set()
     said: list[str] = []  # the tasks last named as waiting for an order
@@ -1350,25 +2028,66 @@ def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, no
     limit_said: dt.datetime | None = None  # D02: the reset time last named as waited for
     while True:
         sf = source.refresh({tid: r[3] for tid, r in running.items()})
+        idle_poll = min(poll, sf.sprint.watchdog.interval_s) if sf.sprint.watchdog.enabled else poll
         tasks = {t.id: t for t in sf.task}
         evs = events(root, sid)
         st = states(sf, evs)
         stop = stopped(evs)
+        if not stop and (running or sf.sprint.window.start <= now() < sf.sprint.window.end):
+            stop = watchdog.tick(sf, running)
         if stop and stop.get("now"):
-            for tid, (proc, *_rest) in running.items():
-                proc.terminate()  # `steward run` stops its job, records it, and exits
+            for attempt in reversed(running.values()):
+                _stop_attempt(attempt)
+        elif stop:
+            watchdog.resume(running)  # a graceful stop drains running attempts
+        elif watchdog.paused is not None and now() >= sf.sprint.window.end:
+            _stop_attempt(running[watchdog.paused])
         # finished runs: the acceptance commands decide
-        for tid, (proc, wt, branch, started_as, base, a) in list(running.items()):
+        settled: list[tuple[str, str]] = []
+        _confirm_provider_starts(root, cfg, running, lg)
+        for tid in reversed(list(running)):
+            proc, wt, branch, started_as, base, a = running[tid]
             if proc.poll() is None:
                 continue
+            if a.get("provider_pending") and proc.returncode != blackouts.EXIT_REFUSED:
+                _confirm_provider_starts(root, cfg, {tid: running[tid]}, lg, locked=True)
             del running[tid]
+            if watchdog.paused == tid:
+                watchdog.paused = None
+            _remove_control(root, a["run_id"])
+            if guarded:
+                settled.append((tid, a["run_id"]))
+            if proc.returncode == blackouts.EXIT_REFUSED and a["agent"] != "shell":
+                run = _launch_result(root, cfg, a["run_id"])
+                if run is not None and run.get("status") == "refused":
+                    why = run["launch_refusal"]
+                    lg.append("launch_refusal", {"task": tid, "run": a["run_id"], "agent": a["agent"],
+                                                 "note": why, "branch": branch})
+                    can_retry = now() + dt.timedelta(minutes=started_as.limits.wall_minutes) <= sf.sprint.window.end
+                    if a.get("automatic") and can_retry and not stopped(events(root, sid)):
+                        refused.setdefault(tid, {})[a["agent"]] = why
+                    else:
+                        lg.append("state", {"task": tid, "state": "refused", "branch": branch, "note": why})
+                    out(f"{tid}: refused ({why})")
+                    continue
+            refused.pop(tid, None)
+            stop = stopped(events(root, sid))
+            if stop and stop.get("by") == "watchdog" and tid in stop.get("tasks", ()):
+                watchdog.record(tid, "stopped by watchdog", "stopped by watchdog", stop["readings"])
+                _record_attempt(root, cfg, sid, tid, a, "failed", now())
+                continue
             t = started_as  # W12b (F7): the definition it started with decides, whatever the file says now
+            if guarded and (violation := _checkout_guard(root, t, a)):
+                lg.append("state", {"task": tid, "state": "failed", "branch": branch, "note": violation})
+                _record_attempt(root, cfg, sid, tid, a, "failed", now())
+                out(f"{tid}: failed ({violation})")
+                continue
             if proc.returncode != 0:
                 moves = _moves(cfg, t)  # D02b: also a task that names a worker, with [delegation]
                 end = _cannot_run(root, cfg, sid, tid, a, now(), redelegated=moves)
                 partial = None
                 who = COMMITS_STOPPED.get(a.get("agent"))  # Q06: Antigravity's uncommitted edits too
-                if end is not None and who and t.permissions != "read-only":
+                if end is not None and who and t.permissions != "read-only" and not guarded:
                     partial = _commit_stopped(wt, sf, t, end, {**os.environ, **sprint_env(sf, t, branch, base)},
                                               who)
                 kept = {"commit": partial} if partial else {}
@@ -1391,17 +2110,35 @@ def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, no
                 _record_attempt(root, cfg, sid, tid, a, "failed", now(), end.kind if end else None)
                 out(f"{tid}: failed ({why})")
                 continue
-            if stopped(events(root, sid)):  # V13: no acceptance after a stop
+            if stop:  # V13: no acceptance after a stop
                 lg.append("state", {"task": tid, "state": "failed", "branch": branch, "note": "stopped before its checks"})
                 _record_attempt(root, cfg, sid, tid, a, "failed", now())
                 out(f"{tid}: failed (stopped before its checks)")
                 continue
-            lg.append("state", {"task": tid, "state": "checking", "branch": branch})
+            head = _rev(wt, "HEAD") if wt != root else None
+            lg.append("state", {"task": tid, "state": "checking", "branch": branch,
+                                **({"head_commit": head} if head else {})})
             review = a.get("role") == "worker"  # D02: a worker's passing task waits for the master's review
-            checks = _checks(wt, t, lambda: bool(stopped(events(root, sid))), sf.sprint.window.end,
-                             sprint_env(sf, t, branch, base), capture=review, lock=(root, sid))
+
+            def cancelled():
+                interruption = stopped(events(root, sid)) or watchdog.tick(sf, running, checking=tid)
+                if interruption and interruption.get("now"):
+                    for attempt in reversed(running.values()):
+                        _stop_attempt(attempt)
+                return bool(interruption)
+
+            checks = _checks(wt, t, cancelled, sf.sprint.window.end,
+                             sprint_env(sf, t, branch, base), capture=review, lock=(root, sid),
+                             inherited=owned if pipe is not None else ())
+            stop = stopped(events(root, sid))
+            if stop and stop.get("by") == "watchdog" and tid in stop.get("tasks", ()):
+                watchdog.record(tid, "stopped by watchdog", "stopped by watchdog", stop["readings"])
+                _record_attempt(root, cfg, sid, tid, a, "failed", now())
+                continue
             clean, commit, lines = _clean_commit(wt) if wt != root else (True, None, [])
             ok, note = _verdict(checks, clean, lines)
+            if guarded and (violation := _checkout_guard(root, t, a)):
+                ok, note = False, violation
             n = sum(c["exit"] == 0 for c in checks)
             if ok and review:
                 brief = write_review(root, sf, t, a["agent"], a["model"], branch, a.get("base_commit"), commit,
@@ -1418,17 +2155,27 @@ def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, no
                                 "branch": branch, "commit": commit, "note": note,
                                 **({"uncommitted": lines[:50]} if lines else {})})
             _record_attempt(root, cfg, sid, tid, a, "done" if ok else "failed", now())
-            out(f"{tid}: done ({n} of {len(checks)} checks passed); branch {branch} waits for your merge" if ok else
-                f"{tid}: failed ({n} of {len(checks)} checks passed" + (")" if clean else f"; {note})"))
-        st = states(sf, events(root, sid))
-        planned = plan(events(root, sid)) or order(sf)
+            if ok and guarded:
+                out(f"{tid}: done ({n} of {len(checks)} checks passed); review its changes in the main checkout")
+            elif ok:
+                out(f"{tid}: done ({n} of {len(checks)} checks passed); branch {branch} waits for your merge")
+            else:
+                out(f"{tid}: failed ({n} of {len(checks)} checks passed"
+                    + (")" if clean and note == "an acceptance command did not pass" else f"; {note})"))
+        evs = events(root, sid)
+        st = states(sf, evs)
+        for tid, run_id in settled:
+            if st[tid]["state"] not in (*BUSY, "stopped by watchdog"):
+                _remove_control(root, run_id, baseline=True)
+        stop = stopped(evs)
+        planned = plan(evs) or order(sf)
         for tid in order(sf):
             if tid not in planned and tid not in told:
                 told.add(tid)
                 out(f"{tid} is in the sprint file but not in the sprint; record it with: steward sprint add {sid} {tid}")
         t_now = now()
         in_window = sf.sprint.window.start <= t_now < sf.sprint.window.end
-        if not stop and in_window:
+        if not stop and in_window and not watchdog.pressure and watchdog.paused is None:
             for tid in order(sf):
                 if len(running) >= sf.sprint.max_parallel:
                     break
@@ -1439,38 +2186,63 @@ def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, no
                     continue
                 if t_now + dt.timedelta(minutes=t.limits.wall_minutes) > sf.sprint.window.end:
                     continue  # it would not finish before the window ends
-                what, a = assign(root, cfg, t, s, events(root, sid), t_now)  # D02: who runs it now
+                active = [run[3] for run in running.values()]
+                if t.slot is not None and any(t.slot == other.slot for other in active):
+                    continue
+                budget = sf.sprint.resources.mem_budget_mb
+                if budget is not None and fsum(other.limits.mem_mb or 0 for other in [t, *active]) > budget:
+                    continue
+                what, a = assign(root, cfg, t, s, events(root, sid), t_now, refused.get(tid))
+                if what == "refused":
+                    refused.pop(tid, None)
+                    lg.append("state", {"task": tid, "state": "refused", "branch": s.get("branch"), "note": a["why"]})
+                    out(f"{tid}: refused ({a['why']})")
+                    continue
                 if what == "wait":
+                    refused.pop(tid, None)
                     if s["state"] != "waiting" or s.get("until") != a["until"]:
                         lg.append("state", {"task": tid, "state": "waiting", "until": a["until"],
                                             "branch": s.get("branch"), "note": a["why"]})
                         out(f"{tid}: waiting until {a['until']} ({a['why']})")
                     continue
                 if what == "fail":
+                    refused.pop(tid, None)
                     lg.append("state", {"task": tid, "state": "failed", "branch": s.get("branch"), "note": a["why"]})
                     out(f"{tid}: failed ({a['why']})")
                     continue
                 try:
-                    wt, branch, base_commit = _worktree(root, sf, t) if t.worktree else (root, "(no worktree)", None)
-                except RuntimeError as e:
+                    wt, branch, base_commit = ((root, "(no worktree)", None) if guarded or not t.worktree
+                                               else _worktree(root, sf, t))
+                except (OSError, RuntimeError, subprocess.TimeoutExpired) as e:
+                    refused.pop(tid, None)
+                    reason = f"Git timed out during worktree setup for {tid} after {e.timeout} s" \
+                        if isinstance(e, subprocess.TimeoutExpired) else str(e)
                     if on_fault is not None and isinstance(e, WorktreeSetupError):
                         on_fault(e)
-                    lg.append("state", {"task": tid, "state": "failed", "note": str(e)})
-                    out(f"{tid}: failed ({e})")
-                    continue
-                if now() + dt.timedelta(minutes=t.limits.wall_minutes) > sf.sprint.window.end or \
-                        stopped(events(root, sid)):  # V13: the clock and stop read again after setup
+                    lg.append("state", {"task": tid, "state": "failed", "note": reason})
+                    out(f"{tid}: failed ({reason})")
                     continue
                 try:
+                    if guarded:
+                        a["checkout_baseline"] = _checkout_snapshot(root, checkout_excluded)
+                        a["checkout_excluded"] = checkout_excluded
+                    if now() + dt.timedelta(minutes=t.limits.wall_minutes) > sf.sprint.window.end or \
+                            stopped(events(root, sid)):  # V13: the clock and stop read again after setup
+                        continue
+                    stop = watchdog.tick(sf, running)
+                    if stop or watchdog.pressure or watchdog.paused is not None:
+                        break
                     launched = True
                     running[tid] = _launch(root, sf, t, wt, branch, base_commit, run_logs, lg, out, a,
-                                           s.get("note") if s["state"] == "rework" else None)
-                except OSError as e:  # W12b (F9): a task log or settings file reached through a link
+                                           s.get("note") if s["state"] == "rework" else None, pipe=pipe, owned=owned)
+                except (OSError, subprocess.SubprocessError) as e:
+                    refused.pop(tid, None)
+                    where = ("the baseline, log or settings" if guarded else "its log or settings")
                     lg.append("state", {"task": tid, "state": "failed", "branch": branch,
-                                        "note": f"its log or settings could not be opened safely: {e}"})
-                    out(f"{tid}: failed (its log or settings could not be opened safely: {e})")
+                                        "note": f"{where} could not be opened safely: {e}"})
+                    out(f"{tid}: failed ({where} could not be opened safely: {e})")
         if running:
-            time.sleep(min(poll, 0.5))
+            time.sleep(min(idle_poll, 0.5))
             continue
         st = states(sf, events(root, sid))
         waiting = [i for i, s in st.items() if s["state"] in STARTABLE and i in planned]
@@ -1483,7 +2255,7 @@ def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, no
             if due[0] != limit_said:
                 limit_said = due[0]
                 out(f"waiting until {due[0].isoformat()} for a worker's reset (on_limit = wait)")
-            time.sleep(min(poll, max(0.05, (due[0] - t_now).total_seconds())))
+            time.sleep(min(idle_poll, max(0.05, (due[0] - t_now).total_seconds())))
             continue
         if watch:  # S3: stay while the window is open and any task can still become ready (retry, recheck, order)
             if stop or t_now >= sf.sprint.window.end:
@@ -1491,9 +2263,12 @@ def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, no
             if not [i for i in planned if i in st and st[i]["state"] not in ("done", "skipped")]:
                 break  # every task is finished
             if t_now < sf.sprint.window.start:
-                time.sleep(min(poll, max(0.05, (sf.sprint.window.start - t_now).total_seconds())))
+                time.sleep(min(idle_poll, max(0.05, (sf.sprint.window.start - t_now).total_seconds())))
             else:
-                time.sleep(poll)  # wait for an order, a release or the end, never spinning
+                time.sleep(idle_poll)  # wait for an order, a release or the end, never spinning
+            continue
+        if not stop and in_window and waiting and watchdog.pressure:
+            time.sleep(idle_poll)
             continue
         if stop or not waiting or t_now >= sf.sprint.window.end:
             break
@@ -1516,7 +2291,7 @@ def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, no
                     said = list(waiting)
                     out("waiting for orders: " + ", ".join(f"steward sprint go {sid} {i}" for i in waiting)
                         + f" (until the window ends, or steward sprint stop {sid})")
-                time.sleep(poll)
+                time.sleep(idle_poll)
                 continue
             if ordered:
                 out("nothing more can start now: " + ", ".join(
@@ -1527,12 +2302,13 @@ def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, no
 
 def _launch(root: Path, sf: SprintFile, t: Task, wt: Path, branch: str, base_commit: str | None, run_logs: str,
             lg, out, a: dict[str, Any] | None = None,
-            rework: str | None = None) -> tuple[subprocess.Popen, Path, str, Task, str, dict[str, Any]]:
+            rework: str | None = None, *, pipe: int | None = None, owned: tuple[int, ...] = ()) -> Attempt:
     """Start one attempt. `a` is who runs it (D02: the agent an `auto` task was given, its model and its role);
     `rework` is the master's note when the task was sent back. The returned Task is the definition as the file
     gave it (W12b, F7); the attempt runs as `a` says."""
+    from . import blackouts
     from .fsutil import safe_write
-    from .runner import new_run_id
+    from .runner import SPRINT_FD, SprintControl, new_run_id
 
     a = dict(a or {"agent": t.agent, "model": t.model, "role": None})
     rt = t if a["agent"] == t.agent and a["model"] == t.model else t.model_copy(
@@ -1551,9 +2327,28 @@ def _launch(root: Path, sf: SprintFile, t: Task, wt: Path, branch: str, base_com
             "--label", f"sprint:{sid}:{tid}", "--wall", str(int(t.limits.wall_minutes * 60))]
     if t.limits.idle_minutes:
         argv += ["--hang-cpu", str(int(t.limits.idle_minutes * 60))]
+    if t.limits.mem_mb is not None:
+        argv += ["--mem", str(t.limits.mem_mb)]
     argv += ["--", *command(rt, sf, settings)]
     base = base_ref(root, sf)
+    env = {**os.environ, **sprint_env(sf, t, branch, base)}
+    if sf.sprint.worktree == "sparse" and t.worktree:
+        env["STEWARD_SPRINT_MAIN_CHECKOUT"] = str(root)
+    env.pop(blackouts.SPRINT_AGENT, None)
+    env.pop(SPRINT_FD, None)
+    if pipe is not None:
+        env[SPRINT_FD] = str(pipe)
+    if rt.agent != "shell":
+        env[blackouts.SPRINT_AGENT] = rt.agent
+    a["provider_pending"] = blackouts.SPRINT_AGENT in env
     lrel = log_rel(sid, tid)
+    head = _rev(wt, "HEAD")
+    checkpoint = {}
+    if "checkout_baseline" in a:
+        baseline = json.dumps({"files": _checkout_fingerprints(a["checkout_baseline"]),
+                               "excluded": sorted(map(os.fsdecode, a["checkout_excluded"]))}).encode()
+        safe_write(root, SprintControl.relative(run_id) + ".baseline", baseline, mode=0o600, exclusive=True)
+        checkpoint["checkout_baseline_sha256"] = hashlib.sha256(baseline).hexdigest()
     fd = _open_log(root, lrel)
     try:
         a["offset"] = os.fstat(fd).st_size  # D02: this attempt's output starts here (its ending is read from it)
@@ -1561,17 +2356,20 @@ def _launch(root: Path, sf: SprintFile, t: Task, wt: Path, branch: str, base_com
         stamp = started.strftime("%Y-%m-%dT%H:%M:%SZ")
         a["started"] = started.isoformat()  # to the microsecond: the agents ledger's window of this attempt
         os.write(fd, f"--- {stamp} {tid} run {run_id} ({rt.agent}) ---\n".encode())
-        proc = subprocess.Popen(argv, cwd=wt, stdin=subprocess.DEVNULL, stdout=fd, stderr=fd,
-                                env={**os.environ, **sprint_env(sf, t, branch, base)})
+        a["base_commit"], a["log"], a["run_id"] = base_commit, lrel, run_id
+        lg.append("state", {"task": tid, "state": "running", "branch": branch, "agent": rt.agent, "model": rt.model,
+                            "worktree": shown(root, sf, wt), "run": run_id, "run_log": f"{run_logs}/{run_id}.log",
+                            "log": lrel, "task_sha256": task_sha(t), "base": base, "base_commit": base_commit,
+                            **({"head_commit": head} if head else {}), **checkpoint,
+                            "permissions": t.permissions, **({"role": a["role"]} if a.get("role") else {}),
+                            **({"guarded_checkout": True} if sf.sprint.worktree == "none" else {}),
+                            **({"rework": True} if rework else {}),
+                            **({"provider_guarded": True} if a["provider_pending"] else {}),
+                            **({"moved_from": t.agent} if t.agent not in (AUTO, rt.agent) else {})})
+        inherited = {"pass_fds": (pipe, *owned)} if pipe is not None else {}
+        proc = subprocess.Popen(argv, cwd=wt, stdin=subprocess.DEVNULL, stdout=fd, stderr=fd, env=env, **inherited)
     finally:
         os.close(fd)
-    a["base_commit"], a["log"] = base_commit, lrel
-    lg.append("state", {"task": tid, "state": "running", "branch": branch, "agent": rt.agent, "model": rt.model,
-                        "worktree": shown(root, sf, wt), "run": run_id, "run_log": f"{run_logs}/{run_id}.log",
-                        "log": lrel, "task_sha256": task_sha(t), "base": base, "base_commit": base_commit,
-                        "permissions": t.permissions, **({"role": a["role"]} if a.get("role") else {}),
-                        **({"rework": True} if rework else {}),
-                        **({"moved_from": t.agent} if t.agent not in (AUTO, rt.agent) else {})})  # D02b
     who = f"{rt.agent}{', ' + rt.model if rt.model else ''}" + (f", the {a['role']}" if a.get("role") else "")
     out(f"{tid}: running ({who}) on {branch}; log {lrel}")
     return proc, wt, branch, t, base, a
@@ -1680,17 +2478,23 @@ def _commit_stopped(wt: Path, sf: SprintFile, t: Task, end: Any, env: dict[str, 
 
 
 def _last_agent(evs: list[dict[str, Any]], tid: str) -> str | None:
-    return next((e.get("agent") for e in reversed(evs) if e.get("task") == tid and e.get("kind") == "state"
-                 and e.get("state") == "running"), None)
+    return next((e.get("agent") for e in reversed(_worker_starts(evs)) if e.get("task") == tid), None)
 
 
 def assign(root: Path, cfg: Any, t: Task, s: dict[str, Any], evs: list[dict[str, Any]],
-           now: dt.datetime) -> tuple[str, dict[str, Any]]:
-    """("run", {agent, model, role}), ("wait", {until, why}) or ("fail", {why}) for a task about to start. A task that
-    names its agent runs with it; an `auto` task gets the first available worker (delegation.choose)."""
+           now: dt.datetime, refused: dict[str, str] | None = None) -> tuple[str, dict[str, Any]]:
+    """Select an agent, or return the reason for a wait, failure or policy refusal."""
+    from . import blackouts
     from . import delegation as dg
 
     if t.agent != AUTO and not (role_of(cfg, t.agent) == "worker" and moved(evs, t.id)):
+        try:
+            if t.agent in dg.AGENTS:
+                blackouts.check(t.agent, now)
+        except blackouts.StoreError as exc:
+            return "refused", {"why": exc.note}
+        except blackouts.Refused as exc:
+            return "refused", {"why": str(exc)}
         return "run", {"agent": t.agent, "model": t.model, "role": role_of(cfg, t.agent)}
     # D02b: a task that names a worker and could not run with it is given out as an auto task is; the named agent is
     # asked for first in a later round (after a wait), when it is available again
@@ -1699,15 +2503,56 @@ def assign(root: Path, cfg: Any, t: Task, s: dict[str, Any], evs: list[dict[str,
     if s["state"] == "rework" and d is not None:
         prefer = d.master if s.get("to") == "master" else _last_agent(evs, t.id)
     try:
-        c = dg.choose(root, cfg, list(t.requires), now, tried(evs, t.id), prefer)
+        c = dg.choose(root, cfg, list(t.requires), now, tried(evs, t.id), prefer, refused=refused)
+    except blackouts.StoreError as exc:
+        return "refused", {"why": exc.note}
     except ValueError as e:
         return "fail", {"why": str(e)}
     if c.agent is not None:
         model = t.model if c.agent == t.agent else c.model  # the named agent keeps the task's model
-        return "run", {"agent": c.agent, "model": model, "role": c.role, "why": c.why}
+        return "run", {"agent": c.agent, "model": model, "role": c.role, "why": c.why, "automatic": True}
     if c.until is not None:
         return "wait", {"until": c.until, "why": c.why}
-    return "fail", {"why": c.why}
+    return ("refused" if c.refused else "fail"), {"why": c.why}
+
+
+def _run_ledger(root: Path, cfg: Any):
+    from .ledger import Ledger
+    from .models import RunSection
+
+    return Ledger(root / (cfg.run or RunSection()).ledger, "runs", cfg.steward.repo_id, base=root)
+
+
+def _confirm_provider_starts(root: Path, cfg: Any, running: dict[str, Attempt], lg, *, locked: bool = False) -> None:
+    from .ledger import LedgerError
+
+    pending = {}
+    for tid, attempt in running.items():
+        assignment = attempt[5]
+        if assignment.get("provider_pending"):
+            pending[assignment["run_id"]] = (tid, assignment)
+    if not pending:
+        return
+    try:
+        checked = _run_ledger(root, cfg).read_checked(locked=locked)
+    except (OSError, LedgerError):
+        return
+    if checked.errors or checked.torn_tail:
+        return  # the supervisor may still be appending; the next poll reads again
+    for event in checked.entries:
+        if event.get("kind") == "provider_started" and event.get("run") in pending:
+            tid, assignment = pending.pop(event["run"])
+            lg.append("provider_started", {"task": tid, "run": event["run"], "started": event["started"]})
+            assignment["provider_pending"] = False
+
+
+def _launch_result(root: Path, cfg: Any, run_id: str) -> dict | None:
+    from .ledger import LedgerError
+
+    checked = _run_ledger(root, cfg).read_checked(locked=True)
+    if checked.errors or checked.torn_tail:
+        raise LedgerError("the run ledger is damaged; coworker launch outcome could not be verified")
+    return next((e for e in reversed(checked.entries) if e.get("run") == run_id and e.get("kind") == "outcome"), None)
 
 
 ENDING_TEXT = {"limited": "usage limit", "signed_out": "not signed in", "missing": "not installed",
@@ -1769,11 +2614,11 @@ def _record_attempt(root: Path, cfg: Any, sid: str, tid: str, a: dict[str, Any],
 def attempts(evs: list[dict[str, Any]], tid: str) -> list[dict[str, Any]]:
     """Each attempt of a task from the sprint ledger, newest first: its agent, model, role, times and outcome."""
     out: list[dict[str, Any]] = []
-    for e in evs:
+    for e in _attempt_events(evs):
         if e.get("task") != tid or e.get("kind") != "state":
             continue
         st = e.get("state")
-        if st == "running":
+        if st == "running" and e.get("watchdog_action") != "resumed":
             out.append({"agent": e.get("agent"), "model": e.get("model"), "role": e.get("role"),
                         "started": e.get("time"), "ended": None, "outcome": None, "reason": None, "reset": None})
         elif out and out[-1]["outcome"] is None and st in ("redelegated", "review", "done", "failed"):
@@ -1808,18 +2653,25 @@ def write_review(root: Path, sf: SprintFile, t: Task, agent: str, model: str | N
     from .fsutil import git_run, safe_write
 
     sid, tid = sf.sprint.id, t.id
+    guarded = sf.sprint.worktree == "none"
     lines = [f"# Review brief: sprint {sid}, task {tid}", "",
-             f"- **Task:** {t.title}", f"- **Done by:** {agent}" + (f" ({model})" if model else "") + ", a worker",
-             f"- **Branch:** `{branch}`" + (f" at `{commit[:12]}`" if commit else ""),
-             f"- **Started from:** `{(base or 'unknown')[:12]}`"]
+             f"- **Task:** {t.title}", f"- **Done by:** {agent}" + (f" ({model})" if model else "") + ", a worker"]
+    if guarded:
+        lines.append("- **Checkout:** main checkout")
+    else:
+        lines += [f"- **Branch:** `{branch}`" + (f" at `{commit[:12]}`" if commit else ""),
+                  f"- **Started from:** `{(base or 'unknown')[:12]}`"]
     redelegated = [x for x in attempts(evs, tid) if x["outcome"] == "redelegated"]
     for x in redelegated:
         lines.append(f"- **Re-delegated:** {x['agent']} could not run ({x['reason']}"
                      + (f", resets {x['reset']}" if x["reset"] else "") + ")")
     lines += ["", "## Diff summary", ""]
     stat = git_run(root, "diff", "--stat", f"{base}..{commit}", text=True) if base and commit else None
-    lines += ["```", (stat.stdout.rstrip() if stat is not None and stat.returncode == 0 and stat.stdout.strip()
-                      else "(no change, or the range could not be read)"), "```"]
+    if guarded:
+        lines.append("Review the task's changes in the main checkout.")
+    else:
+        lines += ["```", (stat.stdout.rstrip() if stat is not None and stat.returncode == 0 and stat.stdout.strip()
+                          else "(no change, or the range could not be read)"), "```"]
     cs = commits(root, base, branch)
     if cs:
         lines += ["", "Commits, newest first:", ""] + [f"- `{c['commit'][:12]}` {c['subject']}" for c in reversed(cs)]
@@ -1836,12 +2688,15 @@ def write_review(root: Path, sf: SprintFile, t: Task, agent: str, model: str | N
         dev = deviations(shown_.stdout) if shown_.returncode == 0 else None
         if dev:
             found += [f"From `{rel}`:", "", dev, ""]
-    lines += found or ["No changed task record names a deviation.", ""]
+    lines += found or (["Read the task record in the main checkout.", ""] if guarded else
+                       ["No changed task record names a deviation.", ""])
     lines += ["## What the master does", "",
-              "Verify the work, fix it on the branch if needed, then one of:", "",
+              ("Verify the work in the main checkout, then choose an order." if guarded else
+               "Verify the work, fix it on the branch if needed, then one of:"), "",
               f"- `steward sprint accept {sid} {tid}`: marks it done;",
               f"- `steward sprint rework {sid} {tid} --note \"…\"`: sends it back (to the same worker, or "
-              "`--to master`).", "", "Merging stays the master's step."]
+              "`--to master`).", "", "Review and commit the changes when ready." if guarded else
+              "Merging stays the master's step."]
     rel = review_rel(sid, tid)
     safe_write(root, rel, ("\n".join(lines) + "\n").encode("utf-8"))
     return rel
@@ -1895,6 +2750,9 @@ def recheck(root: Path, cfg: Any, sf: SprintFile, tid: str, out=print) -> int:
     if s["state"] != "failed":
         out(f"steward: {tid} is {s['state']}; recheck is for a failed task (its work is on its branch)")
         return 64
+    if sf.sprint.worktree == "none" or s.get("guarded_checkout"):
+        out(f"steward: {tid} used a guarded main checkout; retry with go --retry to capture a new baseline")
+        return 65
     if t.worktree:
         wt = worktree_dir(root, sf, tid)
         branch = f"sprint/{sid}/{tid}"
@@ -1950,7 +2808,8 @@ def status_doc(root: Path, sf: SprintFile, now: dt.datetime | None = None) -> di
         rows.append({
             "id": tid, "title": t.title, "state": s["state"], "ordered": s["go"], "held": s["hold"], "after": t.after,
             "branch": s.get("branch"), "run": s.get("run"), "commit": s.get("commit"), "checks": s.get("checks") or [],
-            "note": s.get("note"), "limits": t.limits.model_dump(mode="json"),
+            "note": s.get("note"), "limits": t.limits.model_dump(
+                mode="json", exclude={"mem_mb"} if t.limits.mem_mb is None else set()),
             "agent": t.agent, "model": t.model, "permissions": None if t.agent == "shell" else t.permissions,
             "started": s.get("started"), "ended": s.get("ended"), "log": log, "run_log": s.get("run_log"),
             "commits": cs, "changed_files": changed_files(root, start, s.get("branch")),
@@ -1958,6 +2817,8 @@ def status_doc(root: Path, sf: SprintFile, now: dt.datetime | None = None) -> di
             "last_step": last_step(root / log) if log else None,
             "uncommitted": s.get("uncommitted") or [],
         })
+        if "watchdog_readings" in s:
+            rows[-1]["watchdog_readings"] = s["watchdog_readings"]
         if t.agent == AUTO or s.get("role") or s.get("state") in ("review", "waiting", "redelegated", "rework"):
             rows[-1]["delegation"] = {  # D02: only for a delegated task, so other tasks' rows are as before
                 "role": s.get("role"), "agent": s.get("agent"), "until": s.get("until"), "review": s.get("review"),
@@ -1981,6 +2842,14 @@ def _event_line(e: dict[str, Any]) -> str | None:
             (f": {_one_line(e.get('reason'))}" if e.get("reason") else "")
     if k == "added":
         return f"{when} {t} added to the sprint"
+    if k == "launch_refusal":
+        return f"{when} {t} provider launch refused: {_one_line(e.get('note'))}"
+    if k == "dispatch_resumed":
+        return f"{when} sprint dispatch resumed"
+    if k == "stop" and e.get("by") == "watchdog":
+        return f"{when} stopped by watchdog ({_readings_text(e['readings'])})"
+    if k == "watchdog_pause_alert":
+        return f"{when} {t} still paused by watchdog ({_readings_text(e['readings'])})"
     if k == "stop":
         return f"{when} stop" + (" now" if e.get("now") else "")
     if k == "closed":  # S7 (C04)
@@ -1994,6 +2863,8 @@ def _event_line(e: dict[str, Any]) -> str | None:
     if k != "state":
         return None
     s = e.get("state")
+    if e.get("watchdog_action"):
+        return f"{when} {t} {e['note']}"
     if s == "running":
         return f"{when} {t} running ({e.get('agent')}) on {e.get('branch')}; log {e.get('log') or '-'}"
     if s == "checking":
@@ -2044,7 +2915,7 @@ def watch(root: Path, sid: str, *, poll: float = 2.0, out=print, once: bool = Fa
                 if step and step != steps.get(tid):
                     steps[tid] = step
                     out(f"{tid} step {step['tool']}: {step['command']}")
-        busy = [i for i, s in st.items() if s["state"] in ("running", "checking")]
+        busy = [i for i, s in st.items() if s["state"] in BUSY]
         ordered = [i for i, s in st.items() if s["state"] in ("planned", "ready", "waiting", *STARTABLE)
                    and not s.get("hold") and (s.get("go") or sf.sprint.dispatch == "auto")]
         ended = stopped(evs) is not None or window_state(sf) == "ended"
@@ -2105,17 +2976,18 @@ def report(root: Path, sf: SprintFile) -> str:
     for tid in order(sf):
         s = st[tid]
         checks = s.get("checks") or []
-        if s["state"] == "done":
+        if s["state"] == "done" and not s.get("guarded_checkout"):
             merged[tid] = merge_state(root, sf, s)
         m = merged.get(tid, ("", None))
         mtext = {"merged": f"yes @ {(m[1] or '')[:12]}", "checked merged": f"checked commit only @ {(m[1] or '')[:12]}",
                  "waiting": "no"}.get(m[0], "—")
         agent = tasks[tid].agent + (f" ({s['agent']})" if s.get("agent") and (  # D02b: also a moved named task
             tasks[tid].agent == AUTO or (s.get("role") and s["agent"] != tasks[tid].agent)) else "")
+        branch = "main checkout" if s.get("guarded_checkout") else s.get("branch") or "—"
         lines.append(f"| {tid} | {agent} | {s['state']} | "
-                     f"{sum(c.get('exit') == 0 for c in checks)}/{len(checks)} | {s.get('branch') or '—'} | "
+                     f"{sum(c.get('exit') == 0 for c in checks)}/{len(checks)} | {branch} | "
                      f"{(s.get('commit') or '—')[:12]} | {mtext} |")
-    waiting = [t for t in order(sf) if st[t]["state"] == "done" and merged[t][0] != "merged"]
+    waiting = [t for t in order(sf) if t in merged and merged[t][0] != "merged"]
     lines += ["", "Done is decided by each task's commands, never by the agent. "
               + (f"Branches waiting for your merge (merge the checked commit): "
                  f"{', '.join((st[t].get('branch') or '?') + ' @ ' + (st[t].get('commit') or '?')[:12] for t in waiting)}." if waiting
@@ -2182,8 +3054,10 @@ def validate_file(p: Path) -> tuple[SprintFile | None, str | None]:
         return None, str(e).splitlines()[0][:200]
 
 
-NEXT_STATE = {None: {"running", "failed", "waiting"}, "running": {"checking", "failed", "redelegated"},
-              "checking": {"done", "failed", "review"}, "failed": {"running", "failed", "checking"}, "done": set(),
+NEXT_STATE = {None: {"running", "failed", "waiting"}, "running": {"checking", "failed", "redelegated", "paused", "stopped by watchdog"},
+              "paused": {"running", "checking", "failed", "redelegated", "stopped by watchdog"},
+              "stopped by watchdog": {"running", "failed"},
+              "checking": {"done", "failed", "review", "stopped by watchdog"}, "failed": {"running", "failed", "checking", "waiting"}, "done": set(),
               # D02: re-delegation, a wait for a reset time, and the master's review
               "redelegated": {"running", "waiting", "failed"}, "waiting": {"running", "waiting", "failed"},
               "review": {"done", "rework"}, "rework": {"running", "waiting", "failed"}}  # failed -> checking: S2 recheck
@@ -2207,7 +3081,10 @@ def ledger_findings(sf: SprintFile, evs: list[dict[str, Any]]) -> list[dict[str,
         out.append({"code": "R-71.added_not_by_human", "value": ", ".join(map(str, bad_add))})
     ids = {t.id for t in sf.task}
     last: dict[str, str | None] = {}
-    for e in evs:
+    for e in _without_refused_starts(evs):
+        if (e.get("kind") == "order" and e.get("order") == "go" and e.get("by") == "human"
+                and e.get("recovery") and e.get("retry") and last.get(e.get("task")) in (*BUSY, "stopped by watchdog")):
+            last[e["task"]] = "failed"  # a recovered attempt can start again or wait for a worker
         if e.get("kind") != "state":
             continue
         t, new = e.get("task"), e.get("state")
@@ -2215,8 +3092,13 @@ def ledger_findings(sf: SprintFile, evs: list[dict[str, Any]]) -> list[dict[str,
             out.append({"code": "R-71.unknown_task", "value": t})
             continue
         prev = last.get(t)
-        retried = prev in ("failed",) and new == "running"
-        if new not in NEXT_STATE.get(prev, set()) and not retried:
+        retried = prev in ("failed", "refused") and new == "running"
+        allowed = NEXT_STATE.get(prev, set())
+        if prev == "refused":
+            allowed = NEXT_STATE["failed"] - {"checking"}
+        if new == "refused" and prev in (None, "waiting", "redelegated", "rework", "failed", "refused"):
+            allowed = allowed | {"refused"}
+        if new not in allowed and not retried:
             out.append({"code": "R-71.bad_transition", "value": t, "message": f"{prev or '(new)'} → {new}"})
         if prev == "failed" and new == "checking" and not (e.get("recheck") and e.get("by") == "human"):
             out.append({"code": "R-71.bad_transition", "value": t, "message": f"{prev} → checking without a recheck"})

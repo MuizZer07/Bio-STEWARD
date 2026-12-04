@@ -1,10 +1,12 @@
 """0.20.3: going public with a release mirror (STW-044) and a public-ready export (STW-043)."""
 
 import os
+import re
 import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 from test_v0120_features import gsh, xproj  # noqa: F401
 from test_v0190_publish import _dev
@@ -12,6 +14,40 @@ from test_v0190_publish import _dev
 pytestmark = pytest.mark.usefixtures("confirm_release")
 
 REPO = Path(__file__).parents[1]
+WORKFLOWS = (".github/workflows/ci.yml", ".github/workflows/publish.yml")
+
+
+@pytest.mark.parametrize("path", WORKFLOWS)
+def test_every_workflow_job_is_guarded_to_the_public_repository(path):
+    if not (REPO / ".git").exists() and not (REPO / ".github").exists():
+        pytest.skip("the source distribution excludes GitHub workflows")
+    workflow = yaml.safe_load((REPO / path).read_text())
+    assert workflow["jobs"]
+    guard = "github.repository == 'MuizZer07/Bio-STEWARD'"
+    for name, job in workflow["jobs"].items():
+        condition = job.get("if", "")
+        assert condition == guard or condition.startswith(guard + " && "), (path, name, condition)
+        # An OR outside the parenthesized checks could bypass the repository condition.
+        assert "||" not in re.sub(r"\([^()]*\)", "", condition), (path, name, condition)
+
+
+def test_public_export_includes_both_workflows(tmp_path):
+    from steward import publish as pb
+    from steward.models import load_config
+
+    if not (REPO / "steward.toml").is_file():
+        pytest.skip("this project's own configuration is private (a public clone)")
+    cfg = load_config(REPO)
+    # Archive the working versions using a temporary Git tree before the sprint commits them.
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    expected = {path: (REPO / path).read_bytes() for path in WORKFLOWS}
+    for path, data in expected.items():
+        dest = tmp_path / path
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data)
+    subprocess.run(["git", "add", "--", *WORKFLOWS], cwd=tmp_path, check=True)
+    tree = subprocess.check_output(["git", "write-tree"], cwd=tmp_path, text=True).strip()
+    assert pb.export(tmp_path, tree, pb.settings(cfg), pb.private_paths(cfg)) == expected
 
 
 @pytest.fixture
@@ -69,7 +105,6 @@ def test_go_public_refuses_odd_names(cli, xproj, args):
 def test_the_public_export_names_no_adopter(tmp_path):
     """AR1: every file the public export holds, against this project's own exchange codes and adopter names (read at
     run time from its private records, so this test names none of them)."""
-    import re
     import tomllib
 
     from steward import publish as pb

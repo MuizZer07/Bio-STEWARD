@@ -97,7 +97,9 @@ def analyze(root: Path, contract: Any, read: Callable[[str], bytes] | None = Non
     roles = {s.name: s.role for s in sp.sets}
     for s in sp.sets:
         if not isinstance(s.ids_file, str) or s.ids_file in SENT:
-            continue  # R-03 reports unspecified split files
+            problems.append(("INCOMPLETE", "R-45.split_unspecified", {"value": s.name,
+                             "message": f"set ids_file for the {s.name} split"}))
+            continue
         if not located(s.ids_file, "R-45.split_missing"):
             continue
         try:
@@ -127,7 +129,8 @@ def analyze(root: Path, contract: Any, read: Callable[[str], bytes] | None = Non
                 id_overlap.append({"splits": [a, b], "count": len(common), "ids": common[:SHOW]})
                 problems.append(("FAIL", "R-45.id_overlap", {"field": f"{a}/{b}", "value": len(common),
                                                             "message": ", ".join(common[:SHOW])}))
-    checked = ["ids"]
+    has_samples = any(ids.values())
+    checked = ["ids"] if has_samples else []
     group_key = sp.group_key if isinstance(sp.group_key, str) and sp.group_key not in ("none", *SENT) else None
     time_key = sp.time_key if isinstance(sp.time_key, str) and sp.time_key not in ("none", *SENT) else None
     if sp.temporal and not time_key:
@@ -148,7 +151,7 @@ def analyze(root: Path, contract: Any, read: Callable[[str], bytes] | None = Non
                          {"message": "declare [splits] metadata (a CSV with one row per sample) to check groups and times"}))
     group_overlap = []
     time_range: dict[str, list[str]] = {}
-    if meta is not None:
+    if meta is not None and has_samples:
         columns = set(next(iter(meta.values()))) if meta else set()
         missing = sorted({i for n in names for i in ids[n] if i not in meta})
         if missing:

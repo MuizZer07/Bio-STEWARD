@@ -688,14 +688,11 @@ def _entry(kind: str, iid: str, title: str, source: str, command: str, time: dt.
     return {"kind": kind, "id": iid, "title": title, "source": source, "command": command, "time": iso(time)}
 
 
-def _resume(root: Path, cfg: Any, now: dt.datetime, git: _Git) -> dict[str, Any] | None:
+def _resume(root: Path, rel: str, text: str, now: dt.datetime, git: _Git) -> dict[str, Any]:
     from . import session as ss
     from .exchange import plain_markdown
 
-    rel = _handoff_rel(root, cfg)
-    if rel is None:
-        return None
-    sec = ss.sections((root / rel).read_text(encoding="utf-8", errors="replace"))
+    sec = ss.sections(text)
 
     def bullets(name: str) -> list[str]:
         out = []
@@ -726,8 +723,6 @@ def _resume(root: Path, cfg: Any, now: dt.datetime, git: _Git) -> dict[str, Any]
 
 
 def _milestone(root: Path, rows: list[dict[str, Any]]) -> dict[str, Any] | None:
-    from .milestones import FILE
-
     row = next((r for r in rows if "outcome" not in r), None)
     if row is None:
         return None
@@ -746,7 +741,7 @@ def _milestone(root: Path, rows: list[dict[str, Any]]) -> dict[str, Any] | None:
                   else "steward authorize sign-pending"} for x in s.get("waiting", [])]
     return {"id": row["id"], "title": row["title"], "kind": row["kind"], "due": row["due"], "days_left": row["days_left"],
             "state": row["state"], "open_work": row["open_work"], "blockers": blockers, "command": "steward timeline",
-            "item_key": f"milestone:{row['id']}", **action(root, "open_file", FILE)}
+            "item_key": f"milestone:{row['id']}", **action(root, "open_milestone", row["id"])}
 
 
 def _waiting_since(s: dict[str, Any], t: Any) -> dt.datetime:
@@ -786,7 +781,8 @@ def _record_fields(root: Path, row: dict[str, Any], iid: str) -> dict[str, Any]:
     elif kind in ("approval", "signature"):
         namespace, target, verb = "approval", iid, "review_approval"
     elif kind == "milestone":
-        iid = iid.rsplit(":", 1)[0]
+        iid = target = row["milestone_id"]
+        verb = "open_milestone"
     return {"item_key": f"{namespace}:{iid}", **action(root, verb, target)}
 
 
@@ -805,6 +801,7 @@ def _since(root: Path, cfg: Any, git: _Git, inbox: list[tuple[str, Any, list[dic
     and releases, newest first, each with its source."""
     from . import decisions as dc
     from .newest import newest_first
+    from .sprint import DIR as SPRINT_DIR
 
     rel = _handoff_rel(root, cfg)
     if rel is None:
@@ -878,8 +875,11 @@ def _since(root: Path, cfg: Any, git: _Git, inbox: list[tuple[str, Any, list[dic
 
     # 4. Sprint events since the handoff
     for s in sps:
-        sid, ledger_rel = s["sf"].sprint.id, s["ledger"]
-        for e in s.get("events", []):
+        sf, ledger_rel = s["sf"], s["ledger"]
+        sid = sf.sprint.id
+        task_titles = {task.id: task.title for task in sf.task}
+        closure_seen = False
+        for e in reversed(s["events"]):
             ekind = e.get("kind")
             if ekind == "genesis":
                 continue
@@ -888,23 +888,44 @@ def _since(root: Path, cfg: Any, git: _Git, inbox: list[tuple[str, Any, list[dic
                 continue
             seq, task = e.get("seq"), e.get("task")
             eid = f"{sid}/{task}#{seq}" if task else f"{sid}#{seq}"
+            subject = f"Sprint {sid}"
+            if task:
+                subject += f" · {task_titles.get(task, task)}"
+            source = ledger_rel
+            destination = action(root, "open_sprint", f"{sid}/{task}" if task else sid)
             if ekind == "state":
-                st = e.get("state") or "updated"
+                state = e.get("state") or "updated"
+                outcome = {
+                    "done": "completed and accepted" if e.get("accepted") else "completed",
+                    "checking": "running checks",
+                    "review": "passed checks and awaits review",
+                    "redelegated": "reassigned to another agent",
+                    "rework": "returned for more work",
+                }.get(state, state.replace("_", " "))
                 note = f": {e['note']}" if e.get("note") else ""
-                title = f"sprint {sid} task {task}: {st}{note}"
+                title = f"{subject} {outcome}{note}"
             elif ekind == "order":
-                title = f"sprint {sid} task {task}: order {e.get('order') or ''}".strip()
-            elif ekind == "opened":
-                title = f"sprint {sid} opened"
-            elif ekind == "added":
-                title = f"sprint {sid} task {task} added"
-            elif ekind == "reloaded":
-                title = f"sprint {sid} reloaded"
+                outcome = {"go": "ordered to retry" if e.get("retry") else "ordered to start",
+                           "hold": "put on hold", "skip": "skipped", "reload": "ordered to reload"}
+                title = f"{subject} {outcome.get(e.get('order'), 'received an order')}"
+            elif ekind == "closed":
+                if closure_seen:
+                    continue
+                closure_seen = True
+                title = f"{subject} closed"
+                source = f"{SPRINT_DIR}/{sid}.toml"
+                report = e.get("report")
+                if isinstance(report, str) and Path(report).suffix.lower() == ".md":
+                    report_action = action(root, "open_file", report)
+                    if report_action and not (root / report).is_symlink():
+                        source, destination = report, report_action
             else:
-                title = f"sprint {sid}" + (f" task {task}" if task else "") + f": {ekind}"
-            row = _since_entry("sprint", eid, title, ledger_rel, t)
+                outcome = {"stop": "stopped", "added": "added to the sprint", "opened": "opened",
+                           "reloaded": "plan reloaded"}
+                title = f"{subject} {outcome.get(ekind, 'activity recorded')}"
+            row = _since_entry("sprint", eid, title, source, t)
             row.update(item_key=f"task:{sid}/{task}" if task else f"sprint:{eid}",
-                       **action(root, "open_sprint", f"{sid}/{task}" if task else sid))
+                       **destination)
             items.append(row)
 
     # 5. Releases (version tags) since the handoff
@@ -936,13 +957,16 @@ def _since(root: Path, cfg: Any, git: _Git, inbox: list[tuple[str, Any, list[dic
 
 def next_doc(root: Path, cfg: Any, now: dt.datetime) -> dict[str, Any]:
     from . import authorize as az
+    from .decisions import questions
     from .exchange import reply_writes_available
     from . import milestones as ms
     from . import sprint as sp
 
     git = _Git(root)
     notes: list[str] = []
-    resume = _resume(root, cfg, now, git)
+    handoff = _handoff_rel(root, cfg)
+    handoff_text = (root / handoff).read_text(encoding="utf-8", errors="replace") if handoff else ""
+    resume = _resume(root, handoff, handoff_text, now, git) if handoff else None
     milestone = _milestone(root, ms.timeline(root, cfg, now=now))
     human: list[dict[str, Any]] = []
     agents: list[dict[str, Any]] = []
@@ -953,9 +977,17 @@ def next_doc(root: Path, cfg: Any, now: dt.datetime) -> dict[str, Any]:
         elif q["state"] == "unverified":
             human.append(_entry("signature", q["nonce"], _unverified_title(q), q["path"],
                                 "steward authorize pending", _mtime(root / q["path"])))
-    for d in (resume or {}).get("open_decisions", []):
-        human.append(_entry("decision", hashlib.sha256(d.encode()).hexdigest()[:12], d, resume["path"],
-                            "steward session start"))
+    if handoff:
+        seen: set[str] = set()
+        for decision in questions(handoff_text, handoff):
+            question, line = decision["question"], decision["line"]
+            iid = hashlib.sha256(question.encode()).hexdigest()[:12]
+            if iid in seen:
+                iid = hashlib.sha256(f"{line}\n{question}".encode()).hexdigest()[:12]
+            seen.add(iid)
+            human.append(_entry("decision", iid, question, handoff, "steward session start") |
+                         {"question": question, "options": decision["options"], "line": line,
+                          "item_key": f"decision:{iid}", **action(root, "open_decision", iid)})
     inbox, _ = _inbox(root, cfg)
     can_reply = bool(inbox) and reply_writes_available(root)
     for rel, it, entries, body in inbox:
@@ -970,15 +1002,18 @@ def next_doc(root: Path, cfg: Any, now: dt.datetime) -> dict[str, Any]:
     for s in sps:
         if sp.closed(s["events"], s["states"]):
             continue
+        stopped = sp.stopped(s["events"]) is not None
         sf, sid = s["sf"], s["sf"].sprint.id
         outcomes = {e.get("task"): e for e in s["events"] if e.get("kind") == "state"}
         for t in sf.task:
             st, when = s["states"][t.id], s["times"].get(t.id)
             label = f"sprint {sid} task {t.id}: {t.title}"
-            if st["state"] in ("running", "checking"):
+            if st["state"] in sp.BUSY:
                 agents.append(_entry("task_running", f"{sid}/{t.id}", f"{label} ({st['state']}, agent "
                                      f"{st.get('agent') if st.get('agent') and (t.agent == 'auto' or st.get('role')) else t.agent})",
                                      s["ledger"], f"steward sprint status {sid}", when))
+            elif stopped:
+                continue
             elif st["state"] == "waiting":  # D02: no worker can run until a reset time
                 agents.append(_entry("task_limited", f"{sid}/{t.id}", f"{label} waits until {st.get('until')} "
                                      "(no worker can run; on_limit = wait)", s["ledger"], "steward agents status",
@@ -1060,7 +1095,7 @@ def render_next(doc: dict[str, Any], brief: bool = False) -> str:
 
 
 # ---------------------------------------------------------------- notifications (C21)
-URGENT = {"gate", "approval", "task_failed"}
+URGENT = {"gate", "approval", "task_failed", "watchdog_stop", "watchdog_pause"}
 
 
 def _note(kind: str, iid: str, time: dt.datetime | None, source: str, title: str, command: str) -> dict[str, Any]:
@@ -1077,6 +1112,7 @@ def notifications(root: Path, cfg: Any, now: dt.datetime, days: int = 14,
     from . import __version__
     from . import authorize as az
     from . import milestones as ms
+    from . import sprint as sp
     from .exchange import reply_writes_available
 
     items: list[dict[str, Any]] = []
@@ -1107,12 +1143,35 @@ def notifications(root: Path, cfg: Any, now: dt.datetime, days: int = 14,
                                          can_reply=can_reply if items[-1]["kind"] == "exchange" else None))
     sps, sp_notes = sprints(root)
     notes += sp_notes
+    git = _Git(root)
+    main = git.main_branch(cfg)
     for s in sps:
+        sid = s["sf"].sprint.id
+        for e in reversed(s["events"]):
+            when = _parse_time(e.get("time"))
+            if when is None or when < since:
+                continue
+            if e.get("kind") == "stop" and e.get("by") == "watchdog":
+                kind, subject = "watchdog_stop", f"sprint {sid} stopped by watchdog at {e['reason']}"
+                command = f"steward sprint resume {sid}"
+            elif e.get("kind") == "watchdog_pause_alert":
+                kind, subject = "watchdog_pause", f"sprint {sid} task {e['task']} exceeded the watchdog pause limit"
+                command = f"steward sprint status {sid}"
+            else:
+                continue
+            title = f"{subject} ({sp._readings_text(e['readings'])})"
+            items.append(_note(kind, f"{sid}/{e['seq']}", when, s["ledger"], title, command))
+        if sp.closed(s["events"], s["states"]) or sp.stopped(s["events"]):
+            continue
         sf, sid = s["sf"], s["sf"].sprint.id
+        outcomes = {e.get("task"): e for e in s["events"] if e.get("kind") == "state"}
         for t in sf.task:
             st, when = s["states"][t.id], s["times"].get(t.id)
             label = f"sprint {sid} task {t.id}: {t.title}"
             if st["state"] in ("done", "failed") and when is not None and when >= since:
+                if st["state"] == "done" and (outcomes.get(t.id, {}).get("accepted")
+                                              or (main and st.get("branch") and git.merged(st["branch"], main))):
+                    continue
                 kind = "task_finished" if st["state"] == "done" else "task_failed"
                 items.append(_note(kind, f"{sid}/{t.id}", when, s["ledger"], f"{label} {st['state']}",
                                    f"steward sprint report {sid}" if kind == "task_finished"
@@ -1137,6 +1196,7 @@ def notifications(root: Path, cfg: Any, now: dt.datetime, days: int = 14,
             items.append(_note("milestone", f"{row['id']}:{row['state'].replace(' ', '-')}", when, ms.FILE,
                                f"{row['id']} \"{row['title']}\" is {row['state']} ({row['open_work']} open)",
                                "steward next"))
+            items[-1].update(milestone_id=row["id"], milestone_title=row["title"])
     if against is None:
         notes.append("gates: not compared (pass --against REPORT, an earlier `steward check --format json` output)")
     else:

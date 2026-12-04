@@ -34,9 +34,9 @@ const shapes: Record<string, { keys: string[]; required: string[] }> = {
   Summary: shape<Summary>()(['counts', 'worst'], ['counts', 'worst']),
   Counts: shape<Counts>()(['PASS', 'FAIL', 'INCOMPLETE', 'UNKNOWN', 'NOT_APPLICABLE'],
     ['PASS', 'FAIL', 'INCOMPLETE', 'UNKNOWN', 'NOT_APPLICABLE']),
-  Gate: shape<Omit<Gate, 'results'>>()(
+  Gate: shape<Gate>()(
     ['name', 'evaluated', 'eligible', 'reason', 'required_count', 'evaluated_count', 'pass_count',
-      'not_applicable_count', 'blocking', 'waived'],
+      'not_applicable_count', 'results', 'blocking', 'waived'],
     ['name', 'evaluated', 'eligible', 'reason', 'required_count', 'evaluated_count', 'blocking', 'waived']),
   GateRef: shape<GateRef>()(['rule', 'subject', 'status'], ['rule', 'subject', 'status']),
   WaivedGateRef: shape<WaivedGateRef>()(['rule', 'subject', 'status', 'authorization'],

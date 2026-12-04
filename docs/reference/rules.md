@@ -94,6 +94,7 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
   - `R-45.path_outside`: a split or metadata path escapes the repository root
   - `R-45.split_missing`: a declared split IDs file does not exist
   - `R-45.split_unreadable`: a split IDs file could not be read as UTF-8 text
+  - `R-45.split_unspecified`: a split's IDs file is still a placeholder
   - `R-45.temporal_order`: an earlier split contains timestamps on or after a later split
   - `R-45.time_unchecked`: temporal split ordering could not be checked (needs time_key and metadata)
   - `R-45.time_unparsed`: one or more timestamps in the metadata could not be parsed
@@ -575,11 +576,12 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
   - `R-53.missing_entry`: run: steward exchange init
   - `R-53.name_mismatch`: an exchange item's filename stem does not match its header ID
   - `R-53.oneway_channel`: a one-way item names its channel
-  - `R-53.orphan_response`: a response item names a target ID not present in inbox/ or outbox/
+  - `R-53.orphan_response`: a response names an ineligible or missing inbox or outbox item
   - `R-53.public_term`: reword before it is sent
   - `R-53.receipt_mismatch`: an outbox item differs from the bytes the peer recorded in its receipt
   - `R-53.removed_after_retirement`: a superseded or withdrawn inbox item's file was removed while its receipt remains
   - `R-53.response_target_mismatch`: a response's Answers binding does not match the bytes of the target item
+  - `R-53.response_withdrawn`: response withdrawn by its sender
   - `R-53.symlink`: exchange/ or an entry inside it is a symbolic link, which is refused
   - `R-53.tag_missing`: a shipped item names a release tag that does not exist in this repository
   - `R-53.tag_not_verified`: a peer-reported shipped tag is stated in the ledger but not verified locally

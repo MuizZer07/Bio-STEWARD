@@ -13,7 +13,7 @@ The extension runs the Bio-STEWARD command-line tool you installed. The tool sup
 Use VS Code 1.100 or newer on desktop, with Remote SSH, WSL or a dev container if needed. On Windows, use WSL.
 The tool runs on the host where the files live. Browser-only workspaces such as vscode.dev and github.dev cannot run it.
 
-1. Install `bio-steward` 1.0.0 or newer. The extension is tested with 1.0.0.
+1. Install `bio-steward` 1.0.0 or newer. The extension is tested with 1.1.0.
    Use 1.1 or newer for in-editor replies and recording responses as noted, and for approval cleanup.
 
    ```sh
@@ -48,11 +48,15 @@ you supply `bioSteward.cliPath` in user settings. It skips repository-local virt
 ### Today and Where am I?
 
 **Getting started** follows the project's state from installation through the first check. After the first check the
-same row is headed **Project status** and links back to Checks when the last result needs attention. **Where you left off** opens the handoff. **Needs you** shows up to three unread
+same row is headed **Project status**. **Run a new check** runs the named project's full check and opens Checks.
+When the command-line tool is too old, **Update** opens the guided installer picker. **Where you left off** opens the handoff. **Needs you** shows up to three unread
 items ordered by urgency, with **See all…** for the full list, including read items. Related adoption responses can
 share a row. Opening a message marks it read. Use **Mark All Read** in the Today toolbar to clear the unread list.
 Read state is stored locally and survives refresh and reload. Pop-ups can appear on return visits for newly blocked
-checks, waiting approvals and failed sprint tasks.
+checks, waiting approvals and failed sprint tasks. Sprint task notices open the task summary. A handoff question
+shows its options and links to the handoff. When an older option cannot be matched to a question, open the handoff
+to review the decision. Needs you also shows current watchdog pauses and stops with their recorded readings.
+Select one to open its task in Work.
 
 Today reads `steward next`, `steward notifications` and `steward tidy`. Expand the count under **Tidy up** to see
 the files or messages that need attention. **Reply…** lets you pick an allowed response and enter a note.
@@ -61,7 +65,9 @@ after confirming. For a peer configured with a URL, the extension puts the pull 
 you to review and run.
 
 **Where am I?** opens an editor tab from **More tools…** or the Command Palette. It shows the last session and what
-changed since then. **Copy brief for your agent** copies project context and next steps. **Update handoff** opens a
+changed since then. Sprint updates link to their summaries or a saved closure report. If the handoff stores
+command-line data, **Open saved handoff** opens a file summary with an **Open raw file** link.
+**Copy brief for your agent** copies project context and next steps. **Update handoff** opens a
 terminal to record where you left off. The tab opens on request.
 
 ### Checks, Problems and the status bar
@@ -75,8 +81,14 @@ and opens **Needs you**. Check summaries use plain words. Detailed gate labels u
   <img src="../../editors/vscode/media/readme/checks.png" alt="A targeted check and the last full check's blockers, with the file and line for a finding">
 </picture>
 
-Findings can open at the reported file and line. Expand a finding with several locations to choose one.
-Use **Explain a Check…** to read the tool's rule explanation. **Hand to Agent** copies a brief you can share.
+Findings can open at the reported file and line. A finding linked to machine data opens a summary with the reason
+and reported evidence. Expand a finding with several locations to choose one. Use **Explain a Check…** to search
+by check name or description. **Hand to Agent** copies a brief you can share.
+Click a row to open its readable source. **Reveal in Explorer** selects that source in the Explorer. Both
+actions show a summary for files that store machine data. Choose **Open raw file** from the summary to inspect
+the original data. Machine evidence in **Problems** opens a read-only finding summary, and the rule code opens
+the check explanation.
+
 VS Code's **Problems** panel shows located failures as errors, incomplete checks as warnings, and unknown results
 at the severity you set. A report opened from storage may need a new full check. Changes to project files can also
 make the last result out of date.
@@ -88,14 +100,31 @@ clears the targeted section.
 ### Work
 
 Work reads the task board and the recorded sprint and milestone files. Tasks waiting for review or blocked by
-something come first, then other open tasks by latest change. A task opens its specification. A sprint shows its
-recorded task states, time limits, completed commands and exit codes, and the commit recorded when a task ended.
-**Copy Start Command** copies a sprint order for you to review. **Start Task Window…** and **Close Task Window…**
-record task timing after confirmation. Find **Plans**, **Timeline** and **Decisions** in **More tools…**.
+something come first, then other open tasks by latest change. A task on the board opens its specification.
+**Sprint activity** opens a summary, or the saved report if the sprint was closed and its report is available.
+Click a sprint task or one of its activity rows to see the task's state, agent, checks, recorded commit and time.
+The summary identifies a merge when the saved closure report records it. **Open run log** tries the recorded run
+logs first, then the task logs. **Copy Diff Command** and **Copy Start Command** copy commands for you to run in your terminal.
+**Open raw ledger** is under **Technical details**. Work shows when the watchdog paused or stopped a task,
+along with the readings recorded at that event.
+
+**Start Task Window…** and **Close Task Window…** record task timing after confirmation. Find **Plans**,
+**Timeline** and **Decisions** in **More tools…**.
+
+### Worker Availability
+
+Open **Worker Availability** from **More tools… → Agents** or the Work toolbar. It shows local blackouts and
+the selected project's active sprint workers, newest first in each list. A blackout shows its recorded reason,
+local expiry with offset and time remaining. When the countdown ends, **Resume required** means the worker stays
+blocked until you explicitly resume it. Select an active worker to open its task in Work. The view reads
+`steward agents status --availability --format json`. It asks you to update the command-line tool when that
+response is missing from its interface.
 
 ### Approvals
 
-The view reads `steward authorize pending --all-projects --format json`. **See exactly what you approve** opens the
+The view reads `steward authorize pending --all-projects --format json`. Today, the full inbox, and notification actions open the
+same approval card. The request title opens a summary with the scope and reason. If a request changes, the
+extension tells you and refreshes Approvals. **See exactly what you approve** on either page opens the
 local request read-only. **Technical details** holds fields such as the hash and tag. An unverified signature
 offers **See why it failed**. Open a peer's project to review and sign its local request.
 
@@ -122,8 +151,14 @@ cleanup in a visible terminal. It lists the pending request files it can remove 
 | **Review rounds** | Comments, dispositions, responses, and changes since submission. Use **Build Letter** to see the response letter. | `steward review status`, `steward review impact`, `steward review letter` |
 | **Talks** | The plan, export and layout checks. Open an export or reveal a PPTX in the Explorer. | `steward talk status --format json` |
 
-The publication path comes from `steward path --format json`. It lists each stage with its state, supporting
-records and next step when you run the command-line tool.
+Choose **Open Publication Path** to see the stages in **Papers & Talks**. Each stage opens a summary with its next
+step. Expand the stage to read its supporting records.
+
+Select a paper or talk status row for the relevant check, artifact or recovery instructions. If a PDF or export is
+missing, the recovery page names the folder or project README it found. If there is no README, it names the spec or
+plan where you can continue. Review comments show
+the response or file error, with a separate source link. The submitted manifest shows what was sent. **Build Letter**
+shows outstanding blockers when a response letter is unavailable.
 
 <picture>
   <source srcset="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/publication.png">
@@ -145,27 +180,28 @@ to see the source.
 | Tool | What it shows | Source |
 |---|---|---|
 | **Plans** | Roadmaps, release specifications, sprints and milestones with state, progress and drift. Open the source at its line or view the plan's tasks. | `steward plans --format json` |
-| **Timeline** | Dated records grouped by month, newest first, across open projects. **Show Schedule** opens the schedule image with a text alternative. | `steward timeline --events --format json` or `--format svg` |
-| **Milestones and Drift** | Milestones with due dates, and changes to dates, scope and order. | `steward timeline --format json` |
-| **Decisions** | Open questions with options and past decisions, newest first, with a link to the decisions log. | `steward decisions --format json` and the configured log |
+| **Timeline** | Dated records grouped by month, newest first. Select a milestone or sprint event for its title, dates and recorded outcome. **Show Schedule** opens the schedule image. | `steward timeline --events --format json` or `--format svg` |
+| **Milestones and Drift** | Milestones with due dates, and changes to dates, scope and order. Select a milestone for progress and blockers. **Edit milestone** opens its definition. | `steward timeline --format json` |
+| **Decisions** | Open questions with all their options and dated decisions with a link to the selected entry. | `steward decisions --format json` and the configured log |
 | **Validation** | Claim outcomes and contradictions, with links to the records. **New validation…** creates a planned record after you confirm. | `steward validation list --format json` |
-| **Map** | Research records by kind and how they connect. **Open Research Map** opens the map image. | `steward research map --format json` or `--format svg` |
-| **Charts** | Available research charts and reasons for unavailable ones. | `steward charts --format json` and each chart's command |
+| **Map** | Research records and their connections. Select a run for its state, inputs and outputs. **Open Research Map** opens the map image. | `steward research map --format json` or `--format svg` |
+| **Charts** | Draw a figure or open an explanation of why it is unavailable. | `steward charts --format json` and each chart's command |
 | **Research Records** | Recent records and checks that need attention. | `steward research list --format json` |
 | **Studies** | Recorded inputs and each study's fingerprint verdict. | `steward study list --format json` |
-| **Agent Skills** | Installed skill folders and drift findings. **Install Agent Skills…** previews the plan before you confirm. | Skill folders and the result of the skills check |
+| **Agent Skills** | Preview a skill, check folder sync or preview an installation plan. | Skill folders and the result of the skills check |
 | **Handoffs** | Committed handoffs and changes between them. Older entries open read-only as committed. | `steward session history --format json` |
 | **Sprint History** | Earlier sprints with task states, agents, outcomes and elapsed time. | `steward sprint list --format json` |
-| **Tokens** | Per-task usage and, when available, estimated costs and model breakdowns. **Use This Log Folder** can fill an empty user setting. | `steward tokens report --format json` and user-selected logs |
+| **Tokens** | Task titles where available, with usage and per-model counts. Setup rows open the relevant settings or task window picker. | `steward tokens report --format json` and user-selected logs |
 | **Token Trends** | Usage by sprint, agent or day, with missing counts identified and a chart available. | `steward tokens trend --format json` or `--format svg` |
 
 ### Release Readiness
 
 **Prepare release** is offered in **More tools…** when the project declares a version. It opens the
 **Release Readiness** editor tab and reads `steward release readiness --format json`. The checklist puts blockers
-first and folds passed checks and checks that do not apply. Where supported, **Open file** takes you to the relevant
-file and **Run check** reruns the check for the indicated gate. The readiness command may run the project's schema check.
-This tab provides a checklist and does not tag or publish.
+first and folds passed checks and checks that do not apply. The version item lists the current and expected versions
+that the command-line tool reports. The schema item shows the check result, affected files and a script link when
+available. **Run check** reruns the indicated gate. When the checklist changes, review the current item and use
+its link. If the checklist is closed, open **Release Readiness** to find the current item.
 
 <picture>
   <source srcset="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/release-readiness.png">
@@ -181,7 +217,7 @@ Search **Bio-STEWARD** in the Command Palette. Tool and row actions are also ava
 | **Run Check** | Runs `steward check --format json --output FILE`. |
 | **Re-check Areas…** / **Re-check One Rule…** | Runs `steward check AREA …` or `steward check --rule RULE …`. |
 | **Copy Summary for Agent** | Copies the summary from `steward check --summary` and the re-check command. |
-| **Explain a Check…** | Shows the text of `steward explain RULE`. |
+| **Explain a Check…** | Searches the check catalogue and opens the selected check's explanation. |
 | **Refresh All** | Refreshes the views and reruns the active project's check. Individual views and tools also have refresh commands. |
 | **Open Panel Help** | Opens the selected view's bundled help. |
 | **Set Up Project…** / **Install Agent Skills…** | Runs `steward init` with a dry run first. Applying the preview requires confirmation. |
@@ -291,4 +327,5 @@ repository's Python source tree.
 - [Cite Bio-STEWARD · DOI 10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977)
 - [MIT licence](https://github.com/MuizZer07/Bio-STEWARD/blob/main/editors/vscode/LICENSE) · [Third-party notices](https://github.com/MuizZer07/Bio-STEWARD/blob/main/editors/vscode/THIRD_PARTY_NOTICES.md)
 
+<!-- 2026-12-03 · 2026-12-03-s1 E3, edit-and-run · Codex (harness version and exact model ID unknown) · OpenAI · VS Code host verification pending. -->
 <!-- 2026-12-01 · UX-16 full reference · Codex (version unknown) · OpenAI · Model ID unknown · Fixture-based drawings and local verification. -->

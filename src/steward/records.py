@@ -176,6 +176,8 @@ def _open_rel(root: Path, rel: str) -> int:
     if escapes_root(rel):
         raise RecordRefused(0, f"{rel} is outside the repository", "outside")
     parts = Path(rel).parts
+    if not parts:
+        raise RecordRefused(0, f"{rel} is not a regular file", "kind")
     try:
         dfd = open_dir_beneath(root, parts[:-1])
     except LinkRefused as e:  # AG5: an absent folder is absent evidence, a link is a refusal

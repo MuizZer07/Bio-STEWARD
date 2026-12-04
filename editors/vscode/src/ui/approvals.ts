@@ -1,12 +1,15 @@
 // The card handlers verify a fresh CLI queue and fresh payload bytes before they open a preview or terminal.
 import { realpath } from 'node:fs/promises';
+import { isDeepStrictEqual } from 'node:util';
 import * as vscode from 'vscode';
 import {
-  actionableApproval, APPROVAL_DETAILS_COMMAND, approvalsHtml, bindJsonCard, CARD_COMMANDS, isNonce, needsTypedName, SIGN_BUTTON,
+  actionableApproval, approvalSummary, APPROVAL_DETAILS_COMMAND, approvalsHtml, bindJsonCard, CARD_COMMANDS, isNonce, needsTypedName, SIGN_BUTTON,
   SIGN_COMMAND, signDialog, typedNamePrompt, VIEW_PAYLOAD_COMMAND, type ApprovalFocus, type ApprovalsBlock, type ApprovalsPage, type ApprovalsState,
   type Binding, type PayloadRead, type SignDetails,
 } from '../model/approvals';
 import { orderProjects } from '../model/today';
+import type { PendingItem } from '../model/full';
+import type { DetailsView } from './preview';
 import type { Project } from '../project';
 import { payloadRead, readPendingPayload, readQueueCode, type PayloadText } from '../pendingPayload';
 import { authorizePruneArgs } from '../cli/commands';
@@ -27,6 +30,7 @@ export interface RenderedCard {
   readonly root: string;
   readonly nonce: string;
   readonly sha256: string;
+  readonly item: PendingItem;
 }
 
 function renderedCards(page: ApprovalsPage): ReadonlyMap<string, RenderedCard> {
@@ -37,7 +41,7 @@ function renderedCards(page: ApprovalsPage): ReadonlyMap<string, RenderedCard> {
     for (const item of block.approvals.doc.items) {
       if (!actionableApproval(item) || item.peer !== null) continue;
       const read = block.payloads.get(item.nonce);
-      if (read?.kind === 'read') cards.set(`${block.index}/${read.nonce}`, { root: block.root, nonce: read.nonce, sha256: read.sha256 });
+      if (read?.kind === 'read') cards.set(`${block.index}/${read.nonce}`, { root: block.root, nonce: read.nonce, sha256: read.sha256, item });
     }
   }
   return cards;
@@ -101,10 +105,34 @@ export class ApprovalsView implements vscode.WebviewViewProvider, vscode.Disposa
     return generation === this.#generation ? this.#cards.get(`${index}/${nonce}`) : undefined;
   }
 
-  focus(root: string, nonce: string): void {
-    if (!isNonce(nonce)) return;
+  notifyUnavailable(): void {
+    void vscode.window.showInformationMessage('This approval request has changed or is no longer available. Check the refreshed Approvals list.');
+  }
+
+  focus(root: string, nonce: string): boolean {
+    if (!isNonce(nonce) || this.#page.kind !== 'ready' || !this.#page.blocks.some((block) =>
+      block.root === root && block.approvals?.kind === 'ready' && block.approvals.doc.items.some((item) =>
+        actionableApproval(item) && item.peer === null && item.nonce === nonce))) return false;
     this.#focus = { root, nonce };
     this.#render(this.#page);
+    return true;
+  }
+
+  async reveal(): Promise<boolean> {
+    // VS Code can complete the focus command before it creates or shows the webview.
+    let resolveVisible!: (visible: boolean) => void;
+    const visible = new Promise<boolean>((resolve) => { resolveVisible = resolve; });
+    const change = this.onDidChangeVisibility(() => {
+      if (this.visible) resolveVisible(true);
+    });
+    const timeout = setTimeout(() => resolveVisible(false), 5000);
+    try {
+      await vscode.commands.executeCommand(`${APPROVALS_VIEW}.focus`);
+      return this.visible || await visible;
+    } finally {
+      change.dispose();
+      clearTimeout(timeout);
+    }
   }
 
   previewArgs(position: unknown, index: unknown, generation: unknown): [string, number, number] | undefined {
@@ -227,10 +255,11 @@ interface Card {
   readonly canonicalRoot: string;
   readonly payload: Extract<PayloadText, { kind: 'read' }>;
   readonly binding: Binding;
+  readonly item: PendingItem;
 }
 
 async function findCard(projects: readonly Project[], view: ApprovalsView, nonce: unknown, index: unknown, generation: unknown,
-  log?: (text: string) => void): Promise<Card | undefined> {
+  log?: (text: string) => void, shown?: RenderedCard): Promise<Card | undefined> {
   if (!vscode.workspace.isTrusted || !isNonce(nonce) || typeof index !== 'number' || !Number.isSafeInteger(index)
     || index < 0 || index >= projects.length || typeof generation !== 'number' || !Number.isSafeInteger(generation)) {
     log?.('Approvals: a card link with an invalid nonce, project index or page generation was ignored');
@@ -241,7 +270,7 @@ async function findCard(projects: readonly Project[], view: ApprovalsView, nonce
     log?.(`[${project.name}] Approvals: ${nonce.slice(0, 12)} ${why}; nothing done`);
     return undefined;
   };
-  const rendered = view.renderedCard(nonce, index, generation);
+  const rendered = shown ?? view.renderedCard(nonce, index, generation);
   if (!rendered || rendered.root !== project.root) return nothing('is not a card of the page now shown');
   if (!project.state.trusted || !project.cliPath) return undefined;
   const before = await readPendingPayload(project.root, nonce);
@@ -259,17 +288,44 @@ async function findCard(projects: readonly Project[], view: ApprovalsView, nonce
   const canonicalRoot = await realpath(project.root).catch(() => undefined);
   if (!canonicalRoot) return nothing('cannot be shown: the project folder cannot be read');
   const binding = bindJsonCard(fresh.doc, await readQueueCode(project.root), nonce, payload.sha256, payload.text);
-  if (binding.kind === 'display-only' && binding.reason.endsWith('is not in the queue')) {
-    return nothing('is not in a fresh steward authorize pending read');
+  const matches = fresh.doc.items.filter((item) => item.nonce === nonce);
+  const item = matches.length === 1 ? matches[0] : undefined;
+  if (!item || !actionableApproval(item) || item.peer !== null || item.payload_sha256 !== payload.sha256
+    || !isDeepStrictEqual(item, rendered.item)) return nothing('changed or is no longer waiting in the queue');
+  if (!vscode.workspace.isTrusted || !project.state.trusted || !project.cliPath) return;
+  return { project, canonicalRoot, payload, binding, item };
+}
+
+export async function approvalUnavailable(projects: readonly Project[], view: ApprovalsView, index: unknown): Promise<void> {
+  if (!vscode.workspace.isTrusted) return;
+  view.notifyUnavailable();
+  const project = typeof index === 'number' && Number.isSafeInteger(index) ? projects[index] : undefined;
+  if (project?.state.trusted && project.cliPath) await project.refreshApprovals();
+  await view.update(projects, vscode.workspace.isTrusted);
+}
+
+export async function showApprovalSummary(projects: readonly Project[], view: ApprovalsView, details: DetailsView,
+  position: unknown, index: unknown, generation: unknown, log?: (text: string) => void): Promise<vscode.Uri | undefined> {
+  const args = view.previewArgs(position, index, generation);
+  const card = args && await findCard(projects, view, ...args, log);
+  if (!args || !card) {
+    await approvalUnavailable(projects, view, index);
+    return;
   }
-  return { project, canonicalRoot, payload, binding };
+  const { title, lines, payloadLabel } = approvalSummary(card.item, card.project.name);
+  return details.showSummary(title, lines, {
+    label: payloadLabel, open: () => vscode.commands.executeCommand(VIEW_PAYLOAD_COMMAND, ...args),
+  });
 }
 
 // View exactly what you are approving: the payload, read now from the file, unchanged, in a read-only document.
 export async function viewPayload(projects: readonly Project[], view: ApprovalsView, documents: PayloadDocuments, nonce: unknown,
   index: unknown, generation: unknown, log?: (text: string) => void): Promise<{ uri: vscode.Uri; text: string } | undefined> {
   const card = await findCard(projects, view, nonce, index, generation, log);
-  if (!card) return undefined;
+  if (!card) {
+    if (isNonce(nonce)) await approvalUnavailable(projects, view, index);
+    return;
+  }
   const uri = documents.set(card.project.name, card.canonicalRoot, card.payload.nonce, card.payload.sha256, card.payload.text);
   const document = await vscode.workspace.openTextDocument(uri);
   await vscode.languages.setTextDocumentLanguage(document, 'plaintext');
@@ -332,10 +388,11 @@ export async function signCard(projects: readonly Project[], view: ApprovalsView
   if (needsTypedName(action) && await (hooks.typeName ?? typeActionName)(action) !== action) return undefined;
   // The world may have changed while the modal was open: run only if the project, its CLI and the bytes shown stand.
   if (!vscode.workspace.isTrusted || !project.state.trusted || project.cliPath !== cli) return undefined;
-  const again = await readPendingPayload(project.root, payload.nonce);
-  if (again.kind !== 'read' || again.sha256 !== payload.sha256) {
-    void vscode.window.showWarningMessage('Bio-STEWARD: This approval request changed after it was shown. Nothing was run; review the card again.');
-    return undefined;
+  const fresh = await findCard(projects, view, nonce, index, generation, log,
+    { root: project.root, nonce: payload.nonce, sha256: payload.sha256, item: card.item });
+  if (fresh?.binding.kind !== 'bound' || fresh.project !== project || project.cliPath !== cli) {
+    await approvalUnavailable(projects, view, index);
+    return;
   }
   const open = hooks.openTerminal ?? ((options: vscode.TerminalOptions) => vscode.window.createTerminal(options));
   // strictEnv: the environment is exactly this object; VS Code adds neither terminal.integrated.env.* nor any

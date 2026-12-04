@@ -65,9 +65,20 @@
     "ResearchMapNode": {
       "additionalProperties": false,
       "properties": {
+        "action": {
+          "$ref": "#/$defs/RunAction"
+        },
         "id": {
           "title": "Id",
           "type": "string"
+        },
+        "inputs": {
+          "items": {
+            "pattern": "^(?!/)(?!~)(?!(?:.*/)?\\.{1,2}(?:/|$))[^/:\\\\\\x00-\\x1f\\x7f]+(?:/[^/:\\\\\\x00-\\x1f\\x7f]+)*$",
+            "type": "string"
+          },
+          "title": "Inputs",
+          "type": "array"
         },
         "kind": {
           "enum": [
@@ -98,8 +109,19 @@
           "title": "Marks",
           "type": "array"
         },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/ResearchMapOutput"
+          },
+          "title": "Outputs",
+          "type": "array"
+        },
         "path": {
           "title": "Path",
+          "type": "string"
+        },
+        "run_id": {
+          "title": "Run Id",
           "type": "string"
         },
         "state": {
@@ -120,6 +142,51 @@
         "marks"
       ],
       "title": "ResearchMapNode",
+      "type": "object"
+    },
+    "ResearchMapOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "pattern": "^(?!/)(?!~)(?!(?:.*/)?\\.{1,2}(?:/|$))[^/:\\\\\\x00-\\x1f\\x7f]+(?:/[^/:\\\\\\x00-\\x1f\\x7f]+)*$",
+          "title": "Path",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "recorded",
+            "missing"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "state"
+      ],
+      "title": "ResearchMapOutput",
+      "type": "object"
+    },
+    "RunAction": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "open_run",
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target"
+      ],
+      "title": "RunAction",
       "type": "object"
     }
   },

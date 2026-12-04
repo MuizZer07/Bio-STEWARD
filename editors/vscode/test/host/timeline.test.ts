@@ -9,7 +9,7 @@ import { realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { TestApi } from '../../src/extension';
-import { monthKey, parseSchedule, parseTimelineEvents, type TimelineEventsDocument } from '../../src/model/events';
+import { eventWhen, monthKey, parseSchedule, parseTimelineEvents, type TimelineEventsDocument } from '../../src/model/events';
 import type { ViewNode } from '../../src/model/views';
 
 const EXTENSION_ID = 'MuizZer07.bio-steward';
@@ -72,7 +72,8 @@ describe('Timeline and Schedule (V01)', () => {
       const doc = events(root(), false);
       const nodes = api.timeline.view.tree.nodes;
       assert.equal(nodes[0].label, 'Research timeline');
-      assert.deepEqual(rows(nodes).map((row) => row.label), doc.events.map((event) => event.title));
+      assert.equal(rows(nodes).length, doc.events.length);
+      assert.ok(rows(nodes).every((row, i) => row.description?.startsWith(eventWhen(doc.events[i]))));
       const months = nodes.filter((node) => node.kind === 'timeline-month').map((node) => node.id.split('/').pop());
       assert.deepEqual(months, [...new Set(doc.events.map(monthKey))]);
     });
@@ -85,6 +86,9 @@ describe('Timeline and Schedule (V01)', () => {
       const row = rows(api.timeline.view.tree.nodes).find((node) => node.label === 'Internal review' && node.code === 'milestone');
       assert.ok(row);
       await vscode.commands.executeCommand('bioSteward.row.open', row);
+      const link = /href="command:(bioSteward\.details\.openSource)\?([^"]+)"/.exec(api.details.summaryHtml ?? '');
+      assert.ok(link);
+      await vscode.commands.executeCommand(link[1], ...JSON.parse(decodeURIComponent(link[2])));
       await until(() => vscode.window.activeTextEditor?.document.uri.fsPath.endsWith(event.path!) ?? false, 'the milestones file');
       const editor = vscode.window.activeTextEditor!;
       assert.equal(realpathSync(editor.document.uri.fsPath), realpathSync(join(root(), event.path)));
@@ -124,8 +128,8 @@ describe('Timeline and Schedule (V01)', () => {
       const byRoot = new Map(api.projects.map((project) => [project.root, project]));
       // Every event the projects date about themselves, once: each project's own events, read by itself.
       const own = api.projects.flatMap((project) => events(project.root, true).events.filter((e) => e.project === null)
-        .map((e) => `${project.name} ${e.title}`));
-      assert.deepEqual(shown.map((row) => `${row.description?.split(' · ')[0]} ${row.label}`).sort(), own.sort());
+        .map((e) => `${project.name} ${eventWhen(e)}`));
+      assert.deepEqual(shown.map((row) => row.description?.split(' · ').slice(0, 2).join(' ')).sort(), own.sort());
       for (const row of shown) {
         const project = row.root ? byRoot.get(row.root) : undefined;
         assert.ok(project, row.label);

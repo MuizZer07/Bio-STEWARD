@@ -50,8 +50,8 @@ def test_since_lists_what_changed_after_the_handoff_newest_first(cli, project, m
     assert decision["line"] == 6
     release = one(row for row in since if row["kind"] == "release")
     assert release["id"] == "v0.1.0" and release["source"] == "refs/tags/v0.1.0"
-    event = one(row for row in since if row["kind"] == "sprint" and "task A" in row["title"])
-    assert event["time"] == "2026-11-26T12:00:00Z" and event["title"] == "sprint s1 task A: done"
+    event = one(row for row in since if row["kind"] == "sprint" and row["id"].startswith("s1/A#"))
+    assert event["time"] == "2026-11-26T12:00:00Z" and event["title"] == "Sprint s1 · first completed"
     assert all(row["source"] for row in since)
     times = [row["time"] for row in since]
     assert times == sorted(times, reverse=True)  # newest first

@@ -8,6 +8,7 @@ from typing import Literal
 
 from . import records, validation
 from .compare import CompareError, _runs
+from .cockpit_actions import action, project_path
 from .displays import DisplaysFile
 from .evidence import ClaimsFile
 from .fsutil import escapes_root, matching_files
@@ -274,16 +275,24 @@ def _run_records(graph, cfg):
         terminal = outcome.get("kind")
         state = outcome.get("status") or ("interrupted" if terminal == "interrupted" else "running")
         node = graph.add("run", name, str(start.get("label") or name), path, str(state), dated=start.get("time"))
+        details = graph.nodes[node]
+        details.update(run_id=name, **action(graph.root, "open_run", name))
         graph.ref(node, start.get("contract"), "contract", "benchmark")
         for field in ("inputs", "code"):
             inputs = start.get(field)
             if isinstance(inputs, dict):
+                if field == "inputs":
+                    details["inputs"] = [file for file in sorted(inputs, reverse=True) if project_path(graph.root, file)]
                 for file, sha in inputs.items():
                     graph.ref(node, file, "input" if field == "inputs" else "code")
                     if graph.changed(file, sha):
                         graph.stale(node)
         outputs = outcome.get("outputs")
         if terminal == "outcome" and isinstance(outputs, dict):
+            details["outputs"] = [
+                {"path": file, "state": "missing" if outputs[file] is None else "recorded"}
+                for file in sorted(outputs, reverse=True) if project_path(graph.root, file)
+            ]
             for file, sha in outputs.items():
                 if sha is None:
                     graph.ref(node, file, "declared output", "result")

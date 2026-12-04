@@ -1,6 +1,9 @@
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseNext } from '../../src/model/full';
+import { inboxEntries } from '../../src/model/inbox';
+import { parseNotifications } from '../../src/model/notifications';
 import { parseTimeline, type TimelineState } from '../../src/model/timeline';
 import {
   BRIEF_HANDOFF_LINES, parseAuditProgress,
@@ -31,6 +34,39 @@ const input = (name: string, root = `/w/${name}`): TodayInput => ({
 });
 
 describe('Today and Where am I? (U02)', () => {
+  it('test_s111_e3_f11_reads_typed_destinations_alongside_legacy_rows', () => {
+    const nonce = 'c'.repeat(32);
+    const base = { title: 'A record needs review', command: 'never run this text', time: null };
+    const next = parseNext(JSON.stringify({
+      ...JSON.parse(cockpit('full/next/geo-cockpit.json')),
+      waiting_on_human: [
+        { ...base, id: '0123456789ab', kind: 'decision', source: 'development/HANDOFF.md', line: 12,
+          question: 'Which draft should we review?', options: ['The short draft', 'The full draft'],
+          action: { kind: 'open_decision', target: '0123456789ab' } },
+        { ...base, id: 'abcdef012345', kind: 'decision', source: 'development/HANDOFF.md', title: 'When should we meet?' },
+      ],
+    }));
+    const notices = parseNotifications(JSON.stringify({
+      schema: 'steward.notifications/0.1', tool_version: '1.1.1', now: '2026-12-03T00:00:00Z', notes: [], days: 7,
+      items: [
+        { ...base, id: 'approval:legacy-label', kind: 'approval', source: `.steward/pending/${nonce}.txt`, urgent: true,
+          action: { kind: 'review_approval', target: nonce } },
+        { ...base, id: 'milestone:legacy-label:late', kind: 'milestone', urgent: false, source: 'development/milestones.toml',
+          action: { kind: 'open_milestone', target: 'draft-review' } },
+        { ...base, id: 'milestone:earlier-review:late', kind: 'milestone', urgent: false, source: 'development/milestones.toml' },
+      ],
+    }));
+    assert.ok(next && notices);
+    const entries = inboxEntries([{ root: '/project', name: 'Project', trusted: true,
+      next: { kind: 'ready', doc: next }, state: { kind: 'ready', document: notices } }], {});
+    assert.equal(entries.find((entry) => entry.approvalNonce)?.approvalNonce, nonce);
+    assert.deepEqual(entries.flatMap(({ milestoneId }) => milestoneId ? [milestoneId] : []).sort(), ['draft-review', 'earlier-review']);
+    const decision = entries.find((entry) => entry.decision?.line === 12)?.decision;
+    assert.equal(decision?.question, 'Which draft should we review?');
+    assert.deepEqual(decision.options, ['The short draft', 'The full draft']);
+    assert.ok(entries.some((entry) => entry.decision?.question === 'When should we meet?' && entry.decision.line === undefined));
+  });
+
   describe('steward audit progress --format json', () => {
     it('reads both U01 fixtures and refuses other documents', () => {
       assert.equal(auditOf('geo').pending.signatures_waiting.length, 0);

@@ -91,7 +91,7 @@ describe('newest first (E01)', () => {
       const rows: TokenTask[] = ['T2', 'T10', 'T1'].map((id) => ({ ...task, task: id }));
       const nodes = tokensNodes([{ root: '/p', name: 'p', tokens: { kind: 'ready', report: { ...report, tasks: rows } },
         logs: { files: { claude: ['claude log 1'], codex: [], gemini: [] }, problems: [], capped: {} } }]);
-      assert.deepEqual(nodes.filter((n) => n.kind === 'tokens-task').map((n) => n.label), ['T10', 'T2', 'T1']);
+      assert.deepEqual(nodes.filter((n) => n.kind === 'tokens-task').map((n) => n.code), ['T10', 'T2', 'T1']);
     });
   });
 

@@ -15,19 +15,18 @@ const project = (name: string) => ({ root: '/w', name, supported: true });
 
 describe('W04 Path, Review Rounds and Validation on the CLI 0.25.0 fixtures', () => {
   for (const name of ['geo', 'toy']) {
-    it(`shows stages with supporting records for ${name} in CLI order`, () => {
+    it(`shows stages and their evidence for ${name} in CLI order`, () => {
       const parsed: PathDocument | undefined = parsePublicationPath(text('path', name));
       assert.ok(parsed, `${name} parses`);
       const doc: PathDocument = parsed;
       assert.ok(doc.stages.length > 0);
       const rows = pathNodes([{ ...project(name), path: { kind: 'ready', doc } }]);
-      const linked = doc.stages.filter((stage) => stage.records.length || stage.contradictions.length || stage.rules.some(({ path }) => path));
+      const linked = doc.stages;
       assert.deepEqual(rows.map((row) => row.label), linked.map((stage) => stage.label));
       for (const [index, row] of rows.entries()) {
         const stage = linked[index];
         assert.equal(row.kind, 'path-stage');
-        assert.equal(row.description, stage.state);
-        assert.equal(row.path, row.children?.[0].path);
+        assert.ok(row.details?.includes(stage.summary));
         assert.deepEqual(row.children?.slice(0, stage.records.length).map((child) => child.path),
           stage.records);
       }

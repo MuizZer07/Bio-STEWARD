@@ -108,3 +108,9 @@ def confirm_release(monkeypatch):
 
     monkeypatch.setattr(upgrade, "_interactive_terminal", lambda: True)
     monkeypatch.setattr("builtins.input", confirm)
+
+
+@pytest.fixture(autouse=True)
+def _local_blackout_store(monkeypatch, tmp_path):
+    """Keep governed launches isolated from the operator’s local policy."""
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path.resolve() / "user-state"))

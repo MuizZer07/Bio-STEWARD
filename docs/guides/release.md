@@ -44,6 +44,12 @@ Advisory: this signs nothing, tags nothing and writes nothing.
 
 In JSON, a readiness item can include an `action` with a typed destination, such as a file to open or a gate
 to run. See [JSON for cockpit clients](next-and-tidy.md#json-for-cockpit-clients) for the action kinds.
+The version item provides `version_values`, with a `path`, `current` and `expected` version for each
+file that names one. The schema item provides `schema_check` with a readable `current` and
+`expected` result, the tool's `exit_code` (null when unavailable), and any `outdated_files` named
+by the schema check. Its file action opens the check script when available.
+The sprint item includes `sprint_id` for its selected sprint and `task_id` when it points to a
+running, checking or failed task. Its `open_sprint` action targets a sprint ID or `sprint/task`.
 
 ## Building and recording a release
 
@@ -59,9 +65,15 @@ to run. See [JSON for cockpit clients](next-and-tidy.md#json-for-cockpit-clients
 - An independent review is recorded before a release (R-43; the `red-team-review` skill). When `review_required` is
   off, `steward check` surfaces this recommendation for `confirmatory` projects only, not `exploratory` ones.
 
+The distribution audit names any missing, unreadable, symlinked or malformed configured term list as
+`terms_unavailable` and exits 1 when distributions are present.
+
 ## Review waivers in gates
 
 Run `steward check --summary` to see the finding ID and authorization tag for each signed waiver that applies
 to a gate requiring R-43. In `steward check --format json`, the gate's `waived` entries include the rule, finding
 ID as the subject, the status the waiver covers, and the `authorization` tag. Waivers are excluded from the
 gate's blocking and passed counts. The gate still needs an unwaived passing rule and any configured minimum.
+
+*Record — 2026-12-03 · 2026-12-03-s1 C3, edit-and-run · Codex (harness version unknown) · OpenAI ·
+exact model ID unknown · Scope is JSON readiness facts and sprint targets.*

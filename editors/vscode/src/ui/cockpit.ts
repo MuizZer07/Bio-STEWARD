@@ -147,6 +147,7 @@ export function moreTools(hasVersion: boolean): ToolPick[] {
     tool('researchRecords', 'Find decisions and checks recorded during research.', 'Research Records'),
     tool('studies', 'Review the recorded inputs for each study.'),
     group('Agents'),
+    tool('workerAvailability', 'See which workers have blackouts and which are active in this project.'),
     tool('skills', 'See the working rules installed for your agents.'),
     tool('handoffs', 'Read what agents left for the next session.'),
     tool('sprintHistory', 'Review the outcomes of earlier sprints.'),

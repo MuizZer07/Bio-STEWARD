@@ -4,10 +4,13 @@
 // Nothing the view does may change a file of the workspace (AC-S9).
 import { strict as assert } from 'node:assert';
 import { createHash } from 'node:crypto';
-import { appendFileSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync } from 'node:fs';
+import { appendFileSync, lstatSync, readdirSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { TestApi } from '../../src/extension';
+import { parseSprintStatus } from '../../src/model/full';
+import { LiveSprint } from '../../src/ui/sprint';
+import { DETAILS_SCHEME } from '../../src/ui/preview';
 import type { ViewNode } from '../../src/model/views';
 
 const example = process.env.BIO_STEWARD_TEST_EXAMPLE;
@@ -69,7 +72,7 @@ describe('live sprint view in the test host (T13, S9)', function () {
 
   it('shows the running task from the ledger (no git), and shows its progress in Work', () => {
     assert.equal(api.work.tree.nodes[0]?.label, 'Sprint activity');
-    assert.equal(api.work.tree.nodes[0]?.path, `development/sprints/${SID}.toml`);
+    assert.deepEqual(api.work.tree.nodes[0]?.sprintTarget, { sprint: SID });
     assert.match(node('task/T01')?.description ?? '', /^Running · .+ · shell$/);
     assert.equal(node('task/T01/git'), undefined, 'no git facts: the view reads no git (D1)');
     assert.match(node('task/T01')?.tooltip ?? '', /Live sprint details have not loaded yet/);
@@ -91,6 +94,115 @@ describe('live sprint view in the test host (T13, S9)', function () {
     assert.match(api.work.tree.nodes.find(({ kind }) => kind === 'sprint')?.description ?? '', /1 of 12 done/);
   });
 
+  it('test_s111_e1_sprint_activity_rows_open_readable_summaries', async function () {
+    this.timeout(60000);
+    const status = parseSprintStatus(readFileSync(join(__dirname,
+      '../../../test/fixtures/cockpit/full/sprint-status/geo-sprint.json'), 'utf8'));
+    assert.ok(status);
+    const logChannel = vscode.window.createOutputChannel('Sprint navigation test', { log: true });
+    // The extension's own LiveSprint takes the folder path as VS Code gives it (on macOS /tmp is a link): so does this one.
+    const live = new LiveSprint({ root: vscode.workspace.workspaceFolders![0].uri.fsPath, log: logChannel, isTrusted: () => true, notify: () => undefined, watch: false,
+      status: async () => ({
+        ...status, tasks: status.tasks.map((task) => task.id !== 'T01' ? task
+          : { ...task, last_step: { tool: 'Shell', command: 'npm run check' } }),
+      }),
+    });
+    try {
+      await live.refresh();
+      api.sprint.view.update(live, true);
+      const { tree } = api.sprint.view;
+      const visible = walk(tree.nodes).map(({ id }) => id);
+      for (const type of ['check/0', 'commit', 'step']) assert.ok(visible.includes(`sprint/${SID}/task/T01/${type}`));
+      for (const id of visible) {
+        // The extension's own live sprint may redraw the shared view meanwhile: show this test's sprint again first.
+        api.sprint.view.update(live, true);
+        const current = walk(api.sprint.view.tree.nodes).find((entry) => entry.id === id);
+        assert.ok(current, id);
+        const { command } = api.sprint.view.tree.getTreeItem(current);
+        assert.ok(command);
+        const uri = await vscode.commands.executeCommand<vscode.Uri>(command.command, ...command.arguments ?? []);
+        assert.equal(uri?.scheme, DETAILS_SCHEME, current.label);
+        assert.doesNotMatch(uri.path, /\.jsonl$/i);
+        if (current.sprintTarget?.task === 'T01') {
+          const doc = await vscode.workspace.openTextDocument(uri);
+          assert.match(doc.getText(), /Scaffold the extension/);
+        }
+      }
+      const task = node('task/T01');
+      assert.ok(task);
+      const log = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.row.sprintLog', task);
+      assert.equal(log?.scheme, DETAILS_SCHEME);
+      assert.match((await vscode.workspace.openTextDocument(log)).getText(), /The run log is unavailable/);
+    } finally {
+      live.dispose();
+      logChannel.dispose();
+      api.sprint.view.update(api.sprint.live, true);
+    }
+  });
+
+  it('test_s111_e1_diff_only_copies_the_command_and_stale_hold_opens_the_task', async function () {
+    this.timeout(30000);
+    const initial = readFileSync(ledger, 'utf8');
+    const waiting = node('task/T02');
+    assert.ok(waiting);
+    assert.match(api.sprint.view.tree.getTreeItem(waiting).contextValue ?? '', /sprint-hold/);
+    const base = 'a'.repeat(40);
+    const lines = initial.trimEnd().split('\n').map((line) => {
+      const entry = JSON.parse(line);
+      return entry.kind === 'state' && entry.state === 'running' && entry.task === 'T01'
+        ? JSON.stringify({ ...entry, base_commit: base }) : line;
+    });
+    try {
+      writeFileSync(ledger, lines.join('\n') + '\n');
+      await api.sprint.live?.refreshNow();
+      const done = node('task/T01');
+      assert.ok(done);
+      assert.match(api.sprint.view.tree.getTreeItem(done).contextValue ?? '', /sprint-diff/);
+      assert.doesNotMatch(api.sprint.view.tree.getTreeItem(done).contextValue ?? '', /sprint-hold/);
+      const active = vscode.window.tabGroups.activeTabGroup.activeTab;
+      assert.equal(await vscode.commands.executeCommand('bioSteward.row.sprintDiff', done), undefined);
+      assert.equal(vscode.window.tabGroups.activeTabGroup.activeTab, active);
+      assert.match(api.clipboard.text ?? '', new RegExp(`diff .* ${base} [a-f0-9]{40} --$`));
+      writeFileSync(ledger, lines.join('\n') + '\n' + JSON.stringify({
+        kind: 'order', task: 'T02', order: 'hold', time: '2026-11-26T20:23:00Z',
+      }) + '\n');
+      await api.sprint.live?.refreshNow();
+      const stale = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.row.sprintHold', waiting);
+      assert.equal(stale?.scheme, DETAILS_SCHEME);
+    } finally {
+      writeFileSync(ledger, initial);
+      await api.sprint.live?.refreshNow();
+    }
+  });
+
+  it('test_s111_e3_f18_offers_hold_only_on_a_ready_unheld_task', async function () {
+    this.timeout(30_000);
+    const original = readFileSync(ledger, 'utf8');
+    const context = (id: string) => {
+      const current = node(`task/${id}`);
+      assert.ok(current);
+      return api.sprint.view.tree.getTreeItem(current).contextValue ?? '';
+    };
+    assert.match(context('T02'), /(?:^| )sprint-hold(?: |$)/, 'waiting for an order');
+    assert.doesNotMatch(context('T01'), /sprint-hold/, 'already finished');
+    try {
+      await vscode.commands.executeCommand('bioSteward.row.sprintHold', node('task/T02'));
+      assert.match(api.clipboard.text ?? '', /sprint hold .* T02$/);
+      const copied = api.clipboard.text;
+      appendFileSync(ledger, `${recorded[6]}\n${recorded[7]}\n`);
+      await until(() => node('task/T02')?.description?.startsWith('Running') === true, 'the task starts');
+      assert.doesNotMatch(context('T02'), /sprint-hold/);
+      appendFileSync(ledger, JSON.stringify({ kind: 'state', state: 'failed', task: 'T02', time: '2026-11-26T20:40:00Z' }) + '\n');
+      await until(() => node('task/T02')?.description?.startsWith('Failed') === true, 'the task fails');
+      assert.doesNotMatch(context('T02'), /sprint-hold/);
+      await vscode.commands.executeCommand('bioSteward.row.sprintHold', node('task/T02'));
+      assert.equal(api.clipboard.text, copied);
+    } finally {
+      writeFileSync(ledger, original);
+      await api.sprint.live?.refreshNow();
+    }
+  });
+
   it('copies the order command for a waiting task, and never runs it', async () => {
     const copied = await vscode.commands.executeCommand<string>('bioSteward.sprint.copyOrderCommand', node('task/T02'));
     assert.equal(copied, `steward sprint go ${SID} T02`);
@@ -102,9 +214,11 @@ describe('live sprint view in the test host (T13, S9)', function () {
     appendFileSync(ledger, `${recorded[6]}\n${recorded[7]}\n`);
     await until(() => (node('task/T02')?.description ?? '').startsWith('Running · '), 'T02 running');
     assert.match(api.work.tree.nodes.find(({ kind }) => kind === 'sprint')?.description ?? '', /1 of 12 done/);
+    // Earlier tests rewrite and restore the ledger, which can add notices: count from here.
+    const before = api.sprint.notices.length;
     appendFileSync(ledger, `${JSON.stringify({ branch: `sprint/${SID}/T02`, kind: 'state', note: 'steward run exited 124', state: 'failed', task: 'T02', time: '2026-11-26T20:40:00Z' })}\n`);
-    await until(() => api.sprint.notices.length >= 3, 'the watchdog notification');
-    assert.deepEqual(api.sprint.notices.slice(2).map((n) => [n.kind, n.task, n.level]), [['watchdog', 'T02', 'warning']]);
+    await until(() => api.sprint.notices.length > before, 'the watchdog notification');
+    assert.deepEqual(api.sprint.notices.slice(before).map((n) => [n.kind, n.task, n.level]), [['watchdog', 'T02', 'warning']]);
     assert.equal(node('task/T02/note')?.label, 'The task reached a run limit');
     assert.equal(node('task/T02/note')?.tooltip, 'steward run exited 124');
   });

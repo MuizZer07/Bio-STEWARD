@@ -77,6 +77,21 @@ ONE_WAY: dict[str | None, set[str]] = {
 # is noted (or closed); the 0.8.1 - 0.11.0 two-way transitions stay valid for ledgers that recorded them (FB-017)
 RESPONSE: dict[str | None, set[str]] = {**_BASE, "acknowledged": _BASE["acknowledged"] | {"noted", "closed"},
                                         "noted": {"closed"}}
+WITHDRAWN_RESPONSE = "withdrawn"
+SENT_RESPONSE = {state: allowed | {WITHDRAWN_RESPONSE} for state, allowed in TWO_WAY.items()}
+SENT_RESPONSE[WITHDRAWN_RESPONSE] = set()
+RECEIVED_RESPONSE = {state: allowed | ({WITHDRAWN_RESPONSE} if state is not None else set())
+                     for state, allowed in RESPONSE.items()}
+RECEIVED_RESPONSE[WITHDRAWN_RESPONSE] = set()
+
+
+def response_withdrawn(entries: list[dict[str, Any]], sender: str) -> bool:
+    last = entries[-1] if entries else {}
+    note = last.get("note")
+    return (last.get("state") == WITHDRAWN_RESPONSE and last.get("by") == sender
+            and isinstance(note, str) and bool(note.strip()))
+
+
 # release notices (§5b, 0.9.0 D1, D2): the consumer acknowledges, then adopts (with its parity record) or declines
 RELEASE: dict[str | None, set[str]] = {
     None: {"filed", "acknowledged"},
@@ -164,15 +179,18 @@ def valid_inbox(found: dict[str, list[tuple[str, str]]], root: Path) -> set[str]
 def removal_context(root: Path) -> tuple[dict[str, list[dict[str, Any]]], set[str], dict[str, list[tuple[str, str] | None]]]:
     """(ledger states, the IDs with a file in inbox/, the bindings of this project's responses by target)."""
     found = items(root)
+    history = states(root)
     answers: dict[str, list[tuple[str, str] | None]] = {}
     for _, text in found.get("responses", []):
         try:
             head = parse(text)[0]
         except (ValueError, RecursionError):
             continue
-        if head.get("kind") == "response" and isinstance(head.get("responds_to"), str):
+        iid = head.get("id")
+        if (head.get("kind") == "response" and isinstance(head.get("responds_to"), str)
+                and (not valid_id(iid) or not response_withdrawn(history.get(iid, []), head.get("from")))):
             answers.setdefault(head["responds_to"], []).append(answered(text))
-    return states(root), valid_inbox(found, root), answers
+    return history, valid_inbox(found, root), answers
 
 
 def may_be_gone(root: Path, item_id: str) -> bool:
@@ -514,7 +532,8 @@ def state_tables() -> str:
            "a target ID or evidence); a received item's `shipped` note starts with this project's release tag.\n"]
     for title, m in (("Items received (inbox): the receiver decides", TWO_WAY),
                      ("This project's own items (outbox): the receiver's states arrive as observations", REQUESTER),
-                     ("Responses received (inbox): a decision already, noted on receipt", RESPONSE),
+                     ("Responses sent (responses): the sender can withdraw with a note", SENT_RESPONSE),
+                     ("Responses received (inbox): note or close the decision; pull sender withdrawals", RECEIVED_RESPONSE),
                      ("Release notices: the consumer acknowledges, then adopts or declines", RELEASE),
                      ("One-way items (oneway/)", ONE_WAY)):
         out += [f"\n### {title}\n", "| From | To |", "|---|---|"]
@@ -583,7 +602,9 @@ def machine_for(place: str, kind: str | None) -> dict[str | None, set[str]]:
     if kind == "release":
         return RELEASE
     if kind == "response" and place == "inbox":
-        return RESPONSE
+        return RECEIVED_RESPONSE
+    if kind == "response" and place == "responses":
+        return SENT_RESPONSE
     return REQUESTER if place == "outbox" else TWO_WAY
 
 
@@ -606,6 +627,8 @@ def reply_options(root: Path, iid: str, place: str, state: str | None) -> list[d
     try:
         head, _ = parse(hit[1].read_text(encoding="utf-8"))
     except (OSError, ValueError, RecursionError):
+        return []
+    if head.get("kind") == "response":
         return []
     sender = head.get("from")
     if not isinstance(sender, str) or not re.fullmatch(PROJECT_CODE_PATTERN, sender):
@@ -1098,7 +1121,7 @@ class TermsRefused(ItemSkipped):
 
 
 def receive(root: Path, repo_id: str, code: str, data: bytes, source: dict[str, Any],
-            screen: Any = None) -> tuple[str, str]:
+            screen: Any = None, *, withdrawn: bool = False) -> tuple[str, str]:
     """Take one item into inbox/: (id, outcome) with outcome received | already received | changed at the peer.
     The file and its acknowledgement (with the sender's commit and the file's hash) are recorded together. `screen`,
     when given, is called as screen(rel, data) before a new item is written and returns its term hits; any hit
@@ -1113,7 +1136,7 @@ def receive(root: Path, repo_id: str, code: str, data: bytes, source: dict[str, 
     if peer not in (None, "file") and it.from_ != peer:  # Q11: an item pulled from a peer is that peer's own
         raise ValueError(f"{it.id} claims sender {it.from_}, but it came from peer {peer}")
     target = None
-    if it.kind == "response" and it.responds_to:
+    if it.kind == "response" and it.responds_to and not withdrawn:
         tp = folder(root) / "outbox" / f"{it.responds_to}.md"
         if tp.is_file():
             target = Item.model_validate(parse(tp.read_text(encoding="utf-8"))[0])
@@ -1145,7 +1168,11 @@ def receive(root: Path, repo_id: str, code: str, data: bytes, source: dict[str, 
             set_state(root, repo_id, it.id, "acknowledged", f"received from {it.from_}", code, False, it.kind,
                       {"received": {**source, "sha256": hashlib.sha256(data).hexdigest()}}, place="inbox")
             rec = {"sha256": hashlib.sha256(data).hexdigest()}
-        intact = same and isinstance(rec, dict) and rec.get("sha256") == hashlib.sha256(data).hexdigest()
+        digest = hashlib.sha256(data).hexdigest()
+        intact = same and isinstance(rec, dict) and rec.get("sha256") == digest
+        if withdrawn and (intact or (same and recorded_receipt(hist) == "unhashed")):
+            _receive_withdrawal(root, repo_id, it, source["commit"], digest)
+            return it.id, "already received; response withdrawn by sender"
         if intact and it.kind == "release":  # U7: a retry completes the observations, after the receipt is checked
             _observe_shipped(root, repo_id, it, data)
         if intact and target is not None and not target_mismatch(root, data.decode("utf-8", "replace"), it.responds_to):
@@ -1164,6 +1191,9 @@ def receive(root: Path, repo_id: str, code: str, data: bytes, source: dict[str, 
         raise
     else:
         forget(dest)
+    if withdrawn:
+        _receive_withdrawal(root, repo_id, it, source["commit"], hashlib.sha256(data).hexdigest())
+        return it.id, "received; response withdrawn by sender"
     if it.kind == "release":  # DEF-028: the notice names this project's items the release shipped
         _observe_shipped(root, repo_id, it, data)
     if target is not None and target_mismatch(root, data.decode("utf-8", "replace"), it.responds_to):
@@ -1311,6 +1341,24 @@ class _Recorded(Exception):
     pass
 
 
+def _receive_withdrawal(root: Path, repo_id: str, item: Item, commit: str, digest: str) -> None:
+    """Record a withdrawal from the peer's committed ledger against the received bytes."""
+    def decide(entries: list[dict[str, Any]]) -> tuple[str, dict[str, Any]]:
+        history = _state_history(entries).get(item.id, [])
+        before = current(history)
+        if (recorded_receipt(history) not in (digest, "unhashed")
+                or WITHDRAWN_RESPONSE not in RECEIVED_RESPONSE.get(before, set())):
+            raise _Recorded()
+        return "state", {"item": item.id, "state": WITHDRAWN_RESPONSE, "from_state": before, "by": item.from_,
+                         "note": f"sender withdrew the response at {commit}"}
+
+    ledger_ok(root)
+    try:
+        ledger(root, repo_id).transaction(decide)
+    except _Recorded:
+        pass
+
+
 def observe(root: Path, repo_id: str, item_id: str, state: str, by: str, evidence: str) -> dict[str, Any] | None:
     """Record what the receiver reported about this project's own item, as an observation with its source: never as
     this project's own state (DEF-025; principle 3). Checked and appended under the ledger lock, so two retries
@@ -1347,8 +1395,11 @@ def observations(root: Path) -> dict[str, list[dict[str, Any]]]:
 
     out: dict[str, list[dict[str, Any]]] = {}
     p = folder(root) / "log.jsonl"
-    for e in verify(p).entries if p.is_file() else []:
-        if e.get("kind") == "observed":
+    entries = verify(p).entries if p.is_file() else []
+    withdrawn = {iid for iid, history in _state_history(entries).items()
+                 if iid.split("-")[1] == "RSP" and current(history) == WITHDRAWN_RESPONSE}
+    for e in entries:
+        if e.get("kind") == "observed" and e.get("evidence") not in withdrawn:
             out.setdefault(e["item"], []).append(e)
     return out
 

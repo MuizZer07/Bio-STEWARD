@@ -1,6 +1,7 @@
 // Reads the active sprint files and ledgers for Work, and refreshes while they change.
 import * as vscode from 'vscode';
-import { isShown, notices, orderCommand, sprintNodes, type Notice, type SprintSnapshot } from '../model/sprint';
+import { canOrderTask, isShown, notices, orderCommand, sprintNodes, type Notice, type SprintSnapshot } from '../model/sprint';
+import { closedEntry, closedReport, sprintActivity, sprintDiff } from '../model/sprintSummary';
 import type { SprintStatusDocument } from '../model/full';
 import type { ViewNode } from '../model/views';
 import { SprintReader } from '../sprints';
@@ -174,6 +175,11 @@ export class LiveSprint implements vscode.Disposable {
 
 export class SprintView implements vscode.Disposable {
   readonly tree = new NodeTree();
+  readonly #holdRows = new WeakMap<ViewNode, string>();
+
+  staleHoldRoot(input: unknown): string | undefined {
+    return typeof input === 'object' && input ? this.#holdRows.get(input as ViewNode) : undefined;
+  }
 
   // `projectName` is given in a multi-folder window, where Work groups tasks by project but shows the sprint of the
   // active project only: the row names it (round 7, Q2).
@@ -181,23 +187,36 @@ export class SprintView implements vscode.Disposable {
     const nodes = live && trusted ? sprintNodes(live.snapshots, { now, statuses: live.statuses }).map((node): ViewNode => {
       const sprint = live.snapshots.find(({ id }) => node.id === `sprint/${id}`);
       if (!sprint) return node;
-      const running = [...sprint.states.values()].some(({ state }) => state === 'running' || state === 'checking');
+      const running = [...sprint.states.values()].some(({ state }) => state === 'running' || state === 'checking' || state === 'paused');
+      const closed = closedEntry(sprint);
+      const report = closedReport(sprint);
+      const activity = sprintActivity(sprint);
       const record = (row: ViewNode): ViewNode => {
         const sprintTask = row.kind === 'sprint-task' || row.kind === 'sprint-task-waiting';
         const label = sprintTask ? sprint.plan?.byId.get(row.code ?? '')?.title ?? row.label
           : row.id.endsWith('/commit') ? 'Recorded commit'
             : row.kind === 'sprint-check' ? 'Acceptance check' : row.label;
+        const taskId = /^sprint\/[^/]+\/task\/([^/]+)/.exec(row.id)?.[1] ?? (row.kind === 'sprint-event' ? row.code : undefined);
+        const state = taskId && sprint.states.get(taskId);
+        const contexts = report ? ['sprint-report'] : [];
+        const hold = sprintTask && taskId && canOrderTask(sprint, live.statuses.get(sprint.id), taskId, 'hold', !!closed);
+        if (hold) contexts.push('sprint-hold');
+        if (sprintTask && taskId && state && sprintDiff(state.state, activity.get(taskId)?.run?.base_commit, state.commit)) {
+          contexts.push('sprint-diff');
+        }
         const technical = row.kind === 'sprint-check' || row.id.endsWith('/step') || row.id.includes('/commits');
-        return {
-          ...row, label, command: sprintTask ? undefined : 'openFile', path: sprintTask ? undefined : sprint.ledgerFile,
+        const mapped: ViewNode = {
+          ...row, label, contexts, sprintTarget: { sprint: sprint.id, task: taskId },
           description: row.kind === 'sprint-check' ? row.label : technical ? undefined : row.description,
           children: row.children?.map(record),
         };
+        if (hold) this.#holdRows.set(mapped, live.root);
+        return mapped;
       };
       return {
-        ...node, label: 'Sprint activity', contexts: running ? ['running'] : undefined,
+        ...node, label: 'Sprint activity', contexts: [...(running ? ['running'] : []), ...(report ? ['sprint-report'] : [])],
         description: projectName ? [projectName, node.description].filter(Boolean).join(' · ') : node.description,
-        command: 'openFile', path: sprint.file, children: node.children?.map(record),
+        sprintTarget: { sprint: sprint.id }, children: node.children?.map(record),
       };
     }) : [];
     this.tree.set([

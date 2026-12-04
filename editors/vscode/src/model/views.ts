@@ -23,6 +23,7 @@ import type { ReviewImpacts } from './pathReview';
 import type { TimelineEventsDocument } from './events';
 import type { ReleaseReadinessDocument } from './releaseReadiness';
 import type { ChartImage, ChartsDocument, ResearchMapDocument } from './researchMap';
+import type { WorkerAvailabilityState } from './workerAvailability';
 import type { HandoffsDocument, SprintsDocument, TokensTrendDocument, TrendGrouping } from './agentWorkspace';
 import { timeAgo } from './inbox';
 import { formatArgv } from '../cli/upgrade';
@@ -69,6 +70,8 @@ export interface ProjectState {
   readonly audit?: AuditState;
   // P4: `steward tokens report --format json`.
   readonly tokens?: TokensState;
+  readonly tokenTaskTitles?: ReadonlyMap<string, import('./tokens').MeteredTask>;
+  readonly tokenTrendTaskTitles?: ReadonlyMap<string, import('./tokens').MeteredTask>;
   // The versioned approval queue.
   readonly approvals?: ApprovalsState;
   // P6: the decisions log steward.toml names, found on disk (no CLI call; its entries are not read).
@@ -86,6 +89,7 @@ export interface ProjectState {
   // B01 (CLI 0.27), the Agents group: handoff history, sprint history, and the token trend (its grouping, its JSON
   // and its chart).
   readonly handoffs?: FullRead<HandoffsDocument>;
+  readonly workerAvailability?: WorkerAvailabilityState;
   readonly sprintHistory?: FullRead<SprintsDocument>;
   readonly tokensTrend?: FullRead<TokensTrendDocument>;
   readonly tokensTrendImage?: FullRead<ChartImage>;
@@ -208,7 +212,7 @@ export type NodeKind =
   | 'release-readiness-note' | 'release-readiness-summary' | 'release-readiness-item' | 'release-readiness-project'
   | 'charts-project' | 'charts-note' | 'chart'
   | 'agents-project' | 'agents-note' | 'agents-group' | 'agents-item' | 'agents-file'
-  | 'handoff' | 'sprint-history' | 'trend-image' | 'trend-total' | 'trend-group'
+  | 'availability-note' | 'availability-worker' | 'today-watchdog' | 'handoff' | 'sprint-history' | 'trend-image' | 'trend-total' | 'trend-group'
   | 'records-project' | 'records-note' | 'records-file'
   | 'validation-project' | 'validation-note' | 'validation-record'
   | 'publication-project' | 'publication-note' | 'path-stage' | 'publication-file' | 'publication-detail'
@@ -228,6 +232,7 @@ export interface ViewNode {
   // Plain text; the UI never renders it as markdown or HTML.
   readonly tooltip?: string;
   readonly details?: string;
+  readonly evidence?: readonly string[];
   readonly accessibilityLabel?: string;
   readonly icon?: { readonly codicon: string; readonly tone?: Tone };
   readonly children?: readonly ViewNode[];
@@ -235,7 +240,7 @@ export interface ViewNode {
   readonly command?: 'runCheck' | 'showLog' | 'checkSkills' | 'installSkills' | 'resume' | 'showTimeline'
     | 'openFile' | 'openTokenSettings' | 'openTaskFile' | 'openDecisionLog' | 'useTokenFolder' | 'startTokenWindow'
     | 'openNotification' | 'upgradeCli' | 'runFirstCheck' | 'installCli' | 'setupProject'
-    | 'openFolder' | 'manageTrust' | 'redetectCli' | 'showChecks' | 'todayList' | 'pullMessages';
+    | 'openFolder' | 'manageTrust' | 'redetectCli' | 'showChecks' | 'todayList' | 'pullMessages' | 'showWorkTask';
   // The project root a command acts on (the Today panel shows several projects at once).
   readonly root?: string;
   // The notification ID for `openNotification` and per-item read/unread actions.
@@ -249,6 +254,7 @@ export interface ViewNode {
   readonly code?: string;
   readonly nextKind?: string;
   readonly nextItemId?: string;
+  readonly sprintTarget?: import('./sprintSummary').SprintTarget;
   readonly next?: string;
   readonly source?: string;
   readonly anchor?: Readonly<{ path: string; line?: number }>;

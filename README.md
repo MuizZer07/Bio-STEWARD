@@ -8,7 +8,8 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-1.1.0%20stable-1d7a4e">
+  <a href="https://github.com/MuizZer07/Bio-STEWARD/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/MuizZer07/Bio-STEWARD/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="version" src="https://img.shields.io/badge/version-1.2.0%20stable-1d7a4e">
   <a href="https://pypi.org/project/bio-steward/"><img alt="PyPI" src="https://img.shields.io/pypi/v/bio-steward?label=PyPI&color=1d7a4e"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward"><img alt="VS Code extension" src="https://img.shields.io/badge/VS%20Code-Marketplace-0b6f72"></a>
   <img alt="python" src="https://img.shields.io/badge/python-3.11%2B-0b6f72">
@@ -54,8 +55,8 @@
 | | Where | Install |
 |---|---|---|
 | 🐍 **The CLI** (`steward`) | [PyPI: bio-steward](https://pypi.org/project/bio-steward/) | `uv tool install bio-steward` (or `pipx install bio-steward`) |
-| 🧩 **The VS Code extension** | [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) · [Open VSX](https://open-vsx.org/extension/MuizZer07/bio-steward) (VSCodium, Cursor; listing pending) | search **Bio-STEWARD** in the Extensions view, or `code --install-extension MuizZer07.bio-steward` |
-| 🗂️ **Source, releases, issues** | [GitHub: MuizZer07/Bio-STEWARD](https://github.com/MuizZer07/Bio-STEWARD) · [releases](https://github.com/MuizZer07/Bio-STEWARD/releases) | `uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.1.0"` |
+| 🧩 **The VS Code extension** | [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) · [Open VSX](https://open-vsx.org/extension/MuizZer07/bio-steward) (VSCodium, Cursor) | search **Bio-STEWARD** in the Extensions view, or `code --install-extension MuizZer07.bio-steward` |
+| 🗂️ **Source, releases, issues** | [GitHub: MuizZer07/Bio-STEWARD](https://github.com/MuizZer07/Bio-STEWARD) · [releases](https://github.com/MuizZer07/Bio-STEWARD/releases) | `uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.2.0"` |
 | 📑 **Cite it** | [Zenodo: doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977) (every version) | [BibTeX below](#-cite) |
 
 The extension reads what the CLI writes and decides nothing itself, so install both: the CLI does the checking,
@@ -97,8 +98,8 @@ steward check --summary
 ```
 Then just ask your coding agent: **"Run the using-steward skill."** It runs the checks, reads the result and tells you
 what is ready. It is a development tool, never a runtime dependency. Pinning in a requirements file:
-`bio-steward==1.1.0`, or a tag of the public repository: `bio-steward @
-git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.1.0`.
+`bio-steward==1.2.0`, or a tag of the public repository: `bio-steward @
+git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.2.0`.
 
 **Try it on real data** (0.20.0): a public GEO series, GSE7621 (Parkinson's disease substantia nigra, 25 samples),
 fetched with its checksum, its samples checked, a pre-written analysis run, its tables and paper numbers traced:
@@ -362,7 +363,7 @@ python tools/measure_footprint.py --check
 tools/ci_local.sh                        # the same checks in Linux containers, on a clean export of HEAD
 ```
 
-> **Status: stable, latest release `v1.1.0`.** Tested (2000+ tests on macOS, and on Linux with Python 3.11 and
+> **Status: stable, latest release `v1.2.0`.** Tested (2000+ tests on macOS, and on Linux with Python 3.11 and
 > 3.13). The CLI is on [PyPI](https://pypi.org/project/bio-steward/), the extension on the
 > [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward). Commands, JSON documents, exit codes, configuration keys and rule IDs
 > keep their meaning until 2.0 ([docs/stability.md](docs/stability.md)). See the [changelog](CHANGELOG.md).

@@ -1,11 +1,10 @@
 import * as vscode from 'vscode';
-import { unlinkedFile } from '../cli/paths';
 import { tasksNodes } from '../model/tasks';
 import { orderProjects } from '../model/today';
 import type { ViewNode } from '../model/views';
 import type { Project } from '../project';
 import { NodeTree } from './tree';
-import { openFile } from './preview';
+import type { ProjectFileOpener } from './preview';
 
 export const TASKS_VIEW = 'bioSteward.tasks';
 export const TASKS_REFRESH_COMMAND = 'bioSteward.tasks.refresh';
@@ -35,19 +34,12 @@ export class TasksView implements vscode.Disposable {
 
 // A row's file, opened only if it is still a task file the panel listed for that project and still a regular file
 // inside the project reached without a link and not through `.git` (checked when it is clicked).
-export async function openTaskFile(projects: readonly Project[], input: unknown, asText = false): Promise<vscode.Uri | undefined> {
+export async function openTaskFile(projects: readonly Project[], input: unknown, open: ProjectFileOpener): Promise<vscode.Uri | undefined> {
   if (!vscode.workspace.isTrusted || typeof input !== 'object' || input === null) return undefined;
   const { root, path } = input as Partial<ViewNode>;
   const project = projects.find((p) => p.root === root);
   const board = project?.state.board;
   if (!project || !project.state.trusted || typeof path !== 'string') return undefined;
   const listed = (board?.kind === 'ready' ? board.doc.tasks : []).find((task) => `${project.root}/${task.path}` === path);
-  if (!listed) return undefined;
-  if (!await unlinkedFile(project.root, listed.path)) {
-    void vscode.window.showWarningMessage(`Bio-STEWARD: Could not open the task file. It may be missing or reached through a link. File: ${listed.path}`);
-    return undefined;
-  }
-  const uri = vscode.Uri.file(`${project.root}/${listed.path}`);
-  await openFile(uri, asText);
-  return uri;
+  return listed ? open(project, listed.path) : undefined;
 }

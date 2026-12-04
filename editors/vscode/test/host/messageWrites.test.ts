@@ -9,8 +9,6 @@ import type { ViewNode } from '../../src/model/views';
 import type { MessagePrompts } from '../../src/ui/messageWrites';
 import { waitForDetection } from './detection';
 
-const fixture = join(__dirname, '..', '..', '..', 'test', 'recorded', 'today', 'notifications-v1.1.json');
-
 describe('Today message writes', function () {
   this.timeout(120_000);
   let api: TestApi;
@@ -165,37 +163,27 @@ describe('Today message writes', function () {
     assert.equal(rowFor(response.id), undefined);
   });
 
-  it('opens a legacy message, then uses recorded reply choices and shows the real CLI refusal', async () => {
-    const legacy = rowFor(request.id);
-    assert.ok(legacy);
-    assert.doesNotMatch(api.today.tree.getTreeItem(legacy).contextValue ?? '', /message-reply/);
-    assert.match(legacy.tooltip ?? '', /1\.1 or later to reply from here/);
+  it('test_s111_e2_uses_pinned_cli_reply_choices_and_shows_the_cli_refusal', async () => {
+    const current = rowFor(request.id);
+    assert.ok(current);
+    assert.match(api.today.tree.getTreeItem(current).contextValue ?? '', /message-reply/);
     await vscode.commands.executeCommand('bioSteward.today.openList', 'inbox');
-    const opened = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.today.openListRow', { list: 'inbox', id: legacy.id });
+    const opened = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.today.openListRow', { list: 'inbox', id: current.id });
     assert.equal(opened.scheme, 'file');
     await api.notifications.readStore.clear();
 
-    // The pinned CLI performs the writes. The adapter adds only the optional 1.1 reply fields to its reads.
-    const adapter = join(scratch, 'steward-with-reply-options');
+    const adapter = join(scratch, 'steward-record-reply-arguments');
     const calls = join(scratch, 'reply-calls.jsonl');
     writeFileSync(adapter, `#!/usr/bin/env node
 const { spawnSync } = require('node:child_process');
-const { appendFileSync, readFileSync } = require('node:fs');
+const { appendFileSync } = require('node:fs');
 const args = process.argv.slice(2);
 const command = args.slice(0, args[0] === 'exchange' ? 2 : 1).join(' ');
 const id = ${JSON.stringify(request.id)};
 if (command === 'exchange respond') appendFileSync(${JSON.stringify(calls)}, JSON.stringify(args) + '\\n');
 const result = spawnSync(${JSON.stringify(cli)}, args, { encoding: 'utf8' });
 process.stderr.write(result.stderr || '');
-if (result.status === 0 && ['next', 'notifications', 'exchange status'].includes(command) && args.includes('json')) {
-  const doc = JSON.parse(result.stdout);
-  const option = JSON.parse(readFileSync(${JSON.stringify(fixture)}, 'utf8')).items[0].reply_options;
-  for (const item of doc.items || doc.waiting_on_human || []) {
-    if ((item.id === id || item.id === 'exchange:' + id) &&
-      (command !== 'exchange status' || item.place === 'inbox' && item.state === 'acknowledged')) item.reply_options = option;
-  }
-  process.stdout.write(JSON.stringify(doc));
-} else process.stdout.write(result.stdout || '');
+process.stdout.write(result.stdout || '');
 process.exit(result.status ?? 1);
 `, { mode: 0o755 });
     await projectConfig().update('cliPath', adapter, vscode.ConfigurationTarget.Global);
@@ -207,8 +195,13 @@ process.exit(result.status ?? 1);
     const write = async (note: string) => {
       prompts({
         async pick(options) {
-          assert.deepEqual(options, JSON.parse(readFileSync(fixture, 'utf8')).items[0].reply_options);
-          return options[0];
+          const offered = api.notifications.bell.findEntry(api.projects, true, {
+            root, id: rowFor(request.id)?.notificationId,
+          });
+          assert.deepEqual(options, offered?.item.reply_options);
+          const verified = options.find(({ state }) => state === 'verified');
+          assert.ok(verified);
+          return verified;
         },
         async note(option, validate) {
           assert.equal(option.hint, 'Write a note about the decision.');

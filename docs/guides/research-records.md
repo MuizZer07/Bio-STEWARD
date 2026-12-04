@@ -72,7 +72,8 @@ steward task brief development/tasks/LR-001.md --for codex > brief.md   # codex 
 ```
 The brief is generated from the task file: the goal, scope, rules, acceptance criteria and the repository state, with
 the agent's own conventions. Use `--output BRIEF.md` to write only the prompt to a file (with the `How to run:` line on
-stderr), and `--strict` to exit `64` if template placeholders remain. It passes your term lists before it is printed.
+stderr), and `--strict` to exit `64` if template placeholders remain. If a configured term list is missing,
+unreadable, symlinked or malformed, the command exits 65 and names the file before printing or writing the brief.
 
 ## Compare runs, and see them
 ```bash

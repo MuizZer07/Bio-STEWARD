@@ -1,3 +1,5 @@
+import type { MeteredTask } from './tokens';
+import { sprintTarget } from './sprintSummary';
 // The Agents group's history panels (RELEASE_v0.27.0_SPEC B01): Handoffs, Sprint History and Token Trends.
 // Each reads one CLI document and shows it; every number and state is the CLI's. Pure: no `vscode` import.
 //
@@ -387,16 +389,18 @@ export function sprintHistoryNodes(inputs: readonly ProjectInput<SprintsDocument
         ...(sprint.closed ? [{ id: `${id}/closed`, kind: 'agents-item' as const, root, label: 'Closed',
           description: closedLine(sprint.closed), icon: { codicon: 'lock' } }] : []),
       ];
-      if (sprint.report) children.push(fileRow(root, `${id}/report`, 'Report', sprint.report, SPRINT_HISTORY_SOURCE, sprint.report));
-      children.push(fileRow(root, `${id}/file`, 'Sprint file', sprint.path, SPRINT_HISTORY_SOURCE, sprint.path));
+      const target = sprintTarget(sprint.id);
+      if (sprint.closed?.via === 'close' && target) children.push({
+        id: `${id}/report`, root, label: 'Report', kind: 'agents-item', sprintTarget: target,
+      });
+      children.push(fileRow(root, `${id}/file`, 'Open sprint plan', sprint.path, SPRINT_HISTORY_SOURCE, sprint.path));
       return {
         id, kind: 'sprint-history', root, label: sprint.id,
         description: [sprint.closed ? 'closed' : undefined, plural(sprint.task_count, 'task'), stateLine(sprint.state_counts), time]
           .filter(Boolean).join(' · '),
         tooltip: sprint.report ?? sprint.path, details: sprintSummary(sprint), source: SPRINT_HISTORY_SOURCE,
         icon: { codicon: sprint.closed ? 'lock' : sprint.report ? 'notebook' : 'history' },
-        // Opens the report (Markdown in preview) when one was written, otherwise the sprint file.
-        path: sprint.report ?? sprint.path, command: 'openFile', code: sprint.id, children,
+        sprintTarget: target, code: sprint.id, children,
       };
     });
     if (!rows.length) rows.push(note('No sprints recorded.'));
@@ -405,6 +409,7 @@ export function sprintHistoryNodes(inputs: readonly ProjectInput<SprintsDocument
 }
 
 interface TrendInput extends ProjectInput<TokensTrendDocument> {
+  readonly names?: ReadonlyMap<string, MeteredTask>;
   readonly by: TrendGrouping;
   readonly image?: FullRead<ChartImage>;
   // E02: the agent log files of the machine settings the read passed (0 or none: steward.toml [tokens]).
@@ -420,7 +425,7 @@ export function trendLogsLine(files: number | undefined): string {
 const GROUPING_LABELS: Readonly<Record<TrendGrouping, string>> = { sprint: 'By sprint', agent: 'By agent', day: 'By day' };
 
 export function trendNodes(inputs: readonly TrendInput[]): ViewNode[] {
-  return perProject(inputs, 'token-trends', ({ root, read, by, image, logs }, note) => {
+  return perProject(inputs, 'token-trends', ({ root, read, by, image, logs, names }, note) => {
     const rows: ViewNode[] = [{
       id: `${root}/token-trends/image`, kind: 'trend-image', root, label: 'Open Token Trend Chart',
       icon: { codicon: 'graph' }, code: by, source: trendSource(by, 'svg'),
@@ -462,7 +467,8 @@ export function trendNodes(inputs: readonly TrendInput[]): ViewNode[] {
         id, kind: 'agents-group', root, label: 'Tasks without usage', description: String(doc.tasks_without_usage.length),
         tooltip: 'Tasks with a window and no usage record the CLI could match to it.',
         children: doc.tasks_without_usage.map((task, n) => ({
-          id: `${id}/${n}`, kind: 'agents-item' as const, root, label: task.task, description: task.issues.join('; '),
+          id: `${id}/${n}`, kind: 'agents-item' as const, root, label: names?.get(task.task)?.title ?? (names ? 'Task window' : task.task),
+          description: names ? [task.task, ...task.issues].join(' · ') : task.issues.join('; '),
         })),
       });
     }

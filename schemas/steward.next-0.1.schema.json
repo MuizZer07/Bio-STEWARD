@@ -72,6 +72,27 @@
       "title": "CheckAction",
       "type": "object"
     },
+    "DecisionAction": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "open_decision",
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[0-9a-f]{12}$",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target"
+      ],
+      "title": "DecisionAction",
+      "type": "object"
+    },
     "FileAction": {
       "additionalProperties": false,
       "properties": {
@@ -118,6 +139,27 @@
       "title": "MessageAction",
       "type": "object"
     },
+    "MilestoneAction": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "open_milestone",
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target"
+      ],
+      "title": "MilestoneAction",
+      "type": "object"
+    },
     "NextEntry": {
       "additionalProperties": false,
       "properties": {
@@ -140,6 +182,9 @@
             },
             {
               "$ref": "#/$defs/SprintAction"
+            },
+            {
+              "$ref": "#/$defs/DecisionAction"
             }
           ],
           "title": "Action"
@@ -193,6 +238,21 @@
             "task_limited"
           ],
           "title": "Kind",
+          "type": "string"
+        },
+        "line": {
+          "title": "Line",
+          "type": "integer"
+        },
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "question": {
+          "title": "Question",
           "type": "string"
         },
         "reply_options": {
@@ -255,6 +315,9 @@
             },
             {
               "$ref": "#/$defs/SprintAction"
+            },
+            {
+              "$ref": "#/$defs/MilestoneAction"
             }
           ],
           "title": "Action"

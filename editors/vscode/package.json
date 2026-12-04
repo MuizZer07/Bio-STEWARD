@@ -2,7 +2,7 @@
   "name": "bio-steward",
   "displayName": "Bio-STEWARD",
   "description": "Check computational-biology projects, track open work, and review approvals inside VS Code.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "MuizZer07",
   "license": "MIT",
   "icon": "icon.png",
@@ -31,7 +31,7 @@
   ],
   "bioSteward": {
     "minimumCli": "1.0.0",
-    "testedWithCli": "1.0.0"
+    "testedWithCli": "1.2.0"
   },
   "extensionKind": [
     "workspace"
@@ -426,8 +426,21 @@
         "enablement": "isWorkspaceTrusted"
       },
       {
+        "command": "bioSteward.workerAvailability.refresh",
+        "title": "Refresh Worker Availability",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
         "command": "bioSteward.help.sprintHistory",
         "title": "What does the Sprint History panel show?",
+        "category": "Bio-STEWARD",
+        "icon": "$(question)"
+      },
+      {
+        "command": "bioSteward.help.workerAvailability",
+        "title": "Help for Worker Availability",
         "category": "Bio-STEWARD",
         "icon": "$(question)"
       },
@@ -677,7 +690,7 @@
       },
       {
         "command": "bioSteward.row.milestone",
-        "title": "Open Milestones",
+        "title": "Open Milestone",
         "category": "Bio-STEWARD",
         "icon": "$(go-to-file)",
         "enablement": "isWorkspaceTrusted"
@@ -775,7 +788,7 @@
       },
       {
         "command": "bioSteward.row.sprintDiff",
-        "title": "Show Diff Range",
+        "title": "Copy Diff Command",
         "category": "Bio-STEWARD",
         "icon": "$(diff)",
         "enablement": "isWorkspaceTrusted"
@@ -949,6 +962,12 @@
         "command": "bioSteward.sprintHistory.focus",
         "title": "Open Sprint History",
         "category": "Bio-STEWARD"
+      },
+      {
+        "command": "bioSteward.workerAvailability.focus",
+        "title": "Open Worker Availability",
+        "category": "Bio-STEWARD",
+        "icon": "$(account)"
       },
       {
         "command": "bioSteward.tokens.focus",
@@ -1166,6 +1185,12 @@
           "when": "bioSteward.toolOpen.sprintHistory"
         },
         {
+          "id": "bioSteward.tool.workerAvailability",
+          "name": "Worker Availability",
+          "contextualTitle": "Bio-STEWARD Tools",
+          "when": "bioSteward.toolOpen.workerAvailability"
+        },
+        {
           "id": "bioSteward.tool.tokens",
           "name": "Tokens",
           "contextualTitle": "Bio-STEWARD Tools",
@@ -1306,6 +1331,11 @@
         "when": "bioSteward.sprintHistoryEmpty == 'untrusted'"
       },
       {
+        "view": "bioSteward.tool.workerAvailability",
+        "contents": "Trust this workspace to see worker availability.\n[Manage Workspace Trust](command:workbench.trust.manage)",
+        "when": "bioSteward.workerAvailabilityAccess == 'untrusted'"
+      },
+      {
         "view": "bioSteward.tool.tokenTrends",
         "contents": "Token Trends shows how many tokens your agents used over time, by sprint, agent or day, counted from their own logs.\nOpen a Bio-STEWARD project folder.",
         "when": "bioSteward.tokenTrendsEmpty == 'none'"
@@ -1420,17 +1450,17 @@
         },
         {
           "command": "bioSteward.sprint.copyOrderCommand",
-          "when": "view == bioSteward.tasks && viewItem == sprint-task-waiting && isWorkspaceTrusted",
+          "when": "view == bioSteward.tasks && viewItem =~ /^sprint-task-waiting(?: |$)/ && isWorkspaceTrusted",
           "group": "inline"
         },
         {
           "command": "bioSteward.tokens.startWindow",
-          "when": "view == bioSteward.tool.tokens && viewItem == tokens-task && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.tokens && viewItem =~ /^tokens-task(?: |$)/ && isWorkspaceTrusted",
           "group": "inline@1"
         },
         {
           "command": "bioSteward.tokens.doneWindow",
-          "when": "view == bioSteward.tool.tokens && viewItem == tokens-task && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.tokens && viewItem =~ /^tokens-task(?: |$)/ && isWorkspaceTrusted",
           "group": "inline@2"
         },
         {
@@ -1475,7 +1505,7 @@
         },
         {
           "command": "bioSteward.row.reveal",
-          "when": "isWorkspaceTrusted && (viewItem =~ / editor-file$/)",
+          "when": "isWorkspaceTrusted && (viewItem =~ / editor-file$/ || viewItem =~ /(?:^| )sprint-report(?: |$)/)",
           "group": "inline@5"
         },
         {
@@ -1525,23 +1555,13 @@
         },
         {
           "command": "bioSteward.row.tokenTask",
-          "when": "isWorkspaceTrusted && (viewItem == tokens-task)",
+          "when": "isWorkspaceTrusted && viewItem =~ /^tokens-task linked-task(?: |$)/",
           "group": "inline@3"
-        },
-        {
-          "command": "bioSteward.row.models",
-          "when": "isWorkspaceTrusted && (viewItem == tokens-task)",
-          "group": "inline@4"
         },
         {
           "command": "bioSteward.row.milestone",
           "when": "isWorkspaceTrusted && (viewItem == drift-milestone || viewItem == today-milestone)",
-          "group": "inline@1"
-        },
-        {
-          "command": "bioSteward.row.blockers",
-          "when": "isWorkspaceTrusted && (viewItem == drift-milestone || viewItem == today-milestone)",
-          "group": "inline@2"
+          "group": "milestone@1"
         },
         {
           "command": "bioSteward.row.milestoneBrief",
@@ -1560,17 +1580,17 @@
         },
         {
           "command": "bioSteward.row.sprintLog",
-          "when": "isWorkspaceTrusted && (viewItem == sprint-task || viewItem == sprint-task-waiting)",
+          "when": "isWorkspaceTrusted && (viewItem =~ /^sprint-task(?:-waiting)?(?: |$)/)",
           "group": "inline@1"
         },
         {
           "command": "bioSteward.row.sprintHold",
-          "when": "isWorkspaceTrusted && (viewItem == sprint-task || viewItem == sprint-task-waiting)",
+          "when": "isWorkspaceTrusted && viewItem =~ /(?:^| )sprint-hold(?: |$)/",
           "group": "sprint@1"
         },
         {
           "command": "bioSteward.row.sprintDiff",
-          "when": "isWorkspaceTrusted && (viewItem == sprint-task || viewItem == sprint-task-waiting)",
+          "when": "isWorkspaceTrusted && viewItem =~ /(?:^| )sprint-diff(?: |$)/",
           "group": "sprint@2"
         },
         {
@@ -1604,11 +1624,6 @@
           "command": "bioSteward.runCheck",
           "when": "view == bioSteward.overview && isWorkspaceTrusted",
           "group": "navigation@1"
-        },
-        {
-          "command": "bioSteward.results.groupBy",
-          "when": "view == bioSteward.overview",
-          "group": "actions"
         },
         {
           "command": "bioSteward.selectProject",
@@ -1664,6 +1679,11 @@
           "command": "bioSteward.tasks.refresh",
           "when": "view == bioSteward.tasks && isWorkspaceTrusted",
           "group": "navigation@90"
+        },
+        {
+          "command": "bioSteward.workerAvailability.focus",
+          "when": "view == bioSteward.tasks",
+          "group": "navigation@20"
         },
         {
           "command": "bioSteward.help.tasks",
@@ -1751,9 +1771,19 @@
           "group": "navigation@90"
         },
         {
+          "command": "bioSteward.workerAvailability.refresh",
+          "when": "view == bioSteward.tool.workerAvailability && isWorkspaceTrusted",
+          "group": "navigation@10"
+        },
+        {
           "command": "bioSteward.help.sprintHistory",
           "when": "view == bioSteward.tool.sprintHistory",
           "group": "navigation@99"
+        },
+        {
+          "command": "bioSteward.help.workerAvailability",
+          "when": "view == bioSteward.tool.workerAvailability",
+          "group": "navigation@90"
         },
         {
           "command": "bioSteward.tokenTrends.groupBy",
@@ -1952,6 +1982,11 @@
         },
         {
           "command": "bioSteward.closeTool",
+          "when": "view == bioSteward.tool.workerAvailability",
+          "group": "navigation@100"
+        },
+        {
+          "command": "bioSteward.closeTool",
           "when": "view == bioSteward.tool.tokens",
           "group": "navigation@100"
         },
@@ -1987,6 +2022,10 @@
         }
       ],
       "commandPalette": [
+        {
+          "command": "bioSteward.results.groupBy",
+          "when": "false"
+        },
         {
           "command": "bioSteward.applySkillsInstall",
           "when": "false"
@@ -2272,7 +2311,15 @@
           "when": "false"
         },
         {
+          "command": "bioSteward.workerAvailability.refresh",
+          "when": "false"
+        },
+        {
           "command": "bioSteward.help.sprintHistory",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.help.workerAvailability",
           "when": "false"
         },
         {
@@ -2413,6 +2460,10 @@
         },
         {
           "command": "bioSteward.sprintHistory.focus",
+          "when": "bioSteward.shell.project"
+        },
+        {
+          "command": "bioSteward.workerAvailability.focus",
           "when": "bioSteward.shell.project"
         },
         {

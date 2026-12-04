@@ -99,6 +99,8 @@ class Ledger:
     locked or written (0.8.1 review N4, O5; 0.9.0 A2, A3). With `base`, the parent directory itself is reached from
     `base` one component at a time without following links (0.9.0 A6)."""
 
+    file_mode = 0o644
+
     def __init__(self, path: Path, name: str, repo_id: str = "unknown", base: Path | None = None):
         self.path, self.name, self.repo_id, self.base = path, name, repo_id, base
 
@@ -116,7 +118,7 @@ class Ledger:
 
     def _open(self, dfd: int, name: str, flags: int) -> int:
         try:
-            fd = open_at(name, flags | os.O_NOFOLLOW | os.O_NONBLOCK | _CLOEXEC, 0o644, dfd)
+            fd = open_at(name, flags | os.O_NOFOLLOW | os.O_NONBLOCK | _CLOEXEC, self.file_mode, dfd)
         except FileNotFoundError:
             raise
         except OSError as e:
@@ -145,8 +147,33 @@ class Ledger:
         finally:
             os.close(dfd)
 
+    def read_checked(self, *, locked: bool = False) -> Verification:
+        """Read through checked descriptors. Use the writer lock when a settled result is required."""
+        def read(dfd: int) -> Verification:
+            try:
+                fd = self._open(dfd, self.path.name, os.O_RDONLY)
+            except FileNotFoundError:
+                return Verification()
+            try:
+                return verify_bytes(_read_all(fd))
+            finally:
+                os.close(fd)
+
+        if locked:
+            return self._locked(read)
+        dfd = self._parent()
+        try:
+            return read(dfd)
+        finally:
+            os.close(dfd)
+
     def append(self, kind: str, body: dict[str, Any]) -> dict[str, Any]:
         return self.transaction(lambda entries: (kind, body))
+
+    def serialize(self, work):
+        """Serialize an operation that may itself append to this ledger."""
+        lock = Ledger(self.path.with_name(self.path.name + ".operation"), self.name, self.repo_id, self.base)
+        return lock._locked(lambda _dfd: work())
 
     def transaction(self, decide) -> dict[str, Any]:
         """Read, decide and append under one exclusive lock, through one checked descriptor.

@@ -43,6 +43,23 @@
       "title": "Install Method",
       "type": "string"
     },
+    "install_source": {
+      "anyOf": [
+        {
+          "enum": [
+            "index",
+            "git",
+            "direct"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Install Source"
+    },
     "installed_version": {
       "title": "Installed Version",
       "type": "string"

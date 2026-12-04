@@ -174,23 +174,24 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
       const sprint = doc.sprints[0];
       assert.equal(row.label, sprint.id);
       assert.equal(row.description, '12 tasks · 6 done · 3 planned · 2 skipped · 1 ready · 2 h 09 min');
-      assert.equal(row.command, 'openFile');
-      assert.equal(row.path, sprint.path);
+      assert.deepEqual(row.sprintTarget, { sprint: sprint.id, task: undefined });
+      assert.equal(row.path, undefined);
       const labels = Object.fromEntries((row.children ?? []).map((c) => [c.label, c]));
       assert.equal(labels.States.description, '6 done · 3 planned · 2 skipped · 1 ready');
       assert.deepEqual(labels.Agents.children?.map((c) => [c.label, c.description]), [['shell', '8 tasks']]);
       assert.equal(labels.Outcome.description, 'merged 0 · accepted 0 · reworked 0');
-      assert.equal(labels['Sprint file'].path, sprint.path);
+      assert.equal(labels['Open sprint plan'].path, sprint.path);
       assert.equal(labels.Report, undefined);
       // The state counts sum to the CLI's task count; nothing is computed here.
       assert.equal(Object.values(sprint.state_counts).reduce((a, b) => a + b, 0), sprint.task_count);
     });
 
-    it('opens the report (Markdown in preview) when one was written, and lists a sprint not started yet', () => {
+    it('uses the sprint destination and lists a sprint not started yet', () => {
       const base = sprints().sprints[0];
       const [row] = sprintHistoryNodes([{ ...one, read: { kind: 'ready', doc: { sprints: [{ ...base, report: 'development/sprints/report.md' }] } } }]);
-      assert.equal(row.path, 'development/sprints/report.md');
-      assert.ok(row.children?.some((c) => c.label === 'Report' && c.path === 'development/sprints/report.md'));
+      assert.deepEqual(row.sprintTarget, { sprint: base.id, task: undefined });
+      assert.equal(row.path, undefined);
+      assert.ok(!row.children?.some((c) => c.label === 'Report'));
       const [planned] = sprintHistoryNodes([{ ...one, read: { kind: 'ready', doc: sprints('sprint-list/geo-cockpit.json') } }]);
       assert.equal(planned.description, '5 tasks · 5 ready');
       assert.equal(planned.children?.find((c) => c.label === 'Ran')?.description, 'not started');

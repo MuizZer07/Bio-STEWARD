@@ -2,7 +2,7 @@
 
 A sprint is a list of tasks for a window of time (a day, an afternoon), each done by a coding agent or a command,
 started one by one when you give the order. Steward supervises each through `steward run` (time and hang limits, the
-run ledger), keeps each in its own branch, and decides that a task is done only when its commands pass. It never
+run ledger), normally keeps each in its own branch, and decides that a task is done only when its commands pass. It never
 merges, approves or signs for an agent.
 
 ![A sprint task's states: proposed, planned, ready, running, checking, then done or failed; a failed task is retried or rechecked](../assets/sprint-states.svg)
@@ -67,6 +67,55 @@ done = ["python -m pytest -q", "steward check --gate default"]
 needs = ["spend"]            # signatures it will need: policy.change, spend, unseal, amend, waiver
 ```
 
+### Worktrees and resource limits
+
+Set `worktree = "full"` (the default), `"sparse"` or `"none"` under `[sprint]` in the sprint file.
+
+| Mode | Where the task and its done commands run |
+| --- | --- |
+| `full` | A full checkout on the task's own branch. Use this mode when the task needs the whole tree. |
+| `sparse` | A checkout on the task's own branch with the directories in its `paths = ["src", "tests"]`. Git's cone mode also includes files at the root and directly in each ancestor directory. An empty list checks out the root files. The agent prompt points to `STEWARD_SPRINT_MAIN_CHECKOUT` as a read-only reference. |
+| `none` | The main Git checkout, with `max_parallel = 1`. One guarded sprint dispatcher can use that checkout at a time. Each task may add new files and change existing Git-visible files only under its listed `paths`, which may name files or directories. |
+
+In `none` mode, the dispatcher compares Git status, index entries and dirty file contents with a baseline taken
+before the task. It checks after the task and again after the done commands. It excludes its sprint and run ledgers
+and follows Git's visibility for ignored files. An out-of-scope change fails the task and names the paths. Changes
+stay in the main checkout as the task left them. Review and commit them yourself. Review any
+changes before retrying with `go --retry`, which takes a new baseline on the next attempt. `sprint recheck` is for
+tasks with a branch or the legacy per-task checkout option. Restart the dispatcher to switch to or from `none`.
+Existing plans can still set `worktree = false` on individual tasks to use their legacy main-checkout behavior
+when the sprint mode is `full` or `sparse`.
+
+On macOS, Steward creates `.metadata_never_index` in each task worktree and in `.steward/`. It adds the root marker
+to Git's local exclude file for worktrees. On Windows, use the folder's **Allow files in this folder to have contents
+indexed in addition to file properties** setting to turn content indexing off. On Linux, use the exclusion setting
+of your desktop's indexer.
+
+`steward sprint start` first estimates the checkout size from Git tree metadata and totals the tasks' declared
+memory. It reads available memory and free disk at `worktree_root` (the main checkout in `none` mode). When the
+worktree root does not exist yet, it measures at the nearest existing ancestor. The estimates include every task
+in the plan. The checkout estimate is zero for tasks using the main checkout. Resource values use 1,048,576 bytes
+per MB.
+
+```toml
+[sprint.resources]
+min_free_disk_mb = 4096
+min_free_mem_mb = 2048
+mem_budget_mb = 8192
+```
+
+The default floors are 10% of the disk's capacity and 2048 MB of available memory. Start prints the estimates,
+available resources and floors. If the resources left after subtracting the estimates would fall below either
+floor, it exits 65 before dispatch. A person at a terminal can use `steward sprint start ID --force` to bypass the
+floors. With non-terminal stdin, `--force` exits 64.
+
+Set `limits = { wall_minutes = 90, mem_mb = 2048 }` on a task to pass its memory cap to `steward run --mem`.
+`max_parallel` still limits the number of active tasks. When `mem_budget_mb` is set, a task waits until its memory
+plus the active tasks' declared memory fits that budget. A task without `mem_mb` contributes zero to the sums.
+A task declaring more than the entire budget makes the plan invalid. Tasks that share a `slot = "gpu"` within the
+sprint wait for the slot to become free. Tasks with unrelated slots and enough budget can start while another
+task waits. `steward.sprint_status/0.1` includes the optional `limits.mem_mb` only when the task declares it.
+
 **Checks that must not run together (0.25.0).** Some checks fail when two start at once: several editor test hosts
 starting together, for example, abort during application registration on macOS. Mark such a command `serial`:
 
@@ -112,6 +161,12 @@ runs with, and lists the signatures needed. Optional settings under `[sprint]`: 
 starts from and merges into; default: the branch checked out) and `worktree_root = "~/wt"` (where the worktrees go;
 default `.steward/sprints`). Tools with path limits fail in deep worktrees: a Unix socket path, for example, may be
 at most about 104 characters, so a short `worktree_root` helps.
+
+`[sprint] worktree_timeout_s` is the maximum number of seconds for a task's Git checkout. It accepts a
+positive integer and defaults to 300 seconds. On timeout, Steward stops Git and its checkout process, removes
+the partial worktree and its lock and deletes any branch created for that attempt. It records the task as failed
+with the reason and any cleanup errors, then continues dispatching other ready tasks. A reused branch keeps its
+commits.
 
 ## Permissions
 A headless agent refuses every tool that needs approval, so each adapter maps the task's `permissions` to the agent's
@@ -212,11 +267,19 @@ says which agents a task's requirements rule out. A worker's task whose done com
 with a brief for the master, until `sprint accept` or `sprint rework`. See
 [Delegate to other agents](delegation.md).
 
+**Coworker blackouts.** Use `steward agents status --availability` when planning a batch. A named task can
+enter **refused** before its worktree is created or if a blackout is recorded during launch setup. A refusal
+records the reason separately from worker attempts and leaves dependent tasks waiting. Automatic dispatch can
+try another eligible coworker on the same branch. A manual blackout supplies no automatic reset time. After
+explicitly resuming the coworker, retry a refused task with `steward sprint go day1 T1 --retry`. Existing review
+gates still require independent review. See [local coworker policy](delegation.md#pause-a-coworker-on-this-machine).
+
 ![A delegated task: a worker that cannot run hands it to the next worker or the master; a passing task waits in review for accept or rework](../assets/delegation-flow.svg)
 
-Each task runs in `.steward/sprints/<sprint>/<task>` (or under `worktree_root`) on the branch `sprint/<sprint>/<task>`.
-When its run ends, its `done` commands run there: all exit 0 and nothing uncommitted → **done**; otherwise **failed**
-(an uncommitted change is named by its path), and what waits for it is **blocked**. Nothing starts outside the
+With a task worktree, the task runs in `.steward/sprints/<sprint>/<task>` (or under `worktree_root`) on branch
+`sprint/<sprint>/<task>`. When its run ends, all its `done` commands must exit 0 and the worktree must be clean.
+In `none` mode, the main checkout guard takes the place of the clean-worktree check. A passing task is **done**
+(or **review** for a delegated worker). A task that fails is **failed**, and what waits for it is **blocked**. Nothing starts outside the
 window, or when it could not finish before the window ends; `status` says when the window is not open. Done commands
 can use `STEWARD_SPRINT_BASE`, `STEWARD_SPRINT_BRANCH`, `STEWARD_SPRINT_TASK` and `STEWARD_SPRINT_ID` instead of
 naming the base branch.
@@ -243,6 +306,55 @@ started with (its command, done commands and permissions): a change to it is rec
 next attempt (`go --retry`) uses the file as reloaded. Several worktrees and log folders are made one folder at a
 time without following a link, so a linked `.steward/sprints` cannot move them outside the repository. A task added
 to the file after the sprint opened waits as **proposed** until `steward sprint add` records it.
+
+## Recover an interrupted sprint
+
+`steward sprint resume day1` starts the dispatcher from the ledger while the original window is still open. It
+re-orders attempts left running, paused or checking, including tasks stopped by the watchdog. It unlocks
+only the interrupted task's own registered worktree after checking the branch tip against the ledger.
+If a tip differs from the recorded commit, the command names the branch and its tip for human review.
+For `worktree = "none"`, resume also checks the interrupted attempt's saved checkout baseline.
+A held task stays held. Wait for surviving supervisors to finish their cleanup if the dispatcher lock is still held.
+After a reboot, the ledger remains available and work waits for an explicit resume.
+
+## Watchdog
+
+The dispatcher samples memory, swap, free disk at the worktree root and one-minute load (where available) every
+15 seconds by default. Available memory at or below 1536 MiB triggers a soft pause. Swap growth of at least
+64 MiB over the last three intervals also triggers a soft pause when available memory is at or below 1792 MiB.
+A steady swap level alone has no effect. Disk and load are recorded for diagnosis.
+
+On POSIX the newest running task's process group pauses. New tasks wait while the watchdog has paused a
+task or measured low memory. Two consecutive samples above 1792 MiB resume the task. Only
+sprint-launched jobs are in scope. Other processes, including an independently started local server, are outside
+the watchdog's control.
+
+At or below 512 MiB the watchdog stops running tasks and ends dispatch for the session. The Windows policy also
+records a stop for a soft-limit event because process-group pause is unavailable. The current dispatcher requires
+POSIX facilities, so use WSL for sprints on Windows. The sprint window stays open for recovery. A hard stop and a pause of at least 30 minutes appear as urgent entries in
+[the notifications feed](next-and-tidy.md#steward-notifications). The sprint ledger records actions with their readings
+and logs readings near the soft limit at most once a minute. A task still paused when the sprint window ends is
+stopped. A synchronous Git operation can delay a sample.
+
+The runner excludes time spent paused from its wall limit. Its outcome keeps elapsed `duration_s` and adds
+`paused_s` and `active_wall_s` when a pause happened. The runner suspends idle checks while paused and
+restarts those timers on continuation. Memory and disk limits still apply.
+
+Place overrides in the sprint file. The block below shows the defaults. The `_mb` keys use MiB.
+
+```toml
+[sprint.watchdog]
+enabled = true
+soft_mem_mb = 1536
+hard_mem_mb = 512
+interval_s = 15
+max_pause_minutes = 30
+recovery_margin_mb = 256
+swap_growth_mb = 64
+swap_intervals = 3
+```
+
+Set `enabled = false` to disable the watchdog for this sprint. Set `hard_mem_mb` below `soft_mem_mb`.
 
 ## Watch a running sprint
 Each task's output goes to `.steward/sprints/<sprint>/<task>.log` (git-ignored, so never in a published export).
@@ -298,3 +410,5 @@ them yourself.
 
 For scripts that gate on `steward check`: its exit code is the gate's, so a FAIL outside every gate exits 0. Use
 `steward check --fail-on fail` (or `--fail-on incomplete`) to exit non-zero on any such result.
+
+*Record — 2026-12-03 · S3 C3, edit-and-run · Codex (harness version unknown) · OpenAI · exact model ID unknown · Scope covers coworker launch refusals and retry.*

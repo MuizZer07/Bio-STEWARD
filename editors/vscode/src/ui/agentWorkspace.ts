@@ -44,7 +44,7 @@ export class AgentWorkspaceViews implements vscode.Disposable {
     }))));
     this.trendsTree.set(trendNodes(ordered.map((p) => ({
       root: p.root, name: p.name, read: p.state.tokensTrend,
-      image: p.state.tokensTrendImage, by: p.state.tokensTrendBy ?? 'sprint', logs: p.state.tokensTrendLogs,
+      image: p.state.tokensTrendImage, names: p.state.tokenTrendTaskTitles, by: p.state.tokensTrendBy ?? 'sprint', logs: p.state.tokensTrendLogs,
     }))));
     for (const [project, page] of this.#pages) {
       if (!ordered.includes(project)) {

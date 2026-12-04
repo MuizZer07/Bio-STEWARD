@@ -115,6 +115,26 @@ if (example === 'restricted') {
       assert.equal(readFileSync(calls, 'utf8'), '--version\n', 'the spy records invocations');
       unlinkSync(calls);
     });
+
+    it('test_s3_e2_restricted_mode_shows_trust_and_reads_no_worker_availability', async () => {
+      const ext = extension();
+      const api = await ext.activate();
+      const calls = process.env.BIO_STEWARD_TEST_CLI_CALLS;
+      assert.ok(calls);
+      await vscode.commands.executeCommand('bioSteward.workerAvailability.focus');
+      try {
+        await vscode.commands.executeCommand('bioSteward.workerAvailability.refresh');
+        assert.equal(api.toolsPanel.active, 'workerAvailability');
+        assert.deepEqual(api.workerAvailability.tree.nodes, []);
+        assert.equal(api.project.state.workerAvailability, undefined);
+        assert.equal(existsSync(calls), false);
+        const welcome = ext.packageJSON.contributes.viewsWelcome.find(({ view }: { view: string }) =>
+          view === 'bioSteward.tool.workerAvailability');
+        assert.match(welcome.contents, /Manage Workspace Trust/);
+      } finally {
+        await vscode.commands.executeCommand('bioSteward.closeTool');
+      }
+    });
   });
 }
 

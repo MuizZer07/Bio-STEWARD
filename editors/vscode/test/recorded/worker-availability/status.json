@@ -1,0 +1,68 @@
+{
+  "schema": "steward.agents_availability/0.1",
+  "as_of": "2026-12-03T16:00:00+00:00",
+  "scope": "local-user-machine",
+  "blackouts": [
+    {
+      "id": "blackout-older",
+      "agent": "muse",
+      "provider": "muse",
+      "reason": "Scheduled maintenance",
+      "created": "2026-12-03T14:00:00+00:00",
+      "expires": "2026-12-03T15:50:00+00:00",
+      "resume_required": true,
+      "state": "RECOVERY_PENDING",
+      "remaining_s": 0,
+      "label": "Resume required"
+    },
+    {
+      "id": "blackout-newer",
+      "agent": "codex",
+      "provider": "codex",
+      "reason": "Wait for the next work window",
+      "created": "2026-12-03T15:00:00+00:00",
+      "expires": "2026-12-03T16:02:10+00:00",
+      "resume_required": true,
+      "state": "BLACKOUT",
+      "remaining_s": 130,
+      "label": "Blackout"
+    }
+  ],
+  "active": [
+    {
+      "sprint": "worker-demo",
+      "task": "T1",
+      "run": "run-older",
+      "agent": "muse",
+      "model": null,
+      "started": "2026-12-03T14:20:00+00:00",
+      "state": "paused"
+    },
+    {
+      "sprint": "worker-demo",
+      "task": "T2",
+      "run": "run-newer",
+      "agent": "codex",
+      "model": null,
+      "started": "2026-12-03T14:40:00+00:00",
+      "state": "running"
+    }
+  ],
+  "agents": [
+    {
+      "agent": "codex",
+      "policy_state": "BLACKOUT",
+      "installed": true,
+      "observed_state": "available",
+      "observed_until": null
+    },
+    {
+      "agent": "muse",
+      "policy_state": "RECOVERY_PENDING",
+      "installed": true,
+      "observed_state": "available",
+      "observed_until": null
+    }
+  ],
+  "notes": []
+}

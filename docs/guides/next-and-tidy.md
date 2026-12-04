@@ -36,7 +36,7 @@ Where you left off: development/HANDOFF.md (3 days old)
   1. Run the baseline under the frozen contract
   2. Draft the methods
 Since last handoff (3)
-  sprint       sprint s1 task A: done (2026-11-26)  [development/sprints/s1.jsonl]
+  sprint       Sprint s1 · Prepare inputs completed (2026-11-26)  [development/sprints/s1.jsonl]
   commit       milestone (2026-11-26)  [git]
   decision     2026-11-20: keep cohort C (2026-11-20)  [development/DECISIONS.md:6]
 Next milestone: preprint "Preprint" · 6 days · AT RISK
@@ -54,11 +54,13 @@ Needs tidying (2): 1 stale task, 1 stale page -> steward tidy
 - **Since last handoff** is what changed after the handoff was last written, newest first, each with its source:
   commits (up to 50), decisions recorded, exchange items received, sprint ledger events and release tags (`v*`).
   When the handoff is committed and unchanged, "after" means after its commit; otherwise after its file's time.
+  Sprint history shows task titles and outcomes. A closure entry opens the saved Markdown report recorded in the
+  ledger when that file is available. Otherwise the entry opens the sprint.
 - **Next milestone** is the soonest milestone without an outcome, with what blocks it: the gate's blocking rules,
   open tasks, exchange items and signatures that wait (the same reading as `steward timeline`).
 - **Waiting on you** includes queued signatures and unverified authorizations, open decisions in the handoff,
   exchange items awaiting a decision, and sprint tasks awaiting an order, retry or review. An accepted task or a
-  task in a closed sprint leaves this queue. An unverified authorization shows the reason and points to
+  task in a closed or stopped sprint leaves this queue. An unverified authorization shows the reason and points to
   `steward authorize pending`.
 - **Waiting on agents:** sprint tasks running, checking, or ordered and not yet started.
 - **Needs tidying:** the counts of `steward tidy`.
@@ -131,9 +133,10 @@ its `source` record, a `title`, its next `command`, and `urgent`:
 
 | Kind | When | Urgent |
 |---|---|---|
+| `watchdog_stop`, `watchdog_pause` | a sprint watchdog stopped dispatch or a task reached the pause alert time within the last `--days` days. The notice includes the readings | yes |
 | `upgrade` | a received Bio-STEWARD release notice names a version newer than this CLI (the same test as `steward upgrade --check`, prereleases included) | no |
 | `exchange` | a received item has no decision yet. Routine responses appear for 14 days after receipt | no |
-| `task_finished`, `task_failed` | a sprint task ended in the last `--days` days (default 14) | failed: yes |
+| `task_finished`, `task_failed` | an active sprint task ended in the last `--days` days (default 14). Accepted or merged completions leave the feed | failed: yes |
 | `task_waiting` | a sprint task is ready and waits for its order | no |
 | `approval` | a prepared authorization waits for a signature or an existing tag needs attention after verification failed | yes |
 | `gate` | a gate eligible in the report given with `--against` is not eligible now (this runs a check) | yes |
@@ -141,6 +144,9 @@ its `source` record, a `title`, its next `command`, and `urgent`:
 
 Older routine responses remain in the inbox. Unresolved requests and defects stay in the feed at any age.
 `--days` sets the sprint completion and failure window.
+Only recent watchdog alerts remain in the notification feed after a sprint closes or stops.
+Sprint activity remains in the `next.since` history.
+Tasks still awaiting an order or review in active sprints appear in `next.waiting_on_human`.
 
 The feed decides nothing for you and keeps no state: which items you have read is the reader's to keep.
 
@@ -159,10 +165,19 @@ source does not supply it.
 Use `item_key` to recognize the same record in `next` and `notifications`, including a release notice that
 appears as an upgrade notification. Use the existing notification `id` to track changes in the feed.
 
+Waiting and unverified approvals use the request nonce as their destination in both feeds.
+`next.milestone` gives the selected milestone's `id`, `title` and blockers. Milestone notices carry
+`milestone_id` and `milestone_title` alongside the notification's display title.
+Open decision rows in `next.waiting_on_human` carry the handoff `question`, its `options` in handoff
+order and the one-based `line` in `source`. The action target matches that row's `id`.
+
 An optional `action` describes a destination or a specific operation. Its `kind` and `target` belong together.
 
 | Kind | Target |
 |---|---|
+| `open_run` | Recorded run ID |
+| `open_decision` | Open handoff decision row ID |
+| `open_milestone` | Milestone ID |
 | `open_file` | Project-relative file path |
 | `open_message`, `reply`, `record_noted` | Message ID |
 | `run_check` | Check gate name, such as `default` |
@@ -174,3 +189,6 @@ Some records, such as a merged branch in Tidy or a release tag in Readiness, hav
 set. The new fields are optional under the [1.x stability contract](../stability.md). Existing command and fix
 strings remain available as display text. Clients should build arguments from the typed action and ask before
 writing records.
+
+*Record — 2026-12-03 · 2026-12-03-s1 C3, edit-and-run · Codex (harness version unknown) · OpenAI ·
+exact model ID unknown · Scope is CLI JSON destinations and display fields.*

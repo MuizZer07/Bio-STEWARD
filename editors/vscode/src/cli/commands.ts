@@ -97,6 +97,16 @@ function commitId(value: string): string {
   return value;
 }
 
+// These argv are for clipboard labels only. They are never registered as executable invocations.
+export const sprintClipboard = {
+  order(kind: 'go' | 'hold', sprint: string, task: string, root?: string): readonly string[] {
+    return ['sprint', choice(kind, ['go', 'hold']), ...(root ? ['--repo', argument(root)] : []), sprintId(sprint), sprintId(task)];
+  },
+  diff(root: string, base: string, commit: string): readonly string[] {
+    return ['-C', argument(root), 'diff', '--no-ext-diff', '--no-textconv', commitId(base), commitId(commit), '--'];
+  },
+};
+
 export interface TokenLogs {
   claude?: readonly string[];
   codex?: readonly string[];
@@ -261,6 +271,7 @@ export const commands = Object.freeze({
     if (format === 'json') spec.args.push('--format', 'json');
     return spec.finish();
   },
+  explainCatalog: () => jsonCommand(['explain', '--all']),
   report(file: string, options: { format?: 'md' | 'text' | 'summary'; rule?: Rule } = {}): Invocation {
     const spec = command(['report']);
     if (options.format !== undefined) spec.args.push('--format', choice(options.format, ['md', 'text', 'summary']));
@@ -306,6 +317,11 @@ export const commands = Object.freeze({
     return spec.finish();
   },
   agentsStatus: () => jsonCommand(['agents', 'status']),
+  workerAvailability(): Invocation {
+    const spec = command(['agents', 'status']);
+    spec.args.push('--availability', '--format', 'json');
+    return spec.finish();
+  },
   taskBrief(file: string, agent: TaskBriefAgent): Invocation {
     const spec = command(['task', 'brief']);
     spec.path(file, 'projectInput');
@@ -440,20 +456,24 @@ export const commands = Object.freeze({
   },
 });
 
-const chartCommands: readonly (readonly string[])[] = [
-  ['research', 'map', '--format', 'svg'],
-  ['timeline', '--events', '--format', 'svg'],
-  ['tokens', 'report', '--svg'],
-  // CLI 0.27: the chart index's `tokens-trend` entry.
-  ['tokens', 'trend', '--format', 'svg'],
-  ['diff', 'runs', '--metric', 'memory', '--svg', '-'],
-  ['diff', 'runs', '--metric', 'duration', '--svg', '-'],
-];
+const chartCommands = {
+  'research-map': ['research', 'map', '--format', 'svg'],
+  'research-schedule': ['timeline', '--events', '--format', 'svg'],
+  'tokens-per-task': ['tokens', 'report', '--svg'],
+  'tokens-trend': ['tokens', 'trend', '--format', 'svg'],
+  'runs-compared': ['diff', 'runs', '--metric', 'memory', '--svg', '-'],
+  'run-duration': ['diff', 'runs', '--metric', 'duration', '--svg', '-'],
+} as const;
+
+export function namedChart(id: string): Invocation | undefined {
+  if (!Object.hasOwn(chartCommands, id)) return;
+  return command(chartCommands[id as keyof typeof chartCommands]).finish();
+}
 
 // Only the stdout SVG forms are on the allow-list. The index cannot supply an executable, a file destination,
 // a repository override, or extra flags.
 export function chartInvocation(args: readonly string[]): Invocation | undefined {
-  const match = chartCommands.find((allowed) =>
+  const match = Object.values(chartCommands).find((allowed) =>
     args.length === allowed.length && allowed.every((arg, index) => args[index] === arg));
   return match && command(match).finish();
 }

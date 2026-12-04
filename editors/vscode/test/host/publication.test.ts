@@ -81,11 +81,11 @@ describe('Papers and Talks panels (W01)', () => {
     assert.ok(api.pdfViewer.state(vscode.Uri.file(pdf)), 'a viewer panel shows the PDF');
     assert.equal(vscode.workspace.textDocuments.some((d) => d.uri.fsPath === pdf && d.isDirty), false);
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
-    // The Build row opens the same PDF on a click.
+    // The Build row opens a status page with the artifact action.
     const build = row().children!.find((child) => child.kind === 'paper-build')!;
     assert.equal(tree.getTreeItem(build).contextValue, 'paper-build pdf');
     const clicked = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.row.open', build);
-    assert.equal(clicked.fsPath, pdf);
+    assert.match((await vscode.workspace.openTextDocument(clicked)).getText(), /PDF for main is available/);
     assert.equal(sha256(pdf), before, 'the PDF is unchanged');
 
     // The tree may have been drawn again meanwhile: click the row as it is now.
@@ -99,8 +99,8 @@ describe('Papers and Talks panels (W01)', () => {
     await vscode.commands.executeCommand('bioSteward.path.refresh');
     assert.ok(!row().children?.some(({ label }) => label === 'Publication path'), 'the path is not repeated under the paper');
     const path = rowsOf(tree, project.root).find(({ label }) => label === 'Publication path');
-    assert.ok(path?.children?.some((stage) => stage.command === 'openFile'));
-    assert.ok(!api.publication.tree.nodes.some(({ label }) => label === 'Publication stages'));
+    assert.ok(path?.children?.some((stage) => stage.kind === 'path-stage'));
+    assert.ok(api.publication.tree.nodes.some(({ label }) => label === 'Publication path'));
     const brief = await vscode.commands.executeCommand<string>('bioSteward.row.handToAgent', row());
     assert.ok(brief.startsWith('Paper main for Generic preprint server (example)'), brief);
     assert.equal(api.clipboard.text, brief);
@@ -168,7 +168,7 @@ describe('Papers and Talks panels (W01)', () => {
     assert.equal(layout.children?.length, 1);
     assert.doesNotMatch(layout.children![0].label, /^R-\d+/);
     const page = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.row.open', layout.children![0]);
-    assert.equal(page.fsPath, plan.fsPath);
+    assert.equal(page.scheme, 'bio-steward-details');
   });
 
   it('offers no PDF for a paper that is not built, and says there is no talk', async function () {

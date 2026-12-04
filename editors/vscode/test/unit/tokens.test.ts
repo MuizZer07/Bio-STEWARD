@@ -110,8 +110,8 @@ describe('Tokens (U03)', () => {
         models: [{ agent: 'claude', model: 'm1', tokens: 3000 }, { agent: 'codex', model: null, tokens: 500 }] });
       const nodes = tokensNodes([{ root: '/w/p', name: 'p', tokens: { kind: 'ready', report }, logs: withClaude }]);
       assert.equal(nodes.find((n) => n.kind === 'tokens-total')?.description, '3,500 tokens · 3 tasks (1 without counts, 1 partial) · estimated cost 0.25 USD (1 of 3 tasks priced)');
-      assert.match(nodes.find((n) => n.label === 'A-1')?.tooltip ?? '', /estimated cost 0\.25 USD/);
-      assert.ok(nodes.find((n) => n.label === 'A-1')?.children?.some((n) => n.label === 'codex / unknown model'));
+      assert.match(nodes.find((n) => n.kind === 'tokens-task' && n.code === 'A-1')?.tooltip ?? '', /estimated cost 0\.25 USD/);
+      assert.ok(nodes.find((n) => n.kind === 'tokens-task' && n.code === 'A-1')?.children?.some((n) => n.label === 'codex / unknown model'));
       assert.ok(nodes.some((n) => n.kind === 'tokens-issue' && n.label.startsWith('agents ledger')), 'a report issue is shown');
     });
 

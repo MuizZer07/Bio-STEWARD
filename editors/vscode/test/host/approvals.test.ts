@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { TestApi } from '../../src/extension';
-import { APPROVAL_DETAILS_COMMAND, pageLinks, SIGN_COMMAND, VIEW_PAYLOAD_COMMAND } from '../../src/model/approvals';
+import { APPROVAL_DETAILS_COMMAND, approvalTitle, pageLinks, SIGN_COMMAND, VIEW_PAYLOAD_COMMAND } from '../../src/model/approvals';
 import { parsePending } from '../../src/model/full';
 import { orderProjects } from '../../src/model/today';
 
@@ -164,6 +164,79 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
       assert.match(shown.uri.path, /\/Approval request\.txt$/);
       assert.equal(editor?.document.languageId, 'plaintext');
       await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    });
+
+    function titleArgs(prefix: string): number[] {
+      const blocks = api!.approvals.view.html.split('<section>');
+      const card = blocks.find((block) => block.includes(link(VIEW_PAYLOAD_COMMAND, fullNonce(prefix), index(), api!.approvals.view.generation)));
+      const details = card && pageLinks(card).find((value) => value.startsWith(`command:${APPROVAL_DETAILS_COMMAND}?`));
+      assert.ok(details);
+      return JSON.parse(decodeURIComponent(details.split('?')[1]));
+    }
+
+    it('test_s111_e3_f21_refreshes_changed_approval_links_and_never_opens_stale_content', async () => {
+      assert.ok(api);
+      const view = api.approvals.view;
+      const title = titleArgs(WAITING);
+      const exact = viewArgs(WAITING);
+      const notify = view.notifyUnavailable;
+      let unavailable = 0;
+      view.notifyUnavailable = () => { unavailable++; };
+      const file = payloadFile(WAITING);
+      const original = readFileSync(file);
+      try {
+        writeFileSync(file, original.toString().replace(/^summary: \|\n(?: {2}.*\n?)*/m, 'summary: |\n  Review the changed request.\n'));
+        assert.equal(await vscode.commands.executeCommand(APPROVAL_DETAILS_COMMAND, ...title), undefined);
+        assert.equal(await api.approvals.viewPayload(...exact), undefined);
+        assert.equal(unavailable, 2);
+        assert.ok(view.html.includes('Review the changed request.'));
+        assert.equal(vscode.window.visibleTextEditors.some((editor) => editor.document.uri.scheme === 'bio-steward-payload'), false);
+      } finally {
+        view.notifyUnavailable = notify;
+        writeFileSync(file, original);
+      }
+    });
+
+    it('test_s3_u_6_opens_the_exact_request_from_the_summary_and_refuses_a_stale_link', async () => {
+      assert.ok(api);
+      const nonce = '8'.repeat(32);
+      addPayload(nonce, 'waive', 'The finding refers to a retired note.');
+      const file = payloadFile(nonce);
+      writeFileSync(file, readFileSync(file, 'utf8').replace(/^scope: .*$/m, 'scope: Review of the retired note'));
+      await refresh();
+      await until(() => api!.approvals.view.html.includes('Review of the retired note'), 'the approval in the queue');
+      const expected = pendingJson(root())?.items.find((item) => item.nonce === nonce);
+      assert.ok(expected);
+      const uri = await vscode.commands.executeCommand<vscode.Uri>(APPROVAL_DETAILS_COMMAND, ...titleArgs(nonce));
+      assert.equal(uri?.scheme, 'bio-steward-details');
+      const text = (await vscode.workspace.openTextDocument(uri)).getText();
+      assert.ok(text.includes(approvalTitle(expected.action)));
+      assert.ok(expected.summary && text.includes(expected.summary));
+      assert.ok(text.includes(expected.scope));
+      assert.doesNotMatch(text, /steward-authorization\/1|payload_sha256/);
+      const link = /href="command:(bioSteward\.details\.openSource)\?([^"]+)">See exactly what you approve<\/a>/
+        .exec(api.details.summaryHtml ?? '');
+      assert.ok(link);
+      const open = () => vscode.commands.executeCommand<{ uri: vscode.Uri; text: string }>(
+        link[1], ...JSON.parse(decodeURIComponent(link[2])));
+      const exact = await open();
+      assert.ok(exact);
+      assert.equal(exact.uri.scheme, 'bio-steward-payload');
+      const original = readFileSync(file, 'utf8');
+      assert.equal(exact.text, original);
+      const view = api.approvals.view;
+      const notify = view.notifyUnavailable;
+      let unavailable = 0;
+      view.notifyUnavailable = () => { unavailable++; };
+      try {
+        writeFileSync(file, original.replace('Review of the retired note', 'Review of the replacement note'));
+        assert.equal(await open(), undefined);
+        assert.equal(unavailable, 1);
+      } finally {
+        view.notifyUnavailable = notify;
+        writeFileSync(file, original);
+        await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+      }
     });
 
     it('a declined modal runs nothing and opens no terminal', async () => {

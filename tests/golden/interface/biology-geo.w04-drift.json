@@ -13,6 +13,7 @@
         ],
         "id": "review",
         "kind": "milestone",
+        "milestone_title": "Review the example",
         "path": "development/milestones.toml",
         "time": null
       }

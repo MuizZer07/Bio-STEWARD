@@ -1,10 +1,15 @@
 {
   "milestone": {
+    "action": {
+      "kind": "open_milestone",
+      "target": "abstract"
+    },
     "blockers": [],
     "command": "steward timeline",
     "days_left": -9675.0,
     "due": "2000-06-01T00:00:00+00:00",
     "id": "abstract",
+    "item_key": "milestone:abstract",
     "kind": "submission",
     "open_work": 0,
     "state": "due (record its outcome)",
@@ -23,20 +28,56 @@
       "Finish GEO-001 and hand GEO-004 to review."
     ],
     "open_decisions": [],
-    "path": "development/HANDOFF.md"
+    "path": "development/HANDOFF.md",
+    "read_first": [],
+    "summary": "The handoff records where the last session stopped. Next, finish GEO-001 and hand GEO-004 to review."
   },
   "schema": "steward.next/0.1",
   "since": [
     {
+      "action": {
+        "kind": "reply",
+        "target": "PEER-REQ-001"
+      },
+      "decision": null,
+      "excerpt": null,
       "id": "PEER-REQ-001",
+      "item_key": "exchange:PEER-REQ-001",
       "kind": "exchange",
       "line": null,
+      "reply_options": [
+        {
+          "hint": "Write a note about the decision.",
+          "label": "Merged",
+          "note_required": true,
+          "state": "merged"
+        },
+        {
+          "hint": "Write a note about the decision.",
+          "label": "Not reproduced",
+          "note_required": true,
+          "state": "not-reproduced"
+        },
+        {
+          "hint": "Write a note about the decision.",
+          "label": "Verified",
+          "note_required": true,
+          "state": "verified"
+        },
+        {
+          "hint": "Write a note about the decision.",
+          "label": "Withdrawn",
+          "note_required": true,
+          "state": "withdrawn"
+        }
+      ],
       "source": "exchange/inbox/PEER-REQ-001.md",
       "time": "2000-01-01T00:00:00Z",
       "title": "request from PEER: Add a gene-set enrichment table"
     },
     {
       "id": "000000000000",
+      "item_key": "commit:000000000001",
       "kind": "commit",
       "line": null,
       "source": "git",
@@ -45,6 +86,7 @@
     },
     {
       "id": "000000000000",
+      "item_key": "commit:000000000002",
       "kind": "commit",
       "line": null,
       "source": "git",
@@ -64,60 +106,123 @@
     },
     "total": 6
   },
-  "tool_version": "1.0.0",
+  "tool_version": "1.2.0",
   "waiting_on_agents": [],
   "waiting_on_human": [
     {
+      "action": {
+        "kind": "review_approval",
+        "target": "d3e83e998137f78c0c7e973875d6e77e"
+      },
       "command": "steward authorize sign-pending",
       "id": "d3e83e998137f78c0c7e973875d6e77e",
+      "item_key": "approval:d3e83e998137f78c0c7e973875d6e77e",
       "kind": "signature",
       "source": ".steward/pending/d3e83e998137f78c0c7e973875d6e77e.txt",
       "time": "2000-01-01T00:00:00Z",
       "title": "spend (scope -, expires 2099-01-01T00:00:00Z)"
     },
     {
+      "action": {
+        "kind": "reply",
+        "target": "PEER-REQ-001"
+      },
       "command": "steward exchange respond PEER-REQ-001 STATE --note \"…\"",
+      "decision": null,
+      "excerpt": null,
       "id": "PEER-REQ-001",
+      "item_key": "exchange:PEER-REQ-001",
       "kind": "exchange",
+      "reply_options": [
+        {
+          "hint": "Write a note about the decision.",
+          "label": "Merged",
+          "note_required": true,
+          "state": "merged"
+        },
+        {
+          "hint": "Write a note about the decision.",
+          "label": "Not reproduced",
+          "note_required": true,
+          "state": "not-reproduced"
+        },
+        {
+          "hint": "Write a note about the decision.",
+          "label": "Verified",
+          "note_required": true,
+          "state": "verified"
+        },
+        {
+          "hint": "Write a note about the decision.",
+          "label": "Withdrawn",
+          "note_required": true,
+          "state": "withdrawn"
+        }
+      ],
       "source": "exchange/inbox/PEER-REQ-001.md",
       "time": "2000-01-01T00:00:00Z",
       "title": "request from PEER: Add a gene-set enrichment table"
     },
     {
+      "action": {
+        "kind": "open_sprint",
+        "target": "fixture-sprint/T1"
+      },
       "command": "steward sprint go fixture-sprint T1",
       "id": "fixture-sprint/T1",
+      "item_key": "task:fixture-sprint/T1",
       "kind": "task_waiting",
       "source": "development/sprints/fixture-sprint.jsonl",
       "time": "2099-01-05T09:00:00Z",
       "title": "sprint fixture-sprint task T1: GEO-001 waits for an order"
     },
     {
+      "action": {
+        "kind": "open_sprint",
+        "target": "fixture-sprint/T2"
+      },
       "command": "steward sprint go fixture-sprint T2",
       "id": "fixture-sprint/T2",
+      "item_key": "task:fixture-sprint/T2",
       "kind": "task_waiting",
       "source": "development/sprints/fixture-sprint.jsonl",
       "time": "2099-01-05T09:00:00Z",
       "title": "sprint fixture-sprint task T2: GEO-003 waits for an order"
     },
     {
+      "action": {
+        "kind": "open_sprint",
+        "target": "fixture-sprint/T3"
+      },
       "command": "steward sprint go fixture-sprint T3",
       "id": "fixture-sprint/T3",
+      "item_key": "task:fixture-sprint/T3",
       "kind": "task_waiting",
       "source": "development/sprints/fixture-sprint.jsonl",
       "time": "2099-01-05T09:00:00Z",
       "title": "sprint fixture-sprint task T3: GEO-004 waits for an order"
     },
     {
+      "action": {
+        "kind": "open_sprint",
+        "target": "fixture-sprint/T4"
+      },
       "command": "steward sprint go fixture-sprint T4",
       "id": "fixture-sprint/T4",
+      "item_key": "task:fixture-sprint/T4",
       "kind": "task_waiting",
       "source": "development/sprints/fixture-sprint.jsonl",
       "time": "2099-01-05T09:00:00Z",
       "title": "sprint fixture-sprint task T4: GEO-005 waits for an order"
     },
     {
+      "action": {
+        "kind": "open_sprint",
+        "target": "fixture-sprint/T5"
+      },
       "command": "steward sprint go fixture-sprint T5",
       "id": "fixture-sprint/T5",
+      "item_key": "task:fixture-sprint/T5",
       "kind": "task_waiting",
       "source": "development/sprints/fixture-sprint.jsonl",
       "time": "2099-01-05T09:00:00Z",

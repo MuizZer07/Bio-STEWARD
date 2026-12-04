@@ -46,8 +46,9 @@ and confirm that you recorded the decisions before running it.
 help. Use **Run Check** in Checks to update the verdict. **Work** shows the active sprint and the next
 milestone with its remaining time.
 
-Click a Markdown file to preview it or another file to open it in the editor. Markdown opens in preview from every
-panel, Plans and **Where am I?** included. Markdown rows offer **Open as Text** (the source) and **Copy Path**. Other file rows offer **Reveal in Explorer**. In Today, Checks, Work, Approvals, and Papers & Talks, select a row to open its file, message, or review card. Hover a row to see its inline buttons. More actions are available in
+Click a Markdown file to preview it or another file to open it in the editor. Markdown rows offer **Open as Text**
+and **Copy Path**. Some rows open a status page with a separate source link. Hover a row to see its inline buttons.
+More actions are available in
 the row's context menu.
 
 **Hand to Agent** copies up to 16 KiB of CLI text and reports the number of bytes copied and any truncation.
@@ -72,12 +73,17 @@ What needs my attention right now?
 - **Getting started** shows your next step (after the first check it is headed **Project status**). Open a folder and trust the workspace. If the command-line tool is
   missing, choose an installer to put its command in a terminal. Run it there, then choose **Re-detect** in Today.
   **Quick setup** shows which files will be created before you confirm. **Custom setup…** opens the walkthrough.
-  **Run your first check** opens the verdict in Checks.
+  **Run your first check** opens the verdict in Checks. **Run a new check** reruns the check for the project
+  shown on the row and opens its results. If the tool is too old, choose **Update** to open the installer picker.
 - **Where you left off** shows the last session and its first next step. Open the row to read the handoff.
   **Where am I?** shows what changed since then.
 - **Needs you** brings messages and waiting work into one inbox. The bell opens this section without marking
   items read. Open an item to read its record, or choose **Mark all read** in the Today title bar.
   **See all…** opens the full list, including items you have read. Read state is saved locally.
+  A task the watchdog paused or stopped stays in Needs you while that state is current. Its row shows the recorded
+  readings and opens the task in Work.
+  A milestone notice opens its progress and blockers. A handoff decision shows its question and options and
+  links to the handoff. When an older entry cannot be matched to a question, open the handoff to review the decision.
   Choose **Reply…** to answer a request or defect with command-line tool version 1.1 or later.
   Choose **Record as noted** on a response or a group of responses. Both actions ask before leaving
   uncommitted changes in the repository.
@@ -87,6 +93,7 @@ What needs my attention right now?
   **Pull messages from** asks before bringing messages from a configured local folder into your repository.
   For peers configured with a URL, it puts the command in a terminal for you to review and run.
 
+Sprint task notices open the task summary from Today, the full Needs you list, or a pop-up.
 The inbox reads `steward notifications --format json` and `steward next --format json`.
 The tidy list reads `steward tidy --format json`.
 
@@ -106,16 +113,22 @@ Each part of the page names where it comes from:
 | Next target | `steward timeline` |
 | Since then, waiting on you, waiting on agents, needs tidying, notes | `steward next`, each with its next step or source |
 
+Sprint updates link to task summaries. Updates from a closed sprint are grouped under one report link.
+When the saved handoff stores command-line data, choose **Open saved handoff** to see its file summary.
+The summary offers **Open raw file**.
+
 **Copy as Agent Brief** copies the same page for a new agent session, with the handoff cut to its first 40 lines.
 The page is read-only, and making it runs only read commands.
 
 ### Approvals
 
 What needs your approval? The view shows waiting requests and signatures the CLI could not verify. A request
-selected in Today appears first. Open **See why it failed** on an unverified request. **Technical details** holds
+selected in Today, the full list, a notification or its details appears first. Select the request title for
+its scope and reason. If a request changes before you open it, the view tells you and refreshes the list.
+Open **See why it failed** on an unverified request. **Technical details** holds
 the baseline, tag and SHA-256. **Show history** opens past requests in an editor tab.
 
-1. **See exactly what you approve** opens the local request as read-only. The extension checks the SHA-256
+1. **See exactly what you approve** on the card or its summary opens the local request as read-only. The extension checks the SHA-256
    against `steward authorize pending --all-projects --format json`.
 2. **Sign in terminal** shows the action, summary, expiry, nonce, hash and exact command in a modal. For a
    high-stakes action you also type the action's name.
@@ -136,31 +149,38 @@ the CLI's reasons. Expand **Passed** and **Does not apply** to see the rest.
 
 ![Release Readiness with the version and counts above a blocker and the folded checks](../readme/release-readiness.svg)
 
-The checklist read may run the project's schema check. When the CLI supplies an action, choose **Open file**
-or **Run check** on that item. Use **Refresh** to read the checklist again after changes. Earlier CLI versions
-show the checklist with its reasons.
+The version item shows the current and expected value for each source the command-line tool reports. The schema
+item shows the result and lists generated files that need attention. **Open schema check script** appears when the
+check supplies a script. If the checklist changes, review the current item and use its link. If the checklist
+is closed, open **Release Readiness** to find the current item.
 
 ### Checks
 
 Did the project pass its checks? The first row gives the verdict and how long ago it ran. Blockers come next,
-with the most severe first. Click a finding to open the affected file at the line the CLI reports. If the
-finding has no file, Checks opens the rule explanation.
+with the most severe first. Click a finding to open a readable source at the line the CLI reports. A finding
+that points to machine data opens a summary with its reason and evidence.
 
-Expand **Other findings** or **Passed checks** for the remaining results. **Explain** describes a check.
+Expand **Other findings** or **Passed checks** for the remaining results. **Explain a Check…** searches check
+names and descriptions.
 **Hand to Agent** copies its summary for your agent. **Run Check** updates the verdict and findings.
 
-The **Problems** panel also shows findings that point to a file and line.
+In **Problems**, select a readable source to go to its line. If the check points to a file that stores machine
+data, Problems opens a read-only finding summary. Select the check code for its explanation.
+
+Other panels also keep machine data behind a named action. If a row opens a file summary, choose
+**Open raw file** only when you need the original data.
 
 The extension reads local upgrade notices with `steward upgrade --check --format json`. **Upgrade CLI** shows
 the available version and asks before opening `steward upgrade --to VERSION` in a terminal.
 
 ### Review Rounds
 
-Expand **Review rounds** in **Papers & Talks**. Rounds appear newest first by received date. Select a round or
-comment to open its file. Expand a round to see the submitted manifest and changes since submission.
+Expand **Review rounds** in **Papers & Talks**. Rounds appear newest first by received date. Select a round
+for its status, or a comment for the response or the reported file error. **Open comment file** opens the source.
 
-**Build Letter** opens the response letter in a read-only preview. If the CLI asks for more information, open
-the comment files and complete the missing fields before trying again.
+**Submitted manifest** lists the files recorded at submission and offers the exact snapshot as a separate action.
+**Impact since submission** shows what changed and which comments explain it. **Build Letter** previews the response
+letter when it can be built and lists the blockers when responses are outstanding.
 
 ## Work
 
@@ -168,6 +188,8 @@ the comment files and complete the missing fields before trying again.
 
 What needs work or review? A running sprint appears first. Blocked tasks and tasks ready for review come before
 other open tasks. Within each group, the latest changed task comes first. Select a task to open its file.
+The sprint task row shows when the watchdog paused or stopped it, with the recorded readings.
+Choose **Open Worker Availability** in the Work toolbar to see blackouts and active workers.
 The next milestone appears when it has open work. **Plans**, **Timeline** and **Decisions** are in the **…** menu.
 
 Work reads `steward task board --format json`. Hover an open task to see its recorded **owner**, **implementer**,
@@ -188,9 +210,15 @@ by one, when you give the order.
   status` prints them. With several sprints, the one with the latest ledger entry comes first.
 - A state marked *derived* was worked out from the plan (for example, "ready" because the tasks it waited for are
   done); the rest come straight from the sprint's ledger.
-- Click a sprint to open its plan. A task opens its run log or ledger. An event or check opens the ledger. **Show Run Log** opens the log referenced by the ledger.
-  **Copy Order Command** and **Copy Hold Command** put a command on the clipboard for you to run. For a completed
-  task, **Show Diff Range** opens the ledger and copies a comparison command when both revisions are recorded.
+- Click **Sprint activity** to see the sprint summary. A closed sprint opens its saved report in Markdown preview
+  when the report is available. A task or a row about it opens that task's summary, even after the sprint closes.
+- The task summary shows the recorded state, agent, checks, commit and time. It identifies a merge when the saved
+  closure report records one for the checked commit. **Show Run Log** tries the recorded run logs first, then the
+  task logs. If none opens, the task summary says the run log is unavailable. **Copy Diff Command** copies the
+  comparison command when both revisions are recorded.
+  **Copy Start Command** and **Copy Hold Command** copy commands for you to run in your terminal. The Hold action
+  appears when the task can be held.
+- For the exact sprint record, expand **Technical details** and choose **Open raw ledger**.
 - *incomplete* means a line of the ledger could not be read, so the view may be behind. It sends no "finished"
   notification from such a view.
 - Each task also shows what `steward sprint status --format json` reads from git:
@@ -236,8 +264,11 @@ Nothing leaves the machine, and the extension calls no model.
 - **Order:** newest first: the task whose latest window started last comes first, then the highest label.
 - **Total** is the sum of the tasks' totals, each the CLI's, added up by the extension, with the estimated cost of
   the tasks the CLI priced; tasks without counts add nothing and are named.
-- **Row actions.** **Show the Per-Model Split** opens the CLI's input, output, cache read, cache write and available
-  cost; **Open the Task** previews the matching task file.
+- **Task titles.** Where a window matches one task, the row shows its title with the ID alongside the usage.
+  An unmatched window shows its latest recorded start in local time, with the ID in the details. If there is no
+  recorded start, the row shows **Task window** with the ID alongside the usage.
+  Select a window for the model split and metering scope. **Open associated task** opens the task file or the
+  sprint task summary when a source is available.
 - **Sources** lists the logs the CLI read, by its own names ("claude log 1"): it never prints their paths. The rows
   show what the CLI prints: counts, model names and the relative paths of files the agents read.
 - **Shared activity.** The logs are this machine's, the same for every open project, and the CLI matches records to a
@@ -255,9 +286,8 @@ each task cost.
 
 ### Path
 
-Expand a paper in **Papers & Talks** and open **Publication path**. The project stages follow the CLI's order
-and hidden-stage settings. Select a stage to open its first supporting record, or expand the stage to open the
-other records it lists.
+Choose **Open Publication Path** or expand **Publication path** in **Papers & Talks**. Select a stage to see its
+state and next step. Expand a stage to see the supporting records and findings. **Refresh Path** rereads the stages.
 
 ### Plans
 
@@ -291,8 +321,8 @@ extension computes nothing.
 | *met*, *moved*, *dropped* | the outcome recorded in `milestones.toml` |
 
 - **Newest first:** the latest due date comes first. **Work** shows the next milestone with open work.
-- Click a row for its due date, internal deadline, open work and outcome. **Open the Milestones File** opens
-  `development/milestones.toml`. **Show What Blocks This Milestone** displays the CLI's blocker details.
+- Select a milestone in Today, Work or Milestones and Drift to read its deadline, progress and blockers.
+  **Edit milestone** opens its entry in `development/milestones.toml`.
   **Hand Blockers to Agent** copies the project-wide text from `steward next --brief`.
 - With several projects open, each has its own block, in the Today order, with a count of each state.
 - Dates change only in `milestones.toml`, with a decision in the decisions log.
@@ -304,7 +334,8 @@ milestones, one group each, in the CLI's words:
   latest due first.
 - **Scope:** tasks no milestone names, tasks a milestone names that have no file, dropped tasks, and roadmap items
   with no task.
-- **Order:** a later milestone whose work started while an earlier one is still open.
+- **Order:** select the row to see the later milestone's progress and which earlier milestone was still open when
+  the work started.
 - **Changes without a decision:** plan changes in the history with no recorded decision, newest first.
 
 A note says when the history is shallow or partial.
@@ -332,11 +363,8 @@ and opens it. It also lists what `steward decisions --format json` reads (see be
 - With several projects open, each has its own block, in the Today order.
 
 Two groups follow the logs:
-- **Open decisions (n):** the questions still open in the records (the index page and the handoff), each with its
-  options.
-- **Decisions (n):** every dated decision in the log, **newest first** (the latest date; on one date, the entry
-  written later first), with its decision line; hover for the whole entry and its place (file and line). Click one to
-  open its log.
+- Select an open question or one of its options to read the question and all recorded options together.
+- Select a dated decision to read that entry. **Open decision source** takes you to the selected record's line.
 
 **Record decision…** opens the log at a dated, started entry.
 
@@ -354,9 +382,9 @@ computes nothing.
 - **Newest first, grouped by month:** one group per month (in UTC, as the CLI writes its times), the latest month
   first, and in each month the latest event first. A row shows its date (and time, for a record that dates a moment),
   its kind and its state, such as *on track* or *late* for a milestone, or *not open* for a sprint window.
-- **Each event opens its source:** click a row to open the file it comes from at its line, a Markdown file in
-  preview. **Open as Text**, **Copy Path** and **Reveal in Explorer** work as in the other panels. A release has no
-  file (its source is the tag), so its row opens a details page instead.
+- Milestone events show the title and deadline, previous and new dates for moves, or the recorded outcome and
+  decision. Open the source from the event summary. Sprint and sprint task events open the relevant summary with
+  the event time. Releases open details for the tag.
 - **With several projects open**, the panel reads each with `--all-projects` and shows **one timeline across them**:
   each row names its project, and an event two open projects both read (one links to the other project) is
   shown once. An event of a project that is on disk but not open in this window opens a details page that names
@@ -392,7 +420,7 @@ talk at a time.
 ### Papers & Talks
 
 What is ready to submit or present? Expand **Papers**, **Review rounds** or **Talks** to open their records.
-Each paper holds the project’s **Publication path**.
+The **Publication path** section lists the project's stages.
 
 ### Papers
 
@@ -407,11 +435,11 @@ This panel appears when a trusted project has a paper configured.
 
 - **Each row** shows the paper's name and venue, then: *PDF built* or *no PDF built yet*, its **readiness** (the worst
   status of the paper area's results) and whether its **submission manifest** is complete.
-- **Expand a paper** for its **Build** (the built PDF's path), its **Readiness** (each paper-area result with its
-  status and reason; a result opens the paper spec), its **Submission manifest** (each file the manifest names that
-  is not there yet), and its **Spec** and **Venue** files.
-- **Open PDF** (the PDF button on a built paper, or a click on its Build row) shows the built PDF in Bio-STEWARD's
-  own **PDF viewer**, with no other extension needed. The extension only shows it and never writes to it.
+- Select **Build**, **Readiness**, **Submission manifest**, **Spec** or **Venue** for its status and next step.
+  A readiness finding explains the selected check. A missing submission file opens the checklist with that file first.
+- If the PDF is missing, **Build** offers **Open paper folder README** or **Open project README** when available.
+  If no README is found, the page directs you to the paper spec.
+- **Open PDF** on the Build page or a built paper opens the PDF in Bio-STEWARD's viewer.
   - **The viewer:** one tab per file, reused when you open the file again (it then shows the file as it is now).
     Use **Previous** and **Next** (or Page Up and Page Down), or enter a page and press Enter or choose **Go**.
     Press `g` to focus the page field. Zoom with **Fit width** (the default), **Fit page**, **−** and **+**.
@@ -444,8 +472,9 @@ This panel appears when a trusted project has a talk configured.
 
 - **Each row** shows the talk's engine (Beamer, Quarto, PPTX, Keynote), its plan (purpose, audience, length, stage),
   whether it is exported, and the worst status of its **layout checks** (slide count, contrast, fonts, and bounds where these can be checked).
-- **Expand a talk** for its **Plan** (opens the plan file), its **Export** and its **Layout checks**, each with its
-  status and reason.
+- Select **Export** for the export status. If the deck is missing, the page offers **Open talk folder README**
+  or **Open project README** when available. If no README is found, the page directs you to the talk plan.
+  **Layout checks** shows the report, and selecting a finding explains the individual result.
 - Click a talk to open its plan. **Open Export** (the preview button) shows an exported PDF in the PDF viewer, as
   Open PDF does for a paper, with the same 50 MiB limit and **Open with another viewer** option. Other export
   formats, such as `.pptx`, open in the Explorer.
@@ -463,7 +492,8 @@ Map shows how questions, evidence and outputs connect, so you can point your age
 
 Choose **Open Research Map** to view the SVG drawn by `steward research map --format svg`. Expand a kind to browse
 its records in the newest-first order from `steward research map --format json`. Marks such as **Dead end** and
-**Contradicts** appear in words. Click a record to open its file. Markdown opens in preview.
+**Contradicts** appear in words. Select a run to see its recorded state, inputs and outputs. The run summary includes
+links to readable reports and its ledger. Select other records to open their files.
 
 **Refresh** reads the list and redraws the image. Research Records and Studies use the same JSON map to locate
 source files. With multiple projects open, each project has its own map and records.
@@ -472,9 +502,8 @@ source files. With multiple projects open, each project has its own map and reco
 
 Charts opens the figures your project can draw, so you and your agents can review the same research records.
 
-Select a chart to run its SVG command from `steward charts --format json` and view the returned image. The index
-shows the CLI's reason for each unavailable chart. **Refresh** rereads the index. Select a chart again to redraw
-its figure. Each open project has its own chart list.
+Select an available chart to draw its figure. Select an unavailable chart to read the reason and next step in an
+editor tab. **Refresh** rereads the chart list for each open project.
 
 The map and charts open as images in script-free webviews. Their pages use data URIs for the images.
 
@@ -502,8 +531,10 @@ the research map. Use **Refresh Studies** to reread the list and paths. Each ope
 
 Agent Skills shows whether every agent in this project reads the same working rules.
 
-Click a folder, skill or finding to see its details. The skill folder sync finding offers rule explanation, a scoped re-check
-and a CLI brief for your agent.
+Select an installed skill to preview its `SKILL.md`. Select the remaining count to see the full folder list,
+then select a linked skill name to preview its readable `SKILL.md`.
+If sync has yet to be checked, select **Skill folder sync** to run the scoped check. Select **No skill folders**
+to choose where to install skills and preview the plan.
 
 **What it is:** Agent Skills are instruction files (`SKILL.md`) that coding agents such as Claude Code or Codex
 read. They teach an agent this project's working rules: how to run checks, write a task, review a paper, keep a
@@ -541,6 +572,16 @@ Handoffs lists every session handoff your agents committed, newest first, with w
 
 **Use it:** at the start of a session, to see where the last one left off and what happened since.
 
+### Worker Availability
+
+Worker Availability shows which workers are blocked by a blackout and which are active in this project.
+
+Open it from **More tools… → Agents** or the **Work** toolbar. The newest blackouts appear first with the
+recorded reason, local expiry and time remaining. At expiry, **Resume required** means the worker stays blocked.
+Active workers appear by start time, newest first. Select a worker to open its sprint task in Work.
+Use **Refresh Worker Availability** to read the latest status. Update the command-line tool if the view asks
+for it. The view is read-only and reads `steward agents status --availability --format json`.
+
 ### Sprint History
 
 Sprint History shows how each past sprint of your agents went: its task states, agents, outcome and time.
@@ -553,8 +594,8 @@ Sprint History shows how each past sprint of your agents went: its task states, 
   because it was stopped with every task done or skipped. The **Closed** row says when and which. A closed sprint is
   finished: `release readiness` does not count it as open. Closing is the CLI's step (`steward sprint close ID`, in
   your terminal); this panel only shows it.
-- **Click a sprint** to open its report (Markdown in preview) when one was written, otherwise its sprint file. Both
-  are also rows of their own.
+- **Click a sprint** to see its summary. A closed sprint opens its saved report in Markdown preview when the
+  report is available. **Open sprint plan** opens the sprint's configuration.
 - A running sprint is listed here with its counts so far. Follow it live in **Work**, where you can copy the command to start or hold a task.
 
 **Use it:** to compare sprints: which agents ran what, how many tasks were reworked, how long a sprint took.
@@ -593,5 +634,6 @@ items and opens Today. The Activity Bar badge shows the same unread count.
 - The extension's README: the **Details** tab of Bio-STEWARD in the Extensions panel.
 - **Bio-STEWARD: Show Log** lists every CLI call the extension made.
 
+<!-- 2026-12-03 · 2026-12-03-s1 E3, edit-and-run · Codex (harness version and exact model ID unknown) · OpenAI · VS Code host verification pending. -->
 <!-- 2026-11-30 · Sprint E1 implementation · Codex (harness version and exact model ID unknown) · OpenAI · Headless VS Code verification pending. -->
 <!-- 2026-11-29 · STW-064 E1 help update · Codex (harness version and exact model ID unknown) · OpenAI · VS Code host verification pending. -->

@@ -5,6 +5,7 @@ import { chartHtml, chartNodes, researchMapNodes, type ChartImage } from '../mod
 import { orderProjects } from '../model/today';
 import type { ViewNode } from '../model/views';
 import type { Project } from '../project';
+import type { DetailsView } from './preview';
 import { NodeTree } from './tree';
 
 interface ImagePage {
@@ -18,6 +19,8 @@ export class ResearchMapViews implements vscode.Disposable {
   readonly #mapView = this.mapTree.createView(toolView('researchMap'), { showCollapseAll: true });
   readonly #chartsView = this.chartsTree.createView(toolView('charts'));
   readonly #pages = new Map<Project, Map<string | undefined, ImagePage>>();
+
+  constructor(private readonly details: DetailsView) {}
 
   update(projects: readonly Project[], trusted: boolean): void {
     const empty = !trusted ? 'untrusted' : projects.length ? '' : 'none';
@@ -54,13 +57,13 @@ export class ResearchMapViews implements vscode.Disposable {
     return this.#show(project, undefined, read.doc, `Research map · ${project.name}`);
   }
 
-  async showChart(project: Project, row: ViewNode, current: () => boolean): Promise<vscode.WebviewPanel | undefined> {
+  async showChart(project: Project, row: ViewNode, current: () => boolean): Promise<vscode.WebviewPanel | vscode.Uri | undefined> {
     const read = project.state.charts;
     const chart = read?.kind === 'ready' && read.doc.charts.find((entry) => entry.id === row.code);
     if (!project.cliPath || !chart || !current()) return;
     if (!chart.available) {
-      void vscode.window.showInformationMessage(chart.reason ?? 'Chart unavailable.');
-      return;
+      return this.details.showSummary(chart.title, [chart.reason ?? 'This chart is unavailable.',
+        'When the required records are available, refresh Charts.']);
     }
     const image = await vscode.window.withProgress(
       { location: { viewId: toolView('charts') }, title: 'Drawing chart' },

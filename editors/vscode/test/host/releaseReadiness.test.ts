@@ -31,7 +31,7 @@ describe('Release Readiness in VS Code (B02)', () => {
     await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
   });
 
-  it('refreshes the pinned CLI checklist and keeps command text out of actions', async function () {
+  it('test_s111_e2_refreshes_the_pinned_cli_checklist_and_opens_its_typed_source', async function () {
     if (process.env.BIO_STEWARD_TEST_EXAMPLE !== 'toy') this.skip();
     this.timeout(90000);
     const extension = vscode.extensions.getExtension<TestApi>('MuizZer07.bio-steward');
@@ -62,7 +62,9 @@ describe('Release Readiness in VS Code (B02)', () => {
       const changelog = view.tree.nodes.find(({ code }) => code === 'changelog');
       assert.ok(changelog);
       assert.equal(changelog.details, read.doc.items.find(({ id }) => id === 'changelog')?.detail);
-      assert.equal(changelog.contexts, undefined, 'the pinned CLI has no typed action');
+      assert.deepEqual(changelog.contexts, ['open_file']);
+      const opened = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.row.openReadinessFix', changelog);
+      assert.equal(opened.fsPath, files[1][0]);
       assert.equal(panelHelpUri(extension.extensionUri, 'releaseReadiness').fragment, 'release-readiness');
     } finally {
       for (const path of created.reverse()) await rm(path, { force: true });

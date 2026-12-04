@@ -88,6 +88,27 @@
       "title": "MessageAction",
       "type": "object"
     },
+    "MilestoneAction": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "open_milestone",
+          "title": "Kind",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "title": "Target",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "target"
+      ],
+      "title": "MilestoneAction",
+      "type": "object"
+    },
     "Notification": {
       "additionalProperties": false,
       "properties": {
@@ -110,6 +131,9 @@
             },
             {
               "$ref": "#/$defs/SprintAction"
+            },
+            {
+              "$ref": "#/$defs/MilestoneAction"
             }
           ],
           "title": "Action"
@@ -158,9 +182,19 @@
             "task_waiting",
             "approval",
             "gate",
-            "milestone"
+            "milestone",
+            "watchdog_stop",
+            "watchdog_pause"
           ],
           "title": "Kind",
+          "type": "string"
+        },
+        "milestone_id": {
+          "title": "Milestone Id",
+          "type": "string"
+        },
+        "milestone_title": {
+          "title": "Milestone Title",
           "type": "string"
         },
         "reply_options": {

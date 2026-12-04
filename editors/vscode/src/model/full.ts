@@ -31,6 +31,11 @@ export type NextKind = 'signature' | 'decision' | 'exchange' | 'task_waiting' | 
   | 'task_running' | 'task_ordered' | 'task_review' | 'task_limited';
 
 export interface TodayFields {
+  readonly question?: unknown;
+  readonly options?: unknown;
+  readonly line?: unknown;
+  readonly milestone_id?: unknown;
+  readonly milestone_title?: unknown;
   readonly reply_options?: unknown;
   readonly item_key?: string;
   readonly excerpt?: string | null;
@@ -50,6 +55,7 @@ export interface NextEntry extends TodayFields {
 export type SinceKind = 'commit' | 'decision' | 'exchange' | 'sprint' | 'release';
 
 export interface SinceEntry {
+  readonly action?: unknown;
   readonly kind: SinceKind | string;
   readonly id: string;
   readonly title: string;
@@ -71,6 +77,7 @@ export interface NextDocument {
   readonly milestone: {
     readonly id: string; readonly title: string; readonly kind: string; readonly due: string; readonly days_left: number;
     readonly state: string; readonly open_work: number; readonly command: string;
+    readonly action?: unknown;
     readonly blockers: readonly { readonly kind: string; readonly id: string; readonly command: string }[];
   } | null;
   readonly waiting_on_human: readonly NextEntry[];
@@ -281,6 +288,7 @@ export interface TimelineDrift {
   readonly order: readonly { readonly earlier: string; readonly later: string; readonly started_tasks: readonly string[] }[];
   readonly changes: readonly {
     readonly kind: string; readonly id: string; readonly path: string; readonly commit: string | null; readonly time: string | null;
+    readonly milestone_title?: unknown;
     readonly fields: readonly string[]; readonly due: { readonly before: string; readonly after: string } | null;
     readonly decision: { readonly path: string; readonly line: number; readonly heading: string } | null;
   }[];
@@ -313,6 +321,12 @@ export function parseDrift(stdout: string): TimelineDrift | undefined {
 // ── steward sprint status ID --format json (steward.sprint_status/0.1) ────────────────────────────────────────
 
 export interface SprintStatusTask {
+  readonly ordered?: boolean;
+  readonly held?: boolean;
+  readonly checks?: readonly { readonly exit: number | null }[];
+  readonly commit?: string | null;
+  readonly note?: string | null;
+  readonly delegation?: { readonly agent?: string | null; readonly review?: string | null };
   readonly id: string;
   readonly title: string;
   readonly state: string;
@@ -331,6 +345,7 @@ export interface SprintStatusTask {
 }
 
 export interface SprintStatusDocument {
+  readonly closed?: { readonly time: string | null; readonly via: string };
   readonly schema: 'steward.sprint_status/0.1';
   readonly id: string;
   readonly path: string;
@@ -341,8 +356,12 @@ export interface SprintStatusDocument {
 
 const validateSprintStatus = ajv.compile<SprintStatusDocument>(object(['schema', 'id', 'path', 'window_state', 'dispatch', 'tasks'], {
   ...tagged('steward.sprint_status/0.1'), id: text, path: text, window_state: text, dispatch: text,
+  closed: object(['time', 'via'], { time: nullableText, via: text }),
   tasks: list(object(['id', 'title', 'state', 'agent', 'model', 'branch', 'started', 'ended', 'log', 'run_log', 'commits',
     'changed_files', 'last_commit_subject', 'last_step', 'uncommitted'], {
+    ordered: { type: 'boolean' }, held: { type: 'boolean' }, commit: nullableText, note: nullableText,
+    checks: list(object(['exit'], { exit: { type: ['integer', 'null'] } }), 2000),
+    delegation: object([], { agent: nullableText, review: nullableText }),
     id: text, title: text, state: text, agent: text, model: nullableText, branch: nullableText, started: nullableText,
     ended: nullableText, log: nullableText, run_log: nullableText, last_commit_subject: nullableText,
     commits: list(object(['commit', 'subject'], { commit: text, subject: text }), 2000),
@@ -564,6 +583,19 @@ const validateReviewImpact = ajv.compile<ReviewImpactDocument>(
     })),
   }));
 export const parseReviewImpact = (stdout: string) => valid(stdout, validateReviewImpact);
+interface SubmittedManifest {
+  readonly paper: string;
+  readonly files: readonly { readonly path: string }[];
+  readonly not_present?: readonly string[];
+}
+
+const validateSubmittedManifest = ajv.compile<SubmittedManifest>(object(['schema', 'paper', 'files'], {
+  ...tagged('steward.submission_manifest/0.1'),
+  paper: text, files: list(object(['path', 'sha256'], { path: text, sha256: text })), not_present: texts,
+}));
+
+export const parseSubmittedManifest = (stdout: string) => valid(stdout, validateSubmittedManifest);
+
 // ── steward paper status / talk status --format json (steward.paper_status/0.1, steward.talk_status/0.1) ────────
 // W01 (RELEASE_v0.25.0_SPEC): the fields the Papers and Talks panels show. The records' other fields are allowed and
 // not read. Both lists come newest first (by the spec's or the plan's modification time); a result list keeps the
@@ -577,6 +609,8 @@ export interface PublicationResult {
   readonly subject: string;
   readonly status: PublicationStatus;
   readonly reason: string;
+  readonly details?: readonly { readonly message?: string; readonly path?: string; readonly line?: number | null }[];
+  readonly evidence?: readonly { readonly path: string }[];
 }
 
 export interface PaperEntry {
@@ -623,6 +657,8 @@ const nullablePath = { anyOf: [projectPath, nil] };
 const resultStatus = { enum: ['PASS', 'FAIL', 'INCOMPLETE', 'UNKNOWN', 'NOT_APPLICABLE'] };
 const publicationResult = object(['rule', 'name', 'subject', 'status', 'reason'], {
   rule: text, name: text, subject: text, status: resultStatus, reason: text,
+  details: list(object([], { message: nullableText, path: nullableText, line: nullableNumber })),
+  evidence: list(object(['path'], { path: text })),
 });
 const recordRef = (record: object) => object(['path', 'record'], { path: projectPath, record: { anyOf: [record, nil] } });
 const optionalText = (keys: readonly string[]) => Object.fromEntries(keys.map((key) => [key, text]));

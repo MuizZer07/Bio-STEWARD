@@ -2,6 +2,7 @@
 
 | Need | Command | Rule |
 |---|---|---|
+| Replace the file list of a non-confirmatory frozen set | `steward freeze release-snapshot --supersede --files results.json` | R-35, R-38 |
 | Fix a confirmatory design before results | `steward freeze design --files … --contract …` | R-35, R-39 |
 | Keep held-out data unused | `steward seal DATASET`; unsealing needs a signed approval | R-36, R-37 |
 | Know who may use a dataset for what | `steward integrity access DATASET --consumer STUDY --use develop\|confirm\|metadata` | R-36 |
@@ -10,6 +11,39 @@
 
 Approvals are signed git tags verified against a trust root pinned outside the repository
 (`steward authorize pin`). An agent prepares them; only a human signs. Setup: [CI and the approval key](../ci.md).
+
+After a signed `steward amend apply`, the frozen set keeps the confirmatory status recorded at freeze.
+`steward integrity status` shows it in both text and JSON. This also applies to earlier amendments.
+
+If a snapshot input cannot be read, `steward freeze` reports the path and OS error number and exits 70.
+The local [last-error diagnostic](report-a-defect.md) keeps the same details. Amendments report snapshot
+read errors in the same way.
+
+## Replace a non-confirmatory frozen set
+
+At freeze time, Steward warns on standard error if a path supplied with `--files` already belongs to
+another active frozen set. The warning names the file and the other set. The freeze can still proceed,
+and `--dry-run` also shows the warning.
+
+Pass the complete replacement list with `--files`. Steward normalizes path spellings, so reordering paths
+or adding `./` preserves the same list. Pass `--files` with zero paths to explicitly
+clear the list. Supply any cohort, parameter file or contract that the replacement should retain. For a
+confirmatory set, follow the signed amendment route starting with `steward amend propose NAME`.
+
+The integrity ledger appends a `supersede` record whose `supersedes` field names the previous record by
+its ledger hash. Both records remain available. R-35 and `steward integrity status` use the replacement,
+and an amendment proposal for the prior snapshot is closed.
+
+Steward treats a set as cited if any of its snapshots supplies a source to a configured paper value, a
+paper display input or a claim map, or if a paper contribution or claim map cites its contract. It
+checks the working tree and local Git history reachable from HEAD, including earlier configurations of
+those registries. A citation recorded on a prior supersession also counts. References in prose and
+references removed before being committed or recorded are outside this check.
+
+A cited set requires both `--decision` and `--authorization`. Run the replacement command with
+`--dry-run` to get the `freeze.supersede` authorization object. It binds the previous ledger record
+and the new snapshot. Provide the recorded decision and the human's signed authorization tag when
+applying the replacement. The tag is single-use, and R-38 checks it at the time recorded in the ledger.
 
 ## Who may use a dataset
 
@@ -68,3 +102,6 @@ flowchart TD
 `metadata` is always allowed. The table form takes `role` too: `study1 = { role = "development" }` is the same as
 `study1 = "development"`. A plain `"spent"` keeps its earlier meaning (that consumer may still develop on the data);
 use `{ spent = true }` to close the consumer's own use. R-36 fails a link to a dataset that is not declared.
+
+*Record — 2026-12-03 · 2026-12-03-s3 C4, edit-and-run · Codex CLI 0.171.0 · OpenAI ·
+exact model ID unknown · Citation coverage is limited to declared records and available local history.*

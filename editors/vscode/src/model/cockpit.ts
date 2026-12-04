@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import { gateResult, STATUS_LOOK, type ProjectState, type ViewNode } from './views';
+import { upgradeRequiredNode, gateResult, STATUS_LOOK, type ProjectState, type ViewNode } from './views';
 import { resultCode } from './findings';
 import type { GateRef, ResultItem } from './report';
 
@@ -16,6 +16,7 @@ export const TOOLS = {
   skills: 'Agent Skills',
   handoffs: 'Handoffs',
   sprintHistory: 'Sprint History',
+  workerAvailability: 'Worker Availability',
   tokens: 'Tokens',
   tokenTrends: 'Token Trends',
 } as const;
@@ -64,6 +65,7 @@ export const findingText = {
 
 export function checksNodes(state: ProjectState, root: string, selectedGate: string, now = Date.now()): ViewNode[] {
   if (!state.trusted) return [];
+  if (state.cli.kind === 'too-old') return [upgradeRequiredNode(root, state.cli.minimum)];
   const outcome = verdict(state, selectedGate);
   const loaded = state.full;
   const report = loaded?.report;

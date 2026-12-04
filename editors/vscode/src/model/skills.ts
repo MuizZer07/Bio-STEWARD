@@ -144,6 +144,7 @@ function folderNode(folder: FolderListing, status: Status | undefined): ViewNode
       id: `folder:${folder.path}/detail:${index}`,
       kind: 'skills-detail',
       label: detail.message || 'Skill folder mismatch',
+      details: detail.message || 'The check reported a skill folder mismatch.',
       tooltip: [detail.code, detail.message].filter(Boolean).join(': '),
       icon: { codicon: 'info' },
       code: detail.code,
@@ -151,8 +152,9 @@ function folderNode(folder: FolderListing, status: Status | undefined): ViewNode
     })),
     ...skills.map((name): ViewNode => ({
       id: `folder:${folder.path}/skill:${name}`, kind: 'skill', label: name, icon: { codicon: 'book' },
+      anchor: { path: folder.path }, path: `${folder.path}/${name}/SKILL.md`,
     })),
-    ...(more ? [{ id: `folder:${folder.path}/more`, kind: 'skill' as const, label: `… and ${more} more` }] : []),
+    ...(more ? [{ id: `folder:${folder.path}/more`, kind: 'skill' as const, label: `… and ${more} more`, anchor: { path: folder.path } }] : []),
   ];
   const description = [ROLE_TEXT[folder.role], entryText(entry)].join(' · ');
   return {

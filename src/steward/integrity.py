@@ -10,15 +10,20 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import stat
 import tomllib
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from subprocess import TimeoutExpired
 from typing import Annotated, Any, Literal, Union
 
 from pydantic import AfterValidator, Field
 
-from .fsutil import glob_match, iter_repo_files
+from .fsutil import git_run, glob_match, iter_repo_files
 from .ledger import Ledger, verify as lverify, verify_bytes
 from .models import SENTINELS, Sentinel, Strict, Text, identifier_ok
 
@@ -91,30 +96,60 @@ class IntegrityError(Exception):
     pass
 
 
+class SnapshotReadError(OSError):
+    """An input could not be read while computing a snapshot."""
+
+    def __str__(self) -> str:
+        return f"cannot read snapshot input {self.filename!r} (errno {self.errno})"
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}: {self}"
+
+
+@contextmanager
+def _snapshot_read(rel: str):
+    try:
+        yield
+    except OSError as e:
+        raise SnapshotReadError(e.errno, e.strerror, rel) from e
+
+
 def _canon_hash(obj: Any) -> str:
     return "sha256:" + hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def _is_snapshot_file(path: Path) -> bool:
+    try:
+        return stat.S_ISREG(path.stat().st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+
+
 def file_sha(root: Path, rel: str) -> str | None:
     p = root / rel
-    return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+    with _snapshot_read(rel):
+        return hashlib.sha256(p.read_bytes()).hexdigest() if _is_snapshot_file(p) else None
 
 
 def cohort(root: Path, rel: str) -> dict[str, Any]:
     """An ID list as a set: sorted, unique, hashed. The IDs themselves are not stored in the ledger."""
     p = root / rel
-    if not p.is_file():
-        return {"sha256": None, "count": 0}
-    ids = sorted({l.strip() for l in p.read_text(encoding="utf-8").splitlines() if l.strip()})
+    with _snapshot_read(rel):
+        if not _is_snapshot_file(p):
+            return {"sha256": None, "count": 0}
+        ids = sorted({l.strip() for l in p.read_text(encoding="utf-8").splitlines() if l.strip()})
     return {"sha256": hashlib.sha256("\n".join(ids).encode()).hexdigest(), "count": len(ids), "ids_sha": [
         hashlib.sha256(i.encode()).hexdigest()[:16] for i in ids]}
 
 
-def params(root: Path, rel: str) -> dict[str, Any]:
+def params(root: Path, rel: str, *, allow_missing: bool = False) -> dict[str, Any]:
     p = root / rel
-    if not p.is_file():
-        raise IntegrityError(f"parameter file {rel} not found")
-    text = p.read_text(encoding="utf-8")
+    with _snapshot_read(rel):
+        if not _is_snapshot_file(p):
+            if allow_missing:
+                return {}
+            raise IntegrityError(f"parameter file {rel} not found")
+        text = p.read_text(encoding="utf-8")
     data = tomllib.loads(text) if rel.endswith(".toml") else json.loads(text)
     flat: dict[str, Any] = {}
 
@@ -143,11 +178,11 @@ def snapshot(root: Path, files: list[str], cohorts: list[str], params_file: str 
 
 
 def recompute(root: Path, snap: dict[str, Any]) -> dict[str, Any]:
+    params_file = snap["params"]["file"]
     return {
         "files": {f: file_sha(root, f) for f in snap["files"]},
         "cohorts": {c: cohort(root, c) for c in snap["cohorts"]},
-        "params": {"file": snap["params"]["file"],
-                   "values": params(root, snap["params"]["file"]) if snap["params"]["file"] and (root / snap["params"]["file"]).is_file() else {}},
+        "params": {"file": params_file, "values": params(root, params_file, allow_missing=True) if params_file else {}},
         "contract": snap["contract"],
     }
 
@@ -173,7 +208,7 @@ def differences(frozen: dict[str, Any], now: dict[str, Any]) -> list[dict[str, A
 # ---------------------------------------------------------------- ledger state
 @dataclass
 class State:
-    frozen: dict[str, dict[str, Any]]  # name -> latest snapshot entry (freeze or amend)
+    frozen: dict[str, dict[str, Any]]  # name -> latest snapshot entry
     proposals: dict[str, dict[str, Any]]  # name -> latest unapplied proposal
     roles: dict[str, tuple[str, dict[str, Any]]]  # dataset -> (role, entry)
     entries: list[dict[str, Any]]
@@ -186,8 +221,10 @@ def state(root: Path, cfg: Any, *, read=None) -> State:
     st = State({}, {}, {}, v.entries, not (v.errors or v.torn_tail))
     for e in v.entries:
         k = e.get("kind")
-        if k in ("freeze", "amend"):
-            st.frozen[e["name"]] = e
+        if k in ("freeze", "amend", "supersede"):
+            frozen = st.frozen.get(e["name"])
+            st.frozen[e["name"]] = ({**e, "confirmatory": bool(frozen.get("confirmatory"))}
+                                      if k == "amend" and frozen is not None and "confirmatory" not in e else e)
             st.proposals.pop(e["name"], None)
         elif k == "proposal":
             st.proposals[e["name"]] = e
@@ -200,6 +237,124 @@ def state(root: Path, cfg: Any, *, read=None) -> State:
 
 def ledger(root: Path, cfg: Any) -> Ledger:
     return Ledger(root / cfg.integrity.ledger, "integrity", cfg.steward.repo_id)
+
+
+def file_keys(root: Path, files: Iterable[str]) -> set[str]:
+    return {os.path.abspath(root / f) for f in files}
+
+
+def overlaps(root: Path, st: State, name: str, files: list[str]) -> Iterator[tuple[str, str]]:
+    owners = sorted(st.frozen.items(), key=lambda item: item[1]["seq"], reverse=True)
+    for owner, entry in owners:
+        if owner != name:
+            keys = file_keys(root, entry["snapshot"]["files"])
+            for path in sorted(set(files)):
+                if os.path.abspath(root / path) in keys:
+                    yield path, owner
+
+
+def supersede_object(previous: str, replacement: str) -> str:
+    return _canon_hash({"supersedes": previous, "snapshot": replacement})
+
+
+def _citation_sources(data: dict[str, Any], kind: str) -> Iterator[tuple[str | None, str | None]]:
+    """Yield the paths and contract IDs declared in a paper or claim registry."""
+    if kind == "values":
+        for row in data.get("values", {}).values():
+            yield row.get("source"), None
+    elif kind == "displays":
+        for row in data.get("displays", {}).values():
+            for path in row.get("inputs", []):
+                yield path, None
+    elif kind == "claims":
+        for row in data.get("claims", []):
+            yield row.get("source"), row.get("contract")
+    else:
+        for row in data.get("contributions", []):
+            refs = row.get("evidence", [])
+            for ref in refs if isinstance(refs, list) else ():
+                if ref.startswith("contract:"):
+                    yield None, ref.removeprefix("contract:")
+
+
+def _citation_git(root: Path, *args: str) -> bytes:
+    try:
+        cmd = git_run(root, *args)
+    except (OSError, TimeoutExpired) as e:
+        raise IntegrityError("cannot inspect Git history for frozen set citations") from e
+    if cmd.returncode != 0:
+        raise IntegrityError("cannot inspect Git history for frozen set citations")
+    return cmd.stdout
+
+
+def _citation_versions(root: Path, rel: str, head: str) -> Iterator[dict[str, Any]]:
+    p = root / rel
+    if p.is_file():
+        yield tomllib.loads(p.read_text(encoding="utf-8"))
+    if not head:
+        return
+    # The raw diff lists old and new blob IDs, including the last version of a deleted file.
+    rel = os.path.relpath(p, root)
+    changes = _citation_git(root, "log", "--format=", "--raw", "--no-abbrev", "--no-renames",
+                            "--full-history", "-m", head, "--", f":(literal){rel}")
+    seen = set()
+    for line in changes.splitlines():
+        if not line.startswith(b":"):
+            continue
+        old_mode, new_mode, old_blob, new_blob, _ = line[1:].split(maxsplit=4)
+        for mode, blob in ((new_mode, new_blob), (old_mode, old_blob)):
+            if mode.startswith(b"100") and blob not in seen:
+                seen.add(blob)
+                yield tomllib.loads(_citation_git(root, "cat-file", "blob", blob.decode()).decode("utf-8"))
+
+
+def ever_cited(root: Path, cfg: Any, st: State, name: str) -> bool:
+    from .models import PaperSection
+
+    files, contracts = set(), set()
+    for entry in reversed(st.entries):
+        if entry.get("name") != name or entry.get("kind") not in ("freeze", "amend", "supersede"):
+            continue
+        if entry.get("cited"):
+            return True
+        snap = entry["snapshot"]
+        files.update(file_keys(root, snap["files"]))
+        files.update(file_keys(root, snap["cohorts"]))
+        if snap["params"]["file"]:
+            files.update(file_keys(root, [snap["params"]["file"]]))
+        if snap["contract"]:
+            contracts.add(snap["contract"])
+
+    try:
+        rev = git_run(root, "rev-parse", "--verify", "--quiet", "HEAD")
+        if rev.returncode != 0:
+            if (root / ".git").exists():
+                _citation_git(root, "symbolic-ref", "HEAD")
+                if _citation_git(root, "rev-list", "--all", "-1").strip():
+                    raise IntegrityError("cannot inspect Git history for frozen set citations")
+        head = rev.stdout.decode().strip() if rev.returncode == 0 else ""
+        registries: dict[tuple[str, str], None] = {}
+
+        def add_registries(papers, evidence):
+            for pp in papers.values():
+                for kind in ("spec", "values", "displays"):
+                    registries[(pp.rel(getattr(pp, kind)), kind)] = None
+            if evidence is not None:
+                registries[(evidence, "claims")] = None
+
+        add_registries(cfg.paper, cfg.evidence.claims if cfg.evidence else None)
+        for config in _citation_versions(root, "steward.toml", head):
+            papers = {key: PaperSection.model_validate(value) for key, value in config.get("paper", {}).items()}
+            evidence = config.get("evidence")
+            add_registries(papers, evidence.get("claims", "development/claims.toml") if evidence is not None else None)
+        for rel, kind in registries:
+            for data in _citation_versions(root, rel, head):
+                for path, contract in _citation_sources(data, kind):
+                    if contract in contracts or (path and os.path.abspath(root / path) in files):
+                        return True
+    except (OSError, ValueError, AttributeError, TypeError, TimeoutExpired, RecursionError) as e:
+        raise IntegrityError("cannot read paper or claim records to determine frozen set citations") from e
+    return False
 
 
 def load_datasets(root: Path, cfg: Any) -> DatasetsFile | None:

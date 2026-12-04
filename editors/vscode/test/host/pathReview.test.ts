@@ -69,16 +69,15 @@ describe('publication panels (W02)', () => {
       };
       const manuscriptStage = () => stages()?.find(({ label }) => label === 'Manuscript');
       const supportingRecord = () => manuscriptStage()?.children?.find(({ kind }) => kind === 'publication-file');
-      assert.deepEqual(stages()?.map(({ label, description }) => [label, description]),
-        doc.stages.filter((stage) => stage.records.length || stage.contradictions.length || stage.rules.some(({ path }) => path))
-          .map(({ label, state }) => [label, state]));
+      assert.deepEqual(stages()?.map(({ label }) => label), doc.stages.map(({ label }) => label));
       const manuscript = manuscriptStage();
       const record = supportingRecord();
       if (profile === 'multi' && !record) continue;
       assert.ok(manuscript && record?.path);
       const detail = await open(manuscript);
       assert.ok(detail);
-      assert.equal(detail.fsPath, join(project.root, record.path));
+      assert.equal(detail.scheme, 'bio-steward-details');
+      assert.ok((await vscode.workspace.openTextDocument(detail)).getText().includes(manuscript.label));
       const current = supportingRecord();
       assert.ok(current);
       const file = await open(current);

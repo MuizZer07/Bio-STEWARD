@@ -432,7 +432,10 @@ function cockpitFigure() {
   const decisionSettings = decisions.decisionsSettings('').settings;
   const logs = { files: { claude: ['claude-sprint.jsonl'], codex: [], gemini: [] }, problems: [], capped: {} };
   const timelineText = cockpit('full/timeline/geo-cockpit.json');
-  const tokenNodes = tokens.tokensNodes([{ root: '/home/you/geo-sprint', name: 'geo-sprint', logs,
+  // Use the recorded titles, as the live Tokens panel does when the sprint is available.
+  const sprint = full.parseSprintStatus(cockpit('full/sprint-status/geo-sprint.json'));
+  const names = new Map(sprint.tasks.map(({ id, title }) => [`sprint ${sprint.id} ${id}`, { title }]));
+  const tokenNodes = tokens.tokensNodes([{ root: '/home/you/geo-sprint', name: 'geo-sprint', logs, names,
     tokens: { kind: 'ready', report: tokens.parseTokensReport(cockpit('full/tokens-report/geo-sprint.json')) } }]);
   const panels = [
     ['Work', tasks.tasksNodes([{ root: ROOT, name: 'geo-cockpit', board: { kind: 'ready', doc: full.parseBoard(cockpit('full/task-board/geo-cockpit.json')) } }]), '⟳  ?'],
@@ -615,7 +618,8 @@ function cli10Figure() {
   const width = 1140;
   const colW = 540;
   const rx = width - colW;
-  const minimum = READY.version;
+  const { bioSteward } = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8'));
+  const minimum = bioSteward.minimumCli;
   const parts = [MARKER];
   const heading = (x, y, text, tone) => `<text x="${x}" y="${y}" fill="${tone}" font-weight="700" font-size="13">${esc(text)}</text>`;
   parts.push(heading(8, 20, `Command-line tool version ${minimum} or newer`, C.passed));
@@ -651,7 +655,7 @@ function cli10Figure() {
   contract.forEach(([title, lines], i) => parts.push(box(16 + i * (bw + 16), by, bw, 100, title, lines, C.accent)));
   const height = by + 108;
   return svg(width, height, parts.join('\n'),
-    `Drawing of what Bio-STEWARD for VS Code 1.0 needs, rendered by the extension's view model (not a screenshot). Left: the Overview and the status bar with steward ${minimum}, from the GEO example's fixture report. Right: on an older steward every panel and the status bar show the same requirement, with Upgrade CLI. Below: the parts of the CLI's 1.0 contract the extension reads; a CLI newer than ${minimum} adds to them and the Overview marks it "CLI newer than tested".`);
+    `Drawing of what Bio-STEWARD for VS Code 1.0 needs, rendered by the extension's view model (not a screenshot). Left: the Overview and the status bar with steward ${READY.version}, from the GEO example's fixture report. Right: on an older steward every panel and the status bar show the same requirement, with Upgrade CLI. Below: the parts of the CLI's 1.0 contract the extension reads; a CLI newer than ${READY.version} adds to them and the Overview marks it "CLI newer than tested".`);
 }
 
 // B01: the Token Trends chart page's image is the CLI's own SVG; this is the fixture output of steward tokens trend

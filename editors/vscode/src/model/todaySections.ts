@@ -24,7 +24,7 @@ export function gettingStarted(project: { root: string; state: ProjectState; con
   if (!project || project.state.cli.kind === 'detecting') return;
   const { state } = project;
   if (state.cli.kind === 'too-old') {
-    return row('Update the Bio-STEWARD command-line tool', 'installCli', `Version ${state.cli.minimum} or later is needed`);
+    return row('Update the Bio-STEWARD command-line tool', 'upgradeCli', `Version ${state.cli.minimum} or later is needed`);
   }
   if (state.cli.kind === 'missing' || state.cli.kind === 'invalid-setting') {
     return row('Install the Bio-STEWARD command-line tool', 'installCli');
@@ -37,7 +37,7 @@ export function gettingStarted(project: { root: string; state: ProjectState; con
   const { FAIL, INCOMPLETE, UNKNOWN } = summary.counts;
   const problems = gate?.blocking.length ?? FAIL + INCOMPLETE + UNKNOWN;
   if (problems) return row(`${problems} check ${problems === 1 ? 'problem needs' : 'problems need'} attention`, 'showChecks');
-  if (state.full.freshness !== 'fresh') return row('Run a new check', 'showChecks', state.full.freshness === 'stale'
+  if (state.full.freshness !== 'fresh') return row('Run a new check', 'runCheck', state.full.freshness === 'stale'
     ? 'Last full check is out of date' : 'Check may be out of date');
   const age = timeAgo(state.full.report.envelope.created, now);
   return row('All caught up', 'showChecks', age ? `Last check passed ${age}` : 'Last check passed.');
@@ -60,7 +60,7 @@ export function todaySections(start: ViewNode | undefined, handoffs: readonly Vi
   const tidyPreview = pull && tidy.indexOf(pull) >= limit ? [...tidy.slice(0, limit - 1), pull, ...tidy.slice(limit - 1).filter((row) => row !== pull)] : tidy;
   return [
     // "Getting started" until the first check has run; after that the same row is the project's status (round 8).
-    ...(start ? [section('getting-started', start.command === 'showChecks' ? 'Project status' : 'Getting started', [start])] : []),
+    ...(start ? [section('getting-started', start.command === 'showChecks' || start.command === 'runCheck' ? 'Project status' : 'Getting started', [start])] : []),
     ...(handoffs.length ? [section('handoffs', LIST_LABELS.handoffs, rows('handoffs', handoffs))] : []),
     ...(unread.length || hasRead ? [{ ...section('inbox', LIST_LABELS.inbox, rows('inbox', unread, true)), kind: 'today-notifications' as const }] : []),
     ...(tidy.length ? [{

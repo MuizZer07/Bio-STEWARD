@@ -126,6 +126,9 @@ describe('Built-in PDF viewer (N03)', () => {
     const first = api.pdfViewer.state(uri)!.panel;
     const build = paperRow().children!.find((child) => child.kind === 'paper-build')!;
     await vscode.commands.executeCommand('bioSteward.row.open', build);
+    const action = /href="command:(bioSteward\.details\.openSource)\?([^"]+)">Open PDF<\/a>/.exec(api.details.summaryHtml ?? '');
+    assert.ok(action);
+    await vscode.commands.executeCommand(action[1], ...JSON.parse(decodeURIComponent(action[2])));
     await within(api.pdfViewer.whenLoaded(uri), 'second open');
     assert.equal(api.pdfViewer.state(uri)!.panel, first, 'the same panel');
     assert.equal(api.pdfViewer.openCount, 1);

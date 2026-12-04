@@ -16,23 +16,24 @@ const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const settings: Record<string, Setting> = manifest.contributes.configuration.properties;
 
 describe('manifest', () => {
-  it('names the extension and the CLI it was tested with', () => {
+  it('test_s3_keeps_the_supported_minimum_and_pins_the_1_2_fixtures', () => {
     assert.equal(manifest.name, 'bio-steward');
     assert.equal(manifest.publisher, 'MuizZer07');
     // The pinned CLI is the one the fixtures were generated from (scripts/fixtures.mjs checks it reports that version).
     const fixtures = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'manifest.json'), 'utf8'));
-    assert.deepEqual(manifest.bioSteward, { minimumCli: fixtures.cli.version, testedWithCli: fixtures.cli.version });
+    assert.deepEqual(manifest.bioSteward, { minimumCli: '1.0.0', testedWithCli: '1.2.0' });
+    assert.equal(fixtures.cli.version, manifest.bioSteward.testedWithCli);
   });
 
   // F5 numbered the builds before the first public release 0.0.x; the roadmap to v1.0 made 0.3.0 the MVP. Each
   // version is sideloaded, not published, until the Marketplace step after v1.0.
-  it('is version 1.1.0, with a CHANGELOG entry for it on top that names the CLI it requires (E03, R1 fix pass)', () => {
-    assert.equal(manifest.version, '1.1.0');
+  it('is version 1.2.0, with a CHANGELOG entry for it on top that names the CLI it requires (E03, R1 fix pass)', () => {
+    assert.equal(manifest.version, '1.2.0');
     const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
     const entries = [...changelog.matchAll(/^## (\d+\.\d+\.\d+) \(/gm)].map((m) => m[1]);
-    assert.deepEqual(entries.slice(0, 10), ['1.1.0', '1.0.3', '1.0.2', '1.0.1', '1.0.0', '0.7.0', '0.6.0', '0.5.0', '0.4.0', '0.3.0'], 'the newest entry comes first');
+    assert.deepEqual(entries.slice(0, 10), ['1.2.0', '1.1.0', '1.0.3', '1.0.2', '1.0.1', '1.0.0', '0.7.0', '0.6.0', '0.5.0', '0.4.0'], 'the newest entry comes first');
     assert.match(changelog, /^## 1\.0\.0 \(stable, /m);
-    const top = changelog.slice(changelog.indexOf('## 1.1.0 ('), changelog.indexOf('## 1.0.3 ('));
+    const top = changelog.slice(changelog.indexOf('## 1.2.0 ('), changelog.indexOf('## 1.1.0 ('));
     assert.ok(top.includes(`requires \`bio-steward\` ${manifest.bioSteward.minimumCli}`), 'the entry names the CLI it requires');
     const stable = changelog.slice(changelog.indexOf('## 1.0.0 ('), changelog.indexOf('## 0.7.0 ('));
     assert.ok(stable.includes('### What 1.0 promises'), 'the 1.0.0 entry says what 1.0 promises');
@@ -244,7 +245,7 @@ describe('manifest', () => {
     const help = readFileSync(join(root, 'media', 'help', 'panels.md'), 'utf8');
     const timeline = help.slice(help.indexOf('### Timeline'), help.indexOf('## Agents')).replace(/\s+/g, ' ');
     for (const words of ['`steward timeline --events --format json`', '**Newest first, grouped by month:**',
-      '**Each event opens its source:**', '**one timeline across them**', '`--all-projects`', '**Show Schedule**',
+      'Sprint and sprint task events open the relevant summary with the event time.', '**one timeline across them**', '`--all-projects`', '**Show Schedule**',
       '`steward timeline --events --format svg`', 'as an image, so nothing in it can run', 'text alternative']) {
       assert.ok(timeline.includes(words), words);
     }

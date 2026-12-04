@@ -3,6 +3,7 @@ import Ajv from 'ajv';
 import { parseJson } from '../cli/output';
 import { decodeSvgText, escapeHtml, parseSchedule } from './events';
 import { fullProblem, type FullRead } from './full';
+import { projectRelativePath, todayAction } from './todayActions';
 import type { ViewNode } from './views';
 
 export const RESEARCH_MAP_SOURCE = 'steward research map --format json';
@@ -33,6 +34,10 @@ type ResearchKind = keyof typeof KIND_LABELS;
 type ResearchMark = keyof typeof MARK_LABELS;
 
 interface ResearchNode {
+  readonly action?: unknown;
+  readonly run_id?: string;
+  readonly inputs?: readonly string[];
+  readonly outputs?: readonly { readonly path: string; readonly state: string }[];
   readonly id: string;
   readonly kind: ResearchKind;
   readonly title: string;
@@ -73,6 +78,8 @@ const validateMap = ajv.compile<ResearchMapDocument>({
         required: ['id', 'kind', 'title', 'path', 'state', 'marks'],
         properties: {
           id: string, kind: { enum: Object.keys(KIND_LABELS) }, title: string, path: string, state: string,
+          run_id: string, inputs: strings, outputs: { type: 'array', items: { type: 'object',
+            required: ['path', 'state'], properties: { path: string, state: string } } },
           marks: { type: 'array', items: { enum: Object.keys(MARK_LABELS) } },
         },
       },
@@ -175,10 +182,24 @@ export function researchMapNodes(inputs: readonly MapInput[]): ViewNode[] {
         for (const node of read.doc.nodes) {
           const group = byKind.get(node.kind) ?? [];
           const marks = node.marks.map((mark) => MARK_LABELS[mark]);
+          const target = todayAction(node.action);
+          const run = node.kind === 'run';
+          const runId = target?.kind === 'open_run' ? target.target : node.run_id;
           group.push({
             id: JSON.stringify([root, node.kind, node.id, node.path]), kind: 'research-map-file', root,
             label: node.title || node.id, description: [node.state, ...marks].filter(Boolean).join(' · '),
-            tooltip: node.path, path: node.path, command: 'openFile', source: RESEARCH_MAP_SOURCE,
+            tooltip: node.path, path: node.path, source: RESEARCH_MAP_SOURCE,
+            ...(run ? {
+              code: runId ?? node.id,
+              details: [
+                `The recorded run state is ${node.state}.`,
+                ...(runId ? [`The ledger identifies this run as ${runId}.`] : []),
+                ...(node.inputs?.length ? node.inputs.map((path) => `Input: ${path}`) : ['No input paths were reported.']),
+                ...(node.outputs?.length ? node.outputs.map(({ path, state }) => `Output ${path} is ${state}.`) : ['No outputs were reported.']),
+              ].join('\n'),
+              evidence: node.outputs?.filter(({ path, state }) => state === 'recorded' && projectRelativePath(path)
+                && /\.(?:md|markdown|html?|pdf|txt)$/i.test(path)).map(({ path }) => path),
+            } : { command: 'openFile' as const }),
           });
           byKind.set(node.kind, group);
         }

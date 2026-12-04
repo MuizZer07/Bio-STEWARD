@@ -3,6 +3,64 @@
 Stable from 1.0.0: what 1.0 keeps fixed until 2.0 is on [the stability page](docs/stability.md). On PyPI from 1.0.1
 (`bio-steward`). Versions follow semantic versioning.
 
+## 1.2.0 (2026-12-04): safe to leave running, every row for a person
+- **Coworker blackouts** (S3 C3). `steward agents blackout AGENT --until TIME --reason TEXT` stops a worker from
+ being launched until a set time; when the time is over it shows "Resume required" and stays blocked until
+ `steward agents resume AGENT --id ID --reason TEXT`. The blackout holds for every project of the same user on
+ the machine. Sprint and headless dispatch refuse a blacked-out worker before a worktree is made, and once more
+ when the process starts; a refusal is not a worker failure. `steward agents status --availability` (new JSON,
+ `steward.agents_availability/0.1`) lists blackouts and the workers running now.
+- **The sprint watchdog** (S3 C2), on by default. While a sprint runs it reads available memory, swap growth and free
+ disk: below 1.5 GiB available it pauses the newest task and resumes it when memory recovers; below 0.5 GiB it
+ stops the running tasks and the dispatcher. Paused time does not count against a task's wall time. Swap counts as
+ pressure only while it grows. `[sprint.watchdog] enabled = false` turns it off. `steward sprint resume ID` picks up
+ a sprint whose dispatcher died, after checking each task's branch.
+- **Lighter sprints** (S3 C1). `sprint start` checks disk and memory first and names the numbers when it refuses
+ (`[sprint.resources]` floors; `--force` from a terminal). `[sprint] worktree = "sparse"` checks out only a task's
+ `paths`; `"none"` runs one task at a time in the main checkout and fails a task that edits a tracked file it did
+ not list. Tasks may declare `limits.mem_mb`, `[sprint.resources] mem_budget_mb` caps their sum, and tasks sharing
+ a `slot` never run together. The default stays `full`, as before.
+- **`steward freeze NAME --supersede`** (S3 C4) replaces the snapshot of a non-confirmatory frozen set with a new
+ file list; the old record stays in the ledger. A set that was ever cited needs a decision and a signed
+ `freeze.supersede` authorization. `freeze` warns when a listed file already belongs to another frozen set.
+- **Public CI and publishing** (S3 D). The public repository tests every push and pull request (Linux and macOS,
+ Python 3.11 and 3.13, the extension's unit tests, the built wheel installed with uv and pipx). Releases are
+ published by a workflow that waits for the maintainer's approval for PyPI, the Marketplace and Open VSX.
+- **Rows that name their item** (S1 C3). The typed `action` gains three optional kinds, `open_run`, `open_decision`
+ and `open_milestone`. Approval notices target their request; milestone notices carry the milestone ID and title;
+ open handoff decisions carry the question, its options and the source line; timeline events carry the sprint and
+ task, or the milestone's title, dates and outcome; research map runs carry their state, inputs and outputs; release
+ readiness gives current and expected values for versions and schemas, and the sprint or task for sprint work.
+- **Needs you holds only what needs you** (S1 C2). Tasks of a closed or stopped sprint, and tasks already accepted or
+ merged, leave notifications. The `next.since` history names each sprint task by its title and outcome, and a closed
+ sprint is one row that opens its report.
+- **Fixed, known issues** (S1 C2): split checks and R-45 report `INCOMPLETE` instead of passing when split files are
+ still placeholders (AI1); `release audit` names a configured private term list it cannot read instead of returning
+ a clean verdict (AI2); privacy term lists are never read through a symbolic link, and issue reports, task briefs and
+ progress audits refuse to run on a missing or linked list (AI3).
+- **Fixed, consumer defects** (S1 C1): `exchange respond` refuses a response as its target and points to
+ `exchange state`; a sent response can be `withdrawn` with a note, and a receiver's R-53 treats a withdrawn response
+ as information, not a gate failure. Creating a sprint worktree has a timeout, `[sprint] worktree_timeout_s`
+ (default 300 s); on a timeout the partial worktree and its new branch are removed, the task fails with the reason,
+ and the other tasks keep running. An applied amendment keeps a frozen set confirmatory. A file that cannot be read
+ while hashing names its path and error number. `upgrade --check` names an install from a package index.
+
+
+### Upgrade notes (from 1.1.x)
+- **Update the command-line tool from PyPI** (`bio-steward`): `uv tool upgrade bio-steward`,
+ `pipx upgrade bio-steward`, or `python3 -m pip install --upgrade bio-steward`. Then `steward --version` prints
+ `steward 1.2.0`. In a project that runs the tool from its own environment, set `bio-steward>=1.2.0` there.
+- **Update the VS Code extension from the Marketplace** (`MuizZer07.bio-steward`): Extensions, Bio-STEWARD, Update,
+ or `code --install-extension MuizZer07.bio-steward --force`. Worker Availability needs `bio-steward` 1.2.0.
+- **The sprint watchdog is on by default.** A sprint pauses its newest task below 1.5 GiB of available memory and
+ stops below 0.5 GiB. To keep the old behaviour, set `[sprint.watchdog] enabled = false`. When the dispatcher process
+ ends, the tasks it started end too; `steward sprint resume ID` picks the sprint up again.
+- **Blackouts live in your user state folder** (`$XDG_STATE_HOME/bio-steward`, else `~/.local/state/bio-steward`).
+ The tool refuses a folder on that path that other accounts can write, and then refuses to launch workers; the
+ message names the folder and the `chmod go-w` fix.
+- Every new JSON field is optional; `steward.agents_availability/0.1` is a new response. New values of existing
+ fields: the sprint task states `paused` and `refused`, the authorization action `freeze.supersede`.
+
 ## 1.1.0 (2026-12-01)
 - **Reply options on each message** (STW-068 C2). `exchange status --format json`, `next` and `notifications` give
  each inbox message an optional `reply_options` list: the states `exchange respond` can record for it now, a plain

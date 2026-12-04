@@ -106,6 +106,10 @@ export const PANELS = Object.freeze({
     view: 'bioSteward.handoffs', group: 'Agents', name: 'Handoffs', refresh: 'bioSteward.handoffs.refresh',
     helps: 'Handoffs lists every session handoff your agents committed, newest first, with what changed since the one before.',
   },
+  workerAvailability: {
+    view: 'bioSteward.workerAvailability', group: 'Agents', name: 'Worker Availability', refresh: 'bioSteward.workerAvailability.refresh',
+    helps: 'Worker Availability shows which workers are blocked by a blackout and which are active in this project.',
+  },
   sprintHistory: {
     view: 'bioSteward.sprintHistory', group: 'Agents', name: 'Sprint History', refresh: 'bioSteward.sprintHistory.refresh',
     helps: 'Sprint History shows how each past sprint of your agents went: its task states, agents, outcome and time.',

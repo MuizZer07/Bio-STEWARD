@@ -3,16 +3,32 @@
 // the CLI's; this file only arranges it. Papers the user pinned (kept per machine, src/ui/publication.ts) come first;
 // otherwise both lists keep the CLI's order, which is newest first (by the spec's or the plan's modification time).
 // Pure: no `vscode` import.
+import { posix } from 'node:path';
 import {
   fullProblem, type FullRead, type PathDocument, type PaperEntry, type PaperStatusDocument, type PublicationResult, type TalkEntry,
   type TalkStatusDocument,
 } from './full';
 import { findingText } from './cockpit';
 import { pathNodes } from './pathReview';
+import { projectRelativePath } from './todayActions';
 import { COUNT_ORDER, STATUS_LOOK, type ViewNode } from './views';
 
 export const PAPERS_SOURCE = 'steward paper status --format json';
 export const TALKS_SOURCE = 'steward talk status --format json';
+
+export async function publicationRecovery(kind: 'paper' | 'talk', path: string | undefined,
+  hasFile: (path: string) => Promise<boolean>) {
+  const record = kind === 'paper' ? 'paper spec' : 'talk plan';
+  const source = `Open ${record}`;
+  const folderReadme = path && projectRelativePath(path) && posix.join(posix.dirname(path), 'README.md');
+  if (folderReadme && folderReadme !== 'README.md' && await hasFile(folderReadme)) {
+    return { source, readme: { path: folderReadme, label: `Open ${kind} folder README` } };
+  }
+  if (await hasFile('README.md')) return { source, readme: { path: 'README.md', label: 'Open project README' } };
+  const next = path && await hasFile(path) ? `Open the ${record} to continue.`
+    : `Restore the ${record} and refresh Papers & Talks.`;
+  return { source, next: `No README was found. ${next}` };
+}
 
 
 export const paperRowId = (root: string, name: string) => JSON.stringify([root, 'paper', name]);
@@ -47,11 +63,14 @@ function resultNodes(prefix: string, kind: 'paper-result' | 'talk-result', resul
   return results.map((result, index): ViewNode => ({
     id: `${prefix}/result/${index}`, kind,
     label: result.name, root, path: record,
-    command: 'openFile',
+    details: [`${statusText(result.status)}. ${result.reason}`, `Affected item: ${result.subject}`,
+      ...(result.details ?? []).map(({ message, path, line }) => [message,
+        path ? `See ${path}${line ? ` at line ${line}` : ''}.` : undefined].filter(Boolean).join(' ')),
+      ...(result.evidence ?? []).map(({ path }) => `The check recorded evidence in ${path}.`)].filter(Boolean).join('\n'),
     description: `${statusText(result.status)} · ${result.subject}`,
     tooltip: `${statusText(result.status)}: ${result.reason}\nRule: ${result.rule}`,
     icon: statusIcon(result.status), source,
-    next: 'Explain the check in Checks, or hand the paper area to an agent with its readiness.',
+    next: 'Review the affected item, then refresh Papers & Talks to see the current result.',
   }));
 }
 
@@ -85,6 +104,22 @@ export function paperSummary(paper: PaperEntry): string[] {
   ];
 }
 
+function manifestChecklist(paper: PaperEntry, selected?: string): string {
+  const { not_present: missing } = paper.readiness.submission_manifest;
+  return [
+    selected ? `${selected} is missing from the submission for ${paper.name}.`
+      : missing.length ? `Some submission files for ${paper.name} are missing.`
+        : `All expected submission files for ${paper.name} are present.`,
+    ...missing.filter((path) => path !== selected).map((path) => `Still needed: ${path}`),
+  ].join('\n');
+}
+
+function missingArtifactStep(paper: PaperEntry, path: string): string {
+  if (path === paper.spec.path || path === paper.venue.path) return 'Restore this record, then refresh Papers & Talks.';
+  if (/\.pdf$/i.test(path)) return 'Build the PDF with the project’s paper toolchain, then refresh Papers & Talks.';
+  return 'Use the paper spec to restore or generate this file, then refresh Papers & Talks.';
+}
+
 function paperNode(root: string, paper: PaperEntry, pinned: boolean): ViewNode {
   const id = paperRowId(root, paper.name);
   const venue = paper.venue.record?.name;
@@ -92,7 +127,10 @@ function paperNode(root: string, paper: PaperEntry, pinned: boolean): ViewNode {
   const { summary, results, submission_manifest: manifest } = paper.readiness;
   const counts = countsLine(summary.counts);
   const file = (key: string, label: string, path: string, readable: boolean, about?: string): ViewNode => ({
-    id: `${id}/${key}`, kind: 'paper-file', label, root, command: 'openFile', path,
+    id: `${id}/${key}`, kind: 'paper-file', label, root, path,
+    details: [readable ? `The ${label.toLowerCase()} for ${paper.name} is recorded in ${path}.`
+      : `The ${label.toLowerCase()} for ${paper.name} could not be read.`, ...paperSummary(paper)].join('\n'),
+    next: readable ? `Open the ${label.toLowerCase()} to review it.` : `Restore or correct ${path}, then refresh Papers & Talks.`,
     description: [path, readable ? about : 'not readable'].filter(Boolean).join(' · '), source: PAPERS_SOURCE,
   });
   return {
@@ -106,32 +144,38 @@ function paperNode(root: string, paper: PaperEntry, pinned: boolean): ViewNode {
     children: [
       {
         id: `${id}/build`, kind: 'paper-build', root, source: PAPERS_SOURCE, label: 'Build',
-        ...(built ? {} : { command: 'openFile', path: paper.spec.path }),
+        path: built ? paper.build.pdf! : paper.spec.path,
+        details: built ? `The PDF for ${paper.name} is available at ${paper.build.pdf}.` : `No PDF has been built for ${paper.name} yet.`,
         description: built ? `PDF built · ${paper.build.pdf}` : 'no PDF built yet',
         icon: { codicon: built ? 'file-pdf' : 'circle-outline' },
         contexts: built ? ['pdf'] : [],
-        next: built ? 'Open the PDF (read-only, in VS Code).' : 'Build the paper with its own toolchain, then refresh Papers & Talks.',
+        next: built ? 'Open the PDF to review the build.' : 'Build the PDF, then refresh Papers & Talks.',
       },
       {
         id: `${id}/readiness`, kind: 'paper-readiness', root, source: PAPERS_SOURCE, label: 'Readiness',
         description: [summary.worst ? statusText(summary.worst) : 'no results', ...(counts ? [counts] : [])].join(' · '),
         icon: summary.worst ? statusIcon(summary.worst) : undefined,
         expanded: summary.worst === 'FAIL' || summary.worst === 'INCOMPLETE',
+        details: [`Readiness for ${paper.name}. ${summary.worst ? statusText(summary.worst) : 'No results were reported'}.`,
+          ...results.map((result) => `${result.name} — ${statusText(result.status)}. ${result.reason}`)].join('\n'),
+        next: 'Open an individual check to see its affected item.',
         children: resultNodes(id, 'paper-result', results, PAPERS_SOURCE, root, paper.spec.path),
-        command: 'openFile', path: paper.spec.path,
+        path: paper.spec.path,
       },
       {
         id: `${id}/manifest`, kind: 'paper-manifest', root, source: PAPERS_SOURCE, label: 'Submission manifest',
-        command: 'openFile', path: paper.spec.path,
+        path: paper.spec.path,
         description: manifest.state === 'complete' ? 'complete'
           : `${manifest.state}${manifest.not_present.length ? ` · ${manifest.not_present.length} not present` : ''}`,
         icon: { codicon: manifest.state === 'complete' ? 'pass' : 'warning',
           tone: manifest.state === 'complete' ? 'passed' : 'warning' },
-        next: 'Each path listed is a file the submission manifest names that is not there yet.',
+        details: manifestChecklist(paper),
+        next: 'Restore missing inputs or regenerate the named outputs, then refresh Papers & Talks.',
         // The CLI's order (descending natural order of the paths).
         children: manifest.not_present.map((path, index): ViewNode => ({
-          id: `${id}/manifest/${index}`, kind: 'paper-missing', root, label: path, description: 'not present', command: 'openFile', path: paper.spec.path,
-          source: PAPERS_SOURCE, next: 'Create or build this file, then refresh Papers & Talks.',
+          id: `${id}/manifest/${index}`, kind: 'paper-missing', root, label: path, description: 'not present', path: paper.spec.path,
+          source: PAPERS_SOURCE, details: manifestChecklist(paper, path),
+          next: missingArtifactStep(paper, path),
         })),
       },
       file('spec', 'Spec', paper.spec.path, paper.spec.record !== null, paper.spec.record?.type),
@@ -221,11 +265,13 @@ function talkNode(root: string, talk: TalkEntry): ViewNode {
       },
       {
         id: `${id}/export`, kind: 'talk-export', root, source: TALKS_SOURCE, label: 'Export',
-        ...(talk.export.path ? {} : { command: 'openFile', path: talk.plan.path }),
+        path: exported ? talk.export.path! : talk.plan.path,
+        details: exported ? `The export for ${talk.name} is available at ${talk.export.path}.` : `${talk.name} has no export yet.`,
         description: exported ? `${talk.export.path}` : 'not exported yet',
         icon: { codicon: exported ? 'file-pdf' : 'circle-outline' },
         contexts: exported ? ['export'] : [],
-        next: exported ? 'Open the exported deck.' : 'Export the talk, then refresh Papers & Talks.',
+        next: exported ? 'Open the exported deck to review it.'
+          : 'Export the deck, then refresh Papers & Talks.',
       },
       {
         id: `${id}/layout`, kind: 'talk-layout', root, source: TALKS_SOURCE, label: 'Layout checks',
@@ -233,7 +279,10 @@ function talkNode(root: string, talk: TalkEntry): ViewNode {
         icon: worst ? statusIcon(worst) : undefined,
         expanded: worst === 'FAIL' || worst === 'INCOMPLETE',
         children: resultNodes(id, 'talk-result', talk.layout_checks, TALKS_SOURCE, root, talk.plan.path),
-        command: 'openFile', path: talk.plan.path,
+        path: talk.plan.path,
+        details: [`Layout checks for ${talk.name}. ${worst ? statusText(worst) : 'No layout checks were reported'}.`,
+          ...talk.layout_checks.map((result) => `${result.name} — ${statusText(result.status)}. ${result.reason}`)].join('\n'),
+        next: 'Open an individual check to see its affected item.',
       },
     ],
   };

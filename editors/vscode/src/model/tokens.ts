@@ -1,3 +1,4 @@
+import { sprintTarget } from './sprintSummary';
 // P4 Tokens (RELEASE_vscode_0.2.0_SPEC §3; design v0.6 §3): `steward tokens report --format json` per task
 // window and model, with the totals over the rows the CLI printed.
 //
@@ -266,11 +267,27 @@ export const SHARED_NOTE = 'Shared activity: the agent logs are this machine\'s,
   'The CLI attributes records to a task window by time, agent, model and session, not by project, so activity of ' +
   'another project in the same period is counted too.';
 
-function taskNode(task: TokenTask, report: TokensReport, prefix: string, root: string): ViewNode {
+export interface MeteredTask {
+  readonly title: string;
+  readonly path?: string;
+  readonly sprint?: import('./sprintSummary').SprintTarget;
+}
+
+export function tokenSprintTask(value: string) {
+  const match = /^sprint (\S+) (\S+)$/.exec(value);
+  return match ? sprintTarget(`${match[1]}/${match[2]}`) : undefined;
+}
+
+function taskNode(task: TokenTask, report: TokensReport, prefix: string, root: string,
+  names?: ReadonlyMap<string, MeteredTask>): ViewNode {
   const { currency } = report;
   const id = `${prefix}/task/${task.task}`;
   const tokens = task.tokens === null ? 'no counts' : `${number(task.tokens)} tokens`;
   const shared = task.task === ALL_ACTIVITY;
+  const named = names?.get(task.task);
+  const windows = [...(task.windows ?? [])].reverse();
+  const start = windows.find((window) => Number.isFinite(Date.parse(window.start)))?.start;
+  const label = named?.title ?? (shared ? task.task : start ? `Task window started ${new Date(start).toLocaleString()}` : 'Task window');
   const children: ViewNode[] = [
     ...task.models.map((model, i) => modelNode(model, currency, `${id}/model/${i}`)),
     ...task.issues.map((issue, i): ViewNode => ({ id: `${id}/issue/${i}`, kind: 'tokens-issue', label: issue,
@@ -282,7 +299,7 @@ function taskNode(task: TokenTask, report: TokensReport, prefix: string, root: s
       description: [...new Set(task.windows.map((w) => WINDOW_WORDS[w.source] ?? w.source))].join(', '),
       tooltip: coverText(task, report), icon: { codicon: 'clock' },
       // Newest first: the CLI lists them oldest first.
-      children: [...task.windows].reverse().map((window, i) => windowNode(window, `${id}/windows/${i}`)),
+      children: windows.map((window, i) => windowNode(window, `${id}/windows/${i}`)),
     });
   }
   if (task.files_read.length) {
@@ -294,10 +311,14 @@ function taskNode(task: TokenTask, report: TokensReport, prefix: string, root: s
   }
   const cost = task.cost === null ? '' : ` · ${costText(task.cost, currency)}`;
   return {
-    id, root, kind: 'tokens-task', label: task.task,
-    description: `${tokens}${cost} · ${task.status}${shared ? ' · shared across projects' : ''}`,
+    id, root, kind: 'tokens-task', label, code: task.task,
+    ...(named?.path ? { anchor: { path: named.path } } : {}),
+    ...(named ? { contexts: ['linked-task'] } : {}),
+    description: `${tokens}${cost} · ${task.status}${shared ? ' · shared across projects' : names || !start ? ` · ${task.task}` : ''}`,
     tooltip: [`${task.task}: ${tokens} (${task.status})`, costText(task.cost, currency), coverText(task, report), ...task.issues,
       `From ${SOURCE}.`, ...(shared ? [SHARED_NOTE] : [])].join('\n'),
+    details: [task.tokens === null ? 'The CLI did not report token counts for this window.' : `The CLI counted ${tokens} for this window.`, coverText(task, report), ...task.issues,
+      ...(shared ? [SHARED_NOTE] : [`Recorded task ID: ${task.task}`])].join('\n'),
     icon: { codicon: task.status === 'available' ? 'pulse' : 'circle-outline', tone: task.status === 'available' ? undefined : 'warning' },
     expanded: task.status !== 'unavailable', children,
   };
@@ -378,7 +399,7 @@ function settingsNode(selection: LogSelection, prefix: string): ViewNode {
         id: `${prefix}/setup/${agent}`, kind: 'tokens-item', label: AGENT_NAMES[agent], description: SETTING_KEYS[agent],
         tooltip: `${SETTING_KEYS[agent]}: absolute paths of log files or folders, for example ${LOG_HINTS[agent]}. ` +
           'A folder gives its newest .jsonl and .json files.',
-        command: 'openTokenSettings',
+        command: 'openTokenSettings', code: agent,
       })),
       ...selection.problems.map((problem, i): ViewNode => ({ id: `${prefix}/setup/problem/${i}`, kind: 'tokens-issue',
         label: problem, icon: { codicon: 'warning', tone: 'warning' } })),
@@ -428,6 +449,7 @@ export interface TokensInput {
   readonly root: string;
   readonly name: string;
   readonly tokens?: TokensState;
+  readonly names?: ReadonlyMap<string, MeteredTask>;
   readonly logs: LogSelection;
   // E04: the agents whose log setting is empty, and the folder each usually keeps this project's logs in.
   readonly empty?: readonly TokenAgent[];
@@ -465,9 +487,9 @@ const EMPTY_LABELS = {
   windows: 'Start a task window to split usage by task',
 };
 
-function emptyNode(key: keyof typeof EMPTY_SENTENCES, prefix: string): ViewNode {
+function emptyNode(key: keyof typeof EMPTY_SENTENCES, prefix: string, root: string): ViewNode {
   return {
-    id: `${prefix}/empty`, kind: 'tokens-empty', label: EMPTY_LABELS[key],
+    id: `${prefix}/empty`, kind: 'tokens-empty', label: EMPTY_LABELS[key], root,
     tooltip: EMPTY_SENTENCES[key], icon: { codicon: 'lightbulb', tone: 'info' },
     command: key === 'windows' ? 'startTokenWindow' : 'openTokenSettings',
   };
@@ -476,7 +498,7 @@ function emptyNode(key: keyof typeof EMPTY_SENTENCES, prefix: string): ViewNode 
 function projectNodes(input: TokensInput, prefix: string): ViewNode[] {
   const nodes: ViewNode[] = [];
   const empty = emptyState(input);
-  if (empty) nodes.push(emptyNode(empty, prefix));
+  if (empty) nodes.push(emptyNode(empty, prefix, input.root));
   nodes.push(...useFolderNodes(input, prefix));
   if (!configuredAgents(input.logs).length) nodes.push(settingsNode(input.logs, prefix));
   const state = input.tokens ?? { kind: 'none' };
@@ -489,7 +511,7 @@ function projectNodes(input: TokensInput, prefix: string): ViewNode[] {
   const { report } = state;
   if (report.tasks.length) nodes.push(totalsNode(report, prefix));
   // Newest first: the latest window first, then the highest task label.
-  nodes.push(...tasksNewestFirst(report.tasks).map((task) => taskNode(task, report, prefix, input.root)));
+  nodes.push(...tasksNewestFirst(report.tasks).map((task) => taskNode(task, report, prefix, input.root, input.names)));
   nodes.push(...report.issues.map((issue, i): ViewNode => ({ id: `${prefix}/issue/${i}`, kind: 'tokens-issue', label: issue,
     tooltip: `Source: ${SOURCE}`, icon: { codicon: 'warning', tone: 'warning' } })));
   if (configuredAgents(input.logs).length) nodes.push(sourcesNode(report, input.logs, prefix));

@@ -131,7 +131,8 @@ def git_env(user_config: bool = False) -> dict[str, str]:
 
 
 def git_run(root: Path, *args: str, text: bool = False, timeout: float = 60, input: bytes | None = None,
-            check: bool = False, user_config: bool = False, safe_config: bool = True):
+            check: bool = False, user_config: bool = False, safe_config: bool = True,
+            kill_group_on_timeout: bool = False):
     """Git on `root` and nothing else: no inherited GIT_* variables, no system or user configuration (except for
     signing), no optional index writes, no repository-selected programs, no network transport."""
     import subprocess
@@ -139,8 +140,30 @@ def git_run(root: Path, *args: str, text: bool = False, timeout: float = 60, inp
     cmd = ["git", "--no-optional-locks"]
     for c in (SAFE_GIT_CONFIG if safe_config else ()):  # off only for path queries that must see core.hooksPath
         cmd += ["-c", c]
-    return subprocess.run([*cmd, *args], cwd=root, capture_output=True, text=text, timeout=timeout, input=input,
-                          check=check, env=git_env(user_config))
+    cmd.extend(args)
+    env = git_env(user_config)
+    if not kill_group_on_timeout:
+        return subprocess.run(cmd, cwd=root, capture_output=True, text=text, timeout=timeout, input=input,
+                              check=check, env=env)
+
+    import signal
+
+    # Git can delegate checkout to a child. Stop it before removing any paths it might still be writing.
+    with subprocess.Popen(cmd, cwd=root, env=env, text=text, start_new_session=True,
+                          stdin=subprocess.PIPE if input is not None else None,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
+        try:
+            stdout, stderr = proc.communicate(input, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            raise
+        result = subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
+        if check:
+            result.check_returncode()
+        return result
 
 
 # ---------------------------------------------------------------- directory-relative opens (0.9.0, A6)

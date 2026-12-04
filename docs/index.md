@@ -32,7 +32,7 @@ is something your agent can do for you; the commands are shown so you can check 
 ## Install
 ```bash
 pipx install bio-steward                                                   # a development tool, from PyPI
-# or pinned to a release tag: pipx install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.1.0"
+# or pinned to a release tag: pipx install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.2.0"
 steward init --skills .agents/skills                                       # configuration, templates and skills
 steward check --summary
 ```
@@ -41,7 +41,7 @@ It is never a runtime dependency of your project.
 | | Where |
 |---|---|
 | The CLI | [PyPI: bio-steward](https://pypi.org/project/bio-steward/) |
-| The VS Code extension | [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) · [Open VSX](https://open-vsx.org/extension/MuizZer07/bio-steward) (listing pending) · [the guide](guides/vscode.md) |
+| The VS Code extension | [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) · [Open VSX](https://open-vsx.org/extension/MuizZer07/bio-steward) · [the guide](guides/vscode.md) |
 | Source, releases, issues | [GitHub: MuizZer07/Bio-STEWARD](https://github.com/MuizZer07/Bio-STEWARD) |
 | Cite it | [doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977) |
 

@@ -161,12 +161,13 @@ describe('a refresh button on every panel (E01)', () => {
     assert.equal(api.projects[0].state.events?.kind, 'ready');
   });
 
-  it('Publication · Papers runs steward paper status (W01)', async function () {
+  it('Publication · Papers refreshes paper status and publication stages (W01, F30)', async function () {
     this.timeout(60000);
     assert.ok(api);
     const { runs } = await refresh('papers');
-    assert.deepEqual(runs, ['paper status --format json'], 'the panel\'s one command');
+    assert.deepEqual(runs.sort(), ['paper status --format json', 'path --format json'], 'the panel\'s two commands');
     assert.equal(api.projects[0].state.papers?.kind, 'ready');
+    assert.equal(api.projects[0].state.publicationPath?.kind, 'ready');
   });
 
   it('Publication · Talks runs steward talk status (W01)', async function () {

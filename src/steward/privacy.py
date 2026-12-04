@@ -73,6 +73,10 @@ class TermSource:
         return (any(glob_match(rel, p) for p in self.include) and not any(glob_match(rel, p) for p in self.exclude)
                 and not any(glob_match(rel, p) for p in self.allow) and rel != self.file)
 
+    @property
+    def unavailable(self) -> bool:
+        return self.state in ("missing", "unreadable") or bool(self.errors)
+
 
 def parse(src: TermSource, raw: bytes) -> None:
     flags = 0 if src.case_sensitive else re.IGNORECASE
@@ -107,16 +111,25 @@ def sources(cfg: Any) -> list[TermSource]:
 
 
 def load(root: Path, cfg: Any, read=None) -> list[TermSource]:
-    """Every configured list, read (through `read` when given, the check's snapshot)."""
-    read = read or (lambda rel: (root / rel).read_bytes())
+    """Read each configured list through the supplied snapshot or the link-safe repository reader."""
+    from .records import RecordRefused, read_rel
+
     out = sources(cfg)
     for src in out:
         try:
-            if not (root / src.file).is_file():
+            if read is None:
+                raw = read_rel(root, src.file)
+            elif (root / src.file).is_file():
+                raw = read(src.file)
+            else:
                 src.state = "missing"
                 continue
-            parse(src, read(src.file))
-        except (OSError, UnicodeDecodeError):
+            parse(src, raw)
+        except FileNotFoundError:
+            src.state = "missing"
+        except RecordRefused as e:
+            src.state = "missing" if e.reason == "missing" else "unreadable"
+        except (OSError, ValueError):
             src.state = "unreadable"
     return out
 
@@ -207,10 +220,8 @@ def scan_text(text: str, terms: list[Term], local_paths: bool, honour_marker: bo
 
 def outbound_findings(root: Path, cfg: Any, text: str, *, fields: Sequence[str] = ()) -> list[str]:
     """Screen outbound text and return safe labels, with a field name when supplied for that line."""
-    from .records import read_rel
-
-    lists = load(root, cfg, read=lambda rel: read_rel(root, rel))
-    broken = [s.name for s in lists if s.state in ("missing", "unreadable") or s.errors]
+    lists = load(root, cfg)
+    broken = [s.name for s in lists if s.unavailable]
     if broken:
         return [f"term list(s) {', '.join(broken)} cannot be used"]
     hits, _ = scan_text(text, [t for s in lists for t in s.terms], True, honour_marker=False, controlled_access=True)

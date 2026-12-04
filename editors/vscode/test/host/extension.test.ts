@@ -13,6 +13,7 @@ import type { Report } from '../../src/model/report';
 import type { ViewNode } from '../../src/model/views';
 import { explainHtml } from '../../src/ui/explain';
 import { previewHtml as initPreviewHtml } from '../../src/ui/init';
+import { DETAILS_SCHEME } from '../../src/ui/preview';
 import { skillsPreviewHtml } from '../../src/ui/skills';
 
 const EXTENSION_ID = 'MuizZer07.bio-steward';
@@ -249,7 +250,7 @@ describe('extension in the test host', () => {
     }
 
     if (example === 'toy') {
-      it('test_AH9_opens_named_gate_evidence_and_reruns_with_the_pinned_cli', async function () {
+      it('test_s111_e2_AH9_opens_named_gate_evidence_and_reruns_with_the_pinned_cli', async function () {
         this.timeout(60_000);
         assert.ok(api);
         const project = api.project;
@@ -281,34 +282,54 @@ describe('extension in the test host', () => {
           const gate = report.verdict.gates.find(({ name }) => name === 'validated');
           assert.ok(gate);
           assert.ok(gate.blocking.some((r) => r.rule === 'R-90' && r.status === 'INCOMPLETE'));
-          writeFileSync(scratch, JSON.stringify(report));
-          assert.ok(await project.showReportFile(scratch));
+          const evidence = gate.results?.find((r) => r.rule === 'R-90' && r.status === 'INCOMPLETE');
+          assert.ok(evidence, 'The pinned CLI includes the named gate result');
+          assert.ok(evidence.details.some(({ path }) => path === 'development/claims.toml'));
           const openBlocker = async (rerun: boolean) => {
+            writeFileSync(scratch, JSON.stringify(report));
+            assert.ok(await project.showReportFile(scratch));
+            const displayed = project.state.full?.report;
             const row = find(api!.overview.tree.nodes, 'full/gate:validated')?.children
               ?.find(({ kind }) => kind === 'blocking')?.children?.find(({ ref }) => ref?.rule === 'R-90');
             assert.ok(row);
             assert.equal(row.rerunGate, rerun);
             const command = api!.overview.tree.getTreeItem(row).command!;
             const uri = await vscode.commands.executeCommand<vscode.Uri>(command.command, ...command.arguments ?? []);
-            return (await vscode.workspace.openTextDocument(uri)).getText();
+            assert.ok(uri, 'The named gate blocker opens a destination');
+            assert.equal(project.state.full?.report, displayed, 'Opening a blocker leaves the displayed full report in place');
+            return uri;
           };
-          // The report, not the state object: the watcher may mark it stale for the files this test wrote.
-          const before = project.state.full?.report;
-          assert.match(await openBlocker(true), /INCOMPLETE: a paper still states a contradicted claim/);
-          assert.equal(project.state.full?.report, before, 'the named check leaves the displayed full report in place');
-          assert.ok(project.recentRuns.some(({ args }) => args === 'check --format json --gate validated'));
+
+          const isGateRun = ({ args }: { args: string }) => args === 'check --format json --gate validated';
+          const earlierRuns = project.recentRuns.filter(isGateRun).length;
+          const readable = await openBlocker(false);
+          assert.equal(readable.fsPath, claims);
+          assert.equal(vscode.window.activeTextEditor?.document.uri.toString(), readable.toString());
+          assert.equal(vscode.window.activeTextEditor?.selection.active.line, 0);
+
           gate.results = [{
-            ...report.verdict.results.find((r) => r.rule === 'R-90')!,
-            status: 'INCOMPLETE', reason: 'Named gate evidence', details: [{ message: 'A validation result is pending' }],
+            ...evidence, reason: 'Named gate evidence',
+            details: [{ message: 'A validation result is pending', path: 'test-named-gate-report.json' }],
           }];
-          writeFileSync(scratch, JSON.stringify(report));
-          assert.ok(await project.showReportFile(scratch));
-          assert.match(await openBlocker(false), /Named gate evidence.*A validation result is pending/s);
+          const finding = await openBlocker(false);
+          assert.equal(finding.scheme, DETAILS_SCHEME);
+          assert.match((await vscode.workspace.openTextDocument(finding)).getText(), /Named gate evidence.*A validation result is pending/s);
+          assert.match(api.details.summaryHtml ?? '', /<h1>Validation records<\/h1>/);
+          assert.ok(vscode.window.tabGroups.all.every(({ tabs }) => tabs.every(({ input }) =>
+            !(input instanceof vscode.TabInputText && input.uri.fsPath === scratch))));
+          assert.equal(project.recentRuns.filter(isGateRun).length, earlierRuns);
+
+          // Reports from the older CLI omitted the named result, so the row must still support a targeted rerun.
+          delete gate.results;
+          const rerun = await openBlocker(true);
+          assert.equal(rerun.scheme, DETAILS_SCHEME);
+          assert.match((await vscode.workspace.openTextDocument(rerun)).getText(), /INCOMPLETE: a paper still states a contradicted claim/);
+          assert.equal(project.recentRuns.filter(isGateRun).length, earlierRuns + 1);
         } finally {
+          await vscode.commands.executeCommand('workbench.action.closeAllEditors');
           writeFileSync(config, original);
           for (const file of [scratch, claims, study, validation]) rmSync(file, { force: true });
           await project.runCheck();
-          await vscode.commands.executeCommand('workbench.action.closeAllEditors');
         }
       });
     }

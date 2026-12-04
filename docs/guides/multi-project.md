@@ -74,6 +74,14 @@ Use `steward exchange respond ID STATE --note TEXT` to file a reply and record t
 still pass through the outgoing term scan. If the scan refuses the response, it names the field that matched,
 such as the title or note, and identifies the term list entry without printing the term.
 
+A response is a decision on an existing item. To record your next step after receiving a response, use
+`steward exchange state ID STATE --note TEXT` with your own outbox item's ID.
+
+To retract a response you sent, run `steward exchange state RESPONSE_ID withdrawn --note "Reason"`.
+Keep the response file and commit the ledger entry. The peer's next `steward exchange pull` records the
+withdrawal, including for a response it already received. The withdrawn response stays in the exchange
+history. R-53 reports it as information and no longer checks its target or answer binding.
+
 R-53 reports an advisory when an outbox item is older than `delivery_days` and has no matching receipt. The
 default is 14 days. Check the receiver's ref and ask the receiver to pull and commit its receipt.
 

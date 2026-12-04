@@ -44,6 +44,13 @@ const closed = new WeakSet<object>();
 const implicit = new WeakSet<object>();
 // Tables made or extended by a dotted key (`a.b = 1`): a later `[a]` header may not define them (TOML 1.0).
 const dotted = new WeakSet<object>();
+const tableOffsets = new WeakMap<TomlTable, number>();
+
+export function tableLine(table: TomlTable, source: string): number | undefined {
+  const offset = tableOffsets.get(table);
+  return offset === undefined ? undefined : source.slice(0, offset).split('\n').length;
+}
+
 const floats = new WeakMap<object, Set<string>>();
 
 // Whether `table[key]` was written as a float (`2.0`, `1e3`, `inf`), not an integer.
@@ -141,12 +148,14 @@ class Reader {
       this.#blank();
       if (this.#i >= this.src.length) return this.root;
       if (this.#startsWith('[[')) {
+        const offset = this.#i;
         this.#i += 2;
         const key = this.#key();
         this.#spaces();
         if (!this.#startsWith(']]')) this.#fail('expected ]]');
         this.#i += 2;
         table = this.#arrayTable(key);
+        tableOffsets.set(table, offset);
       } else if (this.#peek() === '[') {
         this.#i++;
         const key = this.#key();
@@ -438,8 +447,8 @@ class Reader {
 
   // Closed as it is read (no second walk): every table made inside it is collected in `made`.
   #inlineTable(): TomlTable {
-    this.#i++;
     const table = Object.create(null) as TomlTable;
+    tableOffsets.set(table, this.#i++);
     this.#spaces();
     if (this.#peek() === '}') {
       this.#i++;

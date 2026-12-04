@@ -27,3 +27,6 @@ benchmarks/my.contract.toml` reports one shared donor (`D2`) and exits 1; move `
 is only in test) and it passes.
 
 Ask your agent: *"Use the benchmark-contract skill."* It drafts the contract with you; only you decide it is final.
+
+If a split's `ids_file` is still a placeholder such as `TBD`, both the splits command and R-45 report that split
+as incomplete. The command exits 1. Its counts and overlap results cover the available samples only.

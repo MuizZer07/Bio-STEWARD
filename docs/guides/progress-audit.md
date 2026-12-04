@@ -18,7 +18,9 @@ steward audit progress          # or --json
 
 Nothing is changed. Progress comes from the records, never from an estimate.
 
-Progress-audit evidence with a controlled-access accession is withheld in the text and JSON output.
+Progress-audit evidence with a controlled-access accession is withheld in the text and JSON output. If a configured
+term list is missing, unreadable, symlinked or malformed, the audit exits 65 and names the file on standard error
+before emitting any evidence.
 
 ## What the skill does with it
 - Answers where we are, whether it is used, whether it helps, what is pending, and what limits its reach, each with the

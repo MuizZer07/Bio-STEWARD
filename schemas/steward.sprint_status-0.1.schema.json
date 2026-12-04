@@ -16,6 +16,19 @@
           "default": null,
           "title": "Idle Minutes"
         },
+        "mem_mb": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mem Mb"
+        },
         "wall_minutes": {
           "default": 60,
           "exclusiveMinimum": 0,
@@ -525,6 +538,9 @@
           },
           "title": "Uncommitted",
           "type": "array"
+        },
+        "watchdog_readings": {
+          "$ref": "#/$defs/WatchdogReadings"
         }
       },
       "required": [
@@ -554,6 +570,47 @@
         "uncommitted"
       ],
       "title": "SprintTask",
+      "type": "object"
+    },
+    "WatchdogReadings": {
+      "additionalProperties": false,
+      "properties": {
+        "available_mem_mb": {
+          "title": "Available Mem Mb",
+          "type": "number"
+        },
+        "free_disk_mb": {
+          "title": "Free Disk Mb",
+          "type": "number"
+        },
+        "load_1m": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Load 1M"
+        },
+        "swap_growth_mb": {
+          "title": "Swap Growth Mb",
+          "type": "number"
+        },
+        "swap_used_mb": {
+          "title": "Swap Used Mb",
+          "type": "number"
+        }
+      },
+      "required": [
+        "available_mem_mb",
+        "swap_used_mb",
+        "swap_growth_mb",
+        "free_disk_mb",
+        "load_1m"
+      ],
+      "title": "WatchdogReadings",
       "type": "object"
     },
     "Window": {

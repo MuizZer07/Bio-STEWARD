@@ -33,7 +33,12 @@ steward issue --from-last-error
 - **The last fault.** When the CLI meets a fault of its own, it prints a hint and keeps a diagnostic in
   `.steward/last-error.json` (git-ignored, replaced at the next fault, yours to delete at any time). The record holds
   the error type, toolkit file and line references, a fingerprint, the installed version, the command name, the flag
-  names and the exit code: never argument values or file contents. `--from-last-error` files it.
+  names and the exit code. A snapshot read failure also saves the failing `path` and OS error number
+  (`errno`) in this local file. `--from-last-error` files a screened report with the command, flags and
+  toolkit frames. The snapshot path and error number stay in the local diagnostic.
+
+If a configured term list is missing, unreadable, symlinked or malformed, the command exits 65 and names the file
+before filing anything.
 
 Reports go to `STW` by default; set `to` under `[report]` in `steward.toml` to choose another exchange recipient.
 

@@ -21,6 +21,11 @@ export function resultCode(rule: string, value: unknown): string | undefined {
     ? value : undefined;
 }
 
+export function isMachineEvidence(path: string, root?: string): boolean {
+  const projectPath = root && isAbsolute(path) ? relative(root, path) : path;
+  return /(?:^|[\\/])(?:\.steward|\.git)(?:[\\/]|$)|\.(?:jsonl?|lock|schema)$/i.test(projectPath);
+}
+
 export interface Anchor {
   path: string;
   line: number;

@@ -15,17 +15,18 @@ describe('Records explorer (N02)', () => {
     // The pinned CLI, as package.json names it (the fixtures come from it).
     const versions = { ...cliVersions };
     for (const version of [versions.testedWithCli, versions.minimumCli]) {
-      const pinned = version === versions.testedWithCli;
+      const published = JSON.parse(raw('interface.json'));
+      published.tool_version = version;
       const detected = await new FeatureDetector(versions).detect({
         cliPath: '/steward',
         async run({ args }) {
           if (args[0] === '--version') return { kind: 'completed', exitCode: 0, stdout: `steward ${version}\n`, stderr: '' };
-          return { kind: 'completed', exitCode: pinned ? 0 : 64, stdout: pinned ? raw('interface.json') : '', stderr: '' };
+          return { kind: 'completed', exitCode: 0, stdout: JSON.stringify(published), stderr: '' };
         },
       });
       assert.ok('capabilities' in detected);
       for (const capability of ['researchRecords', 'studies', 'recordPaths'] as const) {
-        assert.equal(detected.capabilities[capability], pinned);
+        assert.equal(detected.capabilities[capability], true);
       }
     }
     for (const [invocation, group, action] of [

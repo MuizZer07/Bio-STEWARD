@@ -26,6 +26,7 @@ from .status import EXIT_DATAERR, EXIT_FAIL, EXIT_OK, EXIT_USAGE, NotConfigured
 PACKAGE = "bio-steward"
 PYPI_URL = f"https://pypi.org/pypi/{PACKAGE}/json"
 Installer = Literal["uv-tool", "pipx", "pip"]
+InstallSource = Literal["index", "git", "direct"]
 VERSION = re.compile(r"v?((?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2})(?:(\.dev|a|b|rc|\.post)(0|[1-9][0-9]*))?")
 STAGES = (".dev", "a", "b", "rc", None, ".post")
 
@@ -53,6 +54,7 @@ class Installation:
     installer: Installer | None = None
     git_source: str | None = None
     channel: Literal["stable", "dev"] | None = None
+    install_source: InstallSource | None = None
 
     @property
     def method(self) -> str:
@@ -93,12 +95,15 @@ def detect_installation(cfg: StewardConfig | None) -> Installation:
         if direct.get("vcs_info") and not source:
             return Installation()
         prefix = Path(sys.prefix)
+        declared_installer = (dist.read_text("INSTALLER") or "").strip()
         if (prefix / "uv-receipt.toml").is_file():
-            installer: Installer = "uv-tool"
+            installer: Installer | None = "uv-tool"
         elif (prefix / "pipx_metadata.json").is_file():
             installer = "pipx"
-        elif (dist.read_text("INSTALLER") or "").strip() == "pip":
+        elif declared_installer == "pip":
             installer = "pip"
+        elif declared_installer == "uv":
+            installer = None  # the environment may be managed by a uv project
         else:
             return Installation()
     except (PackageNotFoundError, OSError, ValueError, TypeError, AttributeError):
@@ -107,10 +112,10 @@ def detect_installation(cfg: StewardConfig | None) -> Installation:
         for ch in cfg.channel:
             if re.sub(r"[-_.]+", "-", ch.name).lower() == PACKAGE and ch.installer == installer:
                 if ch.stable == source:
-                    return Installation(installer, source, "stable")
+                    return Installation(installer, source, "stable", "git")
                 if ch.dev == source:
-                    return Installation(installer, source, "dev")
-    return Installation(installer, source)
+                    return Installation(installer, source, "dev", "git")
+    return Installation(installer, source, install_source="git" if source else "direct" if direct else "index")
 
 
 def release_version(root: Path, cfg: StewardConfig, rel: str, item, entries: list[dict]) -> Version | None:
@@ -169,14 +174,17 @@ def _check(args: Namespace, installed: Version, install: Installation, notices: 
             "latest_version": str(latest) if latest is not None else None, "source": source,
             "install_method": install.method, "channel": install.channel, "upgrade_available": newer,
             "command": argv, "note": note,
+            **({"install_source": install.install_source} if install.install_source else {}),
         })
     else:
-        print(f"Installed version {__version__} ({install.method})")
+        origin = {"index": "a package index (such as PyPI)", "git": "Git", "direct": "a direct install"}.get(install.install_source)
+        method = f" ({install.method})" if install.method != "unknown" or origin is None else ""
+        print(f"Installed version {__version__}{method}" + (f" from {origin}" if origin else ""))
         print(f"Newest known version {latest} ({source})" if latest is not None else "Newest version unknown")
         if argv:
             print(f"Install command {shlex.join(argv)}")
         elif newer:
-            print("Upgrade available. Installer could not be detected.")
+            print("Upgrade available. No install command is available for this installation.")
         if note:
             print(note)
     return EXIT_OK

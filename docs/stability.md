@@ -32,11 +32,33 @@ has a `state` to pass to `steward exchange respond ID STATE --note TEXT`, a huma
 a `note_required` flag for nonblank text, and a `hint` for writing the note. Always pass `--note`
 to `respond`. An empty string works when `note_required` is false.
 
-A closed item or an item outside the local inbox has an empty list. When a local release tag
+A response, a closed item or an item outside the local inbox has an empty list. When a local release tag
 is available, `shipped` requires a note that starts with that tag. Use `--by ID` for `superseded`.
 The list covers replies that take a note alone. Refresh it after replying, because the available
 states depend on the current ledger state. Reply text still goes through the project's outbound
 checks. If `reply_options` is missing, open the exchange item to read it.
+
+Starting in 1.1.1, `withdrawn` can also be the state of a response. The sender records it with
+`exchange state` and a note. The receiver records the sender's withdrawal on pull.
+`steward.upgrade/0.1` adds the optional `install_source` field.
+`steward.last_error/0.1` adds optional `path` and `errno` fields for snapshot read failures.
+
+The typed `action.kind` gains the optional destinations `open_run`, `open_decision` and
+`open_milestone` on the corresponding rows. Their targets are item IDs. Cockpit rows, timeline
+events, research map nodes and readiness items may include additional fields for those item IDs
+and their display details. See [JSON for cockpit clients](guides/next-and-tidy.md#json-for-cockpit-clients).
+
+Coworker policy adds `agents blackout`, `agents resume` and `agents status --availability`.
+The availability option has its own `steward.agents_availability/0.1` document. The unqualified status
+command continues to emit `steward.agents_status/0.1`. Sprint status can report task state `refused` for a
+manual policy refusal. A supervised launch refusal records run outcome `refused` with a `launch_refusal`
+diagnostic. A successful provider start can add a `provider_started` ledger event. See
+[local coworker policy](guides/delegation.md#pause-a-coworker-on-this-machine).
+
+Sprint status can add `watchdog_readings` to a task with a recorded watchdog action. Its task states can
+include `paused` and `stopped by watchdog`. Continuation returns the task to `running`. The notifications
+feed adds urgent `watchdog_stop` and `watchdog_pause` kinds. For a run that paused, its outcome ledger can
+include `paused_s` and `active_wall_s` alongside the existing elapsed `duration_s`.
 
 ## Exit codes
 
@@ -55,6 +77,8 @@ checks. If `reply_options` is missing, open the exchange item to read it.
 | 78 | Not configured: no steward.toml (a steward.error/0.1 document with --format json) |
 | 124 | Run limit reached |
 | 130 | Interrupted |
+
+A governed headless dispatch also exits 75 when coworker policy makes it temporarily unavailable.
 
 For a full `steward check`, the exit code and standard output distinguish a check verdict from an
 invocation error.
@@ -86,6 +110,12 @@ removal in 2.0. Each emits one notice on standard error and preserves standard o
 
 Set `STEWARD_NO_DEPRECATION_NOTICE=1` to silence the `--json` notice. The interface marks
 entries with legacy JSON arguments using `"deprecated": "2.0"`.
+
+*Record — 2026-12-03 · S3 C3, edit-and-run · Codex (harness version unknown) · OpenAI ·
+exact model ID unknown · Scope is additive coworker policy commands and status.*
+
+*Record — 2026-12-03 · 2026-12-03-s1 C3, edit-and-run · Codex (harness version unknown) · OpenAI ·
+exact model ID unknown · Scope is additive CLI JSON destinations and display fields.*
 
 *Record — 2026-11-30 · STW-068 C2, edit-and-run · Codex CLI 0.171.0 · OpenAI · exact model ID unknown ·
 Scope is CLI JSON reply options.*

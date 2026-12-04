@@ -79,7 +79,7 @@ describe('B01 the Agents group in VS Code', function () {
     assert.equal(record.fsPath, join(api.project.root, since.path));
   });
 
-  it('Sprint History: each sprint opens its sprint file when no report was written', async () => {
+  it('test_s111_e1_history_opens_a_summary_when_no_report_was_written', async () => {
     await vscode.commands.executeCommand('bioSteward.sprintHistory.refresh');
     const tree = api.agentWorkspace.sprintHistoryTree;
     await until(() => tree.nodes[0]?.kind === 'sprint-history', 'the sprint row');
@@ -90,8 +90,8 @@ describe('B01 the Agents group in VS Code', function () {
     assert.ok(read?.kind === 'ready');
     assert.equal(sprint.description?.startsWith(`${read.doc.sprints[0].task_count} tasks`), true);
     const uri = await click(tree, sprint) as vscode.Uri;
-    assert.equal(uri.fsPath, join(api.project.root, 'development', 'sprints', '2026-11-27-vscode-0.1.toml'));
-    assert.equal(vscode.window.activeTextEditor?.document.uri.fsPath, uri.fsPath);
+    assert.equal(uri.scheme, DETAILS_SCHEME);
+    assert.match((await vscode.workspace.openTextDocument(uri)).getText(), /The sprint recorded 12 tasks/);
   });
 
   it('Sprint History: a sprint closed by steward sprint close shows as closed (E02)', async () => {
@@ -115,7 +115,14 @@ describe('B01 the Agents group in VS Code', function () {
       assert.equal(sprint.icon?.codicon, 'lock');
       assert.equal(sprint.children?.find((node) => node.label === 'Closed')?.description, `${cli?.time} · closed manually`);
       // sprint close writes the report, so the row now opens it.
-      assert.equal(sprint.path, `development/sprints/${id}-report.md`);
+      const uri = await click(tree, sprint) as vscode.Uri;
+      assert.equal(uri.fsPath, report);
+      assert.ok(vscode.window.tabGroups.all.some((group) => group.tabs.some((tab) =>
+        tab.input instanceof vscode.TabInputWebview && /markdown/.test(tab.input.viewType))));
+      rmSync(report);
+      const fallback = await click(tree, tree.nodes[0]) as vscode.Uri;
+      assert.equal(fallback.scheme, DETAILS_SCHEME);
+      assert.match((await vscode.workspace.openTextDocument(fallback)).getText(), /The saved sprint report is unavailable/);
     } finally {
       writeFileSync(ledger, before);
       rmSync(report, { force: true });

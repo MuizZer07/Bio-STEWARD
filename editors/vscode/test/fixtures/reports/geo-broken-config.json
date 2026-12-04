@@ -10,7 +10,7 @@
       "python": "fixture"
     },
     "tool": "steward",
-    "tool_version": "1.0.0"
+    "tool_version": "1.2.0"
   },
   "schema": "steward.report/0.1",
   "verdict": {
@@ -532,7 +532,7 @@
           }
         ],
         "name": "config.valid",
-        "reason": "config violates schema steward.toml/0.1",
+        "reason": "config violates schema steward.toml/0.2",
         "rule": "R-01",
         "rule_version": 1,
         "status": "FAIL",

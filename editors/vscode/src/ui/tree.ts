@@ -17,6 +17,7 @@ export const COMMANDS: Readonly<Record<NonNullable<ViewNode['command']>, vscode.
   openFolder: { command: 'workbench.action.files.openFolder', title: 'Open a folder' },
   manageTrust: { command: 'workbench.trust.manage', title: 'Manage workspace trust' },
   redetectCli: { command: 'bioSteward.redetect', title: 'Re-detect the command-line tool' },
+  showWorkTask: { command: OPEN_ROW_COMMAND, title: 'Open this task in Work' },
   showChecks: { command: 'bioSteward.showOverview', title: 'Open Checks' },
   todayList: { command: 'bioSteward.today.openList', title: 'See all…' },
   pullMessages: { command: 'bioSteward.row.exchangePull', title: 'Pull messages' },
@@ -138,8 +139,9 @@ export class NodeTree implements vscode.TreeDataProvider<ViewNode>, vscode.Dispo
     if ((node.kind === 'plan' || node.kind === 'paper' || node.kind === 'talk') && node.anchor?.path) {
       item.contextValue += isMarkdown(node.anchor.path) ? ' markdown-file' : ' editor-file';
     }
-    if (!['shell-section', 'today-section', 'today-notifications', 'today-tidy', 'task-project'].includes(node.kind)
-      && (node.kind !== 'verdict' || node.command)) item.command = { command: OPEN_ROW_COMMAND, title: node.rerunGate ? `Rerun gate ${node.gate}` : 'Open', arguments: [node] };
+    if (!['shell-section', 'today-section', 'today-notifications', 'today-tidy', 'task-project', 'availability-note'].includes(node.kind)
+      && (node.kind !== 'verdict' || node.command)
+      && (node.kind !== 'availability-worker' || node.command)) item.command = { command: OPEN_ROW_COMMAND, title: node.rerunGate ? `Rerun gate ${node.gate}` : 'Open', arguments: [node] };
     item.accessibilityInformation = { label: node.accessibilityLabel ?? treeAccessibilityLabel(node.label, node.description) };
     return item;
   }

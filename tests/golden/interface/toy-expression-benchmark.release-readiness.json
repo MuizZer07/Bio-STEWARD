@@ -29,6 +29,12 @@
       "detail": "the project has no tools/regenerate_schemas.py",
       "fix": null,
       "id": "schemas",
+      "schema_check": {
+        "current": "Schema check tool unavailable",
+        "exit_code": null,
+        "expected": "Generated schemas are current",
+        "outdated_files": []
+      },
       "state": "not applicable",
       "title": "The schemas are current"
     },

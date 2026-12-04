@@ -9,7 +9,7 @@ import type { TodayFields } from './full';
 
 export const NOTIFICATIONS_SCHEMA = 'steward.notifications/0.1';
 export const NOTIFICATION_KINDS = Object.freeze([
-  'upgrade', 'exchange', 'task_finished', 'task_failed', 'task_waiting', 'approval', 'gate', 'milestone',
+  'upgrade', 'exchange', 'task_finished', 'task_failed', 'task_waiting', 'approval', 'gate', 'milestone', 'watchdog_stop', 'watchdog_pause',
 ] as const);
 
 export type NotificationKind = typeof NOTIFICATION_KINDS[number];

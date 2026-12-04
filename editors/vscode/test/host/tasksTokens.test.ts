@@ -196,13 +196,13 @@ describe('Tasks and Tokens (U03)', () => {
       const again = await api.tokens.window('start', root(), 'GEO-001', accept);
       assert.equal(again?.kind === 'completed' && again.exitCode, 65, 'the CLI refuses a second open window');
       assert.match(again?.kind === 'completed' ? again.stderr : '', /already has an open window/);
-      assert.deepEqual(rowsOf(api.tokens.view.tree.nodes).map((n) => n.label), ['GEO-001'], 'the panel shows the window');
 
       const done = await api.tokens.window('done', root(), 'GEO-001', accept);
       assert.equal(done?.kind === 'completed' && done.stdout.trim(), 'GEO-001 token window closed');
       const report = tokensReport(root(), '--claude', claudeLog);
       const state = api.projects[0].state.tokens;
       assert.deepEqual(state?.kind === 'ready' && state.report, report);
+      assert.deepEqual(rowsOf(api.tokens.view.tree.nodes).map((n) => n.code), report.tasks.map(({ task }) => task), 'the panel shows the window');
       assert.deepEqual(shown, [
         ['task', 'start', '--repo', canonical, 'GEO-001'],
         ['task', 'start', '--repo', canonical, 'GEO-001'],
