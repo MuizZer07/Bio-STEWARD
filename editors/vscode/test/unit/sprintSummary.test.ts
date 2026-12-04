@@ -7,7 +7,8 @@ import { inboxEntries } from '../../src/model/inbox';
 import { snapshotOf } from '../../src/model/sprint';
 import { closedReport, sprintSummary, sprintTargetOf } from '../../src/model/sprintSummary';
 
-const sprintDir = join(__dirname, '../../../../../development/sprints');
+// A closed sprint of this repository, copied: the public export has no development/ folder.
+const sprintDir = join(__dirname, '../../../test/fixtures/sprint-summary');
 const id = '2026-11-30-c1';
 
 describe('Sprint summary', () => {
