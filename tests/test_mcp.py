@@ -65,7 +65,7 @@ def test_report_rule_and_benchmark_tools(example):
 
 
 @pytest.mark.parametrize("arguments", [{"contract": "../outside.toml"}, {"contract": "/etc/passwd"}, {"contract": "--json"}])
-def test_paths_outside_the_repository_are_refused(example, arguments):
+def test_mcp_paths_outside_the_repository_are_refused(example, arguments):
     r = session(example, INIT, call(2, "benchmark_splits", **arguments))[1]["result"]
     assert r["isError"] is True and "repository" in r["content"][0]["text"]
 

@@ -122,6 +122,8 @@ def test_AH16_init_delegation_prompt_tty_guard_and_no_prompt(cli, tmp_path, monk
 def test_AH17_broken_config_summary_folds_dependent_rules(cli, tmp_path):
     """AH17: when R-01 fails, check --summary prints R-01 and one line for dependent UNKNOWN rules; JSON and expanded
     outputs keep every finding."""
+    from steward.rules import RULES
+    dependent_count = len(RULES) - 1
     d = _fresh(tmp_path)
     assert cli("init", "--repo", d)[0] == 0
     cfg = d / "steward.toml"
@@ -130,25 +132,25 @@ def test_AH17_broken_config_summary_folds_dependent_rules(cli, tmp_path):
     code, summary, err = cli("check", "--repo", d, "--summary")
     assert code == 1, err
     assert "FAIL R-01" in summary
-    assert "UNKNOWN (84): not evaluated until R-01 passes" in summary
+    assert f"UNKNOWN ({dependent_count}): not evaluated until R-01 passes" in summary
     assert sum(1 for line in summary.splitlines() if line.startswith("UNKNOWN R-")) == 0
     assert len(summary.split()) < 250
 
     # --summary --all keeps every dependent UNKNOWN row
     code_all, expanded_sum, _ = cli("check", "--repo", d, "--summary", "--all")
     assert code_all == 1
-    assert sum(1 for line in expanded_sum.splitlines() if line.startswith("UNKNOWN R-")) == 84
+    assert sum(1 for line in expanded_sum.splitlines() if line.startswith("UNKNOWN R-")) == dependent_count
 
     # Expanded text output keeps every dependent UNKNOWN row
     code_txt, text, _ = cli("check", "--repo", d)
     assert code_txt == 1
-    assert sum(1 for line in text.splitlines() if line.startswith("UNKNOWN")) == 84
+    assert sum(1 for line in text.splitlines() if line.startswith("UNKNOWN")) == dependent_count
 
     # JSON output keeps every dependent UNKNOWN result
     code_json, raw, _ = cli("check", "--repo", d, "--format", "json")
     assert code_json == 1
     results = json.loads(raw)["verdict"]["results"]
-    assert sum(1 for r in results if r["status"] == "UNKNOWN") == 84
+    assert sum(1 for r in results if r["status"] == "UNKNOWN") == dependent_count
     assert any(r["rule"] == "R-01" and r["status"] == "FAIL" for r in results)
 
 

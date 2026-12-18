@@ -38,6 +38,13 @@ export function handoffDecisionSummary(decision: NonNullable<InboxEntry['decisio
   return { title: question, lines: options?.length ? options : ['No options were listed for this question.'], line };
 }
 
+// 1.3 H7: a sprint's decision row (`steward next`) opens its decisions file, not the handoff.
+const SPRINT_DECISIONS = /^\.steward\/sprints\/[a-z0-9][a-z0-9._-]{0,63}\/decisions\.jsonl$/;
+
+export function decisionSourceLabel(path: string): string {
+  return SPRINT_DECISIONS.test(path) ? 'Open the decision record' : 'Open the handoff';
+}
+
 const kindOf = (kind: string): NotificationKind | 'decision' | 'task_review' | undefined => {
   switch (kind) {
     case 'signature': return 'approval';

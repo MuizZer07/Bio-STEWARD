@@ -1,10 +1,12 @@
 """v0.4.2: spend guard and R-34. Refusals past the cap, without or with an expired authorization, at unknown prices,
 in test mode; estimates and actuals recorded apart."""
 
+import secrets
 import tomllib
 
 import pytest
 
+from steward import authorize as az
 from steward import spend as sp
 from steward.models import StewardConfig
 
@@ -38,11 +40,27 @@ def cfg(repo):
     return StewardConfig.model_validate(tomllib.loads((repo / "steward.toml").read_text()))
 
 
-def budget_tag(cli, repo, budget, exp=None, scope="models=model-a,model-z"):
-    code, out, _ = cli("authorize", "prepare", "spend", "--object", "steward.toml", "--budget", budget, "--scope", scope,
-                       "--expires", exp or expires(), "--summary", "pilot calls")
+def budget_tag(cli, repo, budget, exp=None, scope="models=model-a"):
+    code, out, err = cli("authorize", "prepare", "spend", "--object", "steward.toml", "--budget", budget, "--scope", scope,
+                         "--expires", exp or expires(), "--summary", "pilot calls")
+    assert code == 0, err
     nonce = out.split("authorize sign ")[1].strip()
     return cli("authorize", "sign", nonce)[1].split("signed ")[1].strip()
+
+
+def _raw_budget_tag(cli, repo, budget, exp=None, scope="models=model-a,model-z"):
+    """Build and sign a spend tag directly (bypassing `authorize prepare`) to test `spend check`'s own guards."""
+    c = cfg(repo)
+    nonce = secrets.token_hex(16)
+    fields = {"repo_id": c.steward.repo_id, "action": "spend", "object": az.object_hash(repo, "steward.toml"),
+              "scope": scope, "budget": budget, "expires": exp or expires(),
+              "baseline": az.resolve_baseline(repo, az.resolve_trust(repo, c).baseline_ref), "nonce": nonce}
+    pending = repo / ".steward" / "pending"
+    pending.mkdir(parents=True, exist_ok=True)
+    (pending / f"{nonce}.txt").write_text(az.render(fields, "pilot calls"), encoding="utf-8")
+    code, out, err = cli("authorize", "sign", nonce)
+    assert code == 0, err
+    return out.split("signed ")[1].strip()
 
 
 def test_allowed_call_records_estimate_and_actual(cli, srepo):
@@ -75,10 +93,10 @@ def test_refused_past_authorized_budget_and_cap(cli, srepo):
 
 
 def test_unknown_price_refused_unless_authorized_with_ceiling(cli, srepo):
-    tag = budget_tag(cli, srepo, "USD 0.50")
+    tag = _raw_budget_tag(cli, srepo, "USD 0.50")
     code, _, err = cli("spend", "check", "model-z", "10", "10", "--authorization", tag)
     assert code == 1 and "no price" in err
-    unk = budget_tag(cli, srepo, "unknown-price calls=1")
+    unk = budget_tag(cli, srepo, "unknown-price calls=1", scope="models=model-a,model-z")
     assert cli("spend", "check", "model-z", "10", "10", "--authorization", unk)[0] == 0
     code, _, err = cli("spend", "check", "model-z", "10", "10", "--authorization", unk)
     assert code == 1 and "call ceiling" in err
@@ -123,7 +141,7 @@ def test_A2_scope_is_enforced(cli, srepo):
     assert code == 1 and "task" in err
     code, _, err = cli("spend", "check", "model-z", "10", "10", "--authorization", tag, "--task", "pilot")
     assert code == 1 and "outside the authorized scope" in err
-    unscoped = budget_tag(cli, srepo, "USD 0.50", scope="-")
+    unscoped = _raw_budget_tag(cli, srepo, "USD 0.50", scope="-")
     assert "names no models" in cli("spend", "check", "model-a", "10", "10", "--authorization", unscoped)[2]
 
 
@@ -161,7 +179,7 @@ def test_B2_unknown_price_needs_a_call_ceiling():
 
 
 def test_B2_unbounded_unknown_price_refused_before_any_reservation(cli, srepo):
-    tag = budget_tag(cli, srepo, "unknown-price")
+    tag = _raw_budget_tag(cli, srepo, "unknown-price")
     code, _, err = cli("spend", "check", "model-z", "10", "10", "--authorization", tag)
     assert code == 1 and "REFUSED" in err
     assert sp.totals(srepo, cfg(srepo))["calls"] == 0

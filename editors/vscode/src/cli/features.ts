@@ -36,6 +36,9 @@ function publishedCommands(document: PublishedInterface): string[][] {
   return Object.entries(document.commands).map(([words, spec]) => [...words.split(' ').filter(Boolean), ...(spec.argv ?? [])]);
 }
 
+// T8: the CLI release that brought `tokens profile` and the 1.3 token trend views.
+export const TOKENS_1_3 = '1.3.0';
+
 const versions = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([A-Za-z0-9.-]+))?(?:\+[A-Za-z0-9.-]+)?$/;
 
 function parseVersion(value: string) {
@@ -100,6 +103,9 @@ type Capabilities = {
   readonly sprintList: boolean;
   readonly tokensTrend: boolean;
   readonly workerAvailability: boolean;
+  // T8 (CLI 1.3): `tokens profile`, and `tokens trend` by week, month, model and session with its headline.
+  readonly tokensProfile: boolean;
+  readonly tokensTrendPeriods: boolean;
 };
 type InterfaceFeatures =
   | { mode: 'full'; capabilities: Capabilities }
@@ -165,6 +171,7 @@ export class FeatureDetector {
         const availability = published.value.commands['agents status --availability'];
         const offers = (...prefix: string[]) => parsed.json_commands.some((args) =>
           args.length >= prefix.length && prefix.every((arg, index) => args[index] === arg));
+        const tokensProfile = offers('tokens', 'profile', '--format', 'json');
         return {
           mode: 'full',
           capabilities: Object.freeze({
@@ -206,6 +213,10 @@ export class FeatureDetector {
             tokensTrend: offers('tokens', 'trend', '--format', 'json'),
             workerAvailability: availability?.schema === WORKER_AVAILABILITY_SCHEMA
               && availability.argv?.join(' ') === '--availability --format json',
+            tokensProfile,
+            // The interface lists commands, not the values of `--by`: the new groupings and the headline came in the
+            // same release as `tokens profile` (1.3, T1 and T5), so either that command or the version says so.
+            tokensTrendPeriods: tokensProfile || compareVersions(version, TOKENS_1_3) >= 0,
           }),
         };
       }

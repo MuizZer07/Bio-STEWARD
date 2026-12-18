@@ -1,5 +1,6 @@
 {
-  "currency": null,
+  "cache_share": null,
+  "currency": "USD",
   "issues": [],
   "schema": "steward.tokens_report/0.1",
   "sources": {
@@ -27,6 +28,7 @@
   "tasks": [
     {
       "agents": [],
+      "cache_share": null,
       "cost": null,
       "files_read": [],
       "issues": [

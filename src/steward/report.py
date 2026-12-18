@@ -206,6 +206,13 @@ NEXT = {
     "R-88": "run steward tidy, then ask the owner whether to archive, delete or keep each item",
     "R-89": "install the agent named, or run steward agents setup to write a [delegation] of the installed agents",
     "R-91": "answer the comments in steward review status and link changes shown by steward review impact",
+    "R-94": "update the story with the storyteller skill (steward story lists the facts), then steward story stamp",
+    "R-95": "run steward paper figures --check on the figure and document, then correct the reported measurements",
+    "R-96": "update the living research draft with the required sections, version and evidence links",
+    "R-92": "put exactly the snapshot's files under the role's folder (steward references verify ID names the store), "
+            "or re-pin; never edit a record copy",
+    "R-93": "re-pin to the newer snapshot (steward references pin ID --from ITEM), or decline its notice with a reason "
+            "(steward exchange respond ITEM declined --note REASON)",
     "R-90": "record a new validation that supersedes the old one (steward validation new --supersedes ID); never edit one",
     "R-84": "keep both recorded outputs and run steward compare record with the shadow stage name",
     "R-86": "check the weights and training studies, then record a current evaluation run and use its metric values",
@@ -247,9 +254,15 @@ def kits_line(results: list[dict[str, Any]], areas: dict[str, Any] | None = None
     """FB-4 / FB-9: which areas are configured (from the configuration, not only from results). `brief` (the
     summary, 0.19.0) counts the areas not configured instead of naming them."""
     if scope and not scope.get("full", True):
+        # AI14: an area in scope whose rules all returned NOT_APPLICABLE may still be configured (R-85 is shared by
+        # paper and studies); a scoped run does not judge the configuration, so it says "not applicable in scope"
         active, inactive = kits(results)
+        missing = set((areas or {}).get("not_configured", []))
+        not_configured = [a for a in inactive if a in missing]
+        inactive = [a for a in inactive if a not in missing]
         return (f"Checked in scope: {', '.join(active) or 'none'}"
-                + (f" · not configured: {', '.join(inactive)}" if inactive else ""))
+                + (f" · not applicable in scope: {', '.join(inactive)}" if inactive else "")
+                + (f" · not configured: {', '.join(not_configured)}" if not_configured else ""))
     if areas:
         conf, empty, missing = areas.get("configured", []), areas.get("nothing_recorded", []), areas.get("not_configured", [])
         total = len(conf) + len(missing)
@@ -321,8 +334,34 @@ def gate_line(g: dict[str, Any], basic_only: bool = False) -> str:
             p = g.get("pass_count", 0)
             note = f" — {p} basic {'check' if p == 1 else 'checks'} passed; nothing project-specific is checked yet"
         return (f"Gate {g['name']}: ELIGIBLE ({g['required_count']} required: {g.get('pass_count', '?')} passed, "
-                f"{g.get('not_applicable_count', '?')} not applicable)" + suffix + note)
-    return f"Gate {g['name']}: NOT ELIGIBLE ({g['reason']}; {len(g['blocking'])} blocking)" + suffix
+                f"{g.get('not_applicable_count', '?')} not applicable)" + suffix + note + " · GO")
+    blocking = g["blocking"]
+    if any(b.get("rule") == "R-01" and b.get("status") == "FAIL" for b in blocking):
+        # AI16: an invalid steward.toml is one fix; the rules that wait on it are not more blocking results
+        waiting = sum(1 for b in blocking if b.get("rule") != "R-01" and b.get("status") == "UNKNOWN")
+        rest = len(blocking) - waiting - 1
+        return (f"Gate {g['name']}: NOT ELIGIBLE (steward.toml is not valid: fix R-01 first"
+                + (f"; {rest} other blocking" if rest else "")
+                + (f"; {waiting} not evaluated until it passes" if waiting else "") + ")" + suffix + " · NO-GO")
+    return f"Gate {g['name']}: NOT ELIGIBLE ({g['reason']}; {len(blocking)} blocking)" + suffix + " · NO-GO"
+
+
+def go_line(report: dict[str, Any], gate: str = "default") -> str:
+    """Preflight (1.3, N5): one line, GO or NO-GO, with the one reason that blocks first. Display only: the JSON keeps
+    `eligible`, the exit code is the check's."""
+    v = report["verdict"]
+    g = next((x for x in v["gates"] if x["name"] == gate), None)
+    if g is None or not g["evaluated"]:
+        return f"NO-GO: gate {gate} was not evaluated" + (f" ({g['reason']})" if g else "")
+    if g["eligible"]:
+        return f"GO: gate {gate} is eligible; nothing blocks"
+    first = g["blocking"][0] if g["blocking"] else None
+    if first is None:
+        return f"NO-GO: gate {gate} is not eligible ({g['reason']})"
+    r = next((r for r in v["results"] if r["rule"] == first["rule"] and r["subject"] == first["subject"]), None)
+    why = f" — {r['reason']}" if r else ""
+    more = f" (+{len(g['blocking']) - 1} more)" if len(g["blocking"]) > 1 else ""
+    return f"NO-GO: {first['status']} {first['rule']} {first['subject']}{why}{more}; steward explain {first['rule']}"
 
 
 def _gate_lines(gates: list[dict[str, Any]], fresh: bool) -> list[str]:
@@ -403,9 +442,12 @@ SHORT_COVERAGE = ("Coverage: declared rules only; artifact integrity and computa
                   "this version; scientific validity and manuscript correctness not assessed by this tool.")
 
 
-def render_summary(report: dict[str, Any], report_path: str | None = None, all_lines: bool = False) -> str:
+def render_summary(report: dict[str, Any], report_path: str | None = None, all_lines: bool = False,
+                   footers: bool = True) -> str:
     """Compact output for agents (DESIGN_v0.5 §3.2): counts, gates, EVERY non-PASS result (never truncated),
-    a short coverage line and where the full evidence is. Statuses, counts and exit codes are those of the full run."""
+    a short coverage line and where the full evidence is. Statuses, counts and exit codes are those of the full run.
+    1.3 sprint 3 (lever 2): `footers=False` leaves out the Coverage line and the generic Details line, which repeat on every call;
+    `steward check --summary` does so when its output is not a terminal (the full report and JSON keep both)."""
     v = report["verdict"]
     config_broken = any(r["rule"] == "R-01" and r["status"] == "FAIL" for r in v["results"])
     fresh = _fresh_project(v, config_broken)
@@ -453,10 +495,11 @@ def render_summary(report: dict[str, Any], report_path: str | None = None, all_l
         lines.append(f"Not evaluated: {len(v['coverage']['not_evaluated'])} file(s) ("  # FB-3: counted, not listed
                      + ", ".join(f"{k}: {c}" for k, c in sorted(by_ext.items(), key=lambda x: (-x[1], x[0]))[:8])
                      + "); listed in the full report")
-    lines.append("Coverage: " + v["coverage"]["statement"].replace("Checked against declared rules only. ", "declared rules only; "))
-    if report_path:
+    if footers:
+        lines.append("Coverage: " + v["coverage"]["statement"].replace("Checked against declared rules only. ", "declared rules only; "))
+    if report_path:  # the report just written is named even without footers: it is this call's own output (A5)
         lines.append(f"Details: steward report {report_path} --format text --rule <R-xx> [--subject <path>]")
-    else:
+    elif footers:
         lines.append("Details: steward check --format json --output .steward/report.json, then "
                      "steward report .steward/report.json --format text --rule <R-xx> [--subject <path>]")
     return "\n".join(lines) + "\n"

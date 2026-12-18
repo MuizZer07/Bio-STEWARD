@@ -1,6 +1,6 @@
 ---
 name: benchmark-contract
-description: Fix datasets, splits, baselines, metrics, comparison and thresholds before results are seen. Use when designing an evaluation, comparing methods with baselines, or planning a confirmatory analysis.
+description: Fix datasets, splits, baselines, metrics and thresholds before results are seen. Use when designing an evaluation, comparing with baselines, or planning a confirmatory analysis.
 ---
 
 # Benchmark contract

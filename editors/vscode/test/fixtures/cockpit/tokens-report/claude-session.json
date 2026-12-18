@@ -1,5 +1,6 @@
 {
-  "currency": null,
+  "cache_share": 0.8696,
+  "currency": "USD",
   "issues": [],
   "schema": "steward.tokens_report/0.1",
   "sources": {
@@ -30,7 +31,8 @@
           "tokens": 1170
         }
       ],
-      "cost": null,
+      "cache_share": 0.8696,
+      "cost": 0.0010875,
       "files_read": [
         {
           "path": "README.md",
@@ -43,7 +45,7 @@
           "agent": "claude",
           "cache_read": 1000,
           "cache_write": 50,
-          "cost": null,
+          "cost": 0.0010875,
           "input": 1150,
           "model": "claude-fixture",
           "output": 20,

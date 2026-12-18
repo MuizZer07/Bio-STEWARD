@@ -56,7 +56,7 @@ def test_added_module_and_syntax_error(cli, repo):
     assert {"R-44.added", "R-44.unparsable"} <= codes(one(rep, "R-44"))
 
 
-def test_not_configured(cli, tmp_path):
+def test_fingerprint_hooks_not_configured(cli, tmp_path):
     cli("init", "--repo", tmp_path)
     _, rep = cli.check(tmp_path)
     assert one(rep, "R-44")["status"] == "NOT_APPLICABLE"

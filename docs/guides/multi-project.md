@@ -15,6 +15,13 @@ process.
     item nor its filed event. `steward exchange export ID` screens the complete rendered export again, so edits
     are checked before export. Missing, unreadable or malformed term lists refuse the operation. An inline
     R-07 marker has no effect on these screens. Term hits are identified by list name and line number.
+  - **Your recipient's public term lists (1.3):** for an item addressed to a peer declared under
+    `[exchange] peers`, `exchange new`, the pre-commit hook and R-53 also apply the peer's committed term lists
+    marked `public = true`, for the path the item will have in the peer's `inbox/`. The peer would refuse such a hit
+    on receipt. A hit refuses the commit and names file:line and the peer's list:line, never the term. Reword the
+    line: name projects by their exchange code and give paths repository-relative. An undeclared or unreadable peer
+    (or one reachable only by URL: checks never fetch) is reported as "recipient terms not checked": an advisory
+    detail in R-53 and a notice at commit. Only items not yet committed are checked.
   - **Your own term lists first:** `receive` and `pull` check an incoming item against this project's R-07 term
     lists and local-path check, for the path it would have in `inbox/` (and, for your own item imported from the
     peer's inbox, at its `outbox/` path). On a hit, nothing is written for that item and the lines are named, never a
@@ -31,9 +38,43 @@ process.
     state the receiver reported (shipped beats a later accepted) and the latest one when it differs.
 - **Release notices:** a library `announce`s each release to its declared consumers, who acknowledge, then adopt
   (after their parity check) or decline.
+- **Reference notices (1.3):** a registry project that supersedes a shared reference snapshot files one `reference`
+  notice (`REF`) per consumer, with the same states; adopting needs the re-pin to pass R-92. See
+  [Share reference snapshots](reference-snapshots.md).
 - **Agent attribution:** `steward agents attempt|score|event` records which model did what, and no attempt is scored
   by its author (R-62). `steward agents list` shows it per task. See [The agents ledger](#the-agents-ledger).
-- **Shared run slots:** `[run] slots_dir` lets several checkouts share one limit on heavy jobs.
+- **Shared run slots:** `[run] slots_dir` lets several checkouts share one limit on heavy jobs; see
+  [Resource Traffic Control](rtc.md).
+
+## Clearances: what the states are called (1.3)
+
+`steward exchange status` shows each state in words a person reads at a glance. They are display words only: `--format
+json`, the ledger and every peer keep the `steward.exchange/1` states, so no project needs to upgrade.
+
+| Wire state | Shown as | Meaning |
+|---|---|---|
+| filed | Filed | the item is on the board |
+| acknowledged | Acknowledged, or **Assigned** when a task names it (its `**From:**` line) | received; someone owns it |
+| verified | Verified | reproduced or confirmed |
+| accepted | **Go-ahead** | will be done in a named version |
+| deferred | Holding | not now; retargeted |
+| declined | Declined | not done, with the reason |
+| shipped | Delivered | in a release |
+| adopted | Adopted | the requester runs it |
+
+## Readback (1.3)
+
+As a controller's instruction is read back by the pilot, the receiver of a request can restate its Verify lines in
+its own words, so a misread request is found when it is acknowledged, not at release:
+
+```bash
+steward exchange readback APP-REQ-001 --verify "the report names the file" --verify "exit code 0" --verify "…"
+```
+
+Give `--verify` once for each Verify line, in order. It writes a response (`## Readback`, and the sha256 of the bytes
+read) and changes no state on either side. When the sender pulls it, `exchange status` shows `[read back 3/3]`, or
+`[readback MISMATCH]` when the request changed after it was read back or a line was not restated. The sender then
+checks the restatements by eye: readback is a conversation, not a gate.
 
 ## Record a state for several messages
 

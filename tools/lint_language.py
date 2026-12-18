@@ -28,6 +28,9 @@ DISALLOWED = [
     (re.compile(r"(?<!not )(?<!never )(?<!n't )\bskip(ping)? (the |a |any )?(steward |deterministic )?(check|rule|gate|verification)", re.I),
      "advises skipping verification"),
     (re.compile(r"\bno need to (run|check|verify)\b", re.I), "advises skipping verification"),
+    # DESIGN_token_optimization_v1.3 T7: never advise condensing, filtering or skimming evidence.
+    (re.compile(r"(?<!never )(?<!not )\b(condense|filter|skim|truncate|summari[sz]e)\b[^.\n]{0,40}\b(evidence|check output|test output|run output|acceptance test)", re.I),
+     "advises condensing evidence"),
     (re.compile(r"\bto save (tokens|context|time)\b", re.I), "trades verification for cost"),
 ]
 

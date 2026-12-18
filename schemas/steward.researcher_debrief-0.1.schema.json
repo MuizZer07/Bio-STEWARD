@@ -1,0 +1,397 @@
+{
+  "$defs": {
+    "DebriefAvailability": {
+      "additionalProperties": false,
+      "properties": {
+        "line": {
+          "title": "Line",
+          "type": "string"
+        },
+        "state": {
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "line"
+      ],
+      "title": "DebriefAvailability",
+      "type": "object"
+    },
+    "DebriefDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "authorization": {
+          "title": "Authorization",
+          "type": "string"
+        },
+        "class": {
+          "title": "Class",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/DecisionOption"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "task": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Task"
+        }
+      },
+      "required": [
+        "id",
+        "task",
+        "class",
+        "reason",
+        "options",
+        "authorization"
+      ],
+      "title": "DebriefDecision",
+      "type": "object"
+    },
+    "DebriefFact": {
+      "additionalProperties": false,
+      "properties": {
+        "section": {
+          "title": "Section",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Time"
+        }
+      },
+      "required": [
+        "section",
+        "text",
+        "source",
+        "time"
+      ],
+      "title": "DebriefFact",
+      "type": "object"
+    },
+    "DebriefResource": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "title": "Action",
+          "type": "string"
+        },
+        "readings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Readings",
+          "type": "object"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "task": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Task"
+        },
+        "time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Time"
+        }
+      },
+      "required": [
+        "time",
+        "task",
+        "action",
+        "readings",
+        "source"
+      ],
+      "title": "DebriefResource",
+      "type": "object"
+    },
+    "DebriefTask": {
+      "additionalProperties": false,
+      "properties": {
+        "attempts": {
+          "title": "Attempts",
+          "type": "integer"
+        },
+        "checks": {
+          "title": "Checks",
+          "type": "integer"
+        },
+        "checks_passed": {
+          "title": "Checks Passed",
+          "type": "integer"
+        },
+        "merged": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Merged"
+        },
+        "peak_mem_mb": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Peak Mem Mb"
+        },
+        "report": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Report"
+        },
+        "state": {
+          "title": "State",
+          "type": "string"
+        },
+        "task": {
+          "title": "Task",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tokens"
+        }
+      },
+      "required": [
+        "task",
+        "title",
+        "state",
+        "checks_passed",
+        "checks",
+        "merged",
+        "attempts",
+        "peak_mem_mb",
+        "tokens",
+        "report"
+      ],
+      "title": "DebriefTask",
+      "type": "object"
+    },
+    "DebriefTokens": {
+      "additionalProperties": false,
+      "properties": {
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Note"
+        },
+        "recorded": {
+          "title": "Recorded",
+          "type": "boolean"
+        },
+        "total": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Total"
+        }
+      },
+      "required": [
+        "recorded",
+        "total",
+        "note"
+      ],
+      "title": "DebriefTokens",
+      "type": "object"
+    },
+    "DecisionOption": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "title": "Command",
+          "type": "string"
+        },
+        "consequence": {
+          "title": "Consequence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command",
+        "consequence"
+      ],
+      "title": "DecisionOption",
+      "type": "object"
+    },
+    "JsonValue": {}
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The debrief (`steward researcher debrief`, alias `briefing`; 1.3, H8): what the records hold for a returning\nresearcher: one sentence, the decisions that wait (critical first), each task's state, checks and merge, resource\nevents with their readings, tokens where a record holds them, risks, and the night's story (facts with their\nsources). Built from records only; it never states that a sprint succeeded. Order: `tasks` in the sprint's order;\n`decisions` critical first; `resources` and `story` oldest first.",
+  "properties": {
+    "availability": {
+      "$ref": "#/$defs/DebriefAvailability"
+    },
+    "decisions": {
+      "items": {
+        "$ref": "#/$defs/DebriefDecision"
+      },
+      "title": "Decisions",
+      "type": "array"
+    },
+    "ran": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Ran"
+    },
+    "resources": {
+      "items": {
+        "$ref": "#/$defs/DebriefResource"
+      },
+      "title": "Resources",
+      "type": "array"
+    },
+    "risks": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Risks",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.researcher_debrief/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "sentence": {
+      "title": "Sentence",
+      "type": "string"
+    },
+    "sources": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "sprint": {
+      "title": "Sprint",
+      "type": "string"
+    },
+    "story": {
+      "items": {
+        "$ref": "#/$defs/DebriefFact"
+      },
+      "title": "Story",
+      "type": "array"
+    },
+    "tasks": {
+      "items": {
+        "$ref": "#/$defs/DebriefTask"
+      },
+      "title": "Tasks",
+      "type": "array"
+    },
+    "tokens": {
+      "$ref": "#/$defs/DebriefTokens"
+    }
+  },
+  "required": [
+    "schema",
+    "sprint",
+    "sentence",
+    "ran",
+    "availability",
+    "decisions",
+    "tasks",
+    "resources",
+    "tokens",
+    "risks",
+    "story",
+    "sources"
+  ],
+  "title": "ResearcherDebrief",
+  "type": "object"
+}

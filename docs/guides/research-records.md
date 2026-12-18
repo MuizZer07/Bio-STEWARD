@@ -58,6 +58,8 @@ What R-75 catches:
 | 🧩 `gaps` | gaps, flaws, limitations, threats, each with its decision | `steward research new gaps ID …` |
 | 🧭 `dead-end` | negative results, the options with evidence, the decision | `steward research new dead-end ID …` |
 
+An `ID` is lower case: letters, digits, `.`, `_` or `-`, for example `steward research new review rv001 --title "…"`.
+
 R-76 is advisory: the default gate never requires it (a gate you name can). It says when a review is older than `stale_days`, when a contribution names no nearest
 work, and when a dead end has no decision. New records start as `status = "draft"` and R-76 says so until the template's examples are replaced. The
 **research-review** skill tells an agent how to fill them; the human decides.
@@ -67,8 +69,8 @@ map` (0.26.0): dead ends stay in the map, marked. See [Map the research record](
 
 ## Hand the work to another agent: briefs
 ```bash
-steward task template analysis-review > development/tasks/AR-001.md     # or review, reverification, literature-review, novelty-check, figure-check
-steward task brief development/tasks/LR-001.md --for codex > brief.md   # codex | gemini | claude | generic
+steward task template analysis-review > development/tasks/AR-001.md       # or review, reverification, literature-review, novelty-check, figure-check
+steward task brief development/tasks/AR-001.md --for codex --output brief.md   # codex | gemini | claude | generic
 ```
 The brief is generated from the task file: the goal, scope, rules, acceptance criteria and the repository state, with
 the agent's own conventions. Use `--output BRIEF.md` to write only the prompt to a file (with the `How to run:` line on

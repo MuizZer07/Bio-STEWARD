@@ -5,7 +5,7 @@ import { commands, isRuleId, sessionCloseArgs, type ValidationDraft } from './cl
 import { FeatureDetector } from './cli/features';
 import { gettingStarted } from './model/todaySections';
 import { messageTarget } from './model/messageWrites';
-import { isWithin } from './cli/paths';
+import { isWithin, unlinkedFile } from './cli/paths';
 import { printedSkillsTable } from './model/skills';
 import { upgradeRequiredNode, emptyState } from './model/views';
 import { SaveTrigger, triggersCheck } from './onSave';
@@ -43,8 +43,10 @@ import { PlansView } from './ui/plans';
 import { READINESS_ACTION, ReleaseReadinessView, type ReadinessAction } from './ui/releaseReadiness';
 import { ResearchMapViews } from './ui/researchMap';
 import { WorkerAvailabilityView } from './ui/workerAvailability';
+import { cliStateKey, pageText } from './model/rtcBoard';
+import { RtcBoardView } from './ui/rtcBoard';
 import { AgentWorkspaceViews } from './ui/agentWorkspace';
-import { TREND_GROUPINGS } from './model/agentWorkspace';
+import { offeredGrouping, projectsOfferTrendPeriods } from './model/agentWorkspace';
 import { RecordsView } from './ui/records';
 import { confirmValidation, NEW_VALIDATION_COMMAND, pickValidationDraft, pickValidationProject, ValidationView } from './ui/validation';
 import { PaperPins, PapersView, TalksView } from './ui/publication';
@@ -77,7 +79,7 @@ import {
 } from './ui/cockpit';
 import { NodeTree } from './ui/tree';
 import { todayAction } from './model/todayActions';
-import { DetailsView } from './ui/preview';
+import { DetailsView, openFile } from './ui/preview';
 import { RowActions, type ConfirmDispatch, type TaskAgentPicker } from './ui/rowActions';
 import { PdfViewer } from './ui/pdfViewer';
 import { COMMANDS, OPEN_ROW_COMMAND } from './ui/tree';
@@ -378,6 +380,32 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     paperPins, papers, talks, path, reviews, notificationsReadStore, notificationsBell, details);
 
   let session: Session | undefined;
+  const rtcBoard = new RtcBoardView(() => session?.selection.active, isTrusted);
+  context.subscriptions.push(rtcBoard, vscode.window.registerWebviewViewProvider('bioSteward.rtc', rtcBoard),
+    vscode.commands.registerCommand('bioSteward.rtc.refresh', () => rtcBoard.refresh()),
+    ...(['story', 'debrief'] as const).map(kind => vscode.commands.registerCommand(`bioSteward.${kind}.open`, async () => {
+      const project = session?.selection.active;
+      if (!isTrusted() || !project) return;
+      if (kind === 'story') {
+        const story = await project.rowRead(commands.storyJson());
+        if (!isTrusted() || project !== session?.selection.active) return;
+        if (story?.kind === 'completed' && story.exitCode === 0) {
+          try {
+            const document = JSON.parse(story.stdout);
+            if (document.schema === 'steward.story/0.1' && document.story?.exists === true &&
+                typeof document.story.path === 'string') {
+              const path = await unlinkedFile(project.root, document.story.path);
+              if (!isTrusted() || project !== session?.selection.active) return;
+              if (path) { await openFile(vscode.Uri.file(path)); return; }
+            }
+          } catch { /* An unreadable story record falls back to the CLI facts below. */ }
+        }
+      }
+      const result = await project.rowRead(kind === 'story' ? commands.story() : commands.debrief());
+      if (!isTrusted() || project !== session?.selection.active) return;
+      details.showSummary(kind === 'story' ? 'Research story' : 'Researcher debrief', [pageText(result, project.state.cli)]);
+    })));
+
   let initProject: Project | undefined;
   let pickingInit = false;
   let uninitialized = new Set<string>();
@@ -758,7 +786,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
         const current = () => isTrusted() && (session?.projects.includes(project) ?? false);
         if (row.panel === 'researchMap' && node.kind === 'research-map-image') return researchMap.showMap(project, current);
         if (row.panel === 'charts' && node.kind === 'chart') return researchMap.showChart(project, node, current);
-        if (row.panel === 'tokenTrends' && node.kind === 'trend-image') return agentWorkspace.showChart(project, current);
+        // T8: a headline row opens the same chart, which draws the headline above the bars.
+        if (row.panel === 'tokenTrends' && (node.kind === 'trend-image' || node.kind === 'trend-headline')) {
+          return agentWorkspace.showChart(project, current);
+        }
       }
       return rows.open(row);
     },
@@ -881,7 +912,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
         const unknown = settings.get<string>('diagnostics.unknownSeverity') === 'warning' ? 'warning' : 'information';
         void problems.update(project.state.trusted && project.state.cli.kind !== 'too-old' ? project.state.full : undefined, unknown);
       };
+      let cliKey = cliStateKey(project.state.cli);
       disposables.push(project, problems, project.onDidChange(() => {
+        // The board's first read can precede CLI detection; it re-reads when the active project's CLI changes.
+        const key = cliStateKey(project.state.cli);
+        if (key !== cliKey) {
+          cliKey = key;
+          if (project === session?.selection.active) void rtcBoard.refresh();
+        }
         updateProblems();
         updateApprovalsContext();
         renderToday();
@@ -899,6 +937,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     if (initialized) selection.select(initialized);
     disposables.push(selection, selection.onDidChange((project) => {
       render();
+      void rtcBoard.refresh();
       if (work.view.visible && detectedProjects.has(project)) void sprints.get(project)?.refreshNow();
       if (workerAvailability.view.visible && isTrusted()) void project.refreshWorkerAvailability();
     }));
@@ -1312,11 +1351,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       await Promise.all((session?.projects ?? []).map((project) => project.refreshTokensTrend()));
       agentWorkspace.update(session?.projects ?? [], isTrusted());
     })),
-    // B01: the Token Trends grouping (sprint, agent or day); `by` skips the picker (the host tests pass it).
+    // B01: the Token Trends grouping (sprint, agent or day; T8: week, month, model, session with CLI 1.3); `by` skips
+    // the picker (the host tests pass it).
     vscode.commands.registerCommand('bioSteward.tokenTrends.groupBy', async (by?: unknown) => {
       if (!isTrusted() || !session) return;
       const projects = session.projects;
-      const grouping = TREND_GROUPINGS.find((choice) => choice === by) ?? await agentWorkspace.pickGrouping(projects);
+      // T8: week, month, model and session only when every project's CLI offers them (1.3); otherwise the picker.
+      const grouping = offeredGrouping(by, projectsOfferTrendPeriods(projects))
+        ?? await agentWorkspace.pickGrouping(projects);
       if (!grouping || !isTrusted()) return;
       await refreshes.run('tokenTrends', isTrusted(), async () => {
         await Promise.all(projects.map((project) => project.refreshTokensTrend(grouping)));
@@ -1461,6 +1503,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     vscode.workspace.onDidGrantWorkspaceTrust(() => {
       log.info('Workspace trust granted');
       diskChanged();
+      void rtcBoard.refresh();
       for (const live of session?.sprints.values() ?? []) live.schedule();
       void Promise.all((session?.projects ?? []).map((project) => project.detect()));
     }),

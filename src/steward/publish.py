@@ -52,6 +52,10 @@ class PublishError(ValueError):
     pass
 
 
+class RefusedBeforeEffect(PublishError):
+    """Refused after a release clearance was consumed but before any external effect: the outcome is failed."""
+
+
 def settings(cfg: Any) -> PublicSection:
     pub = getattr(cfg, "publish", None)
     if pub is None:
@@ -158,6 +162,7 @@ class Export(dict):
     def __init__(self, *a: Any, **kw: Any) -> None:
         super().__init__(*a, **kw)
         self.executable: set[str] = set()
+        self.source_commit: str | None = None
 
 
 def export(root: Path, tag: str, pub: PublicSection, private: list[str]) -> Export:
@@ -257,12 +262,37 @@ def _tree_matches(stage: Path, ref: str, files: dict[str, bytes]) -> bool:
     return got == {rel: ("100755" if rel in exe else "100644", _blob_sha(d)) for rel, d in files.items()}
 
 
-def build(root: Path, cfg: Any, tag: str) -> tuple[dict[str, bytes], int, list[str]]:
+def build(root: Path, cfg: Any, tag: str) -> tuple[Export, int, list[str]]:
     """(files, private IDs removed, findings): the tag's public export, redacted and scanned, with the licence gate
     run on that export at public strictness (AF5)."""
-    pub = settings(cfg)
     if _git(root, "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}^{{commit}}", check=False).returncode != 0:
         raise PublishError(f"no tag {tag}")
+    sha = resolve_commit(root, f"refs/tags/{tag}")
+    files, removed, findings = _build(root, cfg, sha)
+    files.source_commit = sha
+    return files, removed, findings
+
+
+def resolve_commit(root: Path, ref: str) -> str:
+    """1.3 (PLAN_v1.3.0_sprints §4.1): the full commit ID a ref names; options and odd names are refused."""
+    if not ref or ref.startswith("-") or any(c.isspace() for c in ref):
+        raise PublishError(f"not a commit reference: {ref!r}")
+    r = _git(root, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False)
+    sha = (r.stdout or "").strip()
+    if r.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}([0-9a-f]{24})?", sha):
+        raise PublishError(f"no commit {ref}")
+    return sha
+
+
+def build_commit(root: Path, cfg: Any, ref: str) -> tuple[str, dict[str, bytes], int, list[str]]:
+    """(commit, files, private IDs removed, findings): any commit's public export, through the same redaction, scans
+    and licence gate as a release tag (for the CI preview; nothing is tagged)."""
+    sha = resolve_commit(root, ref)
+    return (sha, *_build(root, cfg, sha))
+
+
+def _build(root: Path, cfg: Any, tag: str) -> tuple[Export, int, list[str]]:
+    pub = settings(cfg)
     files = export(root, tag, pub, private_paths(cfg))
     removed = 0
     if pub.redact_ids and pub.changelog in files:
@@ -330,7 +360,7 @@ def export_digest(files: dict[str, bytes]) -> str:
 
 
 def publish(root: Path, cfg: Any, tag: str, push: bool = False, dry_run: bool = False, *,
-            confirm: Callable[[str, PublicSection], None] | None = None) -> dict[str, Any]:
+            confirm: Callable[[str, PublicSection, str], None] | None = None) -> dict[str, Any]:
     """Scan the export and build the public commit. Confirm a push against that same export before staging."""
     pub = settings(cfg)
     if pub.mode != "mirror":
@@ -348,7 +378,9 @@ def publish(root: Path, cfg: Any, tag: str, push: bool = False, dry_run: bool = 
     if push:
         if confirm is None:
             raise PublishError("a push requires release authorization")
-        confirm(export_digest(files), pub)
+        confirm(export_digest(files), pub, files.source_commit)
+        if resolve_commit(root, f"refs/tags/{tag}") != files.source_commit:
+            raise RefusedBeforeEffect("release tag moved after clearance; prepare a fresh plan")
     summary["commit"] = _publish_scanned(root, pub, tag, files, push)
     summary["pushed"] = push
     return summary
@@ -705,3 +737,58 @@ def record_channel(root: Path, name: str, which: str, tag: str | None) -> None:
 
 def load_toml(root: Path) -> dict[str, Any]:
     return tomllib.loads((root / "steward.toml").read_text(encoding="utf-8"))
+
+
+# ---------------------------------------------------------------- CI preview (1.3, PLAN_v1.3.0_sprints §4.1)
+PREVIEW_BRANCH = "ci-preview"
+
+
+def check_preview_branch(branch: str, pub: PublicSection) -> None:
+    """A preview goes to a plain non-release branch only: never the public release branch, main or master, never a
+    tag-like or ref-like name."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,60}", branch or "") or ".." in branch or branch.endswith(".lock"):
+        raise PublishError(f"preview branch {branch!r} refused: use a plain name such as {PREVIEW_BRANCH}")
+    if branch in {pub.branch, "main", "master"} or re.match(r"v?\d", branch):
+        raise PublishError(f"preview branch {branch!r} refused: it is a release branch or looks like a version")
+
+
+def preview(root: Path, cfg: Any, ref: str, *, branch: str = PREVIEW_BRANCH, push: bool = False,
+            confirm_branch: str | None = None) -> dict[str, Any]:
+    """Export any commit through the release scans (redaction, term and path scans, licence gate) for a CI run on the
+    public repository, without a release. The push sends one parentless commit of the scanned tree to
+    `refs/heads/BRANCH` only (forced: a preview replaces the last one), never a tag, from a throwaway staging
+    directory (the release staging clone is not touched). Delete the branch once its CI run is read."""
+    pub = settings(cfg)
+    if pub.mode != "mirror":
+        raise PublishError("[publish] mode is open: development itself is public; push the commit instead")
+    if not pub.remote:
+        raise PublishError("[publish] remote is not set")
+    if not pub.author:
+        raise PublishError("[publish] author is not set (the public identity, e.g. a no-reply address)")
+    check_preview_branch(branch, pub)
+    sha, files, removed, findings = build_commit(root, cfg, ref)
+    summary: dict[str, Any] = {"commit": sha, "files": len(files), "ids_removed": removed, "findings": findings,
+                               "remote": pub.remote, "branch": branch, "pushed": False}
+    if findings or not push:
+        return summary
+    if confirm_branch != branch:
+        raise PublishError(f"a preview push sends unreleased work to {pub.remote}: the branch name was not confirmed")
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="steward-preview-") as td:
+        stage = Path(td)
+        _git(stage, "init", "-q", "-b", branch)
+        for rel, data in files.items():
+            dest = stage / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+            dest.chmod(0o755 if rel in getattr(files, "executable", set()) else 0o644)
+        _git(stage, "add", "-A")
+        _git(stage, "commit", "-q", "-m", f"CI preview of {sha[:12]} (not a release)\n\nScanned export; deleted after "
+             "its CI run.", author=pub.author)
+        if not _tree_matches(stage, "HEAD", files):  # what is sent is what was scanned
+            raise PublishError("the preview commit differs from the scanned export; nothing pushed")
+        _git(stage, "push", "-q", "--force", pub.remote, f"HEAD:refs/heads/{branch}", network=True)
+        summary["preview_commit"] = _git(stage, "rev-parse", "--short", "HEAD").stdout.strip()
+    summary["pushed"] = True
+    return summary

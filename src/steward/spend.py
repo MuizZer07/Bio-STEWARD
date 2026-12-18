@@ -85,6 +85,38 @@ def parse_scope(scope: str) -> dict[str, list[str]]:
     return out
 
 
+def validate_authorization(cfg: Any, budget_text: str, scope_text: str, *,
+                           check_prices: bool = True) -> tuple[Budget, dict[str, list[str]]]:
+    """Validate a spend authorization's budget and scope using the same parsers as `guard()`.
+
+    Called by `authorize.prepare` for the `spend` action before anything is written or printed, and by `guard()` when
+    checking a call (with `check_prices=False`, since `guard()` checks the single requested model's price).
+    """
+    if getattr(cfg, "spend", None) is None:
+        raise SpendRefused("no [spend] table in steward.toml")
+    expected = f'--budget "{cfg.spend.currency} 3.00" --scope "models=a,b task=X"'
+    try:
+        budget = parse_budget(budget_text)
+    except SpendRefused as e:
+        raise SpendRefused(f"{e} (expected e.g. {expected})") from None
+    scope = parse_scope(scope_text)
+    if not scope.get("models"):  # red-team A2: a spend authorization names what it covers
+        raise SpendRefused(f"the authorization's scope names no models (expected e.g. {expected})")
+    if "task" in scope and not scope["task"]:
+        raise SpendRefused(f"the authorization's scope has an empty task= (expected e.g. {expected})")
+    if budget.currency and budget.currency != cfg.spend.currency:
+        raise SpendRefused(f"authorization is in {budget.currency}, ledger in {cfg.spend.currency} (expected e.g. {expected})")
+    if check_prices and not budget.unknown_price_ok:
+        missing = [m for m in scope["models"] if price(cfg, m, 0, 0) is None]
+        if missing:
+            names = ", ".join(repr(m) for m in missing)
+            raise SpendRefused(
+                f"no price for model {names} in [spend.prices]; unknown cost is refused "
+                f'(add [spend.prices.<model>] or use --budget "unknown-price calls=N"; expected e.g. {expected})'
+            )
+    return budget, scope
+
+
 def guard(root: Path, cfg: Any, model: str, est_in: int, est_out: int, authorization: str,
           now: datetime | None = None, task: str | None = None) -> str:
     """Check before a paid call; record the estimate and return a call id. Raises SpendRefused."""
@@ -98,17 +130,12 @@ def guard(root: Path, cfg: Any, model: str, est_in: int, est_out: int, authoriza
         v = az.verify(root, cfg, authorization, action="spend", now=now, require_pinned=True)
     except az.AuthError as e:
         raise SpendRefused(f"authorization {authorization}: {e.step}: {e.message}") from e
-    budget = parse_budget(v.payload["budget"])
+    budget, scope = validate_authorization(cfg, v.payload["budget"], v.payload["scope"], check_prices=False)
     nonce = v.payload["nonce"]
-    scope = parse_scope(v.payload["scope"])
-    if "models" not in scope:  # red-team A2: a spend authorization names what it covers
-        raise SpendRefused("the authorization's scope names no models (use --scope models=a,b [task=X])")
     if model not in scope["models"]:
         raise SpendRefused(f"model {model!r} is outside the authorized scope {scope['models']}")
     if "task" in scope and task not in scope["task"]:
         raise SpendRefused(f"task {task!r} is outside the authorized scope {scope['task']}")
-    if budget.currency and budget.currency != cfg.spend.currency:
-        raise SpendRefused(f"authorization is in {budget.currency}, ledger in {cfg.spend.currency}")
     cost = price(cfg, model, est_in, est_out)
     if cost is None and not budget.unknown_price_ok:
         raise SpendRefused(f"no price for model {model!r} in [spend.prices]; unknown cost is refused")

@@ -10,7 +10,7 @@
       "python": "fixture"
     },
     "tool": "steward",
-    "tool_version": "1.2.0"
+    "tool_version": "1.3.0"
   },
   "schema": "steward.report/0.1",
   "verdict": {
@@ -60,7 +60,9 @@
           "models",
           "tidy",
           "validation",
-          "review"
+          "review",
+          "story",
+          "references"
         ],
         "nothing_recorded": []
       },
@@ -72,12 +74,12 @@
         "blocking": [],
         "eligible": true,
         "evaluated": true,
-        "evaluated_count": 71,
+        "evaluated_count": 72,
         "name": "default",
-        "not_applicable_count": 61,
+        "not_applicable_count": 62,
         "pass_count": 10,
         "reason": "eligible",
-        "required_count": 71,
+        "required_count": 72,
         "waived": []
       }
     ],
@@ -572,4 +574,33 @@
         "details": [],
         "evidence": [],
         "name": "prior_work.links",
-        "reason": "no prior-work recor
+        "reason": "no prior-work record",
+        "rule": "R-41",
+        "rule_version": 1,
+        "status": "NOT_APPLICABLE",
+        "subject": "."
+      },
+      {
+        "area": "release",
+        "details": [],
+        "evidence": [],
+        "name": "release.integrity",
+        "reason": "[release] is not configured",
+        "rule": "R-42",
+        "rule_version": 1,
+        "status": "NOT_APPLICABLE",
+        "subject": "."
+      },
+      {
+        "area": "release",
+        "details": [],
+        "evidence": [],
+        "name": "release.review",
+        "reason": "[release] is not configured",
+        "rule": "R-43",
+        "rule_version": 1,
+        "status": "NOT_APPLICABLE",
+        "subject": "."
+      },
+      {
+        "area": "releas

@@ -113,6 +113,44 @@ describe('Human row destinations', function () {
     }
   });
 
+  it('test_v130_h7_sprint_decision_row_opens_its_record', async function () {
+    if (profile !== 'rows-cockpit') this.skip();
+    const project = api.project;
+    const next = await project.refreshNext();
+    assert.ok(next?.kind === 'ready');
+    const path = '.steward/sprints/night-1/decisions.jsonl';
+    const file = join(project.root, path);
+    const title = '1 decision waits in sprint night-1';
+    const option = '[critical blocking] T2 failed -> steward sprint go night-1 T2 --retry';
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, '{"kind":"genesis","seq":0}\n');
+    const state = { ...project.state, next: { ...next, doc: { ...next.doc, waiting_on_human: [
+      { id: 'sprint/night-1', kind: 'decision', title, source: path, command: 'steward researcher decisions night-1',
+        time: null, question: title, options: [option], line: 1, item_key: 'decision:sprint/night-1',
+        action: { kind: 'open_file', target: path } },
+    ] } } };
+    Object.defineProperty(project, 'state', { configurable: true, value: state });
+    try {
+      await vscode.commands.executeCommand('bioSteward.today.refresh');
+      assert.ok(await vscode.commands.executeCommand('bioSteward.today.openList', 'inbox'));
+      const row = api.today.rows('inbox').find(({ label }) => label === `${title}.`);
+      assert.ok(row);
+      const uri = await vscode.commands.executeCommand<vscode.Uri>('bioSteward.today.openListRow', { list: 'inbox', id: row.id });
+      const text = await summary(uri);
+      assert.match(text, /1 decision waits in sprint night-1/);
+      assert.match(text, /steward sprint go night-1 T2 --retry/);
+      assert.match(api.details.summaryHtml ?? '', /Open the decision record/);
+      // The record is a ledger the CLI writes: it opens as machine evidence, with its raw file one click away.
+      assert.equal((await followSource(api)).scheme, DETAILS_SCHEME);
+      assert.match(api.details.summaryHtml ?? '', /decisions\.jsonl/);
+      assert.match(api.details.summaryHtml ?? '', /Open raw file/);
+    } finally {
+      Reflect.deleteProperty(project, 'state');
+      rmSync(dirname(file), { recursive: true, force: true });
+      await vscode.commands.executeCommand('bioSteward.today.refresh');
+    }
+  });
+
   it('test_s111_e3_f48_searches_check_names_and_descriptions_and_highlights_the_result_code', async function () {
     if (profile !== 'rows') this.skip();
     const pick = api.explain.pickCheck;

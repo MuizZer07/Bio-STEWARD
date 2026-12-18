@@ -53,7 +53,10 @@ describe('fixture corpus', () => {
   it('holds a byte-exact copy of the report schema of the pinned release tag', () => {
     const copy = read(schemaPath);
     assert.equal(manifest.schema.path, 'src/schemas/steward.report-0.1.schema.json');
-    assert.equal(manifest.schema.source, `v${bioSteward.testedWithCli}:schemas/steward.report-0.1.schema.json`);
+    const expectedSource = manifest.schema.source.startsWith('candidate-')
+      ? `candidate-${manifest.cli.commit}:schemas/steward.report-0.1.schema.json`
+      : `v${bioSteward.testedWithCli}:schemas/steward.report-0.1.schema.json`;
+    assert.equal(manifest.schema.source, expectedSource);
     assert.equal(sha256(copy), manifest.schema.sha256);
     // The release tag itself, when `npm run fixtures` has cloned it (F3: the wheel has no schemas).
     const release = join(extensionRoot, '.cli', `release-v${bioSteward.testedWithCli}`);

@@ -320,6 +320,26 @@
       "title": "Channel",
       "type": "object"
     },
+    "CheckSection": {
+      "additionalProperties": false,
+      "properties": {
+        "max_seconds": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Seconds"
+        }
+      },
+      "title": "CheckSection",
+      "type": "object"
+    },
     "CleanSection": {
       "additionalProperties": false,
       "description": "Project storage cleanup (0.13.0; DESIGN_BRIEF_storage_cleanup).",
@@ -733,6 +753,76 @@
       "title": "DocsSection",
       "type": "object"
     },
+    "Envelope": {
+      "additionalProperties": false,
+      "properties": {
+        "allow": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allow",
+          "type": "array"
+        },
+        "approved_by": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approved By"
+        },
+        "human_decisions": {
+          "default": "queue",
+          "enum": [
+            "queue",
+            "stop"
+          ],
+          "title": "Human Decisions",
+          "type": "string"
+        },
+        "max_hours": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 168,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Hours"
+        },
+        "retry_limit": {
+          "default": 0,
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Retry Limit",
+          "type": "integer"
+        },
+        "stop_when": {
+          "items": {
+            "enum": [
+              "no-eligible-work",
+              "budget",
+              "hard-limit"
+            ],
+            "type": "string"
+          },
+          "title": "Stop When",
+          "type": "array"
+        }
+      },
+      "title": "Envelope",
+      "type": "object"
+    },
     "EvidenceSection": {
       "additionalProperties": false,
       "description": "Claim-to-evidence map (RELEASE_v0.6_SPEC §1.4).",
@@ -848,6 +938,50 @@
         "code"
       ],
       "title": "ExchangeSection",
+      "type": "object"
+    },
+    "FigureQualitySection": {
+      "additionalProperties": false,
+      "properties": {
+        "cell_inches": {
+          "default": 0.5,
+          "exclusiveMinimum": 0,
+          "title": "Cell Inches",
+          "type": "number"
+        },
+        "max_empty": {
+          "default": 0.3,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Max Empty",
+          "type": "number"
+        },
+        "max_repeat_words": {
+          "default": 12,
+          "minimum": 1,
+          "title": "Max Repeat Words",
+          "type": "integer"
+        },
+        "min_caption_words": {
+          "default": 12,
+          "minimum": 1,
+          "title": "Min Caption Words",
+          "type": "integer"
+        },
+        "min_pt": {
+          "default": 8,
+          "exclusiveMinimum": 0,
+          "title": "Min Pt",
+          "type": "number"
+        },
+        "text_width_pt": {
+          "default": 345,
+          "exclusiveMinimum": 0,
+          "title": "Text Width Pt",
+          "type": "number"
+        }
+      },
+      "title": "FigureQualitySection",
       "type": "object"
     },
     "FrozenSet": {
@@ -1938,6 +2072,69 @@
       "title": "PublishSection",
       "type": "object"
     },
+    "ReferencesSection": {
+      "additionalProperties": false,
+      "description": "1.3 (H1): shared reference snapshots pinned by this project (R-92 byte match, R-93 behind). A reference names\none snapshot (`uses = { pathways = \"pathways-2026-11\" }`, role `pathways`) or named roles\n(`uses = { pathways = { current = \"…\", previous = \"…\" } }`, roles `pathways.current`, `pathways.previous`); each\nrole has a folder in `paths`; a role in `frozen` is never reported behind. Record copies live in `dir`.",
+      "properties": {
+        "dir": {
+          "default": "development/references",
+          "title": "Dir",
+          "type": "string"
+        },
+        "frozen": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Frozen",
+          "type": "array"
+        },
+        "paths": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Paths",
+          "type": "object"
+        },
+        "registry": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{2,6}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Registry"
+        },
+        "uses": {
+          "patternProperties": {
+            "^[a-z][a-z0-9_-]*$": {
+              "anyOf": [
+                {
+                  "pattern": "^[a-z][a-z0-9._-]*$",
+                  "type": "string"
+                },
+                {
+                  "patternProperties": {
+                    "^[a-z0-9][a-z0-9_-]*$": {
+                      "pattern": "^[a-z][a-z0-9._-]*$",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                }
+              ]
+            }
+          },
+          "title": "Uses",
+          "type": "object"
+        }
+      },
+      "title": "ReferencesSection",
+      "type": "object"
+    },
     "ReleaseChecks": {
       "additionalProperties": false,
       "properties": {
@@ -2115,6 +2312,34 @@
         "contracts"
       ],
       "title": "ReproSection",
+      "type": "object"
+    },
+    "ResearchDraftSection": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "results": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Results",
+          "type": "array"
+        },
+        "sections": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Sections",
+          "type": "array"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "title": "ResearchDraftSection",
       "type": "object"
     },
     "ResearchSection": {
@@ -2543,6 +2768,19 @@
       "title": "StorageSection",
       "type": "object"
     },
+    "StorySection": {
+      "additionalProperties": false,
+      "description": "1.3 (C9): where the living plain-language story is kept (`steward story`, R-94).",
+      "properties": {
+        "path": {
+          "default": "development/STORY.md",
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "title": "StorySection",
+      "type": "object"
+    },
     "StrangerTestSection": {
       "additionalProperties": false,
       "description": "The stranger test (0.20.2, STW-041; R-87 advisory): an agent that has never seen the project tries to get value\nfrom it using only what a newcomer sees.",
@@ -2901,6 +3139,21 @@
       "title": "TokensSection",
       "type": "object"
     },
+    "UnattendedSection": {
+      "additionalProperties": false,
+      "description": "`[unattended]` in steward.toml: named envelope profiles the researcher approves once.",
+      "properties": {
+        "profiles": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Envelope"
+          },
+          "title": "Profiles",
+          "type": "object"
+        }
+      },
+      "title": "UnattendedSection",
+      "type": "object"
+    },
     "ValidationSection": {
       "additionalProperties": false,
       "description": "Validation records (0.25.0, C16; R-90, advisory): one file per validation of a claim, superseded, never edited.\nWith `require_validated`, each claim in the claim map needs a current validation that is not `planned`; a gate\nthat requires R-90 then blocks until it has one. This setting is deprecated.",
@@ -2995,6 +3248,9 @@
       },
       "title": "Channel",
       "type": "array"
+    },
+    "check": {
+      "$ref": "#/$defs/CheckSection"
     },
     "containers": {
       "anyOf": [
@@ -3131,8 +3387,41 @@
       "additionalProperties": {
         "$ref": "#/$defs/PaperSection"
       },
+      "properties": {
+        "figures": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PaperSection"
+            },
+            {
+              "$ref": "#/$defs/FigureQualitySection"
+            }
+          ]
+        },
+        "research_draft": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PaperSection"
+            },
+            {
+              "$ref": "#/$defs/ResearchDraftSection"
+            }
+          ]
+        }
+      },
       "title": "Paper",
       "type": "object"
+    },
+    "paper_figures": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FigureQualitySection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "path": {
       "anyOf": [
@@ -3199,6 +3488,17 @@
       ],
       "default": null
     },
+    "references": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReferencesSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "release": {
       "anyOf": [
         {
@@ -3236,6 +3536,17 @@
       "anyOf": [
         {
           "$ref": "#/$defs/ResearchSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "research_draft": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResearchDraftSection"
         },
         {
           "type": "null"
@@ -3313,6 +3624,17 @@
       ],
       "default": null
     },
+    "story": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StorySection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "stranger_test": {
       "anyOf": [
         {
@@ -3375,6 +3697,17 @@
       "anyOf": [
         {
           "$ref": "#/$defs/TokensSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "unattended": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/UnattendedSection"
         },
         {
           "type": "null"

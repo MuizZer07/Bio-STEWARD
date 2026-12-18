@@ -13,7 +13,7 @@ Generated from the toolkit itself (`python tools/build_capabilities.py`); the co
 | CI | the [GitHub Action](../action.yml) and [pre-commit hooks](../.pre-commit-hooks.yaml) | — |
 | MCP clients | `steward mcp`: a read-only server over the checks and records | — |
 
-## Agent Skills (24, in 6 kits)
+## Agent Skills (26, in 7 kits)
 
 Install only the kits you use: `steward init --skills DIR --kits core,paper`. Each kit has a word budget, because agents preload every installed skill's description.
 
@@ -21,18 +21,18 @@ Install only the kits you use: `steward init --skills DIR --kits core,paper`. Ea
 
 | Skill | Use it when |
 |---|---|
-| `using-steward` | Run and read steward checks. Use in any repository with steward.toml before reporting work as ready, or when asked whether research code, contracts or records are ready. |
-| `task-lifecycle` | Spec, hold for a recorded GO, implement, get independent review, never self-approve. Use when starting, implementing or reviewing a task, or when a human grants or withholds a go-ahead. |
-| `benchmark-contract` | Fix datasets, splits, baselines, metrics, comparison and thresholds before results are seen. Use when designing an evaluation, comparing methods with baselines, or planning a confirmatory analysis. |
-| `prior-work-grounding` | Record closest prior methods, comparisons, claimed differences and distinguishing experiments; never judge novelty. Use when claiming a contribution, choosing baselines, writing related work, or after a failed experiment. |
-| `signature-and-attribution` | Sign substantive work with date, harness, provider and exact model ID; unknowns stay unknown. Use when finishing a document, report, task, review or commit message. |
-| `negative-results` | Record every failed or negative result with where it will be reported; never drop or relabel it. Use when an experiment, run, check or hypothesis fails or gives a null result. |
-| `run-estimate` | State count, duration, memory, disk and cost before a run, with the basis; compare with actuals after. Use before long, heavy or paid computations. |
-| `no-paid-tests` | Keep tests free of live paid calls to LLM APIs or cloud services; use recorded fixtures. Use when writing or running tests or verification scripts for code calling paid services. |
-| `change-impact` | Trace which results, contracts and artifacts a change may invalidate, and state what was not traced. Use after changing preprocessing, data, parameters, metrics, baselines, prompts or evaluation code. |
-| `red-team-review` | Run and record an independent adversarial review before a release, with findings, regression tests and re-verification kept separate from fixing. Use before any public release or when asked to red-team a repository. |
-| `container-release` | Ship container images after auditing build contexts and compose files, then record and verify the bundle. Use before shipping images. |
-| `dependency-upgrade` | Upgrade a pinned dependency with parity harnesses, a record and approval before the pins move. Use before changing a pin. |
+| `using-steward` | Run and read steward checks. Use in any repository with steward.toml before reporting work ready, or when asked if code, contracts or records are ready. |
+| `task-lifecycle` | Spec, hold for a recorded GO, implement, get independent review, never self-approve. Use when starting, implementing or reviewing a task, or when a human grants or withholds a GO. |
+| `benchmark-contract` | Fix datasets, splits, baselines, metrics and thresholds before results are seen. Use when designing an evaluation, comparing with baselines, or planning a confirmatory analysis. |
+| `prior-work-grounding` | Record closest prior methods, claimed differences and distinguishing experiments; never judge novelty. Use when claiming a contribution, choosing baselines, writing related work, or after a failed experiment. |
+| `signature-and-attribution` | Sign substantive work with date, harness, provider and exact model ID, unknowns as unknown. Use when finishing a document, report, task, review or commit. |
+| `negative-results` | Record every failed or null result and where it is reported; never drop or relabel it. Use when an experiment, run, check or hypothesis fails. |
+| `run-estimate` | State count, duration, memory, disk and cost before a run, with basis; compare actuals after. Use before long, heavy or paid computations. |
+| `no-paid-tests` | Keep tests free of live paid LLM or cloud calls; use recorded fixtures. Use when writing or running tests for code that calls paid services. |
+| `change-impact` | Trace which results, contracts and artifacts a change may invalidate; state what was not traced. Use after changing preprocessing, data, parameters, metrics, baselines, prompts or evaluation code. |
+| `red-team-review` | Record an independent adversarial review with findings, regression tests and re-verification, kept separate from fixing. Use before any public release or when asked to red-team a repository. |
+| `container-release` | Audit build contexts and compose files, then record and verify the bundle. Use before shipping container images. |
+| `dependency-upgrade` | Upgrade a pin with parity harnesses, a record and approval before it moves. Use before changing a pin. |
 
 ### paper (6)
 
@@ -53,11 +53,12 @@ Install only the kits you use: `steward init --skills DIR --kits core,paper`. Ea
 | `presentation-building` | Build slides in Beamer from an approved talk plan, with numbers and figures from the shared evidence and the presenter's style preferences. Use when creating or revising slides. |
 | `presentation-review` | Review a talk for stage-consistent claims, overstatement and understatement, audience fit and feedback intent, keeping objective check results apart from advice. Use before presenting or when asked to review slides. |
 
-### manage (1)
+### manage (2)
 
 | Skill | Use it when |
 |---|---|
 | `progress-audit` | Audit a project's progress and usefulness when the human says "Progress Audit" - evidence from steward audit progress, ranked improvements, then an offer to plan a sprint with its signatures. |
+| `resource-traffic-control` | Share the machine's run slots with other jobs and agents - ask for a slot, wait in the queue, read steward rtc status; never stop another job or touch a ground stop. |
 
 ### research (1)
 
@@ -71,6 +72,12 @@ Install only the kits you use: `steward init --skills DIR --kits core,paper`. Ea
 |---|---|
 | `licence-compliance` | Check licences before adding a dependency, copying or porting code, or bundling data. Use when a task adds a package, vendors or translates code, or the project moves towards release. |
 
+### story (1)
+
+| Skill | Use it when |
+|---|---|
+| `storyteller` | Write and keep a project's plain-language STORY.md from its records, every fact linked to its source. Use when asked to explain the project, write its story, or brief a newcomer. |
+
 ## Commands by what you do
 
 | Group | Commands |
@@ -81,13 +88,13 @@ Install only the kits you use: `steward init --skills DIR --kits core,paper`. Ea
 | Data and records | `data` · `freeze` · `amend` · `seal` · `unseal` · `integrity` · `frozen` · `storage` · `pins` · `licence` · `decisions` |
 | Papers and talks | `path` · `paper` · `review` · `validation` · `talk` · `docs` |
 | Approvals | `authorize` · `spend` |
-| Agents and tasks | `task` (`template` · `brief` · `dispatch`) · `agents` · `session` · `audit` · `tidy` · `notifications` |
-| Projects | `exchange` · `issue` · `issues` · `constitution` · `channel` |
+| Agents and tasks | `task` (`template` · `brief` · `dispatch`) · `agents` · `session` · `audit` · `tidy` · `notifications` · `outline` |
+| Projects | `exchange` · `issue` · `issues` · `constitution` · `channel` · `adoption` |
 | Releases | `release` · `upgrade` · `stranger-test` · `repro` · `hooks` · `ledger` · `mcp` |
 
 Every command: `steward COMMAND --help`; the full list: [the command reference](reference/commands.md).
 
-## Rules (85, by area)
+## Rules (90, by area)
 
 | Area | Rules |
 |---|---|
@@ -95,7 +102,7 @@ Every command: `steward COMMAND --help`; the full list: [the command reference](
 | contract | R-02 `contract.valid` · R-03 `contract.consistent` · R-04 `contract.required` |
 | prior-work | R-05 `prior_work.valid` · R-06 `prior_work.required` |
 | privacy | R-07 `privacy.denylist` |
-| paper | R-08 `paper.spec_valid` · R-09 `paper.placeholders` · R-10 `paper.values` · R-11 `paper.displays` · R-12 `paper.build` · R-13 `paper.venue` · R-14 `paper.citations` · R-15 `paper.consistency` · R-77 `paper.citations_verified` · R-85 `paper.data_availability` |
+| paper | R-08 `paper.spec_valid` · R-09 `paper.placeholders` · R-10 `paper.values` · R-11 `paper.displays` · R-12 `paper.build` · R-13 `paper.venue` · R-14 `paper.citations` · R-15 `paper.consistency` · R-77 `paper.citations_verified` · R-85 `paper.data_availability` · R-95 `paper.figure_quality` · R-96 `paper.research_draft` |
 | talk | R-21 `talk.plan_valid` · R-22 `talk.stage_confirmed` · R-23 `talk.claim_ceiling` · R-24 `talk.values` · R-25 `talk.limitations` · R-26 `talk.structure` · R-27 `talk.figures` · R-28 `talk.visual` · R-29 `talk.language` |
 | run | R-31 `ledger.integrity` · R-32 `run.records` |
 | policy | R-33 `policy.baseline` |
@@ -132,5 +139,11 @@ Every command: `steward COMMAND --help`; the full list: [the command reference](
 | tidy | R-88 `tidy.stale` |
 | validation | R-90 `validation.records` |
 | review | R-91 `review.rounds` |
+| story | R-94 `story.current` |
+| references | R-92 `references.snapshots` · R-93 `references.current` |
 
-Advisory (reported, not in the default gate): R-91, R-55, R-58, R-70, R-71, R-72, R-74, R-76, R-82, R-84, R-87, R-88, R-89, R-90. What each rule checks: `steward explain R-xx`, or [the rule reference](reference/rules.md).
+Advisory (reported, not in the default gate): R-95, R-96, R-93, R-94, R-91, R-55, R-58, R-70, R-71, R-72, R-74, R-76, R-82, R-84, R-87, R-88, R-89, R-90. What each rule checks: `steward explain R-xx`, or [the rule reference](reference/rules.md).
+
+## Assessed capabilities
+
+- `run-recording` — Record supervised research runs with inputs, outputs and terminal outcomes. Use `steward adoption explain run-recording`.

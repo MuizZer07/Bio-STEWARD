@@ -579,7 +579,7 @@ def test_AF18_goal_init_on_a_linked_config_writes_nothing(cli, tmp_path):
     assert real.read_text() == "x = 1\n" and not (d / "development").exists()
 
 
-def test_AH1_a_public_branch_at_the_release_gets_its_missing_tag(cli, xproj, tmp_path):
+def test_v0190_AH1_a_public_branch_at_the_release_gets_its_missing_tag(cli, xproj, tmp_path):
     pub = _dev(xproj, tmp_path)
     assert cli("release", "publish", "v1.0.0")[0] == 0
     stage = xproj / ".steward/publish"
@@ -591,7 +591,7 @@ def test_AH1_a_public_branch_at_the_release_gets_its_missing_tag(cli, xproj, tmp
     assert subprocess.run(["git", "rev-parse", "main"], cwd=pub, capture_output=True, text=True).stdout == tip
 
 
-def test_AH2_numbering_with_a_url_peer_needs_its_recorded_ids(cli, tmp_path, monkeypatch):
+def test_v0190_AH2_numbering_with_a_url_peer_needs_its_recorded_ids(cli, tmp_path, monkeypatch):
     from steward import exchange as xc
     monkeypatch.setattr(xc, "peer_revision", lambda *a, **k: (_ for _ in ()).throw(AssertionError("fetched")))
     d = tmp_path / "p"
@@ -608,7 +608,7 @@ def test_AH2_numbering_with_a_url_peer_needs_its_recorded_ids(cli, tmp_path, mon
     assert code == 0 and "AAA-REQ-008" in out
 
 
-def test_AH3_a_merge_with_a_private_changed_path_is_counted(cli, xproj):
+def test_v0190_AH3_a_merge_with_a_private_changed_path_is_counted(cli, xproj):
     gsh(xproj, "git", "commit", "-q", "--allow-empty", "-m", "base")
     gsh(xproj, "git", "checkout", "-q", "-b", "side")
     (xproj / "BBB-REQ-088.md").write_text("x\n")
@@ -723,7 +723,7 @@ def test_AI4_announce_refuses_before_shipping_when_a_notice_cannot_be_numbered(c
     assert not list((xproj / "exchange").glob("*/AAA-REL-*.md"))
 
 
-def test_AH2_a_pull_with_an_unverifiable_ledger_records_no_ids(cli, tmp_path, monkeypatch):
+def test_v0190_AH2_a_pull_with_an_unverifiable_ledger_records_no_ids(cli, tmp_path, monkeypatch):
     import contextlib
 
     from steward import exchange as xc
@@ -907,7 +907,7 @@ def test_AG1_pre_releases_are_ordered_among_themselves():
     assert pb._vkey("v1.2.0-rc.1") < pb._vkey("v1.2.0-rc.2") < pb._vkey("v1.2.0-rc.10") < pb._vkey("v1.2.0")
 
 
-def test_AH2_an_unverifiable_pull_drops_an_older_record(cli, tmp_path, monkeypatch):
+def test_v0190_AH2_an_unverifiable_pull_drops_an_older_record(cli, tmp_path, monkeypatch):
     import contextlib
 
     from steward import exchange as xc

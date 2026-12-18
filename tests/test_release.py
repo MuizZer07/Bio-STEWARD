@@ -93,7 +93,7 @@ def test_required_files_and_citation(cli, repo):
     assert res["status"] == "FAIL" and {"R-42.missing_required", "R-42.citation"} <= codes(res)
 
 
-def test_not_configured(cli, tmp_path):
+def test_release_not_configured(cli, tmp_path):
     cli("init", "--repo", tmp_path)
     _, rep = cli.check(tmp_path)
     assert one(rep, "R-42")["status"] == "NOT_APPLICABLE"

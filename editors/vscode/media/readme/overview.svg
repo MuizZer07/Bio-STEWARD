@@ -8,7 +8,7 @@
 <rect x="48" y="30" width="712" height="122" fill="#181818"/>
 <text x="56" y="47" fill="#bbbbbb" font-size="11" font-weight="700">⌄  Checks</text>
 <text x="748" y="47" fill="#9d9d9d" font-size="12" text-anchor="end">▷  …</text>
-<text x="71" y="71.5" fill="#f48771" font-weight="700" font-size="12.5">✗</text><text x="88" y="71" fill="#cccccc">2 problems block this project<tspan dx="7" fill="#9d9d9d">checked 5 minutes ago</tspan></text>
+<text x="71" y="71.5" fill="#f48771" font-weight="700" font-size="12.5">✗</text><text x="88" y="71" fill="#cccccc">2 problems block this project<tspan dx="7" fill="#9d9d9d">NO-GO · checked 5 minutes ago</tspan></text>
 <text x="71" y="93.5" fill="#f48771" font-weight="700" font-size="12.5">✗</text><text x="88" y="93" fill="#cccccc">Studies records<tspan dx="7" fill="#9d9d9d">Failed</tspan></text>
 <text x="71" y="115.5" fill="#f48771" font-weight="700" font-size="12.5">✗</text><text x="88" y="115" fill="#cccccc">Data contracts<tspan dx="7" fill="#9d9d9d">Failed</tspan></text>
 <text x="56" y="137" fill="#9d9d9d" font-size="12">›</text><text x="70" y="137" fill="#cccccc">Passed checks</text>

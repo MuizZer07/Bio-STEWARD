@@ -1,6 +1,6 @@
 ---
 name: run-estimate
-description: State count, duration, memory, disk and cost before a run, with the basis; compare with actuals after. Use before long, heavy or paid computations.
+description: State count, duration, memory, disk and cost before a run, with basis; compare actuals after. Use before long, heavy or paid computations.
 ---
 
 # Run estimate

@@ -359,6 +359,19 @@ def _priced(cfg: StewardConfig, model: str | None, events: list[Event]) -> dict:
             "cache_read": read, "cache_write": write, "cost": cost}
 
 
+def cache_share(models: list[dict]) -> float | None:
+    """T5 (1.3): cache reads / all input over some model rows; None (not recorded) when a row does not count cache
+    reads, or there is no input."""
+    inputs = sum(m["input"] for m in models)
+    if not models or not inputs or any(m["cache_read"] is None for m in models):
+        return None
+    return round(sum(m["cache_read"] for m in models) / inputs, 4)
+
+
+def _share_text(share: float | None) -> str:
+    return "not recorded" if share is None else f"{share * 100:.1f}% of input tokens read from cache"
+
+
 def _attribute(windows: list[Window], logs, since: datetime | None, current: datetime):
     """Each event to the one task whose window holds it (windows by hand first, then sprint tasks, then runs): the
     events per task as (agent, log path, event), the usage per supervisor attempt, and each task's coverage gaps.
@@ -477,6 +490,8 @@ def _plain_report(rows: list[dict], sources: dict, issues: set[str], currency: s
         print(f"{row['task']}  {detail}  estimated cost {cost}" + (f"  (window: {', '.join(where)})" if where else ""))
         for issue in row["issues"]:
             print(f"  {issue}")
+        if row["models"]:  # T5: cached input / all input
+            print(f"  cache share {_share_text(cache_share(row['models']))}")
         for agent in row["agents"]:
             print(f"  {agent['agent']}  {agent['tokens']:,} tokens")
         for a in row.get("attempts", []):  # D02: each worker's attempt, newest first
@@ -497,6 +512,8 @@ def _plain_report(rows: list[dict], sources: dict, issues: set[str], currency: s
         print("  Most-read files" if row["files_read"] else "  File-read counts unavailable")
         for file in row["files_read"]:
             print(f"    {file['reads']:>4}  {file['path']}")
+    if any(row["models"] for row in rows):
+        print(f"Cache share over these tasks: {_share_text(cache_share([m for row in rows for m in row['models']]))}")
     for agent, source in sources.items():
         print(f"{agent} logs {source['status']}" + (" (no files selected)" if not source["files"] else ""))
         for file in source["files"]:
@@ -520,22 +537,22 @@ def command(args) -> int:
             from . import tokens_trend
 
             return tokens_trend.command(root, cfg, args)
+        if args.tokens_command == "profile":  # 1.3 (T1)
+            from . import tokens_profile
+
+            return tokens_profile.command(root, cfg, args)
         return _token_command(root, cfg, args)
     except (TokenError, LedgerError, OSError, LinkRefused) as error:
         print(f"steward: {error}", file=sys.stderr)
         return EXIT_DATAERR
 
 
-def _redact(root: Path, rows: list[dict], sources: dict) -> tuple[list[dict], dict]:
-    """Report-safe rows (AF14): a file is shown relative to the repository, or as "(outside the repository)"; a log
-    file by its agent and number; a session by a short hash. The numbers are unchanged."""
-    import hashlib
-
-    base = root.resolve()
+def withheld(root: Path):
+    """AF14: a function that returns a path or name unchanged, or a placeholder when it holds a private term."""
     from . import privacy as pv
     from .records import read_rel
 
-    try:  # AF14: a path or model name that holds a private term is withheld
+    try:
         terms = [t for s_ in pv.load(root, _cfg_for(root), read=lambda rel: read_rel(root, rel)) if s_.state == "ok"
                  for t in s_.terms]
     except Exception:  # noqa: BLE001 - no configuration: nothing to match
@@ -546,6 +563,17 @@ def _redact(root: Path, rows: list[dict], sources: dict) -> tuple[list[dict], di
         if any(h["kind"] == "controlled_access" for h in hits):
             return "(withheld: a controlled-access accession)"
         return "(withheld: a private term)" if hits else v
+
+    return safe
+
+
+def _redact(root: Path, rows: list[dict], sources: dict) -> tuple[list[dict], dict]:
+    """Report-safe rows (AF14): a file is shown relative to the repository, or as "(outside the repository)"; a log
+    file by its agent and number; a session by a short hash. The numbers are unchanged."""
+    import hashlib
+
+    base = root.resolve()
+    safe = withheld(root)
 
     def where(p: str) -> str:
         try:
@@ -672,8 +700,12 @@ def _token_command(root: Path, cfg: StewardConfig, args) -> int:
             for row in rows:
                 row["windows"] = [_window_doc(w) for w in sorted((w for w in windows if w.task == row["task"]),
                                                                  key=lambda w: (w.start, w.end or current))]
+                row["cache_share"] = cache_share(row["models"])  # T5 (1.3); the legacy --json output is unchanged
         if wants_json(args):
-            write_json(args, {"tasks": rows, "sources": sources, "issues": sorted(issues), "currency": currency})
+            doc = {"tasks": rows, "sources": sources, "issues": sorted(issues), "currency": currency}
+            if args.format == "json":
+                doc["cache_share"] = cache_share([m for row in rows for m in row["models"]])
+            write_json(args, doc)
         else:
             latest = {}
             for w in windows:

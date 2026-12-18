@@ -6,6 +6,8 @@ import hashlib
 import json
 import os
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterator
@@ -68,20 +70,72 @@ def escapes_root(pattern: str) -> bool:
     return ".." in PurePosixPath(pattern).parts
 
 
-def iter_repo_files(root: Path) -> Iterator[str]:
-    """Every regular file under root as a sorted POSIX relative path. ``.git`` (a directory, or the file of a linked
-    worktree or submodule) is never read; links are not followed."""
-    found: list[str] = []
+# RA2: one walk of the tree per check run. `one_walk()` opens a cache for the run; outside it every call walks.
+_WALKS: ContextVar[dict[tuple[str, frozenset[str]], tuple[list[str], list[str]]] | None] = ContextVar(
+    "steward_walks", default=None)
+
+
+@contextmanager
+def one_walk() -> Iterator[None]:
+    """Within the block, the tree under a root is walked once and its listing reused (RA2). Nested blocks share
+    the outer cache; the cache ends with the outermost block, so a later run sees a fresh tree."""
+    token = _WALKS.set({}) if _WALKS.get() is None else None
+    try:
+        yield
+    finally:
+        if token is not None:
+            _WALKS.reset(token)
+
+
+def walk_tree(root: Path, ignored: frozenset[str] = frozenset()) -> tuple[list[str], list[str]]:
+    """One walk of root, never into `.git` and never following links: (every regular file that is not a link, as a
+    sorted POSIX relative path; every name the tree digest lists: files of any kind and linked folders). `ignored`
+    paths (folders or files) are neither entered nor listed (AI7)."""
+    cache = _WALKS.get()
+    key = (os.path.abspath(root), ignored)
+    if cache is not None and key in cache:
+        return cache[key]
+    files: list[str] = []
+    names: list[str] = []
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
-        dirnames[:] = sorted(d for d in dirnames if d != ".git")
+        rel = Path(dirpath).relative_to(root)
+        dirnames[:] = sorted(d for d in dirnames if d != ".git" and (rel / d).as_posix() not in ignored)
+        for d in dirnames:
+            if (Path(dirpath) / d).is_symlink():  # a linked folder is listed, never walked
+                names.append((rel / d).as_posix())
         for name in filenames:
             if name == ".git":  # a linked worktree's or submodule's .git file is git metadata (DEF-023)
                 continue
+            r = (rel / name).as_posix()
+            if r in ignored:
+                continue
+            names.append(r)
             p = Path(dirpath) / name
             if p.is_symlink() or not p.is_file():
                 continue
-            found.append(p.relative_to(root).as_posix())
-    yield from sorted(found)
+            files.append(r)
+    out = (sorted(files), names)
+    if cache is not None:
+        cache[key] = out
+    return out
+
+
+def iter_repo_files(root: Path) -> Iterator[str]:
+    """Every regular file under root as a sorted POSIX relative path. ``.git`` (a directory, or the file of a linked
+    worktree or submodule) is never read; links are not followed. Inside `one_walk()` the walk is shared (RA2)."""
+    yield from walk_tree(root)[0]
+
+
+def git_ignored(root: Path) -> frozenset[str] | None:
+    """AI7: the folders and files the repository's own ignore rules leave out (git lists an ignored folder once,
+    without entering it), or None when git cannot say (not a repository, no git)."""
+    try:
+        out = git_run(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory", timeout=30)
+    except (OSError, ValueError):
+        return None
+    if out.returncode != 0:
+        return None
+    return frozenset(e.decode("utf-8", "surrogateescape").rstrip("/") for e in out.stdout.split(b"\0") if e)
 
 
 def matching_files(root: Path, patterns: list[str]) -> list[str]:
@@ -154,7 +208,7 @@ def git_run(root: Path, *args: str, text: bool = False, timeout: float = 60, inp
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE) as proc:
         try:
             stdout, stderr = proc.communicate(input, timeout=timeout)
-        except subprocess.TimeoutExpired:
+        except BaseException:
             try:
                 os.killpg(proc.pid, signal.SIGKILL)
             except ProcessLookupError:

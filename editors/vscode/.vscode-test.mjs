@@ -25,11 +25,15 @@ const scratch = mkdtempSync(join(shortTmp, 'bsvw-'));
 process.on('exit', () => rmSync(scratch, { recursive: true, force: true }));
 
 const windows = platform() === 'win32';
-const steward = resolve('.cli', windows ? 'Scripts' : 'bin', windows ? 'steward.exe' : 'steward');
+const candidateRepo = process.env.BIO_STEWARD_TEST_CANDIDATE_REPO;
+const candidateCli = process.env.BIO_STEWARD_TEST_CLI;
+if (Boolean(candidateRepo) !== Boolean(candidateCli)) throw new Error('Set both candidate repo and CLI for host tests');
+const steward = candidateCli || resolve('.cli', windows ? 'Scripts' : 'bin', windows ? 'steward.exe' : 'steward');
 const cli = existsSync(steward) ? steward : '';
 const examples = cli ? ['geo', 'toy', 'fresh', 'multi', 'init', 'offline-geo', 'offline-toy', 'cockpit', 'multi-cockpit', 'geo-records', 'geo-agents', 'audit'] : ['empty'];
 if (cli) {
-  const made = spawnSync(process.execPath, ['scripts/fixtures.mjs', '--workspaces', scratch], { stdio: 'inherit' });
+  const candidate = candidateRepo ? ['--candidate-repo', candidateRepo, '--candidate-cli', steward] : [];
+  const made = spawnSync(process.execPath, ['scripts/fixtures.mjs', '--workspaces', scratch, ...candidate], { stdio: 'inherit' });
   if (made.status !== 0) throw new Error(`could not prepare the CLI fixture workspaces (${made.status})`);
   // T12 (T11-07): a clean copy of the GEO example for the freshness watcher and on-save tests only, so no other
   // test's late file events reach the project they measure.
@@ -116,6 +120,15 @@ const spy = join(scratch, 'steward-spy');
 const calls = join(scratch, 'steward-calls');
 writeFileSync(spy, '#!/bin/sh\nprintf "%s\\n" "$*" >> "$BIO_STEWARD_TEST_CLI_CALLS"\n', { mode: 0o700 });
 examples.push('restricted');
+// The walks click every row, "Use this folder" included, which would point the token settings at the real agent log
+// folders of this machine (~/.codex/sessions is shared by every project). Their profiles start with all three settings
+// on an empty log of their own instead, so no host test reads a real ~/.claude, ~/.codex or ~/.gemini log.
+// test/host/tasksTokens.test.ts keeps covering "Use this folder" with empty settings.
+const walkLogs = join(scratch, 'walk-logs');
+mkdirSync(walkLogs);
+writeFileSync(join(walkLogs, 'empty.jsonl'), '');
+const walkLogSettings = { 'bioSteward.tokens.claudeLogs': [walkLogs], 'bioSteward.tokens.codexLogs': [walkLogs],
+  'bioSteward.tokens.geminiLogs': [walkLogs] };
 const vscodeExecutable = await downloadAndUnzipVSCode({ version: VSCODE_VERSION, cachePath });
 // @vscode/test-electron adds --disable-workspace-trust to every launch. Drop it for this profile only.
 const trustLauncher = join(scratch, 'vscode-with-trust');
@@ -149,7 +162,7 @@ export default defineConfig(examples.map((example) => {
     'security.workspace.trust.banner': 'always',
     'bioSteward.cliPath': isRestricted ? spy : cli,
     'bioSteward.registry': 'disable',
-    ...(example.startsWith('walk-') ? { 'bioSteward.notifications.toasts': false } : {}),
+    ...(example.startsWith('walk-') ? { 'bioSteward.notifications.toasts': false, ...walkLogSettings } : {}),
   }, null, 2));
   return {
     label: hardening ? example : `trusted-${example}`,

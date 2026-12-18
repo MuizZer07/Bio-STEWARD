@@ -4,6 +4,10 @@ The extension has its own version numbers and tags (`vscode-vX.Y.Z`). The builds
 numbered 0.0.x. Since then each extension version names the CLI it was tested with and is built as a `.vsix` that is
 sideloaded in the adopting projects; it goes to the Marketplace only after v1.0. Newest first.
 
+## 1.3.0 (2026-12-18): Preflight, the RTC board, clearances, story and debrief
+
+This extension requires `bio-steward` 1.0.0 or newer and tests its new views against CLI 1.3.0. The cockpit adds Preflight GO/NO-GO, clearances, the Resource Traffic Control board, research story and debrief. The PDF viewer reuses page placeholders and its observer across layout changes. Older CLIs show an unavailable view for features their interface does not offer.
+
 ## 1.2.0 (2026-12-04): every row for a person, Worker Availability
 
 It requires `bio-steward` 1.0.0 or newer; Worker Availability needs 1.2.0. **Update:** from the Marketplace

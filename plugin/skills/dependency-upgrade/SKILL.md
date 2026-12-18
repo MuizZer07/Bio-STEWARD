@@ -1,6 +1,6 @@
 ---
 name: dependency-upgrade
-description: Upgrade a pinned dependency with parity harnesses, a record and approval before the pins move. Use before changing a pin.
+description: Upgrade a pin with parity harnesses, a record and approval before it moves. Use before changing a pin.
 ---
 
 # Upgrading a pinned dependency, with parity

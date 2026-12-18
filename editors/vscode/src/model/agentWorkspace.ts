@@ -8,7 +8,9 @@ import { sprintTarget } from './sprintSummary';
 // - Sprint History: `steward sprint list --format json` (steward.sprints/0.1); E02: a closed sprint says so.
 // - Token Trends: `steward tokens trend --by sprint|agent|day --format json` (steward.tokens_trend/0.1), and the
 //   chart the same command draws with `--format svg`; E02: with the machine's log settings, as Tokens passes them.
+//   T8 (CLI 1.3): also by week, month, model and session, and two headline rows from the document's `headline`.
 import Ajv from 'ajv';
+import { TOKENS_TREND_BY } from '../cli/commands';
 import { parseJson } from '../cli/output';
 import { fullProblem, type FullRead } from './full';
 import { newestFirst, whenMs } from './order';
@@ -17,8 +19,27 @@ import type { ViewNode } from './views';
 
 export const HANDOFFS_SOURCE = 'steward session history --format json';
 export const SPRINT_HISTORY_SOURCE = 'steward sprint list --format json';
-export const TREND_GROUPINGS = ['sprint', 'agent', 'day'] as const;
+export const TREND_GROUPINGS = TOKENS_TREND_BY;
 export type TrendGrouping = typeof TREND_GROUPINGS[number];
+// The groupings every supported CLI has; week, month, model and session need CLI 1.3 (T5), which the feature
+// detection reports as `tokensTrendPeriods`.
+export const BASIC_TREND_GROUPINGS: readonly TrendGrouping[] = ['sprint', 'agent', 'day'];
+
+// T8: the groupings to offer, given whether the CLI has the 1.3 ones.
+export function trendGroupings(periods: boolean): readonly TrendGrouping[] {
+  return periods ? TREND_GROUPINGS : BASIC_TREND_GROUPINGS;
+}
+
+// T8: the panel groups every open project the same way, so the 1.3 groupings are offered only when each project's
+// CLI has them.
+export function projectsOfferTrendPeriods(projects: readonly { readonly offersTrendPeriods: boolean }[]): boolean {
+  return projects.length > 0 && projects.every((project) => project.offersTrendPeriods);
+}
+
+// T8: a requested grouping, when it is one this CLI offers; otherwise undefined.
+export function offeredGrouping(by: unknown, periods: boolean): TrendGrouping | undefined {
+  return trendGroupings(periods).find((choice) => choice === by);
+}
 export const trendSource = (by: TrendGrouping, format: 'json' | 'svg' = 'json') =>
   `steward tokens trend --by ${by} --format ${format}`;
 
@@ -102,8 +123,22 @@ export interface TrendGroup extends TrendCounts {
   readonly issues: readonly string[];
 }
 
+// T8 (CLI 1.3): the two numbers above the chart. By day, week or month they are the newest period's (`period` is its
+// key) with the period before; otherwise they cover all usage (`period` is "all"). `change` is a fraction (0.25 is a
+// quarter more tokens per accepted task); `cache_share` runs from 0 to 1. Null where the logs do not record it.
+export interface TrendHeadline {
+  readonly period: string;
+  readonly tokens_per_accepted_task: number | null;
+  readonly previous: number | null;
+  readonly change: number | null;
+  readonly cache_share: number | null;
+  readonly reason: string | null;
+}
+
 export interface TokensTrendDocument {
   readonly by: TrendGrouping;
+  // Absent from a CLI older than 1.3.
+  readonly headline?: TrendHeadline | null;
   readonly reason: string | null;
   readonly groups: readonly TrendGroup[];
   readonly totals: TrendCounts;
@@ -166,6 +201,12 @@ const validateTrend = ajv.compile<TokensTrendDocument>(object(
     totals: object(countsRequired, countsSchema),
     tasks_without_usage: list(object(['task', 'issues'], { task: text, issues: texts })),
     sources: { type: 'object' }, issues: texts,
+    headline: { anyOf: [{ type: 'null' }, object(
+      ['period', 'tokens_per_accepted_task', 'previous', 'change', 'cache_share', 'reason'], {
+        period: text, tokens_per_accepted_task: nullableCount, previous: nullableCount,
+        change: { type: ['number', 'null'] }, cache_share: { type: ['number', 'null'], minimum: 0, maximum: 1 },
+        reason: nullableText,
+      })] },
   }));
 
 export function parseHandoffs(stdout: string): HandoffsDocument | undefined {
@@ -384,8 +425,14 @@ export function sprintHistoryNodes(inputs: readonly ProjectInput<SprintsDocument
             label: agent.agent, description: plural(agent.tasks, 'task') })) },
         { id: `${id}/outcome`, kind: 'agents-item', root, label: 'Outcome',
           description: `merged ${sprint.merged} · accepted ${sprint.accepted} · reworked ${sprint.reworked}` },
-        { id: `${id}/ran`, kind: 'agents-item', root, label: 'Ran',
-          description: sprint.started ? `${sprint.started} → ${sprint.finished ?? '…'}${time ? ` · ${time}` : ''}` : 'not started' },
+        { id: `${id}/ran`, kind: 'agents-group', root, label: 'Ran',
+          description: sprint.started ? `${sprint.started} → ${sprint.finished ?? '…'}${time ? ` · ${time}` : ''}` : 'not started',
+          children: [
+            { id: `${id}/flight-start`, kind: 'agents-item', root, label: 'Flight track · Started',
+              description: sprint.started ?? 'not recorded' },
+            { id: `${id}/flight-finish`, kind: 'agents-item', root, label: 'Flight track · Finished',
+              description: sprint.finished ?? 'not recorded' },
+          ] },
         ...(sprint.closed ? [{ id: `${id}/closed`, kind: 'agents-item' as const, root, label: 'Closed',
           description: closedLine(sprint.closed), icon: { codicon: 'lock' } }] : []),
       ];
@@ -422,11 +469,77 @@ export function trendLogsLine(files: number | undefined): string {
     : 'Agent logs: from project configuration';
 }
 
-const GROUPING_LABELS: Readonly<Record<TrendGrouping, string>> = { sprint: 'By sprint', agent: 'By agent', day: 'By day' };
+const GROUPING_LABELS: Readonly<Record<TrendGrouping, string>> = {
+  sprint: 'By sprint', agent: 'By agent', day: 'By day', week: 'By week', month: 'By month', model: 'By model',
+  session: 'By session',
+};
+
+// -- T8: the headline (CLI 1.3) --------------------------------------------------------------------------------
+// Two plain sentences above the chart, from the document's `headline`: measured use only, never a saving. A figure
+// the logs do not hold reads "not recorded", never zero.
+
+const PERIOD_WORDS: Readonly<Partial<Record<TrendGrouping, string>>> = { day: 'day', week: 'week', month: 'month' };
+
+// The CLI's reasons for a missing tokens-per-accepted-task figure, in plain words.
+function noFigure(reason: string | null, period: string | undefined): string {
+  if (reason?.startsWith('no task accepted by review')) {
+    return period ? `No task accepted by review in the latest ${period}` : 'No task accepted by review yet';
+  }
+  if (reason === 'no usable token counts') return 'Tokens per accepted task: not recorded by these agents\' logs';
+  if (!reason) return 'Tokens per accepted task: not recorded';
+  return `Tokens per accepted task: ${reason}`;
+}
+
+const percent = (fraction: number) => `${Math.round(fraction * 100)}%`;
+
+// "Tokens per accepted task, latest week: 300 — 80% more than the week before (167)"; by sprint, agent, model or
+// session, "Tokens per accepted task: 234" (all usage).
+export function headlineTaskLine(headline: TrendHeadline, by: TrendGrouping): string {
+  const period = headline.period !== 'all' ? PERIOD_WORDS[by] : undefined;
+  const value = headline.tokens_per_accepted_task;
+  if (value === null) return noFigure(headline.reason, period);
+  const first = `Tokens per accepted task${period ? `, latest ${period}` : ''}: ${number(value)}`;
+  if (!period) return first;
+  const before = `the ${period} before`;
+  const { previous, change } = headline;
+  if (previous === null) return `${first} — no figure for ${before}`;
+  if (change === null) return `${first} — ${before}: ${number(previous)}`;
+  const size = Math.round(Math.abs(change) * 100);
+  const compared = size === 0 ? 'about the same as' : `${size}% ${change > 0 ? 'more' : 'fewer'} than`;
+  return `${first} — ${compared} ${before} (${number(previous)})`;
+}
+
+// "Cache share: 50% of input read from cache", or "Cache share: not recorded by these agents' logs".
+export function headlineCacheLine(headline: TrendHeadline): string {
+  return headline.cache_share === null ? 'Cache share: not recorded by these agents\' logs'
+    : `Cache share: ${percent(headline.cache_share)} of input read from cache`;
+}
+
+// The two headline rows; none when the CLI sent no headline (older than 1.3) or the trend has nothing to count.
+// Each opens the trend chart, which draws the same headline above the bars.
+export function headlineNodes(root: string, doc: TokensTrendDocument): ViewNode[] {
+  const headline = doc.headline;
+  if (!headline || !doc.groups.length) return [];
+  const period = headline.period === 'all' ? undefined : headline.period;
+  const source = trendSource(doc.by);
+  const row = (key: string, label: string, codicon: string, tooltip: string): ViewNode => ({
+    id: `${root}/token-trends/headline/${key}`, kind: 'trend-headline', root, label, description: period,
+    tooltip: `${tooltip}${period ? ` Period: ${period}.` : ' Over all recorded usage.'} Opens the trend chart.`,
+    icon: { codicon }, code: doc.by, source,
+  });
+  return [
+    row('per-task', headlineTaskLine(headline, doc.by), 'tasklist',
+      'Tokens the agents used, divided by the tasks accepted after review.'),
+    row('cache', headlineCacheLine(headline), 'database',
+      'Input tokens the agents read from the model\'s cache, as a share of all input tokens.'),
+  ];
+}
 
 export function trendNodes(inputs: readonly TrendInput[]): ViewNode[] {
   return perProject(inputs, 'token-trends', ({ root, read, by, image, logs, names }, note) => {
-    const rows: ViewNode[] = [{
+    // T8: the headline first, above the chart row, when the CLI sent one.
+    const rows: ViewNode[] = read?.kind === 'ready' ? headlineNodes(root, read.doc) : [];
+    rows.push({
       id: `${root}/token-trends/image`, kind: 'trend-image', root, label: 'Open Token Trend Chart',
       icon: { codicon: 'graph' }, code: by, source: trendSource(by, 'svg'),
       description: image?.kind === 'ready' ? GROUPING_LABELS[by] : fullProblem(image?.kind ?? 'none', 'the token trends chart'),
@@ -434,7 +547,7 @@ export function trendNodes(inputs: readonly TrendInput[]): ViewNode[] {
       id: `${root}/token-trends/logs`, kind: 'agents-note', root, label: trendLogsLine(logs),
       icon: { codicon: 'file' }, source: trendSource(by),
       tooltip: logs ? 'User settings: bioSteward.tokens.*Logs.' : 'Project configuration: steward.toml [tokens].',
-    }];
+    });
     if (read?.kind !== 'ready') return [...rows, note(fullProblem(read?.kind ?? 'none', 'token trends'))];
     const doc = read.doc;
     const source = trendSource(doc.by);

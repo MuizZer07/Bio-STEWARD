@@ -97,6 +97,7 @@ export class TokensView implements vscode.Disposable {
     const home = homedir();
     this.tree.set(tokensNodes(ordered.map((project) => ({
       root: project.root, name: project.name, tokens: project.state.tokens, names: project.state.tokenTaskTitles, logs, empty, hints: logFolderHints(project.root, home),
+      profile: project.state.tokensProfile,
     }))));
   }
 

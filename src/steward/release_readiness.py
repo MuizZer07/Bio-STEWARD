@@ -460,8 +460,18 @@ def document(root: Path, cfg: Any, version: str, *, now: dt.datetime | None = No
 MARK = {PASS: "PASS", FAIL: "FAIL", UNKNOWN: "UNKNOWN", NA: "N/A"}
 
 
+def go_line(doc: dict[str, Any]) -> str:
+    """Preflight (1.3, N5): the answer in one line, with the first item that stops it. Display only (JSON: `state`)."""
+    if doc["state"] == "ready":
+        return "GO: every item passes"
+    first = next((i for i in doc["items"] if i["state"] == FAIL), None) or \
+        next((i for i in doc["items"] if i["state"] == UNKNOWN), None)
+    return f"NO-GO: {first['title']}: {MARK[first['state']]}, {first['detail']}" if first else "NO-GO"
+
+
 def render(doc: dict[str, Any]) -> str:
     lines = [f"Release readiness for {doc['project']} {doc['version']} ({doc['tag']}): {doc['state'].upper()}"]
+    lines.append(go_line(doc))
     width = max(len(i["id"]) for i in doc["items"])
     for n, i in enumerate(doc["items"], 1):
         lines.append(f"  {n:>2}. {MARK[i['state']]:<7} {i['id']:<{width}}  {i['detail']}")

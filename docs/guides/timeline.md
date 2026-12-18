@@ -84,7 +84,13 @@ steward timeline          # soonest first
 steward timeline --format json   # versioned milestones and drift
 steward timeline --json   # legacy milestone output
 steward timeline --now 2027-01-18T00:00:00Z   # as it will stand then (0.21.0), to reproduce "at risk"
+steward timeline --summary   # compact (1.3): what needs action in full, the rest counted
 ```
+
+`--summary` lists in full every milestone that is late, past due without a recorded outcome, or at risk. It also lists
+the next due milestone, or every milestone due at that same time. The first line counts the milestones by state.
+One line counts those not shown by state: met, dropped, moved, and the later ones on track or ready. The exit code is
+the full form's. `--summary` is a text form of the milestones: with `--format json`, `--json` or `--events` it exits 64.
 
 Each milestone shows the days left and its progress:
 - **gate:** ELIGIBLE or not, how many required rules pass, which block;

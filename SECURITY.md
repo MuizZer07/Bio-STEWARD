@@ -6,7 +6,7 @@ approval, reads or writes outside the project without being asked, deletes data 
 information. Signed approvals, sealed data, storage cleanup, hooks and the exchange are the most sensitive parts.
 
 ## How to report
-Use GitHub's **private vulnerability reporting** for this repository (Security → Report a vulnerability), which is
+Use GitHub's [**private vulnerability reporting**](https://github.com/MuizZer07/Bio-STEWARD/security) for this repository (Security → Report a vulnerability), which is
 enabled with the public release. Do not open a public issue. Include the version (`steward --version`), the smallest synthetic project that shows it, and what you
 expected. Never include real data or credentials.
 

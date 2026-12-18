@@ -50,7 +50,7 @@ export class VerdictStatusBar implements vscode.Disposable {
   #updateTooltip(): void {
     if (!this.#last || !this.#view) return;
     const { state, project } = this.#last;
-    const tooltip = [project, checkAge(state) ?? 'Not checked yet.'];
+    const tooltip = [project, checkAge(state) ?? 'Not checked yet.', 'A PASS means declared checks held. Scientific validity is outside these checks.'];
     this.#view = { ...this.#view, tooltip };
     this.#item.tooltip = tooltip.join('\n');
   }

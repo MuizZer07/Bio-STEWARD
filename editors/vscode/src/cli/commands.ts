@@ -107,6 +107,10 @@ export const sprintClipboard = {
   },
 };
 
+// `steward tokens trend --by`: sprint, agent and day since CLI 0.27; week, month, model and session since 1.3 (T5).
+export const TOKENS_TREND_BY = ['sprint', 'agent', 'day', 'week', 'month', 'model', 'session'] as const;
+export type TokensTrendBy = typeof TOKENS_TREND_BY[number];
+
 export interface TokenLogs {
   claude?: readonly string[];
   codex?: readonly string[];
@@ -241,6 +245,10 @@ export function sessionCloseArgs(): readonly ['session', 'close'] {
 export const commands = Object.freeze({
   version: () => command(['--version'], false).finish(),
   interface: () => jsonCommand(['interface'], false),
+  rtcStatus: () => jsonCommand(['rtc', 'status']),
+  story: () => command(['story']).finish(),
+  storyJson: () => jsonCommand(['story']),
+  debrief: () => command(['researcher', 'debrief']).finish(),
   check(options: CheckOptions): Invocation {
     const spec = command(['check']);
     switch (options.mode) {
@@ -355,10 +363,20 @@ export const commands = Object.freeze({
   },
   sprintList: () => jsonCommand(['sprint', 'list']),
   // E02 (CLI 1.0): with the machine's log settings, as `tokens report` takes them (they replace steward.toml [tokens]).
-  tokensTrend(by: 'sprint' | 'agent' | 'day', format: 'json' | 'svg', logs: TokenLogs = {}): Invocation {
+  // T8 (CLI 1.3): also by week, month, model and session; the caller offers those only to a CLI that has them.
+  tokensTrend(by: TokensTrendBy, format: 'json' | 'svg', logs: TokenLogs = {}): Invocation {
     const spec = command(['tokens', 'trend']);
-    spec.args.push('--by', choice(by, ['sprint', 'agent', 'day']), '--format', choice(format, ['json', 'svg']));
+    spec.args.push('--by', choice(by, TOKENS_TREND_BY), '--format', choice(format, ['json', 'svg']));
     logOptions(spec, logs);
+    return spec.finish();
+  },
+  // T8 (CLI 1.3): where an agent's context went, for one task's windows or for all activity, with the same log
+  // options as `tokens report`. Read-only: the CLI reads the logs and prints sizes, never content.
+  tokensProfile(options: { task?: string; logs?: TokenLogs } = {}): Invocation {
+    const spec = command(['tokens', 'profile']);
+    if (options.task !== undefined) spec.args.push('--task', windowId(options.task));
+    spec.args.push('--format', 'json');
+    logOptions(spec, options.logs ?? {});
     return spec.finish();
   },
   researchList: () => jsonCommand(['research', 'list']),

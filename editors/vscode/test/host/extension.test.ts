@@ -93,7 +93,7 @@ describe('extension in the test host', () => {
       const counts = find(api.overview.tree.nodes, 'full/counts');
       assert.ok(counts);
       assert.equal(counts.description, `${verdict.summary.counts.PASS} pass · 0 fail · 0 inc · 0 unk · ${verdict.summary.counts.NOT_APPLICABLE} n/a`);
-      assert.match(api.overview.tree.getTreeItem(counts).accessibilityInformation?.label ?? '', /0 INCOMPLETE, 0 UNKNOWN, 74 NOT APPLICABLE/);
+      assert.match(api.overview.tree.getTreeItem(counts).accessibilityInformation?.label ?? '', /0 INCOMPLETE, 0 UNKNOWN, 79 NOT APPLICABLE/);
 
       const groups = api.results.tree.nodes;
       assert.deepEqual(groups.map((g) => [g.label, g.children?.length ?? 0]), [

@@ -6,7 +6,7 @@
 <text x="8" y="41" fill="#9d9d9d" font-size="12">⌄</text><text x="22" y="41" fill="#cccccc">Papers</text>
 <text x="22" y="63" fill="#9d9d9d" font-size="12">⌄</text><text x="37" y="63.5" fill="#89d185" font-weight="700" font-size="12.5">✓</text><text x="54" y="63" fill="#cccccc">main · Generic preprint server (example)<tspan dx="7" fill="#9d9d9d">PDF built · readiness Passed · manifest complete</tspan></text>
 <text x="51" y="85.5" fill="#9d9d9d" font-weight="700" font-size="12.5">•</text><text x="68" y="85" fill="#cccccc">Build<tspan dx="7" fill="#9d9d9d">PDF built · paper/main.pdf</tspan></text>
-<text x="36" y="107" fill="#9d9d9d" font-size="12">›</text><text x="51" y="107.5" fill="#89d185" font-weight="700" font-size="12.5">✓</text><text x="68" y="107" fill="#cccccc">Readiness<tspan dx="7" fill="#9d9d9d">Passed · 9 Passed · 2 Does not apply</tspan></text>
+<text x="36" y="107" fill="#9d9d9d" font-size="12">›</text><text x="51" y="107.5" fill="#89d185" font-weight="700" font-size="12.5">✓</text><text x="68" y="107" fill="#cccccc">Readiness<tspan dx="7" fill="#9d9d9d">Passed · 9 Passed · 4 Does not apply</tspan></text>
 <text x="51" y="129.5" fill="#89d185" font-weight="700" font-size="12.5">✓</text><text x="68" y="129" fill="#cccccc">Submission manifest<tspan dx="7" fill="#9d9d9d">complete</tspan></text>
 <text x="50" y="151" fill="#cccccc">Spec<tspan dx="7" fill="#9d9d9d">paper/spec.toml · preprint</tspan></text>
 <text x="50" y="173" fill="#cccccc">Venue<tspan dx="7" fill="#9d9d9d">paper/venue.toml · Generic preprint server (example)</tspan></text>

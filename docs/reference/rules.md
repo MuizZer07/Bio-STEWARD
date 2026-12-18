@@ -148,6 +148,7 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
 - **A PASS does not mean:** The baselines are strong.
 - **Fix:** rerun the comparison with `steward run --input <each split file> --output <comparison.output> --seed ...`
 - **Result codes:**
+  - `R-48.awaiting_first_run`: a frozen contract has no recorded run yet, so its comparison output cannot exist (not blocking)
   - `R-48.inputs_changed`: a split file changed after the recorded comparison run executed
   - `R-48.no_output`: the declared comparison output file does not exist
   - `R-48.not_from_run`: no finished steward run recorded the comparison output with its current hash
@@ -560,7 +561,7 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
 
 *multi-project governance · rule version 1*
 
-- **Checks:** Exchange items pass their schema, are uniquely numbered, in their places, with legal state transitions, and what this project sends holds no public term or controlled-access accession. An outbox item without a receipt after the configured number of days is advisory. Check the peer's ref and ask it to pull and commit the receipt. An outbox item that differs from the bytes the peer's committed receipt records is INCOMPLETE at once. Untracked files that git ignores, and untracked OS metadata files (.DS_Store, Thumbs.db, desktop.ini, ._*), are left out.
+- **Checks:** Exchange items pass their schema, are uniquely numbered, in their places, with legal state transitions, and what this project sends holds no public term or controlled-access accession. An outgoing item not yet committed and addressed to a declared peer must also pass that peer's committed public term lists (FAIL on a hit, naming the peer's list:line, never the term); an undeclared, unreadable or URL-only peer is an advisory note. An outbox item without a receipt after the configured number of days is advisory. Check the peer's ref and ask it to pull and commit the receipt. An outbox item that differs from the bytes the peer's committed receipt records is INCOMPLETE at once. Untracked files that git ignores, and untracked OS metadata files (.DS_Store, Thumbs.db, desktop.ini, ._*), are left out.
 - **Why:** Requests between projects must not get lost, duplicated or decided twice.
 - **A PASS does not mean:** The other project agrees with the recorded state.
 - **Fix:** fix the item or ledger entry named. Record states with `steward exchange state ID STATE --note ...`. For a missing receipt, check the peer's ref and ask it to pull and commit its receipt. For an item edited after the peer received it, restore the received bytes, or re-file the revision under a new ID
@@ -579,6 +580,8 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
   - `R-53.orphan_response`: a response names an ineligible or missing inbox or outbox item
   - `R-53.public_term`: reword before it is sent
   - `R-53.receipt_mismatch`: an outbox item differs from the bytes the peer recorded in its receipt
+  - `R-53.recipient_term`: an outgoing item not yet committed uses a word its recipient's public term list refuses
+  - `R-53.recipient_terms_unknown`: the recipient's public term lists could not be read, so the item is unchecked
   - `R-53.removed_after_retirement`: a superseded or withdrawn inbox item's file was removed while its receipt remains
   - `R-53.response_target_mismatch`: a response's Answers binding does not match the bytes of the target item
   - `R-53.response_withdrawn`: response withdrawn by its sender
@@ -702,7 +705,7 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
 
 *project governance · rule version 1*
 
-- **Checks:** The declared SPDX licence is the one LICENSE, pyproject.toml, package.json, DESCRIPTION and CITATION.cff state.
+- **Checks:** The declared SPDX licence is the one LICENSE, pyproject.toml, package.json, DESCRIPTION and CITATION.cff state; declared = "NOASSERTION" is NOT_APPLICABLE only when distribution = "internal" and fails for network, public or release.
 - **Why:** A package that states two licences cannot be relied on by anyone.
 - **A PASS does not mean:** That the licence suits the project (not legal advice).
 - **Fix:** state the same SPDX licence in LICENSE, the package metadata and CITATION.cff
@@ -710,6 +713,7 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
   - `R-79.declared_invalid`: the licence declared under [licence] is not an SPDX licence expression
   - `R-79.mismatch`: a project metadata file or LICENSE states a different licence than [licence] declared
   - `R-79.no_licence_file`: no LICENSE file
+  - `R-79.undecided`: a licence must be chosen before distribution
   - `R-79.unreadable`: states no licence that can be identified
 
 
@@ -993,6 +997,48 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
   - `R-77.unverified`: a cited entry with a DOI or PMID has no entry in the citations verification record
 
 
+### R-95 `paper.figure_quality`
+
+*project governance · rule version 1*
+
+- **Checks:** Opt-in figure quality: printed PDF text size, bounding boxes, raster cell variation, captions, repetition and float placement.
+- **Why:** Figures need to be legible and interpretable at their placed size.
+- **A PASS does not mean:** A scientific or design judgement; unsupported measurements remain UNKNOWN.
+- **Fix:** run steward paper figures --check on the figure and document, then correct the reported measurements
+- **Result codes:**
+  - `R-95.bbox`: unavailable text bounding-box measurement
+  - `R-95.caption`: caption length or panel references incomplete
+  - `R-95.empty`: empty-cell fraction or unavailable raster measurement
+  - `R-95.encoding`: LaTeX document is not UTF-8 text
+  - `R-95.float`: forced LaTeX float placement
+  - `R-95.font`: minimum printed font size or unavailable vector text
+  - `R-95.overflow`: text box outside figure canvas
+  - `R-95.overlap`: overlapping text boxes
+  - `R-95.pdf`: figure PDF missing, unreadable or unsupported
+  - `R-95.placement`: figure placement size unreadable, so font and empty space are not measured
+  - `R-95.repeat`: caption repeated in citing paragraph
+  - `R-95.shape`: advisory rectangle-only vector paths
+
+
+### R-96 `paper.research_draft`
+
+*project governance · rule version 1*
+
+- **Checks:** Configured research draft headings, status and version, status words, citations, proposal markers and advisory number tracing.
+- **Why:** A living research draft preserves the project's evidence and proposed work.
+- **A PASS does not mean:** Scientific validation or authorization for experiments.
+- **Fix:** update the living research draft with the required sections, version and evidence links
+- **Result codes:**
+  - `R-96.citation`: undefined or uncited bibliography entry
+  - `R-96.encoding`: draft or bibliography is not UTF-8 text
+  - `R-96.missing`: configured draft missing
+  - `R-96.numbers`: advisory unmatched numbers in results records
+  - `R-96.proposal`: proposal needs separate approval marker
+  - `R-96.sections`: required draft section missing
+  - `R-96.status`: roadmap or evaluation item lacks status
+  - `R-96.version`: status box or version incomplete
+
+
 ## pins
 
 
@@ -1108,6 +1154,40 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
   - `R-07.policy_hit`: a public policy term appeared in a scanned file
 
 
+## references
+
+
+### R-92 `references.snapshots`
+
+*multi-project governance · rule version 1*
+
+- **Checks:** Each pinned role in [references] (a reference, or one of its named roles) holds exactly the files of its snapshot record, each with the recorded SHA-256. The record copy in development/references/ must exist and give its own content ID. A changed or extra file is FAIL, a missing file INCOMPLETE.
+- **Why:** Two projects that compare results must have read the same bytes; a stray file is how two snapshots get mixed silently.
+- **A PASS does not mean:** That the snapshot is the right one for the analysis, or that a derived file (a filtered table) came from it.
+- **Fix:** put exactly the snapshot's files under the role's folder (steward references verify ID names the store), or re-pin; never edit a record copy
+- **Result codes:**
+  - `R-92.content_id`: a record copy's file list does not give the content ID it records
+  - `R-92.extra`: a file under a role's folder is not in the pinned snapshot
+  - `R-92.mismatch`: a file under a role's folder differs from the snapshot's recorded SHA-256
+  - `R-92.missing`: a file of the pinned snapshot is missing from the role's folder
+  - `R-92.record_invalid`: a pinned snapshot's record copy cannot be read, fails its schema or names another ID
+  - `R-92.record_missing`: a pinned snapshot has no record copy in the [references] dir
+  - `R-92.unreadable`: a file under a role's folder could not be read
+
+
+### R-93 `references.current`
+
+*multi-project governance · rule version 1*
+
+- **Checks:** Advisory: no pinned snapshot is superseded: its record copy names no superseded_by and no received reference notice replaces it, unless the notice was declined with a reason or the role is frozen. Behind is INCOMPLETE, never FAIL; a project's own gate may require it.
+- **Why:** After the owner adopts a newer snapshot, a project still on the old one compares results against different reference data.
+- **A PASS does not mean:** That the project should move: a frozen analysis or a declined notice stays on its snapshot on purpose.
+- **Fix:** re-pin to the newer snapshot (steward references pin ID --from ITEM), or decline its notice with a reason (steward exchange respond ITEM declined --note REASON)
+- **Result codes:**
+  - `R-93.behind`: the pinned snapshot was superseded (record copy or received notice) and is not re-pinned
+  - `R-93.declined`: the notice of a newer snapshot was declined with a reason, so the pin is not behind
+
+
 ## release
 
 
@@ -1115,7 +1195,7 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
 
 *project governance · rule version 1*
 
-- **Checks:** A release has its required files, a manifest that matches the distributions and bundles, and an audit with no development files, secrets, private terms or controlled-access accessions.
+- **Checks:** A release has its required files, a manifest that matches the distributions and bundles, and an audit with no development files, secrets, private terms or controlled-access accessions, and no file of a reference snapshot that may not be redistributed (matched by hash).
 - **Why:** What ships must be what was declared, and nothing more.
 - **A PASS does not mean:** The software does what it should.
 - **Fix:** add the required files, `steward release manifest` after building, remove refused members
@@ -1137,6 +1217,7 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
   - `R-42.forbidden_member`: a distribution archive contains a forbidden file or directory
   - `R-42.identity_missing`: the release manifest is missing a required project identity field
   - `R-42.identity_recorded`: recorded, not verified
+  - `R-42.licence_undecided`: the declared licence is NOASSERTION; a licence must be chosen before release
   - `R-42.local_path`: a release artifact contains an absolute local home path
   - `R-42.lock_changed`: a lock file changed after the release manifest was written
   - `R-42.lock_unavailable`: a declared lock file could not be read for the release check
@@ -1153,6 +1234,7 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
   - `R-42.policy_term_in_name`: a public policy term appeared in a release artifact member's path
   - `R-42.private_term`: a private denylist term appeared inside a release artifact member
   - `R-42.private_term_in_name`: a private denylist term appeared in a release artifact member's path
+  - `R-42.reference_not_redistributable`: a release file or archive member has the hash of a reference snapshot file whose source may not be redistributed (no or unknown)
   - `R-42.shipped_secret`: a secret-like file or pattern was found inside a built distribution
   - `R-42.terms_unavailable`: a configured term list could not be loaded during the release audit
   - `R-42.version_mismatch`: a built artifact's version differs from the package version
@@ -1462,6 +1544,21 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
   - `R-50.path_outside`: a registered artifact or DVC pointer path escapes the repository root
   - `R-50.registry_outside`: the configured storage registry path escapes the repository root
   - `R-50.unstable`: a registered artifact changed on disk while its digest was being computed
+
+
+## story
+
+
+### R-94 `story.current`
+
+*project governance · rule version 1*
+
+- **Checks:** Advisory: the project's story (development/STORY.md, or [story] path) is current: every record it links, stamped with its SHA-256 by steward story stamp, is unchanged. A changed or removed record, or a story without stamped sources, is INCOMPLETE, never FAIL.
+- **Why:** A plain-language story that has fallen behind its records tells a newcomer, a reader or a funder something that is no longer true.
+- **A PASS does not mean:** That the story's prose is right: steward story check finds an unlinked factual line or a number its record does not hold, and a person reads the rest.
+- **Fix:** update the story with the storyteller skill (steward story lists the facts), then steward story stamp
+- **Result codes:**
+  - `R-94.stale`: a record the story links changed, or is gone, since the story was stamped
 
 
 ## studies

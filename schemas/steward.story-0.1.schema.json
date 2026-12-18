@@ -1,0 +1,130 @@
+{
+  "$defs": {
+    "StoryFact": {
+      "additionalProperties": false,
+      "properties": {
+        "section": {
+          "title": "Section",
+          "type": "string"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "section",
+        "text",
+        "source"
+      ],
+      "title": "StoryFact",
+      "type": "object"
+    },
+    "StoryFile": {
+      "additionalProperties": false,
+      "properties": {
+        "exists": {
+          "title": "Exists",
+          "type": "boolean"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "stale": {
+          "items": {
+            "$ref": "#/$defs/StoryStale"
+          },
+          "title": "Stale",
+          "type": "array"
+        },
+        "stamped": {
+          "title": "Stamped",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "exists",
+        "stamped",
+        "stale"
+      ],
+      "title": "StoryFile",
+      "type": "object"
+    },
+    "StoryStale": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "message"
+      ],
+      "title": "StoryStale",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The storyteller (`steward story`, 1.3, C9): the facts the project's records hold, each with the record it comes\nfrom (`source`), grouped by the story's sections for one audience (`for`: newcomer, paper, talk or report). It\nnever states a fact without a source. `story` is the living STORY.md: whether it exists, whether its sources were\nstamped (`steward story stamp`), and the linked records that changed since (`stale`). Order: facts by section, as `sections` lists them; stale by path.",
+  "properties": {
+    "facts": {
+      "items": {
+        "$ref": "#/$defs/StoryFact"
+      },
+      "title": "Facts",
+      "type": "array"
+    },
+    "for": {
+      "enum": [
+        "newcomer",
+        "paper",
+        "talk",
+        "report"
+      ],
+      "title": "For",
+      "type": "string"
+    },
+    "project": {
+      "title": "Project",
+      "type": "string"
+    },
+    "schema": {
+      "const": "steward.story/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "sections": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Sections",
+      "type": "array"
+    },
+    "story": {
+      "$ref": "#/$defs/StoryFile"
+    }
+  },
+  "required": [
+    "schema",
+    "project",
+    "for",
+    "sections",
+    "facts",
+    "story"
+  ],
+  "title": "Story",
+  "type": "object"
+}

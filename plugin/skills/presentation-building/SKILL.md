@@ -47,3 +47,6 @@ steward check talk --summary           # R-21 … R-29
 steward check talk --final --summary   # before presenting: unregistered numbers block
 ```
 Fix overflowing frames (`Overfull \vbox` in the log) and every FAIL; report UNKNOWN items to the presenter.
+
+## Figure quality defaults
+Apply legibility at placed size (8 pt minimum for figures), meaningful visual marks and icons, self-explanatory labels and captions, and content-sized panels. Explain the implications in the surrounding text. Label equation terms consistently with the figure. Run `steward paper figures --check FILE...` on changed PDF figures, report measured and UNKNOWN results, and resolve FAIL before handover.

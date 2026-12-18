@@ -2,7 +2,9 @@
   "by": "sprint",
   "groups": [
     {
+      "accepted_tasks": 0,
       "cache_read": 41000,
+      "cache_share": 0.7915,
       "cache_write": 3400,
       "first": "2026-11-26T20:16:00+00:00",
       "input": 51800,
@@ -16,6 +18,8 @@
       "status": "available",
       "tasks": 3,
       "tokens": 53510,
+      "tokens_per_accepted_task": null,
+      "tokens_per_accepted_task_reason": "no task accepted by review in this group",
       "unavailable": [
         {
           "field": "reasoning",
@@ -26,6 +30,14 @@
       "unknown_records": 0
     }
   ],
+  "headline": {
+    "cache_share": 0.7915,
+    "change": null,
+    "period": "all",
+    "previous": null,
+    "reason": "no task accepted by review in the sprint records",
+    "tokens_per_accepted_task": null
+  },
   "issues": [],
   "project": "biology-geo",
   "reason": null,
@@ -83,7 +95,9 @@
     }
   ],
   "totals": {
+    "accepted_tasks": 0,
     "cache_read": 41000,
+    "cache_share": 0.7915,
     "cache_write": 3400,
     "input": 51800,
     "output": 1710,
@@ -91,6 +105,8 @@
     "records": 5,
     "tasks": 3,
     "tokens": 53510,
+    "tokens_per_accepted_task": null,
+    "tokens_per_accepted_task_reason": "no task accepted by review in the sprint records",
     "unavailable": [
       {
         "field": "reasoning",

@@ -5,7 +5,12 @@
 
 from __future__ import annotations
 
+import math
 import platform
+import signal
+import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 import subprocess
 import sys
 from dataclasses import replace
@@ -14,7 +19,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import __version__
-from .fsutil import compact_json, git_run, sha256_bytes
+from .fsutil import compact_json, git_run, one_walk, sha256_bytes, walk_tree
 from .rules import AREAS, RULE_FUNCS, RULES, Ctx, not_evaluated, result, rule_area
 from .status import Result, Status, evaluate_gate, sort_key, summarize
 
@@ -49,10 +54,25 @@ def configured_areas(ctx: Any, results: list[Result]) -> dict[str, list[str]]:
     cfg = ctx.config
     if cfg is None:
         return {"configured": [], "nothing_recorded": [], "not_configured": sorted(AREAS)}
+    # A focused or area-limited run may not evaluate R-02 / R-05, which fill these lists: look the files up instead
+    # of reporting the areas as not configured (1.3 review: `check --rule` parity with the full check). The lookup
+    # uses the scoped walk a partial run's tree digest uses, so an ignored tree is never read (AI7).
+    from .fsutil import git_ignored, glob_match, walk_tree
+
+    listing: list[list[str]] = []
+
+    def lookup(patterns: list[str]) -> list[str]:
+        if not listing:
+            listing.append(walk_tree(ctx.root, git_ignored(ctx.root) or frozenset())[0])
+        return [rel for rel in listing[0] if any(glob_match(rel, pat) for pat in patterns)]
+
+    ran = {r.rule for r in results}
+    contract_files = ctx.contract_files if "R-02" in ran else lookup(cfg.paths.contracts)
+    prior_files = getattr(ctx, "prior_files", []) if "R-05" in ran else lookup(cfg.paths.prior_work)
     present = {
-        "config": True, "contract": bool(ctx.contract_files), "benchmark": bool(ctx.contract_files),
-        "prior-work": bool(getattr(ctx, "prior_files", [])), "privacy": cfg.privacy is not None,
-        "paper": bool(cfg.paper), "talk": bool(cfg.talk), "run": cfg.run is not None, "policy": cfg.policy is not None,
+        "config": True, "contract": bool(contract_files), "benchmark": bool(contract_files),
+        "prior-work": bool(prior_files), "privacy": cfg.privacy is not None,
+        "paper": bool(cfg.paper or cfg.paper_figures or cfg.research_draft), "talk": bool(cfg.talk), "run": cfg.run is not None, "policy": cfg.policy is not None,
         "spend": cfg.spend is not None, "integrity": cfg.integrity is not None, "evidence": cfg.evidence is not None,
         "release": cfg.release is not None, "storage": getattr(cfg, "storage", None) is not None,
         "governance": cfg.steward.constitution is not None or getattr(cfg, "governance", None) is not None,
@@ -63,6 +83,10 @@ def configured_areas(ctx: Any, results: list[Result]) -> dict[str, list[str]]:
         "containers": cfg.containers is not None, "docs": cfg.docs is not None,
         "data": cfg.data is not None,
         "models": bool(cfg.model),
+        "studies": cfg.studies is not None, "research": cfg.research is not None,
+        "licence": cfg.licence is not None, "pins": cfg.pins is not None or bool(cfg.pin),
+        "tidy": cfg.tidy is not None, "validation": cfg.validation is not None,
+        "story": cfg.story is not None, "references": cfg.references is not None,
     }
     conf, empty, missing = [], [], []
     for area, rules in AREAS.items():
@@ -75,6 +99,94 @@ def configured_areas(ctx: Any, results: list[Result]) -> dict[str, list[str]]:
         else:
             missing.append(area)
     return {"configured": conf, "nothing_recorded": empty, "not_configured": missing}
+
+
+class CheckBudgetExceeded(BaseException):
+    """Interrupt even a rule which catches ordinary exceptions."""
+
+    def __init__(self, rule: str):
+        self.rule = rule
+
+
+_CURRENT_RULE: ContextVar[str] = ContextVar("check_current_rule", default="check setup")
+
+
+class CheckBudgetUnavailable(ValueError):
+    """A time budget cannot be honoured in this process (no POSIX timer, not the main thread, or a timer in use)."""
+
+
+def budget_unavailable() -> str | None:
+    """Why this process cannot run a check time budget, or None when it can."""
+    import threading
+
+    if not hasattr(signal, "setitimer"):
+        return "this platform has no interval timer (check time budgets need POSIX)"
+    if threading.current_thread() is not threading.main_thread():
+        return "check time budgets need the main thread"
+    if signal.getitimer(signal.ITIMER_REAL)[0]:
+        return "another process timer is active"
+    return None
+
+
+@contextmanager
+def check_budget(seconds: float | None, progress: Callable[[str], None] | None):
+    """CLI main-thread timer. Restore the caller's timer and handler on every exit.
+
+    Progress lines alone are best effort: where the timer cannot be used they are skipped. A budget that cannot be
+    honoured raises CheckBudgetUnavailable; the CLI checks `budget_unavailable()` first and decides."""
+    if seconds is None and progress is None:
+        yield
+        return
+    if seconds is not None and (not math.isfinite(seconds) or seconds <= 0):
+        raise ValueError("max-seconds must be finite and positive")
+    reason = budget_unavailable()
+    if reason is not None:
+        if seconds is not None:
+            raise CheckBudgetUnavailable(reason)
+        yield
+        return
+    import psutil
+
+    process = psutil.Process()
+    try:
+        prior_children = set(process.children(recursive=True)) if seconds is not None else set()
+    except (OSError, psutil.Error):
+        prior_children = None  # process enumeration may be restricted by the execution sandbox
+    started = time.monotonic()
+    previous = signal.getsignal(signal.SIGALRM)
+    token = _CURRENT_RULE.set("check setup")
+
+    def alarm(_signum, _frame):
+        elapsed = time.monotonic() - started
+        if seconds is not None and elapsed >= seconds:
+            raise CheckBudgetExceeded(_CURRENT_RULE.get())
+        if progress is not None:
+            progress(_CURRENT_RULE.get())
+        delay = min(10, seconds - elapsed) if seconds is not None else 10
+        signal.setitimer(signal.ITIMER_REAL, delay)
+
+    signal.signal(signal.SIGALRM, alarm)
+    signal.setitimer(signal.ITIMER_REAL, min(10, seconds) if seconds is not None else 10)
+    try:
+        yield
+    except CheckBudgetExceeded:
+        # A budget interruption may escape a subprocess wrapper. Clean up this invocation's children.
+        if prior_children is not None:
+            try:
+                children = [child for child in process.children(recursive=True) if child not in prior_children]
+                for child in reversed(children):
+                    try:
+                        child.kill()
+                    except psutil.NoSuchProcess:
+                        pass
+                psutil.wait_procs(children, timeout=1)
+            except (OSError, psutil.Error):
+                pass  # subprocess wrappers still terminate their own children on interruption
+        raise
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, previous)
+        _CURRENT_RULE.reset(token)
 
 
 class UnknownGate(Exception):
@@ -91,32 +203,26 @@ def inputs_digest(inputs: dict[str, str]) -> str:
     return "sha256:" + sha256_bytes(compact_json(input_list(inputs)).encode("utf-8"))
 
 
-def tree_digest(root: Path, exclude: tuple[str, ...] = ()) -> str:
+def tree_digest(root: Path, exclude: tuple[str, ...] = (), scoped: bool = False) -> str:
     """A digest of the repository's file list (names only, never contents), without `.git` folders, the process
     locks in `.steward/owners`, and the given paths. A file added or removed anywhere changes it, so `check --digest-only` can tell when a check could read a
-    file the earlier one never saw (C5)."""
-    import os
+    file the earlier one never saw (C5). A scoped check (`scoped`) lists only what git does not ignore, so a
+    config-only check never walks an ignored tree such as node_modules (AI7); the full check keeps every file."""
+    from .fsutil import git_ignored
 
-    names: list[str] = []
+    ignored = (git_ignored(root) or frozenset()) if scoped else frozenset()
     skip = set(exclude)
-    for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
-        rel = Path(dirpath).relative_to(root)
-        # `.steward/owners` holds the locks of running steward processes (an MCP server's), not project content
-        dirnames[:] = sorted(d for d in dirnames if d != ".git" and (rel / d).as_posix() != ".steward/owners")
-        for d in dirnames:
-            if (Path(dirpath) / d).is_symlink():  # a linked folder is listed, never walked
-                names.append((rel / d).as_posix())
-        for f in filenames:
-            if f == ".git":
-                continue
-            p = (rel / f).as_posix()
-            if p not in skip:
-                names.append(p)
+    # `.steward/owners` holds the locks of running steward processes (an MCP server's), not project content
+    names = [n for n in walk_tree(root, ignored)[1]
+             if n not in skip and n != ".steward/owners" and not n.startswith(".steward/owners/")]
     return "sha256:" + sha256_bytes("\n".join(sorted(names)).encode("utf-8"))
 
 
 def scope_of(areas: list[str] | None, rule: str | None) -> dict[str, Any]:
-    """What a run covered: every area, the named areas, or one rule's areas (STW-047, sprint task T04)."""
+    """What a run covered: every area, the named areas, or one rule's areas with any named ones (STW-047, sprint task
+    T04; AO1)."""
+    if rule:
+        areas = [*(areas or []), *(name for name, rules in AREAS.items() if rule in rules)]
     return {"full": not areas, "areas": sorted(set(areas or [])), "rule": rule}
 
 
@@ -125,6 +231,7 @@ def evaluate_rules(ctx: Ctx, selected: list[str], *,
     """Evaluate the supplied rules in dependency order using the caller's context."""
     results: list[Result] = []
     for rule in selected:
+        _CURRENT_RULE.set(rule)
         if rule != "R-01" and ctx.config is None:
             results.append(not_evaluated(rule, "config is not valid (R-01)"))
             continue
@@ -140,20 +247,38 @@ def evaluate_rules(ctx: Ctx, selected: list[str], *,
 
 def run_check(root: Path, areas: list[str] | None = None, gate: str = "default", final: bool = False,
               rule: str | None = None, exclude: tuple[str, ...] = (), *,
-              on_fault: Callable[[Exception | str], None] | None = None) -> dict[str, Any]:
+              on_fault: Callable[[Exception | str], None] | None = None,
+              max_seconds: float | None = None, progress: Callable[[str], None] | None = None) -> dict[str, Any]:
     """`rule`: the rule a `check --rule` run asked for (its areas are in `areas`). `exclude`: repository paths left
-    out of the tree digest (the report file this check writes)."""
+    out of the tree digest (the report file this check writes). The tree is walked once for the whole run (RA2)."""
+    with one_walk(), check_budget(max_seconds, progress):
+        return _run_check(root, areas, gate, final, rule, exclude, on_fault=on_fault)
+
+
+def _run_check(root: Path, areas: list[str] | None, gate: str, final: bool, rule: str | None,
+               exclude: tuple[str, ...], *, on_fault: Callable[[Exception | str], None] | None) -> dict[str, Any]:
     scope = scope_of(areas, rule)
     ctx = Ctx(root=root, final=final)
     selected = list(RULES) if not areas else sorted({"R-01", *[r for a in areas for r in AREAS[a]]})
+    if rule:
+        # The rules whose parsed state (ctx.contracts / contract_files from R-02, ctx.prior / prior_files from R-05)
+        # the focused rule reads; tests/test_v130_review_engine.py holds the focused and full verdicts equal.
+        dependencies = {"R-03": ("R-02",), "R-04": ("R-02",), "R-06": ("R-05",),
+                        "R-23": ("R-02",), "R-39": ("R-02",), "R-41": ("R-02", "R-05"),
+                        **{f"R-{n}": ("R-02",) for n in range(45, 50)}, "R-67": ("R-02",)}
+        own = {a for a, rs in AREAS.items() if rule in rs}
+        # AO1: areas named with --rule are checked as well (they were merged before 1.3)
+        extra = [r for a in (areas or []) if a not in own for r in AREAS[a]]
+        selected = sorted({"R-01", rule, *dependencies.get(rule, ()), *extra})
     results = evaluate_rules(ctx, selected, on_fault=on_fault)
+    _CURRENT_RULE.set("report assembly")
     if on_fault is not None:
         limitations = {d.get("code") for r in results if scope["rule"] in (None, r.rule)
                        for d in r.details if d.get("code") in TOOLKIT_LIMITATIONS}
         for code in sorted(limitations):
             on_fault(code)
 
-    partial = bool(areas)
+    partial = bool(areas or rule)
     if ctx.config is not None:
         require = ctx.config.gate_require(gate)
         gate_names = sorted({"default", *ctx.config.gates})
@@ -210,7 +335,7 @@ def run_check(root: Path, areas: list[str] | None = None, gate: str = "default",
         "config_profile": ctx.config.steward.profile if ctx.config else "unknown",
         "inputs_digest": inputs_digest(ctx.inputs),
         "inputs": [{"path": p, "sha256": h} for p, h in input_list(ctx.inputs)],
-        "tree_digest": tree_digest(root, exclude),
+        "tree_digest": tree_digest(root, exclude, scoped=not scope["full"]),
         "scope": scope,
         "results": [{**r.to_json(), "area": rule_area(r.rule)} for r in results],
         "summary": summarize(results),

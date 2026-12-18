@@ -28,6 +28,11 @@ third_party = "development/third-party.toml"
 use = { "some-cli-tool" = "invoked" }   # linked (the default) | bundled | invoked, per package (0.22.0)
 ```
 
+For an internal project that has not chosen a licence yet, set `declared = "NOASSERTION"` (SPDX's term for "not
+chosen") with `distribution = "internal"`: R-79 reports `NOT_APPLICABLE` without checking `LICENSE` or `CITATION.cff`.
+Switching `distribution` to `"network"` or `"public"`, or running `steward release audit` or the release licence gate,
+turns `NOASSERTION` back into a `FAIL` until a licence is chosen.
+
 ## Use and distribution are separate facts
 How the project **uses** a dependency and how the project is **distributed** are declared apart, and the check reads
 both.

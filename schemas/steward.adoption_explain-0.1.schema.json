@@ -1,0 +1,38 @@
+{
+  "$defs": {
+    "JsonValue": {}
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: capabilities by stable ID, local evidence by declaration then run ID.",
+  "properties": {
+    "capability": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Capability",
+      "type": "object"
+    },
+    "registry_digest": {
+      "title": "Registry Digest",
+      "type": "string"
+    },
+    "schema": {
+      "const": "steward.adoption_explain/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "tool_version": {
+      "title": "Tool Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "tool_version",
+    "registry_digest",
+    "capability"
+  ],
+  "title": "AdoptionExplain",
+  "type": "object"
+}

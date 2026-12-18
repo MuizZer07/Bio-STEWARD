@@ -463,7 +463,7 @@ describe('Walk every Bio-STEWARD row', function () {
 
   it('test_s111_e2_walks_every_contributed_view_and_sprint_activity', async function () {
     try {
-      assert.deepEqual([...api.walkTrees.keys(), 'bioSteward.approvals'].sort(), manifestViews.sort());
+      assert.deepEqual([...api.walkTrees.keys(), 'bioSteward.approvals', 'bioSteward.rtc'].sort(), manifestViews.sort());
       for (const project of api.projects) {
         await vscode.commands.executeCommand('bioSteward.selectProject', project.root);
         await vscode.commands.executeCommand(PANELS.today.refresh);

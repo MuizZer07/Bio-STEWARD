@@ -6,7 +6,8 @@
     "code": {
       "enum": [
         "not_configured",
-        "invalid_input"
+        "invalid_input",
+        "incomplete"
       ],
       "title": "Code",
       "type": "string"

@@ -75,19 +75,28 @@ def usage(root: Path, cfg: Any) -> dict[str, Any]:
     obs = xc.observations(root) if hasattr(xc, "observations") else {}
     items = xc.items(root)
     consumers: dict[str, dict[str, Any]] = {}
+    parsed = {}
+    for place in ("inbox", "outbox", "oneway"):
+        for rel, text in items.get(place, []):
+            try:
+                parsed[rel] = xc.parse(text)[0]
+            except (ValueError, RecursionError):
+                continue
+    inbox_by_code: dict[str, list] = {}
+    notices_by_code: dict[str, list] = {}
+    for rel, text in items.get("inbox", []):
+        if rel in parsed:
+            inbox_by_code.setdefault(Path(rel).stem.split("-")[0], []).append((rel, parsed[rel]))
+    for rel, text in [*items.get("outbox", []), *items.get("oneway", [])]:
+        if rel in parsed and parsed[rel].get("kind") == "release":
+            notices_by_code.setdefault(parsed[rel].get("to"), []).append((rel, parsed[rel]))
     for code in sorted(set(cfg.exchange.consumers) | set(cfg.exchange.peers)  # AB10: a configured peer counts too
                        | {Path(r).stem.split("-")[0] for r, _ in items.get("inbox", [])}):
         if code == cfg.exchange.code:
             continue
         c: dict[str, Any] = {"filed": 0, "by_kind": {}, "by_version": {}, "open": [], "days_to_ship": [], "notices": {}}
-        for rel, text in items.get("inbox", []):
+        for rel, head in inbox_by_code.get(code, []):
             iid = Path(rel).stem
-            if not iid.startswith(code + "-"):
-                continue
-            try:
-                head = xc.parse(text)[0]
-            except (ValueError, RecursionError):
-                continue
             if head.get("kind") == "response":
                 continue
             c["filed"] += 1
@@ -101,12 +110,8 @@ def usage(root: Path, cfg: Any) -> dict[str, Any]:
                 d = _days(e[0].get("time"), shipped.get("time"))
                 if d is not None:
                     c["days_to_ship"].append(round(d, 2))
-        for rel, text in [*items.get("outbox", []), *items.get("oneway", [])]:  # W5: one-way notices too
+        for rel, head in notices_by_code.get(code, []):
             iid = Path(rel).stem
-            try:
-                head = xc.parse(text)[0]
-            except (ValueError, RecursionError):
-                continue
             if head.get("kind") == "release" and head.get("to") == code:
                 seen = [o.get("state") for o in (obs.get(iid, []) if isinstance(obs, dict) else [])]
                 c["notices"][str(head.get("tag"))] = seen[-1] if seen else xc.current(hist.get(iid, [])) or "filed"
@@ -153,9 +158,8 @@ def usage(root: Path, cfg: Any) -> dict[str, Any]:
                         if e.get("kind") == "state":
                             theirs.setdefault(e.get("item"), []).append(e)
                     chk["notices"] = {}
-                    for rel, text in [*items.get("outbox", []), *items.get("oneway", [])]:
+                    for rel, head in notices_by_code.get(code, []):
                         iid = Path(rel).stem
-                        head = xc.parse(text)[0]
                         if head.get("kind") == "release" and head.get("to") == code and theirs.get(iid):
                             chk["notices"][str(head.get("tag"))] = xc.current(theirs[iid])
                 elif v is not None:
@@ -200,7 +204,7 @@ def pending(root: Path, cfg: Any) -> dict[str, Any]:
                 kind = xc.parse(text)[0].get("kind")
             except (ValueError, RecursionError):
                 continue
-            if kind != "release" and xc.current(hist.get(Path(r).stem, [])) not in SETTLED:
+            if kind not in ("release", "reference") and xc.current(hist.get(Path(r).stem, [])) not in SETTLED:
                 own.append(Path(r).stem)
         out["own_open"] = sorted(own)
     queue = az.newest_pending(root, az.pending(root, repo_id=cfg.steward.repo_id))

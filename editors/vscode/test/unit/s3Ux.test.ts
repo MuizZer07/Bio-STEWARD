@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { approvalSummary } from '../../src/model/approvals';
 import { driftNodes } from '../../src/model/drift';
 import type { PendingItem } from '../../src/model/full';
-import { handoffDecisionSummary } from '../../src/model/inbox';
+import { decisionSourceLabel, handoffDecisionSummary } from '../../src/model/inbox';
 import { publicationRecovery } from '../../src/model/publication';
 import { staleChecklistMessage } from '../../src/model/releaseReadiness';
 import { whereAmIText, type WhereAmIInput } from '../../src/model/today';
@@ -93,6 +93,16 @@ describe('S3-U extension UX', () => {
     }
     assert.equal(handoffDecisionSummary({ ...entry, line: 4 }, []).line, 4);
     assert.equal(handoffDecisionSummary({ ...entry, options: [], line: 4 }, []).title, option);
+  });
+
+  it('test_v130_h7_sprint_decision_row_opens_its_record', () => {
+    const source = '.steward/sprints/night-1/decisions.jsonl';
+    assert.equal(decisionSourceLabel(source), 'Open the decision record');
+    assert.equal(decisionSourceLabel('development/HANDOFF.md'), 'Open the handoff');
+    assert.equal(decisionSourceLabel('.steward/sprints/../decisions.jsonl'), 'Open the handoff');
+    const options = ['[critical blocking] T2 failed -> steward sprint go night-1 T2 --retry'];
+    const entry = { path: source, question: '1 decision waits in sprint night-1', options, line: 1 };
+    assert.deepEqual(handoffDecisionSummary(entry, []), { title: entry.question, lines: options, line: 1 });
   });
 
   it('test_s3_u_8_marks_only_order_drift_as_milestone_progress_and_names_the_earlier_milestone', () => {

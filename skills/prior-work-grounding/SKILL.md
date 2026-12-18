@@ -1,6 +1,6 @@
 ---
 name: prior-work-grounding
-description: Record closest prior methods, comparisons, claimed differences and distinguishing experiments; never judge novelty. Use when claiming a contribution, choosing baselines, writing related work, or after a failed experiment.
+description: Record closest prior methods, claimed differences and distinguishing experiments; never judge novelty. Use when claiming a contribution, choosing baselines, writing related work, or after a failed experiment.
 ---
 
 # Prior-work grounding

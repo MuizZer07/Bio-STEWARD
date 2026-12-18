@@ -1,0 +1,363 @@
+{
+  "$defs": {
+    "RtcAdvisory": {
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Files",
+          "type": "array"
+        },
+        "sprint": {
+          "title": "Sprint",
+          "type": "string"
+        },
+        "tasks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tasks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "sprint",
+        "tasks",
+        "files"
+      ],
+      "title": "RtcAdvisory",
+      "type": "object"
+    },
+    "RtcAirspace": {
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "title": "Dir",
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "shared",
+            "repository"
+          ],
+          "title": "Scope",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scope",
+        "dir"
+      ],
+      "title": "RtcAirspace",
+      "type": "object"
+    },
+    "RtcGroundStop": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "since": {
+          "title": "Since",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "since",
+        "reason"
+      ],
+      "title": "RtcGroundStop",
+      "type": "object"
+    },
+    "RtcHolder": {
+      "additionalProperties": false,
+      "properties": {
+        "estimate_min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Estimate Min"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Label"
+        },
+        "permit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Permit"
+        },
+        "pid": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pid"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Project"
+        },
+        "run": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Run"
+        },
+        "since": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Since"
+        }
+      },
+      "required": [
+        "permit",
+        "project",
+        "run",
+        "label",
+        "pid",
+        "since",
+        "estimate_min"
+      ],
+      "title": "RtcHolder",
+      "type": "object"
+    },
+    "RtcHolding": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_start": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Expected Start"
+        },
+        "pid": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pid"
+        },
+        "position": {
+          "title": "Position",
+          "type": "integer"
+        },
+        "since": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Since"
+        }
+      },
+      "required": [
+        "position",
+        "pid",
+        "since",
+        "expected_start"
+      ],
+      "title": "RtcHolding",
+      "type": "object"
+    },
+    "RtcNotam": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "title": "Agent",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "state": {
+          "title": "State",
+          "type": "string"
+        },
+        "until": {
+          "title": "Until",
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "until",
+        "reason",
+        "state"
+      ],
+      "title": "RtcNotam",
+      "type": "object"
+    },
+    "RtcSlot": {
+      "additionalProperties": false,
+      "properties": {
+        "cleared": {
+          "items": {
+            "$ref": "#/$defs/RtcHolder"
+          },
+          "title": "Cleared",
+          "type": "array"
+        },
+        "holding": {
+          "items": {
+            "$ref": "#/$defs/RtcHolding"
+          },
+          "title": "Holding",
+          "type": "array"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "permits": {
+          "title": "Permits",
+          "type": "integer"
+        },
+        "stale": {
+          "items": {
+            "$ref": "#/$defs/RtcHolder"
+          },
+          "title": "Stale",
+          "type": "array"
+        },
+        "unknown_busy": {
+          "title": "Unknown Busy",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "permits",
+        "cleared",
+        "unknown_busy",
+        "stale",
+        "holding"
+      ],
+      "title": "RtcSlot",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Resource Traffic Control (`steward rtc status`, 1.3): the run slots of this machine's airspace (a shared\n`slots_dir`, else this repository's), read without taking any lock. Per slot: `cleared` holders (running, their\nprocess alive), `unknown_busy` permits held without a record while jobs are queued (a run from before 1.3), `stale` holder records (the holder ended; the permit is free) and `holding` jobs (queued, first\ncome first served, with an `expected_start` from the holders' estimates, null when unknown). `notams` are the\ncoworker blackouts; `ground_stop` is the active machine-wide stop on new runs, or null; `advisories` are pairs of\nrunning or in-review tasks of an open sprint that change the same files; `problems` name a record that could not be\nread. Order: slots by name (A to Z); holders by permit; holding by position; notams as the blackout record lists\nthem; advisories by sprint file, then task order.",
+  "properties": {
+    "advisories": {
+      "items": {
+        "$ref": "#/$defs/RtcAdvisory"
+      },
+      "title": "Advisories",
+      "type": "array"
+    },
+    "airspace": {
+      "$ref": "#/$defs/RtcAirspace"
+    },
+    "ground_stop": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RtcGroundStop"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "notams": {
+      "items": {
+        "$ref": "#/$defs/RtcNotam"
+      },
+      "title": "Notams",
+      "type": "array"
+    },
+    "problems": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Problems",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.rtc_status/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "slots": {
+      "items": {
+        "$ref": "#/$defs/RtcSlot"
+      },
+      "title": "Slots",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "airspace",
+    "slots",
+    "notams",
+    "ground_stop",
+    "advisories",
+    "problems"
+  ],
+  "title": "RtcStatus",
+  "type": "object"
+}

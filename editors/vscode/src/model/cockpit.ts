@@ -83,7 +83,8 @@ export function checksNodes(state: ProjectState, root: string, selectedGate: str
       : outcome.words[0].toUpperCase() + outcome.words.slice(1);
   const heading: ViewNode = {
     id: 'checks/verdict', kind: 'verdict', root, label,
-    description: checkAge(state, now)?.replace(/^Checked/, 'checked').replace(/\.$/, ''),
+    description: [gate && loaded?.freshness === "fresh" ? (gate.eligible ? "GO" : "NO-GO") : undefined, checkAge(state, now)?.replace(/^Checked/, 'checked').replace(/\.$/, '')].filter(Boolean).join(" · ") || undefined,
+    tooltip: `${gate && loaded?.freshness === "fresh" ? (gate.eligible ? "GO" : "NO-GO") + " · " : ""}A PASS means declared checks held. Scientific validity and correctness of research remain to be established.`,
     icon: { codicon: outcome.icon, tone: outcome.tone === 'error' ? 'failed' : outcome.tone },
     command: outcome.words === 'command-line tool not found' ? 'installCli'
       : state.cli.kind === 'ready' && state.run !== 'running' ? 'runCheck' : undefined,

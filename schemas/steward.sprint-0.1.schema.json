@@ -60,6 +60,90 @@
       "title": "Limits",
       "type": "object"
     },
+    "SprintEnvelope": {
+      "additionalProperties": false,
+      "description": "`[sprint.unattended]`: an envelope, or a profile's name with fields that override it.",
+      "properties": {
+        "allow": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Allow",
+          "type": "array"
+        },
+        "approved_by": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approved By"
+        },
+        "human_decisions": {
+          "default": "queue",
+          "enum": [
+            "queue",
+            "stop"
+          ],
+          "title": "Human Decisions",
+          "type": "string"
+        },
+        "max_hours": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 168,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Hours"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Profile"
+        },
+        "retry_limit": {
+          "default": 0,
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Retry Limit",
+          "type": "integer"
+        },
+        "stop_when": {
+          "items": {
+            "enum": [
+              "no-eligible-work",
+              "budget",
+              "hard-limit"
+            ],
+            "type": "string"
+          },
+          "title": "Stop When",
+          "type": "array"
+        }
+      },
+      "title": "SprintEnvelope",
+      "type": "object"
+    },
     "SprintMeta": {
       "additionalProperties": false,
       "properties": {
@@ -111,6 +195,17 @@
         },
         "resources": {
           "$ref": "#/$defs/SprintResources"
+        },
+        "unattended": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SprintEnvelope"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "watchdog": {
           "$ref": "#/$defs/SprintWatchdog"

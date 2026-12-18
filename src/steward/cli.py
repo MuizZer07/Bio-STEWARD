@@ -19,7 +19,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from . import __version__
-from .engine import UnknownGate, run_check
+from .engine import CheckBudgetExceeded, UnknownGate, budget_unavailable, run_check
 from .fsutil import canonical_json, find_root, glob_match, inside
 from .init import apply, plan, sync_agents_block
 from .interface import (ERROR_SCHEMA, EXIT_NOT_CONFIGURED, add_json_format, add_json_options, describe,
@@ -27,7 +27,7 @@ from .interface import (ERROR_SCHEMA, EXIT_NOT_CONFIGURED, add_json_format, add_
 from .report import Report, render_markdown, render_summary, render_text, select_results, summary_line
 from .rules import AREAS, RULES
 from . import models as _models
-from .status import (EXIT_CANTCREAT, EXIT_DATAERR, EXIT_OK, EXIT_SOFTWARE, EXIT_USAGE, Status,
+from .status import (EXIT_CANTCREAT, EXIT_DATAERR, EXIT_FAIL, EXIT_INCOMPLETE, EXIT_OK, EXIT_SOFTWARE, EXIT_USAGE, Status,
                      exit_code_for, gate_exit_code)
 
 NOT_A_REPO = "not a steward repository (no steward.toml); run `steward init`"
@@ -52,6 +52,20 @@ def error_document(code: str, message: str, exit_code: int, hint: str | None = N
 
     return {"schema": ERROR_SCHEMA, "tool_version": __version__, "code": code, "message": message,
             "exit": exit_code, "hint": hint}
+
+
+CONFIG_INVALID = "steward.toml is not valid; run `steward check config`"
+
+
+def _invalid_input(args: argparse.Namespace, message: str, exit_code: int, hint: str | None = None, *,
+                   printed: bool = False) -> int:
+    """Say why a command failed on stderr (unless `printed` already did) and, with --format json, as a
+    steward.error/0.1 document on stdout (AI10). The legacy --json flag keeps its empty stdout."""
+    if not printed:
+        print(f"steward: {message}", file=sys.stderr)
+    if getattr(args, "format", None) == "json":
+        write_document(error_document("invalid_input", message, exit_code, hint))
+    return exit_code
 
 
 def _not_configured(args: argparse.Namespace, e: NotConfigured) -> int:
@@ -88,8 +102,8 @@ HELP_GROUPS = """Commands by what you do:
   Data and records data · freeze · amend · seal · unseal · integrity · frozen · storage · pins · licence · decisions
   Papers and talks path · paper · review · validation · talk · docs
   Approvals        authorize · spend
-  Agents and tasks task (template · brief · dispatch) · agents · session · audit · tidy · notifications
-  Projects         exchange · issue · issues · constitution · channel
+  Agents and tasks task (template · brief · dispatch) · agents · session · audit · tidy · notifications · outline
+  Projects         exchange · issue · issues · constitution · channel · adoption
   Releases         release · upgrade · stranger-test · repro · hooks · ledger · mcp
 
 New here? `steward init --for reanalysis` (or benchmark, paper, agents, licence), then `steward check --summary`.
@@ -176,14 +190,21 @@ def build_parser() -> argparse.ArgumentParser:
                     "(incomplete), whatever the gate says")
     pc.add_argument("--summary", action="store_true",
                     help="compact text: counts, gates and every non-PASS result; the full evidence stays in --output")
-    pc.add_argument("--rule", metavar="R-xx", help="check only the areas of this rule and show its results with every "
-                    "detail")
+    pc.add_argument("--rule", metavar="R-xx", help="check this rule and its configuration dependency")
+    pc.add_argument("--max-seconds", type=float, help="stop an incomplete check after this time budget")
     pc.add_argument("--all", action="store_true", dest="all_lines",
                     help="with --summary: one line per not-applicable rule (default: one folded line naming them)")
     pc.add_argument("--digest-only", action="store_true",
                     help="evaluate no rule: recompute the inputs digest of the report given with --against")
     pc.add_argument("--against", metavar="FILE", help="with --digest-only: a report written by `steward check` "
                     "(--output FILE or --format json), or - for stdin")
+    ppf = sub.add_parser("preflight", parents=[common],
+                         help="check --summary, then one GO or NO-GO line with the first blocking reason")
+    ppf.add_argument("areas", nargs="*", metavar="AREA", help=f"limit to {', '.join(sorted(AREAS))}")
+    ppf.add_argument("--gate", default="default")
+    ppf.add_argument("--final", action="store_true", help="final (submission) mode for every paper")
+    ppf.set_defaults(preflight=True, summary=True, format="text", output=None, quiet=False, fail_on=None, rule=None,
+                     all_lines=False, digest_only=False, against=None, max_seconds=None)
     pex_ = sub.add_parser("explain", parents=[common], help="what a rule checks, why, its result codes and fixes")
     pex_.add_argument("rule", nargs="?", help="a rule ID, e.g. R-42")
     pex_.add_argument("--all", action="store_true", dest="all_rules", help="every rule, in catalogue order")
@@ -197,6 +218,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     pp = sub.add_parser("paper", parents=[common], help="PaperKit helpers")
     psub = pp.add_subparsers(dest="paper_command", required=True, parser_class=_Parser)
+    pf = psub.add_parser("figures", parents=[common], help="check PDF figures and LaTeX document quality")
+    pf.add_argument("--check", action="store_true", required=True)
+    pf.add_argument("files", nargs="+", type=Path)
     pstatus = psub.add_parser("status", parents=[common], help="show paper records, builds and submission readiness")
     add_json_format(pstatus, "paper status")
     pv = psub.add_parser("values", parents=[common], help="compute the values registry; --write regenerates the file the text uses")
@@ -282,6 +306,19 @@ def build_parser() -> argparse.ArgumentParser:
     vls.add_argument("id")
     add_json_format(vls, "validation show")
 
+    adoption = sub.add_parser("adoption", parents=[common], help="offline capability discovery and voluntary usage evidence")
+    adoption_sub = adoption.add_subparsers(dest="adoption_command", required=True, parser_class=_Parser)
+    adex = adoption_sub.add_parser("explain", parents=[common], help="explain an installed capability")
+    adex.add_argument("capability")
+    add_json_format(adex, "adoption explain")
+    adst = adoption_sub.add_parser("status", parents=[common], help="assess declared use in a half-open UTC window")
+    adst.add_argument("--from", dest="start", required=True)
+    adst.add_argument("--to", dest="end", required=True)
+    adst.add_argument("--declarations", default=".steward/adoption.jsonl")
+    adst.add_argument("--share", action="store_true", help="preview only explicitly selected capabilities for sharing")
+    adst.add_argument("--capability", action="append", default=[])
+    add_json_format(adst, "adoption status")
+
     pu = sub.add_parser("run", parents=[common], help="run a command under resource limits and record it")
     pu.add_argument("--slot", help="concurrency slot from [run] slots")
     pu.add_argument("--wait", action="store_true", help="wait for a free slot instead of refusing")
@@ -329,6 +366,13 @@ def build_parser() -> argparse.ArgumentParser:
     rpb.add_argument("--push", action="store_true", help="push the public commit and tag after the summary")
     rpb.add_argument("--dry-run", action="store_true", help="export and scan only")
     rpb.add_argument("--authorization", metavar="TAG")
+    rpv = rsub.add_parser("preview", parents=[common],
+                          help="export any commit through the release scans for a CI run; no release, no tag")
+    rpv.add_argument("ref", nargs="?", default="HEAD")
+    rpv.add_argument("--branch", default="ci-preview", help="the public branch to push to (default: ci-preview)")
+    rpv.add_argument("--push", action="store_true",
+                     help="push the scanned export to that branch (forced); a person confirms it at a terminal")
+    rpv.add_argument("--out", metavar="DIR", help="also write the scanned export to DIR (a new folder), to test it")
     rls = rsub.add_parser("status", parents=[common], help="the last public release and what is not yet published")
     add_json_format(rls, "release status")
     rrd = rsub.add_parser("readiness", parents=[common],
@@ -508,6 +552,9 @@ def build_parser() -> argparse.ArgumentParser:
     spsub = psp.add_subparsers(dest="sprint_command", required=True, parser_class=_Parser)
     sph = spsub.add_parser("list", parents=[common], help="show sprint history, newest first")
     add_json_format(sph, "sprint list")
+    sph.add_argument("--summary", action="store_true",
+                     help="compact text: open sprints and every sprint with a failed, refused, stopped or review-waiting "
+                          "task in full; the other closed sprints counted on one line")
     spl = spsub.add_parser("plan", parents=[common], help="draft a sprint file from the board, the exchange or a milestone")
     spl.add_argument("id")
     spl.add_argument("--from", dest="source", choices=["board", "exchange"], default="board")
@@ -708,12 +755,24 @@ def build_parser() -> argparse.ArgumentParser:
             action.add_argument(f"--{agent}", action="append", type=Path, metavar="FILE", default=[],
                                 help=f"read this {agent} session log (may be repeated)")
     # 0.27.0 (A03): the report's totals grouped over time
-    tot = tosub.add_parser("trend", parents=[common], help="observed tokens per sprint, agent or day, newest first")
-    tot.add_argument("--by", choices=["sprint", "agent", "day"], default="sprint", help="how to group (default sprint)")
+    tot = tosub.add_parser("trend", parents=[common],
+                          help="observed tokens per sprint, agent, day, week, month, model or session, newest first")
+    tot.add_argument("--by", choices=["sprint", "agent", "day", "week", "month", "model", "session"], default="sprint",
+                     help="how to group (default sprint)")
     tot.add_argument("--format", choices=["text", "json", "svg"], default="text",
                      help="print text, versioned JSON or the SVG chart")
     for agent in ("claude", "codex", "gemini"):  # S7 (C04): the log options `tokens report` has
         tot.add_argument(f"--{agent}", action="append", type=Path, metavar="FILE", default=[],
+                         help=f"read this {agent} session log (may be repeated; replaces steward.toml [tokens])")
+    # 1.3 (T1): where an agent's context went, from the same logs
+    top = tosub.add_parser("profile", parents=[common],
+                           help="where the context went: tool output by category, command, file and re-read")
+    top.add_argument("--task", metavar="ID", help="only the events in this task's windows")
+    top.add_argument("--since", help="count events from this date (YYYY-MM-DD, UTC)")
+    top.add_argument("--format", choices=["text", "json", "svg"], default="text",
+                     help="print text, versioned JSON or the SVG chart")
+    for agent in ("claude", "codex", "gemini"):
+        top.add_argument(f"--{agent}", action="append", type=Path, metavar="FILE", default=[],
                          help=f"read this {agent} session log (may be repeated; replaces steward.toml [tokens])")
     ppn = sub.add_parser("pins", parents=[common], help="pinned dependencies: deprecate, retire (keep the artifact), restore")
     pnsub = ppn.add_subparsers(dest="pins_command", required=True, parser_class=_Parser)
@@ -732,6 +791,50 @@ def build_parser() -> argparse.ArgumentParser:
                            help="the Progress Audit's evidence: where we are, use by other projects, pending work, reach")
     add_json_options(aup, "audit progress")
 
+    prt = sub.add_parser("rtc", parents=[common],
+                         help="Resource Traffic Control: who holds the run slots, who is queued, ground stop")
+    rtsub = prt.add_subparsers(dest="rtc_command", required=True, parser_class=_Parser)
+    rts = rtsub.add_parser("status", parents=[common], help="slots busy and queued, notices (blackouts), advisories")
+    add_json_format(rts, "rtc status")
+    rtr = rtsub.add_parser("release", parents=[common],
+                           help="clear a stale slot record; a person stops a running holder (NAME.I)")
+    rtr.add_argument("slot", metavar="NAME[.I]")
+    rtr.add_argument("--reason", required=True)
+    rtg = rtsub.add_parser("ground-stop", parents=[common],
+                           help="a person pauses every new run on this machine; running jobs continue")
+    rtg.add_argument("--reason", required=True)
+    rtu = rtsub.add_parser("resume", parents=[common], help="a person lifts the ground stop")
+    rtu.add_argument("--id", dest="stop_id")
+    rtu.add_argument("--reason", required=True)
+    from . import researcher_cli  # 1.3 H5 – H8: availability, the envelope approval, decisions, the debrief
+
+    researcher_cli.add_parser(sub, common, _Parser)
+    pst = sub.add_parser("story", parents=[common],
+                         help="the facts the records hold for the project's plain-language story, each with its source")
+    pst.add_argument("--for", dest="audience", choices=["newcomer", "paper", "talk", "report"], default="newcomer",
+                     help="the sections this audience reads (default: newcomer, every section)")
+    add_json_format(pst, "story")
+    stsub = pst.add_subparsers(dest="story_command", parser_class=_Parser)
+    stt = stsub.add_parser("template", parents=[common], help="print the story template (nine sections)")
+    stt.add_argument("--write", action="store_true", help="write it to the story path ([story] path) if none is there")
+    for name, text in (("stamp", "record the SHA-256 of every file the story links, so R-94 sees when one changes"),
+                       ("check", "missing sections, no signature, a factual line without a link, a number not in "
+                                 "its linked record")):
+        sp = stsub.add_parser(name, parents=[common], help=text)
+        sp.add_argument("file", nargs="?", metavar="FILE", help="the story file (default: [story] path)")
+    stp = stsub.add_parser("page", parents=[common], help="render the story as one self-contained HTML page")
+    stp.add_argument("file", nargs="?", metavar="FILE", help="the story file (default: [story] path)")
+    stp.add_argument("--output", required=True, metavar="FILE.html")
+    from .references import add_parser as _references_parser  # 1.3 (H1, H2)
+
+    _references_parser(sub, common, _Parser)
+    pol = sub.add_parser("outline", parents=[common],
+                         help="a file's symbols or sections with line ranges, so you read only the part you need")
+    pol.add_argument("paths", nargs="*", metavar="PATH",
+                     help="files to outline; a directory lists its tracked files with line counts")
+    pol.add_argument("--find", metavar="NAME",
+                     help="list the definitions named NAME (or Class.NAME) in the tracked files, under PATH if given")
+    add_json_format(pol, "outline")
     ppath = sub.add_parser("path", parents=[common], help="publication stages, records and next steps")
     add_json_format(ppath, "path")
     ppl = sub.add_parser("plans", parents=[common], help="project plans, progress and drift")
@@ -749,6 +852,8 @@ def build_parser() -> argparse.ArgumentParser:
                           "research records, sprints and their tasks")
     ptl.add_argument("--all-projects", action="store_true",
                      help="with --events: add the projects the exchange names that are present on disk")
+    ptl.add_argument("--summary", action="store_true",
+                     help="compact text: overdue, at-risk and the next due milestones in full; the rest counted by state")
     # 0.26.0 (M02): the chart index
     pch = sub.add_parser("charts", parents=[common],
                          help="the SVG charts this project can draw, each with the command that prints it")
@@ -776,6 +881,8 @@ def build_parser() -> argparse.ArgumentParser:
                      help="finished and failed sprint tasks of the last N days (default 14)")
     pnt.add_argument("--against", type=Path, metavar="REPORT",
                      help="an earlier check report: name each gate that has turned not eligible since (runs a check)")
+    pnt.add_argument("--summary", action="store_true",
+                     help="compact text: every row that needs action in full, one line each; the rest counted by kind")
 
     pst = sub.add_parser("storage", parents=[common], help="large artifacts by hash; resource audit")
     ssub = pst.add_subparsers(dest="storage_command", required=True, parser_class=_Parser)
@@ -797,6 +904,13 @@ def build_parser() -> argparse.ArgumentParser:
     scg.add_argument("--apply", type=Path, metavar="PLAN", help="check each planned location again, ask, delete, record")
     scl.add_argument("--class", dest="classes", action="append", choices=["toolkit", "python", "docs", "declared", "linked"],
                      help="classes to plan (default: toolkit, python, docs, declared; linked only when named)")
+
+    spl_logs = ssub.add_parser("prune-logs", parents=[common],
+                               help="list run and sprint logs under .steward older than --days; --apply deletes them")
+    spl_logs.add_argument("--days", type=int, default=30, metavar="N",
+                          help="keep every log newer than N days (default 30; at least 1)")
+    spl_logs.add_argument("--apply", action="store_true",
+                          help="delete the listed logs (without it, nothing is deleted; tracked logs are never deleted)")
 
     sub.add_parser("mcp", parents=[common], help="optional MCP server over stdio (read-only tools)")
     pex = sub.add_parser("exchange", parents=[common], help="requests and feedback between projects (constitution Article V)")
@@ -825,9 +939,15 @@ def build_parser() -> argparse.ArgumentParser:
                     help="receive items that hit this project's R-07 term lists (refused by default; FB-018)")
     xrs = xsub.add_parser("respond", parents=[common], help="write a response to an inbox item and record its state")
     xrs.add_argument("id")
-    xrs.add_argument("state")
+    xrs.add_argument("state", nargs="?", help="verified lifecycle state; omit with --note-only")
+    xrs.add_argument("--note-only", action="store_true", help="record a planning note without a lifecycle transition")
     xrs.add_argument("--note", required=True, help="the decision, with its version, reason, target ID or evidence")
     xrs.add_argument("--by", metavar="ID", help="superseded: the received item that replaces this one (FB-018)")
+    xrb = xsub.add_parser("readback", parents=[common],
+                          help="restate a received item's Verify lines, so its sender sees it was read right")
+    xrb.add_argument("id")
+    xrb.add_argument("--verify", action="append", required=True, metavar="TEXT",
+                     help="one Verify line in your own words; once per line, in order")
     xan = xsub.add_parser("announce", parents=[common], help="write a release notice for every declared consumer")
     xan.add_argument("tag", help="the release tag, e.g. v1.2.0")
     xan.add_argument("--previous", help="the previous release tag")
@@ -1047,13 +1167,17 @@ def _dispatch(args: argparse.Namespace) -> int:
         if args.command == "interface":
             write_document(describe())
             return EXIT_OK
+        if args.command == "adoption":
+            from .adoption import command
+
+            return command(args, None if args.adoption_command == "explain" else _require_root(args))
         if args.command == "upgrade":
             from .upgrade import command
 
             return command(args)
         if args.command == "init":
             return cmd_init(args)
-        if args.command == "check":
+        if args.command in ("check", "preflight"):  # 1.3: preflight is check --summary plus the GO / NO-GO line
             return cmd_check(args)
         if args.command == "explain":
             return cmd_explain(args)
@@ -1071,7 +1195,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             return cmd_hooks(args)
         if args.command == "release" and args.release_command == "readiness":
             return cmd_release_readiness(args)
-        if args.command == "release" and args.release_command in ("publish", "status", "setup", "go-public"):
+        if args.command == "release" and args.release_command in ("publish", "preview", "status", "setup", "go-public"):
             from . import cli_research as cr
 
             return cr.cmd_publish(args)
@@ -1085,6 +1209,18 @@ def _dispatch(args: argparse.Namespace) -> int:
             return cmd_session(args)
         if args.command == "agents":
             return cmd_agents(args)
+        if args.command == "rtc":
+            return cmd_rtc(args)
+        if args.command == "story":
+            return cmd_story(args)
+        if args.command == "researcher":
+            from . import researcher_cli
+
+            return researcher_cli.command(args, _config)
+        if args.command == "references":
+            from .references import command as _references
+
+            return _references(args)
         if args.command == "docs":
             return cmd_docs(args)
         if args.command == "stage":
@@ -1097,6 +1233,8 @@ def _dispatch(args: argparse.Namespace) -> int:
             return cmd_storage(args)
         if args.command == "path":
             return cmd_path(args)
+        if args.command == "outline":
+            return cmd_outline(args)
         if args.command == "plans":
             return cmd_plans(args)
         if args.command == "review":
@@ -1172,6 +1310,10 @@ def _dispatch(args: argparse.Namespace) -> int:
             return {"plan": cmd_talk_plan, "prefs": cmd_talk_prefs, "values": cmd_talk_values,
                     "export": cmd_talk_export}[args.talk_command](args)
         if args.command == "paper":
+            if args.paper_command == "figures":
+                from .paper_quality import command
+
+                return command(args, _require_root(args))
             if args.paper_command == "status":
                 return cmd_publication_status(args)
             from .cli_research import cmd_paper_citations
@@ -1680,16 +1822,44 @@ def cmd_check(args: argparse.Namespace) -> int:
         if rule not in RULES:
             print(f"steward: no rule {args.rule}; rules are {min(RULES)} … {max(RULES)}", file=sys.stderr)
             return EXIT_USAGE
-        # AO1: the rule's own areas are always checked (with any named ones)
+        # A focused result reports the requested rule and its actual dependencies; AO1: with any named areas
         args.areas = sorted(set(args.areas) | {a for a, rs in AREAS.items() if rule in rs})
     root = _require_root(args)
+    import math
+    seconds = getattr(args, "max_seconds", None)
+    explicit = seconds is not None
+    if seconds is None:
+        try:
+            seconds = _models.load_config(root).check.max_seconds
+        except ValueError:
+            pass
+    if seconds is not None and (not math.isfinite(seconds) or seconds <= 0):
+        message = "--max-seconds must be finite and positive"
+        if args.format == "json":
+            write_document(error_document("invalid_input", message, EXIT_USAGE))
+        else:
+            print(f"steward: {message}", file=sys.stderr)
+        return EXIT_USAGE
+    unavailable = budget_unavailable() if seconds is not None else None
+    if unavailable is not None and explicit:
+        message = f"--max-seconds cannot be honoured here: {unavailable}"
+        if args.format == "json":
+            write_document(error_document("invalid_input", message, EXIT_USAGE))
+        else:
+            print(f"steward: {message}", file=sys.stderr)
+        return EXIT_USAGE
+    if unavailable is not None:  # a shared [check] max_seconds must not break checks where no timer exists
+        print(f"steward: warning: [check] max_seconds is ignored: {unavailable}; checking without a time budget",
+              file=sys.stderr)
+        seconds = None
     try:
         exclude = ()
         if args.output is not None and args.output.resolve().is_relative_to(root.resolve()):
             exclude = (args.output.resolve().relative_to(root.resolve()).as_posix(),)
         faults: list[Exception | str] = []
         report = run_check(root, areas=args.areas or None, gate=args.gate, final=args.final, rule=rule,
-                           exclude=exclude, on_fault=faults.append)
+                           exclude=exclude, on_fault=faults.append, max_seconds=seconds,
+                           progress=lambda name: print(f"check: still evaluating {name}", file=sys.stderr, flush=True))
         try:  # SC2 (0.13.0): this checkout in the machine registry, for the storage cleanup's shared-use check
             from . import cleanup as _cu
             from .models import load_config as _lc
@@ -1697,6 +1867,13 @@ def cmd_check(args: argparse.Namespace) -> int:
             _cu.register(root, _lc(root))
         except Exception:  # noqa: BLE001 - the registry never changes a check's outcome
             pass
+    except CheckBudgetExceeded as e:
+        message = f"INCOMPLETE: time budget exceeded while evaluating {e.rule}"
+        if args.format == "json":
+            write_document(error_document("incomplete", message, EXIT_INCOMPLETE))
+        else:
+            print(message, file=sys.stderr)
+        return EXIT_INCOMPLETE
     except UnknownGate as e:
         message = f"unknown gate '{e}'"
         print(f"steward: {message}", file=sys.stderr)
@@ -1729,9 +1906,15 @@ def cmd_check(args: argparse.Namespace) -> int:
             not any(d.get("code") in QUIET_BREAKERS for r in report["verdict"]["results"] for d in r["details"]):
         n = sum(1 for r in report["verdict"]["results"] if r["status"] == "PASS")  # STW-009: the loop case, one line
         print(f"OK: every gate eligible; {n} result(s) passed; nothing needs attention (--summary for the details)")
+    elif getattr(args, "preflight", False):  # 1.3 Preflight: the summary, then the GO / NO-GO line
+        from .report import go_line
+
+        sys.stdout.write("Preflight (check --summary, then GO or NO-GO)\n")
+        sys.stdout.write(render_summary(report, None, False, footers=sys.stdout.isatty()))
+        print(go_line(report, gate_name))
     elif args.summary or getattr(args, "quiet", False):
         sys.stdout.write(render_summary(report, str(args.output) if args.output is not None else None,
-                                        getattr(args, "all_lines", False)))
+                                        getattr(args, "all_lines", False), footers=sys.stdout.isatty()))
     else:
         sys.stdout.write(render_text(report))
     verdict = report["verdict"]
@@ -1820,7 +2003,7 @@ def cmd_check_digest(args: argparse.Namespace) -> int:
             changed.append(rel)
     if label is not None and label not in present and label not in unreadable:
         changed.append(label)  # an overlay the earlier check did not read
-    now_tree = tree_digest(root, exclude)
+    now_tree = tree_digest(root, exclude, scoped=not (verdict.get("scope") or {}).get("full", True))  # AI7
     now = inputs_digest(present) if not unreadable else None
     files_changed = now_tree != verdict["tree_digest"]
     from . import __version__
@@ -1896,7 +2079,7 @@ def _config(args: argparse.Namespace):
     try:
         return root, _models.load_config(root)
     except (ValidationError, ValueError, RecursionError, ValueError, OSError):
-        print("steward: steward.toml is not valid; run `steward check config`", file=sys.stderr)
+        print(f"steward: {CONFIG_INVALID}", file=sys.stderr)
         return None, None
 
 
@@ -1951,6 +2134,11 @@ def cmd_run(args: argparse.Namespace) -> int:
     timeout = args.socket_timeout if args.socket_timeout is not None else rc.socket_timeout_s
     job_env = {"STEWARD_SOCKET_TIMEOUT": f"{timeout:g}"} if timeout else {}
     slot = None
+    from . import rtc
+
+    if (grounded := rtc.refuse_if_ground_stop()) is not None:  # RTC N4: no new departures; running jobs continue
+        print(f"steward: {grounded}", file=sys.stderr)
+        return rtc.EXIT_GROUND_STOP
     if args.slot:
         if args.slot not in rc.slots:
             print(f"steward: unknown slot {args.slot!r}; configured: {', '.join(sorted(rc.slots)) or 'none'}", file=sys.stderr)
@@ -1961,8 +2149,12 @@ def cmd_run(args: argparse.Namespace) -> int:
             print("steward: --wait-timeout must be a finite, non-negative number of seconds", file=sys.stderr)
             return EXIT_USAGE
         slot = runner.Slot(root, args.slot, rc.slots[args.slot], rc.slots_dir)
-        if not slot.acquire(args.wait, args.wait_timeout):
-            print(f"steward: no free '{args.slot}' slot ({rc.slots[args.slot]} permit(s) busy); use --wait", file=sys.stderr)
+        holder = {"project": cfg.steward.project, "label": args.label, "estimate_min": args.estimate_min}
+        if not slot.acquire(args.wait, args.wait_timeout, holder=holder, on_holding=lambda n: print(
+                f"steward: holding (queued) for slot '{args.slot}', #{n} in line", file=sys.stderr)):
+            queued = len(rtc.live_tickets(slot.dir, args.slot))
+            print(f"steward: no free '{args.slot}' slot ({rc.slots[args.slot]} permit(s) busy"
+                  f"{f', {queued} queued' if queued else ''}); use --wait", file=sys.stderr)
             return runner.EXIT_NO_SLOT
     if cfg.integrity is not None:
         from . import integrity as ig
@@ -1991,6 +2183,8 @@ def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop
     run_id = args.run_id or runner.new_run_id()
     from .fsutil import owner_lock, release_owner_lock
 
+    if slot:
+        slot.note(run=run_id)
     run_lock = owner_lock(root, f"run-{run_id}")  # K1: `session close --end` stops a run only while it holds this
     cwd = Path.cwd().resolve()
     sprint_run = args.run_id and (args.label or "").startswith("sprint:")
@@ -2024,7 +2218,7 @@ def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop
 
     try:
         led.append("started", {
-            "run": run_id, "label": args.label, "command": [runner.tilde(a) for a in cmd],
+            "run": run_id, "tool_version": __version__, "label": args.label, "command": [runner.tilde(a) for a in cmd],
             "cwd": cwd.relative_to(root).as_posix() if cwd.is_relative_to(root) else ".",
             "pid": _os.getpid(), "pid_created": _ps.Process().create_time(), "slot": args.slot,
             **({"slot_scope": slot.scope, "slot_dir": slot.spec} if slot else {}),
@@ -2106,6 +2300,7 @@ def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop
 def cmd_authorize(args: argparse.Namespace) -> int:
     from . import authorize as az
     from .ledger import verify as lverify
+    from .spend import SpendRefused
 
     if args.auth_command == "prepare" and args.action != "policy.change" and args.object is None:
         print("steward: --object is required for this action", file=sys.stderr)
@@ -2206,6 +2401,9 @@ def cmd_authorize(args: argparse.Namespace) -> int:
                                      "none", args.expires, f"Anchor the {args.ledger} ledger at entry {head['seq']}.")
             sys.stdout.write(path.read_text())
             print(f"\nTo anchor, run in your own terminal:  steward authorize sign {nonce}")
+    except SpendRefused as e:
+        print(f"steward: {e}", file=sys.stderr)
+        return EXIT_USAGE
     except az.AuthError as e:
         if args.auth_command == "verify" and wants_json(args):
             write_json(args, {"result": {"tag": args.tag, "verified": False, "step": e.step, "message": e.message}})
@@ -3438,8 +3636,8 @@ def cmd_session(args: argparse.Namespace) -> int:
     except LinkRefused as e:
         print(f"steward: {sc.handoff}: {e.strerror or e}", file=sys.stderr)
         return 65
-    print(f"wrote {sc.handoff} ({ss.words(text)} of {sc.budget_words} words). Commit it: the next session starts "
-          "with `steward session start`.")
+    print(f"wrote {sc.handoff}, the relief briefing ({ss.words(text)} of {sc.budget_words} words). Commit it: the "
+          "next session starts with `steward session start`.")
     for line in report or []:
         print(line)
     return EXIT_OK
@@ -3507,17 +3705,15 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
 
     root, cfg = _config(args)
     if cfg is None:
-        return EXIT_USAGE
+        return _invalid_input(args, CONFIG_INVALID, EXIT_USAGE, printed=True)
     path = root / args.contract
     if escapes_root(args.contract) or not inside(root, args.contract) or not path.is_file():
-        print(f"steward: no contract file {args.contract} in this repository", file=sys.stderr)
-        return EXIT_USAGE
+        return _invalid_input(args, f"no contract file {args.contract} in this repository", EXIT_USAGE)
     try:
         raw = path.read_bytes()
         c = Contract.model_validate(tomllib.loads(raw.decode("utf-8")))
     except (ValidationError, ValueError, RecursionError, UnicodeDecodeError):
-        print("steward: the contract is not valid; run `steward check contract`", file=sys.stderr)
-        return EXIT_DATAERR
+        return _invalid_input(args, "the contract is not valid; run `steward check contract`", EXIT_DATAERR)
 
     def blocking(problems: list) -> bool:
         return any(st != "INFO" for st, _, _ in problems)
@@ -3633,6 +3829,9 @@ def cmd_sprint(args: argparse.Namespace) -> int:
     if c == "list":
         from . import sprint_history
 
+        if args.summary and wants_json(args):
+            print("steward: --summary is a text form; --format json already holds every field", file=sys.stderr)
+            return EXIT_USAGE
         try:
             history = sprint_history.history(root)
         except (OSError, ValueError) as e:
@@ -3640,6 +3839,8 @@ def cmd_sprint(args: argparse.Namespace) -> int:
             return EXIT_DATAERR
         if wants_json(args):
             write_json(args, history)
+        elif args.summary:
+            sprint_history.show_summary(history)
         else:
             sprint_history.show(history)
         return EXIT_OK
@@ -3775,6 +3976,11 @@ def cmd_sprint(args: argparse.Namespace) -> int:
                               out=lambda m: print(m, file=sys.stderr if m.startswith("steward:") else sys.stdout))
             return code
         if c == "add":
+            from . import availability
+
+            if (why := availability.add_refusal(root)) is not None:  # 1.3 H6: only the researcher adds while away
+                print(why, file=sys.stderr)
+                return EXIT_USAGE
             planned = sp.plan(sp.events(root, sf.sprint.id))
             if planned is None:
                 print(f"steward: sprint {sf.sprint.id} has not opened; it opens with every task in its file",
@@ -3941,6 +4147,133 @@ def cmd_audit(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_story(args: argparse.Namespace) -> int:
+    """The storyteller (1.3, C9): facts with sources, the template, the sources stamp, the check and the page. It
+    never writes the story's prose: the storyteller skill does, in a person's words."""
+    from . import story
+    from .status import EXIT_FAIL
+
+    root, cfg = _config(args)
+    if cfg is None:
+        return EXIT_USAGE
+    sc = getattr(args, "story_command", None)
+    if sc is None:
+        doc = story.document(root, cfg, args.audience)
+        if wants_json(args):
+            write_json(args, doc)
+        else:
+            sys.stdout.write(story.render(doc))
+        return EXIT_OK
+    if sc == "template":
+        text = story.template(cfg.steward.project)
+        if not args.write:
+            sys.stdout.write(text)
+            return EXIT_OK
+        target = root / story.story_path(cfg)
+        if target.exists():
+            print(f"steward: {story.story_path(cfg)} exists; the template is written only where no story is",
+                  file=sys.stderr)
+            return EXIT_DATAERR
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+        print(f"wrote {story.story_path(cfg)}: fill it from `steward story` (the storyteller skill), then "
+              "`steward story stamp`")
+        return EXIT_OK
+    path = Path(args.file) if args.file else root / story.story_path(cfg)
+    if not path.is_absolute():
+        path = (Path.cwd() / path)
+    if not path.is_file():
+        print(f"steward: no story at {path}; start one with: steward story template --write", file=sys.stderr)
+        return EXIT_DATAERR
+    if sc == "stamp":
+        text, linked = story.stamp(root, path)
+        path.write_text(text, encoding="utf-8")
+        print(f"stamped {len(linked)} source(s) in {path.name}; R-94 reports the story stale when one changes")
+        return EXIT_OK
+    if sc == "check":
+        found = story.check(root, path)
+        for f in found:
+            where = f"{f['path']}:{f['line']}" if "line" in f else f["path"]
+            print(f"{where}: {f['code']}: {f['message']}")
+        if not found:
+            print(f"{path.name}: every section, a signature, every factual line linked, its numbers in its records")
+        return EXIT_FAIL if found else EXIT_OK
+    out = Path(args.output)
+    out.write_text(story.page(path.read_text(encoding="utf-8"), f"The story of {cfg.steward.project}"),
+                   encoding="utf-8")
+    print(f"wrote {out}: built from {path.name}; edit the story file, not the page")
+    return EXIT_OK
+
+
+def cmd_rtc(args: argparse.Namespace) -> int:
+    """Resource Traffic Control (1.3, DESIGN_rtc_1.3): status is read-only; a ground stop, its lifting and the release of
+    a running holder are a person's (a terminal), never an agent's."""
+    from . import rtc
+    from .ledger import LedgerError
+
+    sc = args.rtc_command
+    if sc in ("ground-stop", "resume"):
+        if not rtc.is_human():
+            print(f"steward: rtc {sc} is a person's decision; run it at a terminal", file=sys.stderr)
+            return EXIT_USAGE
+        try:
+            if sc == "ground-stop":
+                stop = rtc.set_ground_stop(args.reason)
+                print(f"GROUND STOP {stop['id']}: no new run starts on this machine (every project); running jobs "
+                      "continue. Lift it with: steward rtc resume --reason TEXT")
+            else:
+                ident = rtc.lift_ground_stop(args.stop_id, args.reason)
+                print(f"ground stop {ident} lifted: new runs may start")
+        except ValueError as e:
+            print(f"steward: {e}", file=sys.stderr)
+            return EXIT_DATAERR
+        except LedgerError as e:
+            print(f"steward: the RTC record is unavailable: {e}", file=sys.stderr)
+            return EXIT_DATAERR
+        return EXIT_OK
+    root, cfg = _config(args)
+    if cfg is None:
+        return EXIT_USAGE
+    if sc == "status":
+        doc = rtc.status(root, cfg)
+        if wants_json(args):
+            write_json(args, doc)
+        else:
+            sys.stdout.write(rtc.render(doc))
+        return EXIT_OK
+
+    def confirm(question: str) -> bool:
+        return input(question).strip().lower() in ("y", "yes")
+
+    try:
+        code, msgs = rtc.release(root, cfg, args.slot, args.reason, human=rtc.is_human(), confirm=confirm)
+    except ValueError as e:
+        print(f"steward: {e}", file=sys.stderr)
+        return EXIT_USAGE
+    for m in msgs:
+        print(m, file=sys.stderr if m.startswith("steward:") else sys.stdout)
+    return code
+
+
+def cmd_outline(args: argparse.Namespace) -> int:
+    """`steward outline PATH... [--find NAME]` (1.3.0, T2): read-only; needs no steward.toml."""
+    from . import outline
+    from .status import EXIT_FAIL
+
+    if not args.paths and args.find is None:
+        print("steward: name a PATH to outline, or --find NAME", file=sys.stderr)
+        return EXIT_USAGE
+    root = outline.repository_root(args.repo)
+    doc = outline.document(root, args.paths, args.find)
+    if wants_json(args):
+        write_json(args, doc)
+    else:
+        print(outline.render(doc))
+    if doc["refused"]:
+        return EXIT_DATAERR
+    return EXIT_FAIL if args.find is not None and not doc["matches"] else EXIT_OK
+
+
 def cmd_path(args: argparse.Namespace) -> int:
     from . import publication_path
 
@@ -4062,7 +4395,7 @@ def cmd_validation(args: argparse.Namespace) -> int:
 
     root, cfg = _config(args)
     if cfg is None:
-        return EXIT_USAGE
+        return _invalid_input(args, CONFIG_INVALID, EXIT_USAGE, printed=True)
     c = args.validation_command
     try:
         if c == "new":
@@ -4091,11 +4424,10 @@ def cmd_validation(args: argparse.Namespace) -> int:
             print(vd.render(doc))
         return EXIT_OK
     except vd.RecordError as e:
-        print(f"steward: {e}", file=sys.stderr)
-        return EXIT_DATAERR
+        return _invalid_input(args, str(e), EXIT_DATAERR)
     except OSError as e:
-        print(f"steward: a validation record could not be read or written: {e.strerror or e}", file=sys.stderr)
-        return EXIT_DATAERR
+        return _invalid_input(args, f"a validation record could not be read or written: {e.strerror or e}",
+                              EXIT_DATAERR)
 
 
 def cmd_timeline(args: argparse.Namespace) -> int:
@@ -4108,6 +4440,10 @@ def cmd_timeline(args: argparse.Namespace) -> int:
         return EXIT_USAGE
     if args.events and args.json:
         print("steward: --events has no legacy --json form; use --format json", file=sys.stderr)
+        return EXIT_USAGE
+    if args.summary and (wants_json(args) or args.events):
+        print("steward: --summary is a text form of the milestones; --format json already holds every field",
+              file=sys.stderr)
         return EXIT_USAGE
     root, cfg = _config(args)
     if cfg is None:
@@ -4141,7 +4477,7 @@ def cmd_timeline(args: argparse.Namespace) -> int:
     if wants_json(args):
         write_json(args, payload)
     else:
-        print(ms.render(rows))
+        print(ms.render_summary(rows) if args.summary else ms.render(rows))
     return EXIT_OK
 
 
@@ -4239,6 +4575,9 @@ def cmd_cockpit(args: argparse.Namespace) -> int:
     if getattr(args, "brief", False) and args.format == "json":
         print("steward: --brief is a text form; --format json already holds every field", file=sys.stderr)
         return EXIT_USAGE
+    if getattr(args, "summary", False) and args.format == "json":
+        print("steward: --summary is a text form; --format json already holds every field", file=sys.stderr)
+        return EXIT_USAGE
     if getattr(args, "archive", None) and args.format == "json":
         print("steward: --archive prints what it moved as text; run `steward tidy --format json` to list", file=sys.stderr)
         return EXIT_USAGE
@@ -4296,7 +4635,7 @@ def cmd_cockpit(args: argparse.Namespace) -> int:
     elif args.command == "tidy":
         print(ck.render_tidy(doc))
     else:
-        print(ck.render_notifications(doc))
+        print(ck.render_notifications(doc, summary=args.summary))
     return EXIT_OK
 
 
@@ -4444,6 +4783,15 @@ def cmd_storage(args: argparse.Namespace) -> int:
         return EXIT_USAGE
     if args.storage_command in ("scan", "clean"):  # 0.13.0: works without a [storage] table
         return _storage_clean(args, root, cfg)
+    if args.storage_command == "prune-logs":  # RA3: works without a [storage] table; lists unless --apply
+        from . import logprune as lp
+
+        if args.days < 1:
+            print("steward: --days is at least 1", file=sys.stderr)
+            return EXIT_USAGE
+        doc = lp.plan(root, cfg, args.days)
+        print(lp.render(doc, *lp.apply(root, doc)) if args.apply else lp.render(doc))
+        return EXIT_OK
     if cfg.storage is None:
         print("steward: add a [storage] table to steward.toml", file=sys.stderr)
         return EXIT_USAGE
@@ -4686,7 +5034,9 @@ def cmd_exchange(args: argparse.Namespace) -> int:
             fields = {"schema": "steward.exchange/1", "id": iid, "kind": args.kind, "from": code, "to": args.to,
                       "title": args.title, "filed": _dt.date.today(), "against": args.against, "priority": args.priority,
                       "channel": args.channel, "sent": _dt.date.today() if args.oneway else None}
-            body = "\n## Need\n\n## Proposed generic shape\n\n## Verify\n"
+            body = ("\n<!-- Name projects by their exchange code only and give paths repository-relative: no product, "
+                    "host or person names. The recipient's public term lists are checked before commit. -->\n"
+                    "\n## Need\n\n## Proposed generic shape\n\n## Verify\n")
             text = xc.render(fields, body)
             item = xc.Item.model_validate(xc.parse(text)[0])
             data = text.encode("utf-8")
@@ -4698,6 +5048,15 @@ def cmd_exchange(args: argparse.Namespace) -> int:
             else:
                 dest = xc.file_outbox(root, cfg.steward.repo_id, item, data)
             print(f"{iid}: {dest.relative_to(root).as_posix()}" + ("" if args.oneway else " (filed)"))
+            if not args.oneway:  # 1.3 C11: the recipient's lists are re-checked on commit (pre-commit) and by R-53
+                from . import exchange_terms as xt
+
+                rec = xt.load_recipient(root, cfg.exchange, args.to)
+                if rec.state != "ok":
+                    print(f"steward: {xt.unknown_message(rec.code, rec.reason)}", file=sys.stderr)
+                else:
+                    for h in xt.hits(rec, iid, text):
+                        print(f"steward: {xt.describe(dest.relative_to(root).as_posix(), h, rec.code)}", file=sys.stderr)
             return EXIT_OK
         if args.exchange_command == "receive":
             src = args.path
@@ -4883,12 +5242,30 @@ def cmd_exchange(args: argparse.Namespace) -> int:
             if hit[0] != "inbox":
                 print(f"steward: {args.id} is not in inbox/", file=sys.stderr)
                 return EXIT_USAGE
+            if args.note_only:
+                if args.state is not None or args.by or not args.note.strip():
+                    print("steward: --note-only requires a nonempty note and no state or --by", file=sys.stderr)
+                    return EXIT_USAGE
+                rid = xc.planning_note(root, cfg, source, args.note)
+                print(f"{args.id}: planning note recorded; response {rid} in exchange/responses/")
+                return EXIT_OK
+            if args.state is None:
+                print("steward: give a response state or --note-only", file=sys.stderr)
+                return EXIT_USAGE
             if not shipped_tag_ok(hit):
                 return EXIT_USAGE
             got = retire_extra(args.id)
             if got is None:
                 return EXIT_USAGE
             note, extra = got
+            if head.get("kind") == "reference" and args.state == "adopted":  # 1.3 (H2): re-pinned, R-92 passes
+                from .references import adopt_check
+
+                refused, cid = adopt_check(root, cfg, head)
+                if refused:
+                    print(f"steward: {refused}", file=sys.stderr)
+                    return EXIT_DATAERR
+                extra = {**(extra or {}), "content_id": cid}
             peers, _ = xc.discover_peers(root, cfg.exchange)
             rid = xc.next_id(root, code, "response", peers)
             fields = {"schema": "steward.exchange/1", "id": rid, "kind": "response", "from": code, "to": head.get("from"),
@@ -4924,6 +5301,46 @@ def cmd_exchange(args: argparse.Namespace) -> int:
             if args.state in ("accepted", "deferred", "declined", "merged"):
                 print("Record the decision in the decisions log (Article IV) when it changes scope.")
             return EXIT_OK
+        if args.exchange_command == "readback":  # 1.3 N2: a response; no state changes on either side
+            hit = find(args.id) if xc.ITEM_ID.fullmatch(args.id) else None
+            if hit is None or hit[0] != "inbox":
+                print(f"steward: {args.id} is not in inbox/", file=sys.stderr)
+                return EXIT_USAGE
+            source = xc.guard(root, hit[0], hit[1].name)
+            head, body = xc.parse(source.read_text(encoding="utf-8"))
+            state = xc.current(xc.states(root).get(args.id, []))
+            if head.get("kind") not in ("request", "defect", "question") or state in (None, "closed", *xc.RETIRED_STATES):
+                print(f"steward: {args.id} is a {head.get('kind')} in state {state or '(none)'}; read back an open "
+                      "request, defect or question", file=sys.stderr)
+                return EXIT_USAGE
+            wanted = xc.verify_lines(body)
+            if not wanted:
+                print(f"steward: {args.id} has no Verify lines to read back", file=sys.stderr)
+                return EXIT_DATAERR
+            if len(args.verify) != len(wanted):
+                print(f"steward: {args.id} has {len(wanted)} Verify line(s); give --verify once for each, in order "
+                      f"(you gave {len(args.verify)})", file=sys.stderr)
+                return EXIT_USAGE
+            import hashlib as _hl
+
+            peers, _ = xc.discover_peers(root, cfg.exchange)
+            rid = xc.next_id(root, code, "response", peers)
+            fields = {"schema": "steward.exchange/1", "id": rid, "kind": "response", "from": code,
+                      "to": head.get("from"), "title": f"Readback: {args.id}", "filed": _dt.date.today(),
+                      "responds_to": args.id}
+            header = xc.render(fields, "")
+            decision = f"{state}: read back; each Verify line restated below, for the sender to confirm\n"
+            readback = xc.readback_body([" ".join(v.split()) for v in args.verify])
+            answers = f"\n## Answers\n{args.id} sha256:{_hl.sha256(source.read_bytes()).hexdigest()}\n"
+            text = f"{header}## Decision\n{decision}{readback}{answers}"
+            xc.Item.model_validate(xc.parse(text)[0])
+            data = text.encode("utf-8")
+            scan_fields = ["path", *("title" if line.startswith("title = ") else "header"
+                                     for line in header.splitlines()), *(["body"] * len(text[len(header):].splitlines()))]
+            xc.screen_outbound(root, cfg, "responses", f"{rid}.md", data, fields=scan_fields)
+            xc.write_new(root, "responses", f"{rid}.md", data)
+            print(f"{args.id}: read back ({len(wanted)} Verify line(s)); response {rid} in exchange/responses/")
+            return EXIT_OK
         if args.exchange_command == "announce":
             return _announce(args, root, cfg, code, xc)
         def set_one_state(iid: str) -> int:
@@ -4955,6 +5372,14 @@ def cmd_exchange(args: argparse.Namespace) -> int:
                 print("steward: --by goes with a received item's superseded state only", file=sys.stderr)
                 return EXIT_USAGE
             note, extra = got
+            if kind == "reference" and args.state == "adopted" and hit[0] == "inbox":  # 1.3 (H2): as respond
+                from .references import adopt_check
+
+                refused, cid = adopt_check(root, cfg, xc.parse(hit[1].read_text(encoding="utf-8"))[0])
+                if refused:
+                    print(f"steward: {refused}", file=sys.stderr)
+                    return EXIT_DATAERR
+                extra = {**(extra or {}), "content_id": cid}
             xc.set_state(root, cfg.steward.repo_id, iid, args.state, note, code, hit[0] == "oneway", kind,
                          extra, place=hit[0])
             print(f"{iid}: {args.state}")
@@ -5031,6 +5456,9 @@ def cmd_exchange(args: argparse.Namespace) -> int:
             else:
                 from .newest import newest_first
 
+                assigned = xc.linked_tasks(root, cfg)  # 1.3 Clearances: display words; JSON keeps the wire states
+                rbs = xc.readbacks(root)
+
                 def changed(r):  # X05: an item's latest change: its last state, else the day it was filed
                     entries = hist.get(r["id"], [])
                     return entries[-1].get("time") if entries else filed.get(r["id"])
@@ -5039,7 +5467,9 @@ def cmd_exchange(args: argparse.Namespace) -> int:
                     seen = f"  [{r['observed']['by']}: {r['observed']['state']} ({r['observed']['evidence']})" + (
                         f"; latest: {r['observed_latest']['state']} ({r['observed_latest']['evidence']})"
                         if "observed_latest" in r else "") + "]" if "observed" in r else ""
-                    print(f"{r['id']:<14} {r['place']:<10} {r['state']:<14} {r['title']}{seen}")
+                    shown = xc.display_state(r["state"], r["id"] in assigned)
+                    print(f"{r['id']:<14} {r['place']:<10} {shown:<14} {r['title']}{seen}"
+                          f"{xc.readback_text(rbs.get(r['id'])) if r['place'] == 'outbox' else ''}")
                 _print_exchange_delivery(root, cfg, delivery)
             return EXIT_OK
         if args.exchange_command == "export":
@@ -5114,10 +5544,15 @@ def cmd_release(args: argparse.Namespace) -> int:
             doc = rl.manifest(root, dist, args.version, rc.locks, _git_state(root), claims,
                               cfg.evidence.claims if cfg.evidence else None, ids, rc.bundles)
             if cfg.licence is not None:  # REQ-012: the licence inventory travels with the release; an open
-                rep = run_check(root, areas=["licence"])  # licence FAIL or UNKNOWN refuses it
-                lic = {r["rule"]: r["status"] for r in rep["verdict"]["results"] if r["rule"] in ("R-79", "R-80", "R-81")}
                 from . import licence as li
                 from .records import read_rel
+
+                if li.is_undecided(cfg.licence.declared):
+                    print("steward: declared licence is NOASSERTION; choose a licence before writing a release manifest",
+                          file=sys.stderr)
+                    return EXIT_DATAERR
+                rep = run_check(root, areas=["licence"])  # licence FAIL or UNKNOWN refuses it
+                lic = {r["rule"]: r["status"] for r in rep["verdict"]["results"] if r["rule"] in ("R-79", "R-80", "R-81")}
 
                 rows, _ = li.inventory(root, cfg, lambda r: read_rel(root, r))
                 doc["licence"] = {"declared": cfg.licence.declared, "distribution": cfg.licence.distribution,
@@ -5173,13 +5608,16 @@ def cmd_release(args: argparse.Namespace) -> int:
         print(f"audited {name}: {n} members")
     for f in aud["findings"]:
         where = f"{f['member']}" + (f":{f['line']}" if "line" in f else "")
-        print(f"REFUSED {f['artifact']}: {where} ({f['code']}{' ' + f['term'] if 'term' in f else ''})")
+        why = f": {f['value']}" if f["code"] == "reference_not_redistributable" else ""  # 1.3 (H1)
+        print(f"REFUSED {f['artifact']}: {where} ({f['code']}{' ' + f['term'] if 'term' in f else ''}{why})")
     for f in aud.get("declared", []):
         print(f"DECLARED {f['artifact']}: {f['member']} (shipped_secret: {f['reason']}; decision {f['decision']!r})")
     if not aud["artifacts"]:
+        if any(f["code"] == "reference_not_redistributable" for f in aud["findings"]):
+            return EXIT_FAIL
         print("steward: no distributions found", file=sys.stderr)
         return EXIT_USAGE
-    return 1 if aud["findings"] else EXIT_OK
+    return EXIT_FAIL if aud["findings"] else EXIT_OK
 
 
 def _release_verify(args: argparse.Namespace, root: Path, rc: Any) -> int:

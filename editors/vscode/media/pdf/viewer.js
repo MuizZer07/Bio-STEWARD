@@ -79,6 +79,7 @@ async function close() {
   buttons.previous.setAttribute('aria-disabled', 'true');
   buttons.next.setAttribute('aria-disabled', 'true');
   sizes.clear();
+  pagesEl.replaceChildren();
   if (task) await task.destroy().catch(() => undefined);
 }
 
@@ -150,26 +151,35 @@ function sizeBox(box, size) {
 // Start with page 1's dimensions for unknown pages; intersection fills in their actual size.
 function layout(anchor) {
   if (!doc) return;
-  observer?.disconnect();
   for (const n of [...drawn.keys()]) release(n);
   current = anchor;
   scale = fitScale();
-  const boxes = document.createDocumentFragment();
-  for (let n = 1; n <= doc.numPages; n += 1) {
-    const box = document.createElement('div');
-    box.className = 'page';
-    box.dataset.page = String(n);
-    sizeBox(box, sizes.get(n) ?? sizes.get(1));
-    boxes.append(box);
+  // The placeholders and observer belong to this document and survive zoom/resize.
+  if (!observer) {
+    const boxes = document.createDocumentFragment();
+    for (let n = 1; n <= doc.numPages; n += 1) {
+      const box = document.createElement('div');
+      box.className = 'page';
+      box.dataset.page = String(n);
+      boxes.append(box);
+    }
+    pagesEl.replaceChildren(boxes);
+    observer = new IntersectionObserver(onIntersect, { root: pagesEl, rootMargin: '50% 0px' });
+    for (const box of pagesEl.children) observer.observe(box);
   }
-  pagesEl.replaceChildren(boxes);
-  observer = new IntersectionObserver(onIntersect, { root: pagesEl, rootMargin: '50% 0px' });
-  for (const box of pagesEl.children) observer.observe(box);
+  for (const box of pagesEl.children) sizeBox(box, sizes.get(Number(box.dataset.page)) ?? sizes.get(1));
   scrollToPage(anchor);
   // The page the reader lands on is drawn at once, not only when the observer reports it: a panel that is not yet
   // visible (opened behind another editor) still has its first page ready when it is shown.
   const first = pagesEl.children[anchor - 1];
   if (first) void draw(anchor, first);
+  const viewport = pagesEl.getBoundingClientRect();
+  for (const box of pagesEl.children) {
+    const bounds = box.getBoundingClientRect();
+    if (bounds.bottom >= viewport.top - viewport.height / 2 && bounds.top <= viewport.bottom + viewport.height / 2) {
+      void draw(Number(box.dataset.page), box);
+    }
+  }
   update();
 }
 

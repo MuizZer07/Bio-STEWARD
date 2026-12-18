@@ -191,7 +191,7 @@ def test_confirmatory_contract_freeze_needs_signature_and_timing(cli, irepo):
     assert one(rep, "R-38")["status"] == "PASS"
 
 
-def test_not_configured_is_not_applicable(cli, tmp_path):
+def test_integrity_not_configured_is_not_applicable(cli, tmp_path):
     cli("init", "--repo", tmp_path)
     _, rep = cli.check(tmp_path)
     assert all(one(rep, r)["status"] == "NOT_APPLICABLE" for r in ("R-35", "R-36", "R-37", "R-38", "R-39"))

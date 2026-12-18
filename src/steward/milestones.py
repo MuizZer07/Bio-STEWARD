@@ -176,6 +176,39 @@ def timeline(root: Path, cfg: Any, now: dt.datetime | None = None) -> list[dict[
     return rows
 
 
+# 1.3 (T3): the states `timeline --summary` always lists in full: past due, or open work after the internal deadline
+IN_VIEW = ("late", "due (record its outcome)", "at risk")
+
+
+def _lines(r: dict[str, Any]) -> list[str]:
+    days = r["days_left"]
+    when = f"{abs(days):.1f} days {'left' if days >= 0 else 'ago'}"
+    out = [f"{r['state'].upper():<9} {r['id']}: {r['title']} ({r['kind']}) — due {r['due']} ({when})"]
+    p = r["progress"]
+    if "gate" in p:
+        g = p["gate"]
+        out.append(f"          gate {g['name']}{' (final checks)' if g.get('final') else ''}: " + (g["error"] if "error" in g else
+                   f"{'ELIGIBLE' if g['eligible'] else 'NOT ELIGIBLE'}, {g['passed']} of {g['required']} required "
+                   f"passed ({g['not_applicable']} not applicable)" + (f"; blocking {', '.join(map(str, g['blocking']))}"
+                                                                       if g["blocking"] else "")))
+    if "tasks" in p:
+        t = p["tasks"]
+        out.append("          tasks: " + (t["error"] if "error" in t else
+                   f"{t['done']} of {t['total']} done" + (f"; open {', '.join(t['open'])}" if t["open"] else "")))
+    if "items" in p:
+        i = p["items"]
+        out.append("          items: " + (i["error"] if "error" in i else f"{i['done']} of {i['total']} settled"
+                                              + (f"; waiting {', '.join(i['waiting'])}" if i["waiting"] else "")))
+    if "signatures" in p:
+        s = p["signatures"]
+        unverified = s.get("unverified", [])
+        signable = [action for action in s["waiting"] if action not in unverified]
+        out.append(f"          signatures: needs {', '.join(s['needed'])}" + (
+            f"; waiting to be signed: {', '.join(signable)} (steward authorize sign-pending)" if signable else "") + (
+            f"; unverified: {', '.join(unverified)} (steward authorize pending)" if unverified else ""))
+    return out
+
+
 def render(rows: list[dict[str, Any]]) -> str:
     if not rows:
         return f"No milestones. Add them to {FILE} (see the guide \"Plan to a deadline\")."
@@ -183,32 +216,37 @@ def render(rows: list[dict[str, Any]]) -> str:
 
     out = []
     for r in newest_first(rows, lambda r: r["due"], lambda r: r["id"]):  # X05: the latest due first
-        days = r["days_left"]
-        when = f"{abs(days):.1f} days {'left' if days >= 0 else 'ago'}"
-        out.append(f"{r['state'].upper():<9} {r['id']}: {r['title']} ({r['kind']}) — due {r['due']} ({when})")
-        p = r["progress"]
-        if "gate" in p:
-            g = p["gate"]
-            out.append(f"          gate {g['name']}{' (final checks)' if g.get('final') else ''}: " + (g["error"] if "error" in g else
-                       f"{'ELIGIBLE' if g['eligible'] else 'NOT ELIGIBLE'}, {g['passed']} of {g['required']} required "
-                       f"passed ({g['not_applicable']} not applicable)" + (f"; blocking {', '.join(map(str, g['blocking']))}"
-                                                                           if g["blocking"] else "")))
-        if "tasks" in p:
-            t = p["tasks"]
-            out.append("          tasks: " + (t["error"] if "error" in t else
-                       f"{t['done']} of {t['total']} done" + (f"; open {', '.join(t['open'])}" if t["open"] else "")))
-        if "items" in p:
-            i = p["items"]
-            out.append("          items: " + (i["error"] if "error" in i else f"{i['done']} of {i['total']} settled"
-                                                  + (f"; waiting {', '.join(i['waiting'])}" if i["waiting"] else "")))
-        if "signatures" in p:
-            s = p["signatures"]
-            unverified = s.get("unverified", [])
-            signable = [action for action in s["waiting"] if action not in unverified]
-            out.append(f"          signatures: needs {', '.join(s['needed'])}" + (
-                f"; waiting to be signed: {', '.join(signable)} (steward authorize sign-pending)" if signable else "") + (
-                f"; unverified: {', '.join(unverified)} (steward authorize pending)" if unverified else ""))
+        out += _lines(r)
     out.append("Progress is read from the project's records (gates, board, exchange, the signing queue), not estimated.")
+    return "\n".join(out)
+
+
+def in_summary(rows: list[dict[str, Any]]) -> list[bool]:
+    """Which milestones `timeline --summary` lists in full: every overdue or at-risk one, and the next due among the
+    other open ones (every one of them when several share that due time). `rows` is `timeline()`'s, soonest first."""
+    upcoming = [r for r in rows if "outcome" not in r and r["state"] not in IN_VIEW]
+    first = dt.datetime.fromisoformat(upcoming[0]["due"]) if upcoming else None
+    return [r["state"] in IN_VIEW or (r in upcoming and dt.datetime.fromisoformat(r["due"]) == first) for r in rows]
+
+
+def render_summary(rows: list[dict[str, Any]]) -> str:
+    """`steward timeline --summary` (1.3, T3): the counts by state, the milestones of `in_summary` in full (latest due
+    first, as in the full form), and the others counted by state."""
+    if not rows:
+        return render(rows)
+    from collections import Counter
+
+    from .newest import newest_first
+
+    keep = in_summary(rows)
+    shown = [r for k, r in zip(keep, rows) if k]
+    rest = Counter(r["state"] for k, r in zip(keep, rows) if not k)
+    out = [f"Milestones ({len(rows)}): " + ", ".join(f"{n} {state}" for state, n in Counter(r["state"] for r in rows).items())]
+    for r in newest_first(shown, lambda r: r["due"], lambda r: r["id"]):
+        out += _lines(r)
+    if rest:
+        out.append(f"Not shown ({sum(rest.values())}): " + ", ".join(f"{n} {state}" for state, n in rest.items()))
+    out.append("all: steward timeline")
     return "\n".join(out)
 
 

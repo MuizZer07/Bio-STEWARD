@@ -180,7 +180,8 @@ describe('PDF viewer: the page script (N03)', () => {
   it('test_AH21_sizes_page_one_then_sizes_other_pages_as_they_intersect', () => {
     const opening = code.slice(code.indexOf('async function open('), code.indexOf('function fitScale('));
     assert.deepEqual(opening.match(/opened\.getPage\([^)]*\)/g), ['opened.getPage(1)']);
-    assert.match(code, /sizeBox\(box, sizes\.get\(n\) \?\? sizes\.get\(1\)\)/);
+    assert.match(code, /sizeBox\(box, sizes\.get\(Number\(box\.dataset\.page\)\) \?\? sizes\.get\(1\)\)/);
+    assert.match(code, /if \(!observer\) \{/);
     const drawing = code.slice(code.indexOf('async function draw('), code.indexOf('function release('));
     assert.match(drawing, /await doc\.getPage\(n\)/);
     assert.match(drawing, /sizeBox\(box, sizes\.get\(n\)\)/);

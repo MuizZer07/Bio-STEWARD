@@ -87,11 +87,44 @@ class _Git:
 
     def __init__(self, root: Path):
         self.root = root
-        r = git_run(root, "rev-parse", "--show-toplevel", text=True)
+        r = git_run(root, "rev-parse", "--show-toplevel", "--show-prefix", text=True)
         self.ok = r.returncode == 0
+        # git log --name-only and status --porcelain name paths from the repository top; the cockpit's are
+        # project-root relative, which differs when the project is a subdirectory of the repository
+        lines = r.stdout.splitlines() if self.ok else []
+        self._prefix = lines[1].strip() if len(lines) > 1 else ""
         self._dirty: set[str] | None = None
+        self._commit_times: dict[str, dt.datetime | None] = {}
+
+    def prime_commit_times(self, paths: list[str]) -> None:
+        """Batch path history for the task board while retaining per-path fallback on failed reads."""
+        if not self.ok or not paths:
+            return
+        wanted = set(paths)
+        # --cc: a merge lists the paths it changed against every parent (a conflict resolution or an evil merge),
+        # the same merges the per-path `git log -1 -- path` returns; plain --name-only lists none for merges
+        out = git_run(self.root, "log", "--format=%x00%ct%x00", "--name-only", "--cc", "-z", "--", *sorted(wanted),
+                      timeout=60)
+        if out.returncode:
+            return
+        when = None
+        found = {}
+        for part in out.stdout.decode("utf-8", errors="surrogateescape").split("\0"):
+            if part.isdigit():
+                when = dt.datetime.fromtimestamp(int(part), dt.timezone.utc)
+            elif when is not None and (name := self._local(part.lstrip("\n"))) in wanted:
+                found.setdefault(name, when)
+        self._commit_times.update({path: found.get(path) for path in wanted})
+
+    def _local(self, top_rel: str) -> str | None:
+        """A repository-top path as a project-root path; None outside the project."""
+        if not self._prefix:
+            return top_rel
+        return top_rel[len(self._prefix):] if top_rel.startswith(self._prefix) else None
 
     def commit_time(self, rel: str) -> dt.datetime | None:
+        if rel in self._commit_times:
+            return self._commit_times[rel]
         if not self.ok:
             return None
         r = git_run(self.root, "log", "-1", "--format=%ct", "--", rel, text=True)
@@ -104,8 +137,8 @@ class _Git:
             if self.ok:
                 r = git_run(self.root, "status", "--porcelain", "-z", "--untracked-files=all", "--", ".")
                 for rec in r.stdout.decode("utf-8", errors="replace").split("\0") if r.returncode == 0 else []:
-                    if len(rec) > 3:
-                        self._dirty.add(rec[3:])
+                    if len(rec) > 3 and (name := self._local(rec[3:])) is not None:
+                        self._dirty.add(name)
         return self._dirty
 
     def last_activity(self, rel: str) -> dt.datetime | None:
@@ -325,6 +358,7 @@ def task_board(root: Path, cfg: Any, now: dt.datetime, *, use_default: bool = Fa
         return []
     th = thresholds(cfg)
     git = _Git(root)
+    git.prime_commit_times([t["path"] for t in tasks if not t["closed"] and not t["archived"]])
     sps, _ = sprints(root)
     try:
         runs = _run_labels(root, cfg)
@@ -461,7 +495,7 @@ def tidy(root: Path, cfg: Any, now: dt.datetime, *, memory: bool = True, peers: 
                 kind = xc.parse(text)[0].get("kind")
             except (ValueError, RecursionError):
                 continue
-            if kind != "release" and iid in answered and xc.current(hist.get(iid, [])) not in SETTLED:
+            if kind not in ("release", "reference") and iid in answered and xc.current(hist.get(iid, [])) not in SETTLED:
                 items.append(_item("contradiction", iid, rel,
                                    f"open here ({xc.current(hist.get(iid, [])) or 'no state'}); its response is filed",
                                    None, f"steward exchange state {iid} closed"))
@@ -753,6 +787,10 @@ def _waiting_since(s: dict[str, Any], t: Any) -> dt.datetime:
 def _exchange_command(it: Any) -> str:
     if it.kind == "release":
         return f"steward exchange state {it.id} adopted --note {it.version or 'VERSION'}"
+    if it.kind == "reference":  # 1.3 (H2): re-pin, then adopt; or decline with a reason
+        from .references import notice_command
+
+        return notice_command(it)
     if it.kind == "response":
         return f"steward exchange state {it.id} noted"
     return f"steward exchange respond {it.id} STATE --note \"…\""
@@ -996,6 +1034,36 @@ def next_doc(root: Path, cfg: Any, now: dt.datetime) -> dict[str, Any]:
             human.append(_entry("exchange", it.id, f"{it.kind} from {it.from_}: {it.title}", rel, _exchange_command(it),
                                 _received_at(it, entries)))
             human[-1].update(_message_fields(root, it, body, st, can_reply=can_reply))
+    from . import references as refs
+    from . import exchange as xc
+
+    if cfg.references is not None and cfg.references.uses:
+        received = refs.notices(root, cfg)
+        for key, _, sid in cfg.references.roles():
+            rel, snap, _ = refs.load_copy(root, cfg, sid)
+            state, reason, details = refs.behind(root, cfg, key, sid, snap, received)
+            if state == "behind" and any("(notice " not in d.get("message", "") for d in details if d.get("code") == "R-93.behind"):
+                human.append(_entry("exchange", f"reference:{key}", reason, rel, "steward references status"))
+    if cfg.exchange is not None:
+        history, observed = xc.states(root), xc.observations(root)
+        for place in ("outbox", "oneway"):
+            for rel, text in xc.items(root).get(place, []):
+                try:
+                    item = xc.Item.model_validate(xc.parse(text)[0])
+                except (ValueError, RecursionError):
+                    continue
+                if item.kind != "reference":
+                    continue
+                # AK2: our own end state first (a notice we withdrew, superseded or closed waits for nobody), then
+                # the recipient's furthest observation
+                own = xc.current(history.get(item.id, []))
+                if own in ("closed", "withdrawn", "superseded"):
+                    continue
+                far = xc.furthest(observed.get(item.id, []))
+                state = far["state"] if far else own
+                if state not in ("adopted", "declined", "closed", "withdrawn", "superseded"):
+                    agents.append(_entry("exchange", item.id, f"Reference {item.snapshot}: waiting for {item.to} to adopt or decline",
+                                         rel, "steward references status", _day(item.filed)))
     sps, notes_ = sprints(root)
     notes += notes_
     main = git.main_branch(cfg)
@@ -1038,6 +1106,11 @@ def next_doc(root: Path, cfg: Any, now: dt.datetime) -> dict[str, Any]:
                   and main and not git.merged(st["branch"], main)):
                 human.append(_entry("task_done", f"{sid}/{t.id}", f"{label} is done; branch {st['branch']} waits for "
                                     "your review", s["ledger"], f"steward sprint report {sid}", when))
+    from . import availability, sprint_decisions
+
+    human += sprint_decisions.needs_you(root, sps)  # 1.3 H7: one `decision` row per sprint, "N decisions wait …"
+    if (away := availability.status(root, now))["mode"] != "available":  # 1.3 H5: expected, not confirmed
+        notes.append(f"researcher: {availability.describe(away)}")
     for row in human + agents:
         if "item_key" not in row:
             row.update(_record_fields(root, row, row["id"]))
@@ -1050,41 +1123,57 @@ def next_doc(root: Path, cfg: Any, now: dt.datetime) -> dict[str, Any]:
 
 
 def render_next(doc: dict[str, Any], brief: bool = False) -> str:
+    # 1.3 (T3, A2): what waits on you, the milestone's blockers and the handoff's next steps are never cut; only the
+    # history (since the handoff) and the agents' own work are capped, each with its count
     cap = 3 if brief else 30
     out: list[str] = []
     r = doc["resume"]
+    m = doc["milestone"]
+    if brief:
+        counts = ([("since last handoff", len(doc.get("since") or []))] if r is not None else []) + [
+            ("waiting on you", len(doc["waiting_on_human"])), ("waiting on agents", len(doc["waiting_on_agents"])),
+            ("blocking the milestone", len(m["blockers"]) if m else 0), ("to tidy", doc["tidy"]["total"])]
+        # 1.3 sprint 3 (lever 1): the counts line is the index; a zero count and its empty section are left out
+        shown = [f"{n} {name}" for name, n in counts if n]
+        out.append("Open: " + (", ".join(shown) if shown else "nothing waiting, nothing to tidy"))
     if r is None:
         out.append("Where you left off: no session handoff (steward session close writes one)")
     else:
         age = f"{r['age_days']:g} days old" if r["age_days"] is not None else "age unknown"
         out.append(f"Where you left off: {r['path']} ({age}{'' if r['committed'] else ', not committed'})")
-        out += [f"  {n}. {line}" for n, line in enumerate(r["next"][:cap], start=1)] or ["  (no next steps recorded)"]
+        out += [f"  {n}. {line}" for n, line in enumerate(r["next"], start=1)] or ["  (no next steps recorded)"]
         since = doc.get("since") or []
-        out.append(f"Since last handoff ({len(since)})" + ("" if since else ": nothing"))
+        if since or not brief:
+            out.append(f"Since last handoff ({len(since)})" + ("" if since else ": nothing"))
         for row in since[:cap]:
             when = f" ({row['time'][:10]})" if row.get("time") else ""
             src = f"{row['source']}:{row['line']}" if row.get("line") else row["source"]
             out.append(f"  {row['kind']:<12} {row['title']}{when}" + ("" if brief else f"  [{src}]"))
         if len(since) > cap:
             out.append(f"  and {len(since) - cap} more")
-    m = doc["milestone"]
     if m is None:
         out.append("Next milestone: none open (development/milestones.toml)")
     else:
         out.append(f"Next milestone: {m['id']} \"{m['title']}\" · {m['days_left']:g} days · {m['state'].upper()}")
         if m["blockers"]:
-            shown = ", ".join(f"{b['kind']} {b['id']}" for b in m["blockers"][:cap * 2])
-            out.append(f"  blocking: {shown}" + (f", and {len(m['blockers']) - cap * 2} more" if len(m["blockers"]) > cap * 2 else ""))
+            out.append("  blocking: " + ", ".join(f"{b['kind']} {b['id']}" for b in m["blockers"]))
     from .newest import newest_first
 
     for title, key in (("Waiting on you", "waiting_on_human"), ("Waiting on agents", "waiting_on_agents")):
         rows = newest_first(doc[key], lambda r: r["time"], lambda r: r["id"])  # X05: newest first
+        shown = rows if key == "waiting_on_human" else rows[:cap]
+        if brief and not rows:
+            continue
         out.append(f"{title} ({len(rows)})" + ("" if rows else ": nothing"))
-        for row in rows[:cap]:
+        for row in shown:
             out.append(f"  {row['kind']:<12} {row['title']}" + ("" if brief else f"\n               -> {row['command']}"))
-        if len(rows) > cap:
-            out.append(f"  and {len(rows) - cap} more")
+            if not brief and str(row.get("item_key", "")).startswith("decision:sprint/"):  # 1.3 H7: expanded
+                out += [f"               {option}" for option in row.get("options", [])]
+        if len(rows) > len(shown):
+            out.append(f"  and {len(rows) - len(shown)} more" + (" (steward next)" if brief else ""))
     t = doc["tidy"]
+    if brief and not t["total"]:
+        return "\n".join(out)
     out.append(f"Needs tidying ({t['total']})" + (": " + ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in t["counts"].items() if n)
                                                  + " -> steward tidy" if t["total"] else ": nothing"))
     if brief:
@@ -1220,8 +1309,43 @@ def notifications(root: Path, cfg: Any, now: dt.datetime, days: int = 14,
     return {"now": iso(now), "days": days, "items": items, "notes": notes}
 
 
-def render_notifications(doc: dict[str, Any]) -> str:
-    if not doc["items"]:
+# 1.3 (T3): the notification kinds that `next` also lists under "Waiting on you": a signature, an exchange item without
+# an answer (a release notice newer than this CLI is `upgrade` here), a failed task, a task that waits for an order and
+# a finished task that waits for review
+WAITING_ON_YOU = {"approval", "exchange", "upgrade", "task_failed", "task_waiting", "task_finished"}
+
+
+def needs_action(item: dict[str, Any]) -> bool:
+    """A notification that `notifications --summary` lists: an urgent one, one of the kinds `next` lists as waiting on
+    you, or a late milestone. A milestone at risk is counted (`timeline --summary` lists it in full)."""
+    return (item["urgent"] or item["kind"] in WAITING_ON_YOU
+            or (item["kind"] == "milestone" and item["id"].endswith(":late")))
+
+
+def _summary_rows(items: list[dict[str, Any]]) -> list[str]:
+    """One line per item that needs action; the release notices newer than this CLI share one action (install the
+    newer CLI), so they share one line that names every notice."""
+    out, upgrades = [], [i for i in items if i["kind"] == "upgrade"]
+    for i in items:
+        if i["kind"] == "upgrade" and len(upgrades) > 1:
+            if i is upgrades[0]:
+                ids = ", ".join(u["id"].split(":", 1)[1] for u in upgrades)
+                out.append(f"    {'upgrade':<13} {len(upgrades)} releases newer than this CLI: {ids} -> {i['command']}")
+            continue
+        out.append(f"  {'!' if i['urgent'] else ' '} {i['kind']:<13} {i['title']} -> {i['command']}")
+    return out
+
+
+def render_notifications(doc: dict[str, Any], summary: bool = False) -> str:
+    if summary and doc["items"]:
+        act = [i for i in doc["items"] if needs_action(i)]
+        rest = Counter(i["kind"] for i in doc["items"] if not needs_action(i))
+        out = [f"Notifications ({len(doc['items'])}, {len(act)} need action, newest first)", *_summary_rows(act)]
+        if rest:
+            out.append(f"Not shown ({sum(rest.values())}): " + ", ".join(f"{n} {k}" for k, n in sorted(rest.items()))
+                       + (" (steward timeline --summary)" if "milestone" in rest else ""))
+        out.append("all: steward notifications")
+    elif not doc["items"]:
         out = ["No notifications."]
     else:
         out = [f"Notifications ({len(doc['items'])}, newest first)"]

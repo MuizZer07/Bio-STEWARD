@@ -127,7 +127,7 @@ def test_shipped_names_a_tag_that_exists(cli, ex):
     assert res["status"] == "INCOMPLETE" and "R-53.tag_missing" in codes(res)
 
 
-def test_not_configured_is_not_applicable(cli, tmp_path):
+def test_exchange_not_configured_is_not_applicable(cli, tmp_path):
     cli("init", "--repo", tmp_path)
     _, rep = cli.check(tmp_path)
     assert one(rep, "R-53")["status"] == "NOT_APPLICABLE"

@@ -45,7 +45,9 @@
         "models",
         "tidy",
         "validation",
-        "review"
+        "review",
+        "story",
+        "references"
       ],
       "nothing_recorded": []
     },
@@ -57,12 +59,12 @@
       "blocking": [],
       "eligible": true,
       "evaluated": true,
-      "evaluated_count": 71,
+      "evaluated_count": 72,
       "name": "default",
-      "not_applicable_count": 44,
+      "not_applicable_count": 45,
       "pass_count": 27,
       "reason": "eligible",
-      "required_count": 71,
+      "required_count": 72,
       "waived": []
     }
   ],
@@ -580,7 +582,7 @@
         },
         {
           "code": "R-28.contrast",
-          "message": "minimum 4.5",
+          "message": "contrast ratio, minimum 4.5",
           "value": 17.4
         },
         {
@@ -1367,6 +1369,61 @@
       "rule_version": 1,
       "status": "NOT_APPLICABLE",
       "subject": "development/reviews"
+    },
+    {
+      "area": "references",
+      "details": [],
+      "evidence": [],
+      "name": "references.snapshots",
+      "reason": "no [references] uses",
+      "rule": "R-92",
+      "rule_version": 1,
+      "status": "NOT_APPLICABLE",
+      "subject": "."
+    },
+    {
+      "area": "references",
+      "details": [],
+      "evidence": [],
+      "name": "references.current",
+      "reason": "no [references] uses",
+      "rule": "R-93",
+      "rule_version": 1,
+      "status": "NOT_APPLICABLE",
+      "subject": "."
+    },
+    {
+      "area": "story",
+      "details": [],
+      "evidence": [],
+      "name": "story.current",
+      "reason": "no story (development/STORY.md or [story] path)",
+      "rule": "R-94",
+      "rule_version": 1,
+      "status": "NOT_APPLICABLE",
+      "subject": "."
+    },
+    {
+      "area": "paper",
+      "details": [],
+      "evidence": [],
+      "name": "paper.figure_quality",
+      "reason": "[paper.figures] not configured; standalone checks use defaults",
+      "rule": "R-95",
+      "rule_version": 1,
+      "status": "NOT_APPLICABLE",
+      "subject": "."
+    },
+    {
+      "area": "paper",
+      "details": [],
+      "evidence": [],
+      "name": "paper.research_draft",
+      "reason": "[paper.research_draft] not configured",
+      "rule": "R-96",
+      "rule_version": 1,
+      "status": "NOT_APPLICABLE",
+      "subject": "."
     }
   ],
   "scope": {
@@ -1378,7 +1435,7 @@
     "counts": {
       "FAIL": 0,
       "INCOMPLETE": 0,
-      "NOT_APPLICABLE": 58,
+      "NOT_APPLICABLE": 63,
       "PASS": 28,
       "UNKNOWN": 0
     },

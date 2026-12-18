@@ -6,14 +6,32 @@ One repository, one owner, one or more agents. What it gives you:
   (a programme log and one per study).
 - **Tasks with IDs that never collide:** task specs and a board (R-57); the `task-lifecycle` skill. Each task's **GO
   reference** names the `development/DECISIONS.md` entry giving the human go-ahead before work starts.
-- **Runs you can trace:** `steward run` with limits, slots and a record for every run (R-31, R-32).
+- **Runs you can trace:** `steward run` with limits, slots and a record for every run (R-31, R-32). The run ledger
+  is the project's **flight recorder**: every run is recorded, so a failure can be replayed and compared afterwards
+  (`steward diff run`).
 - **Branch and changelog discipline:** R-59 and R-58 (advisory unless a gate requires it).
 - **Hooks that block what the gate blocks:** `steward hooks install` (or `--chain` beside your own hooks);
   `steward hooks status` (0.27.0) says whether each hook is Steward's, changed, someone else's or missing, and
   whether it is executable.
-- **Session continuity:** `steward session close` writes one short handoff; the next session starts with
+- **Session continuity:** `steward session close` writes one short handoff, the **relief briefing** (as a
+  controller hands a sector to the next with a checklist); the next session starts with
   `steward session start`. Use `steward session history` to see earlier handoffs and the work recorded between them.
 - **Private overlays:** `steward.local.toml` can add requirements on a private branch, never remove them.
+
+## Preflight: GO or NO-GO (1.3)
+
+`steward preflight` is `steward check --summary` followed by one line that answers "can I go?":
+
+```
+Gate default: ELIGIBLE (71 required: 8 passed, 63 not applicable) · GO
+…
+GO: gate default is eligible; nothing blocks
+```
+
+or `NO-GO: FAIL R-48 contracts/a.toml — no run recorded (+1 more); steward explain R-48`, naming the first result
+that blocks the gate. Every gate line of `check` ends with `· GO` or `· NO-GO`, and `steward release readiness` has a
+GO / NO-GO line under its title. These are display words: JSON keeps `eligible` and `state`, and exit codes are
+unchanged.
 
 ## Read decisions and open questions
 

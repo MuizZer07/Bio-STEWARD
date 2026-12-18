@@ -67,7 +67,9 @@ def _check_id(i: str) -> bool:
     import re
 
     if not re.match(ID_RX, i):
-        print("steward: an ID is lowercase letters, digits, '.', '_' or '-' (at most 64)", file=sys.stderr)
+        # AI16: say that IDs are lower case, and offer the lower-case form when that is all that is wrong
+        hint = f"; IDs are lower case: use {i.lower()}" if re.match(ID_RX, i.lower()) else ""
+        print(f"steward: an ID is lowercase letters, digits, '.', '_' or '-' (at most 64){hint}", file=sys.stderr)
         return False
     return True
 
@@ -952,7 +954,9 @@ def cmd_licence(args: argparse.Namespace) -> int:
 
 
 def _confirm_release(root: Path, cfg: Any, args: argparse.Namespace, digest: str, pub: Any, tag: str,
-                     **operation: Any) -> None:
+                     *, source_commit: str, before_reserve: Any = None, **operation: Any) -> None:
+    """Verify the signed clearance for this exact plan, run `before_reserve` (the operation's read-only preflight; it
+    raises PublishError to refuse), then consume the clearance. A refusal before consumption leaves it unused."""
     import json
     import shlex
     from datetime import datetime, timedelta, timezone
@@ -960,22 +964,12 @@ def _confirm_release(root: Path, cfg: Any, args: argparse.Namespace, digest: str
     from . import authorize as az
     from .ledger import LedgerError
     from .publish import PublishError
-    from .upgrade import _interactive_terminal
-
     action = f"release.{args.release_command}"
-    plan = {"tag": tag, "tree_digest": digest, "remote": pub.remote, "branch": pub.branch, **operation}
+    plan = {"tag": tag, "tag_commit": source_commit, "tree_digest": digest, "remote": pub.remote, "branch": pub.branch,
+            "author": getattr(pub, "author", None), **operation}
     scope = json.dumps(plan, sort_keys=True, ensure_ascii=True)
     print(f"Release {json.dumps(tag)} · scanned tree {digest} · remote {json.dumps(pub.remote)}"
           f" · branch {json.dumps(pub.branch)}", flush=True)
-    if _interactive_terminal():
-        try:
-            answer = input("Apply this release plan? [y/N] ")
-        except EOFError:
-            answer = ""
-        if answer.strip().lower() not in ("y", "yes"):
-            raise PublishError("release cancelled")
-        return
-
     obj = "sha256:" + az.payload_sha256(scope.encode("ascii"))
     expires = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
     prepare = shlex.join(["steward", "authorize", "prepare", action, "--object", obj, "--scope", scope,
@@ -987,12 +981,33 @@ def _confirm_release(root: Path, cfg: Any, args: argparse.Namespace, digest: str
         if not re.fullmatch(r"steward/auth/[0-9a-f]{32}", auth):
             raise az.AuthError("tag", "pass --authorization steward/auth/<nonce>")
         az.check_pinned(root, cfg.steward.repo_id)
-        verified = az.verify(root, cfg, auth, action=action, expected_object=obj, require_pinned=True)
+        verified = az.verify(root, cfg, auth, action=action, expected_object=obj, require_pinned=True, owner_pin=True)
         if verified.payload["scope"] != scope or az.tag_name(verified.payload) != auth:
             raise az.AuthError("scope", "the signed plan or nonce does not match")
-        az.consume(root, cfg, verified, action, pinned_ledger=True)
     except (az.AuthError, LedgerError, OSError, ValueError) as e:
         raise PublishError(f"release authorization refused ({e}). Prepare it with:\n  {prepare}") from None
+    if before_reserve is not None:  # H3 review: "review preflight before reserving"
+        before_reserve()
+    try:
+        az.consume(root, cfg, verified, action, pinned_ledger=True)
+        args.release_clearance = verified
+    except (az.AuthError, LedgerError, OSError, ValueError) as e:
+        raise PublishError(f"release authorization refused ({e}). Prepare it with:\n  {prepare}") from None
+
+
+def _release_outcome(root: Path, cfg: Any, args: argparse.Namespace, outcome: str) -> bool:
+    from . import authorize as az
+    from .ledger import LedgerError
+
+    clearance = getattr(args, "release_clearance", None)
+    if clearance is None:
+        return True
+    try:
+        az.record_release_outcome(root, cfg, clearance, outcome)
+    except (az.AuthError, LedgerError, OSError, ValueError):
+        print("steward: clearance consumed; release outcome could not be recorded. Inspect the destination before retrying.", file=sys.stderr)
+        return False
+    return True
 
 
 # ---------------------------------------------------------------- steward release go-public (0.20.3, STW-044)
@@ -1057,15 +1072,29 @@ def _go_public(root: Path, cfg: Any, args: argparse.Namespace) -> int:
         if pub.mode != "mirror":
             raise pb.PublishError("[publish] mode must be mirror for go-public")
         pb.stage_dir(root, pub)
+
+        def before_reserve() -> None:
+            # AR3 and the H3 review: the preflight runs after the signature verifies and before the clearance is
+            # reserved, so a predictable refusal never burns it
+            why = gl.preflight(root, cfg, args.owner, args.name, tag, steps)
+            if why:
+                raise pb.PublishError(why)
+            if pb.resolve_commit(root, f"refs/tags/{tag}") != files.source_commit:
+                raise pb.PublishError("release tag moved since the readiness scan; prepare a fresh plan")
+
         _confirm_release(root, cfg, args, pb.export_digest(files), pub, tag, owner=args.owner, name=args.name,
-                         dev_name=dev, public=args.public)
+                         dev_name=dev, public=args.public, source_commit=files.source_commit,
+                         steps=[cmd for _, cmd in steps], before_reserve=before_reserve)
+        # final recheck after reservation, before the first protected effect
+        if pb.resolve_commit(root, f"refs/tags/{tag}") != files.source_commit:
+            raise pb.RefusedBeforeEffect("release tag moved after clearance; prepare a fresh plan")
+        why = gl.preflight(root, cfg, args.owner, args.name, tag, steps)
+        if why:
+            raise pb.RefusedBeforeEffect(why)
     except pb.PublishError as e:
         print(f"steward: not applied: {e}", file=sys.stderr)
         return EXIT_DATAERR
-    why = gl.preflight(root, cfg, args.owner, args.name, tag, steps)  # AR3: before anything changes
-    if why:
-        print(f"steward: not applied: {why}", file=sys.stderr)
-        return EXIT_DATAERR
+    args.release_effects_started = True  # from here an interruption is an unknown outcome
     for i, (what, cmd) in enumerate(steps, 1):
         if cmd[0] == "steward":
             try:
@@ -1103,7 +1132,13 @@ def cmd_publish(args: argparse.Namespace) -> int:
     if cfg is None:
         return EXIT_USAGE
     if args.release_command == "go-public":
-        return _go_public(root, cfg, args)
+        try:
+            code = _go_public(root, cfg, args)
+        except BaseException:
+            _release_outcome(root, cfg, args, "unknown" if getattr(args, "release_effects_started", False) else "failed")
+            raise
+        outcome = "completed" if code == EXIT_OK else "unknown" if getattr(args, "release_effects_started", False) else "failed"
+        return code if _release_outcome(root, cfg, args, outcome) else EXIT_DATAERR
     try:
         if args.release_command == "setup":
             mode, remote, author = args.mode, args.remote, args.author
@@ -1153,10 +1188,26 @@ def cmd_publish(args: argparse.Namespace) -> int:
                   (" (pushed)" if st["last_public_pushed"] else " (not pushed yet)")))
             print(f"not yet published: {', '.join(st['unpublished']) or 'nothing'}")
             return EXIT_OK
-        def confirm(digest, pub):
-            _confirm_release(root, cfg, args, digest, pub, args.tag)
+        if args.release_command == "preview":
+            return _preview(root, cfg, args)
+        def confirm(digest, pub, source_commit):
+            def before_reserve():  # a predictable refusal never burns the clearance (H3 review)
+                if pb.resolve_commit(root, f"refs/tags/{args.tag}") != source_commit:
+                    raise pb.PublishError("release tag moved since the scan; prepare a fresh plan")
 
-        res = pb.publish(root, cfg, args.tag, push=args.push, dry_run=args.dry_run, confirm=confirm)
+            _confirm_release(root, cfg, args, digest, pub, args.tag, source_commit=source_commit,
+                             before_reserve=before_reserve)
+
+        try:
+            res = pb.publish(root, cfg, args.tag, push=args.push, dry_run=args.dry_run, confirm=confirm)
+        except pb.RefusedBeforeEffect:
+            _release_outcome(root, cfg, args, "failed")
+            raise
+        except BaseException:
+            _release_outcome(root, cfg, args, "unknown")
+            raise
+        if not _release_outcome(root, cfg, args, "completed" if res["pushed"] else "unknown"):
+            return EXIT_DATAERR
     except pb.PublishError as e:
         print(f"steward: {e}", file=sys.stderr)
         return EXIT_DATAERR
@@ -1172,6 +1223,54 @@ def cmd_publish(args: argparse.Namespace) -> int:
     print(f"committed {res.get('commit')} and tagged {res['tag']} in the staging clone ({res['branch']})")
     print(f"pushed to {res['remote']}" if res["pushed"] else
           f"not pushed: review it in {cfg.publish.staging}, then `steward release publish {res['tag']} --push`")
+    return EXIT_OK
+
+
+def _preview(root: Path, cfg: Any, args: argparse.Namespace) -> int:
+    """1.3 (PLAN_v1.3.0_sprints §4.1): the public CI signal on unreleased work, without a release."""
+    from . import publish as pb
+
+    out = Path(args.out) if args.out else None
+    if out is not None and out.exists():
+        print(f"steward: {out} exists; give a new folder", file=sys.stderr)
+        return EXIT_USAGE
+    confirmed = None
+    if args.push:  # human-only: unreleased work goes to the public remote (no agent authority)
+        pb.check_preview_branch(args.branch, pb.settings(cfg))
+        if not sys.stdin.isatty():
+            print("steward: a preview push is confirmed by a person at a terminal; run it there", file=sys.stderr)
+            return EXIT_USAGE
+        dry = pb.preview(root, cfg, args.ref, branch=args.branch)
+        if dry["findings"]:
+            for f in dry["findings"]:
+                print(f"REFUSED  {f}")
+            print("steward: nothing exported: fix the findings above", file=sys.stderr)
+            return EXIT_DATAERR
+        print(f"This sends {dry['commit'][:12]} ({dry['files']} files, unreleased) to {dry['remote']} branch "
+              f"{dry['branch']}, replacing what is there. No tag, no release.")
+        confirmed = input(f"Type the branch name ({dry['branch']}) to push: ").strip()
+    res = pb.preview(root, cfg, args.ref, branch=args.branch, push=args.push, confirm_branch=confirmed)
+    print(f"{res['commit'][:12]}: {res['files']} public file(s); {res['ids_removed']} private ID(s) removed from the "
+          "changelog")
+    for f in res["findings"]:
+        print(f"REFUSED  {f}")
+    if res["findings"]:
+        print("steward: nothing exported: fix the findings above", file=sys.stderr)
+        return EXIT_DATAERR
+    if out is not None:
+        _, files, _, _ = pb.build_commit(root, cfg, res["commit"])
+        for rel, data in files.items():
+            dest = out / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(data)
+            dest.chmod(0o755 if rel in getattr(files, "executable", set()) else 0o644)
+        print(f"wrote the scanned export to {out}")
+    if res["pushed"]:
+        print(f"pushed preview {res['preview_commit']} to {res['remote']} branch {res['branch']} (no tag); delete the "
+              "branch once its CI run is read")
+    else:
+        print(f"not pushed: `steward release preview {args.ref} --push` (at a terminal) sends it to "
+              f"{res['remote']} branch {res['branch']}")
     return EXIT_OK
 
 

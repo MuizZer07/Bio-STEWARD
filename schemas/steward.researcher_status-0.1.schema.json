@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Researcher availability (`steward researcher status`, 1.3, H5). `mode` is what a person set (available, limited,\naway, overnight, paused); `state` is the mode, or `overdue` once `until` passed while away: expected, not confirmed\n(`confirmed` false); overdue widens nothing. `scope`: the project's own record, the machine-wide default, or\n`default` when neither exists. `set_by` is always `human` when set. Order: not applicable (one record).",
+  "properties": {
+    "confirmed": {
+      "title": "Confirmed",
+      "type": "boolean"
+    },
+    "file": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "File"
+    },
+    "mode": {
+      "enum": [
+        "available",
+        "limited",
+        "away",
+        "overnight",
+        "paused"
+      ],
+      "title": "Mode",
+      "type": "string"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Note"
+    },
+    "schema": {
+      "const": "steward.researcher_status/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "scope": {
+      "enum": [
+        "project",
+        "machine",
+        "default"
+      ],
+      "title": "Scope",
+      "type": "string"
+    },
+    "set_by": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Set By"
+    },
+    "since": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Since"
+    },
+    "sprint": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Sprint"
+    },
+    "state": {
+      "enum": [
+        "available",
+        "limited",
+        "away",
+        "overnight",
+        "paused",
+        "overdue"
+      ],
+      "title": "State",
+      "type": "string"
+    },
+    "until": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Until"
+    }
+  },
+  "required": [
+    "schema",
+    "mode",
+    "state",
+    "scope",
+    "since",
+    "until",
+    "set_by",
+    "note",
+    "sprint",
+    "confirmed",
+    "file"
+  ],
+  "title": "ResearcherStatus",
+  "type": "object"
+}

@@ -1,6 +1,6 @@
 ---
 name: red-team-review
-description: Run and record an independent adversarial review before a release, with findings, regression tests and re-verification kept separate from fixing. Use before any public release or when asked to red-team a repository.
+description: Record an independent adversarial review with findings, regression tests and re-verification, kept separate from fixing. Use before any public release or when asked to red-team a repository.
 ---
 
 # Red-team review

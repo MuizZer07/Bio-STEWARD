@@ -1,6 +1,14 @@
 {
   "by": "sprint",
   "groups": [],
+  "headline": {
+    "cache_share": null,
+    "change": null,
+    "period": "all",
+    "previous": null,
+    "reason": "no task accepted by review in the sprint records",
+    "tokens_per_accepted_task": null
+  },
   "issues": [],
   "project": "biology-geo",
   "reason": "no agent logs named in steward.toml [tokens]",
@@ -21,7 +29,9 @@
   },
   "tasks_without_usage": [],
   "totals": {
+    "accepted_tasks": 0,
     "cache_read": null,
+    "cache_share": null,
     "cache_write": null,
     "input": null,
     "output": null,
@@ -29,6 +39,8 @@
     "records": 0,
     "tasks": 0,
     "tokens": null,
+    "tokens_per_accepted_task": null,
+    "tokens_per_accepted_task_reason": "no task accepted by review in the sprint records",
     "unavailable": [
       {
         "field": "input",

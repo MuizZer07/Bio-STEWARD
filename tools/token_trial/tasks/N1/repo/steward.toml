@@ -1,0 +1,10 @@
+[steward]
+schema  = "steward.toml/0.2"
+repo_id = "5d0c7a43-2f61-4c3e-9a51-0b7e3c1d2a01"
+project = "measurement-helpers"
+profile = "exploratory"
+constitution = "2"
+
+[paths]
+contracts  = ["benchmarks/**/*.contract.toml"]
+prior_work = ["development/prior_work/**/*.prior.toml"]

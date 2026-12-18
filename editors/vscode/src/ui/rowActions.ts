@@ -11,7 +11,7 @@ import { taskAgentOptions, type DispatchAgent } from '../model/taskAgents';
 import type { TaskBriefAgent } from '../cli/commands';
 import { access, realpath } from 'node:fs/promises';
 import { confinedPath, unlinkedFile } from '../cli/paths';
-import { handoffDecisionSummary, plainSentence, type InboxEntry } from '../model/inbox';
+import { decisionSourceLabel, handoffDecisionSummary, plainSentence, type InboxEntry } from '../model/inbox';
 import { MILESTONES_FILE } from '../model/drift';
 import { isMachineEvidence, projectFiles, resultAnchors } from '../model/findings';
 import { parseSubmittedManifest } from '../model/full';
@@ -815,7 +815,7 @@ export class RowActions {
     const { title, lines, line } = handoffDecisionSummary(decision, state?.kind === 'ready' ? state.doc.open_decisions : []);
     if (!this.trusted() || !this.projects().includes(project)) return;
     return this.details.showSummary(title, lines,
-      { label: 'Open the handoff', open: () => this.projectFile(project, path, false, 'open', line) });
+      { label: decisionSourceLabel(path), open: () => this.projectFile(project, path, false, 'open', line) });
   }
 }
 

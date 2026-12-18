@@ -3,7 +3,7 @@
     {
       "action": "spend",
       "baseline": "0000000000000000000000000000000000000000",
-      "budget": "none",
+      "budget": "USD 3.00",
       "expires": "2000-01-02T00:00:00Z",
       "nonce": "06e95f82fc4afc7a2e7dbb4007d9ff0d",
       "object": "sha256:e256768e7aa71f79ed23f42a005c9697e431bc760d2e06b3150c77ab96d39ad2",
@@ -13,7 +13,7 @@
       "project": "GEO",
       "repo_id": "00000000-0000-4000-8000-000000000000",
       "requester": null,
-      "scope": "-",
+      "scope": "models=claude-fixture",
       "sign_argv": null,
       "sign_command": null,
       "state": "expired",
@@ -23,7 +23,7 @@
     {
       "action": "spend",
       "baseline": "0000000000000000000000000000000000000000",
-      "budget": "none",
+      "budget": "USD 3.00",
       "expires": "2099-01-01T00:00:00Z",
       "nonce": "d3e83e998137f78c0c7e973875d6e77e",
       "object": "sha256:e256768e7aa71f79ed23f42a005c9697e431bc760d2e06b3150c77ab96d39ad2",
@@ -33,7 +33,7 @@
       "project": "GEO",
       "repo_id": "00000000-0000-4000-8000-000000000000",
       "requester": null,
-      "scope": "-",
+      "scope": "models=claude-fixture",
       "sign_argv": [
         "steward",
         "authorize",
@@ -50,7 +50,7 @@
     {
       "action": "spend",
       "baseline": "0000000000000000000000000000000000000000",
-      "budget": "none",
+      "budget": "USD 3.00",
       "expires": "2099-01-01T00:00:00Z",
       "nonce": "7b274a7e92249e37ac57dd488e04c43a",
       "object": "sha256:e256768e7aa71f79ed23f42a005c9697e431bc760d2e06b3150c77ab96d39ad2",
@@ -60,7 +60,7 @@
       "project": "PEER",
       "repo_id": "00000000-0000-4000-8000-000000000001",
       "requester": null,
-      "scope": "-",
+      "scope": "models=claude-fixture",
       "sign_argv": [
         "steward",
         "authorize",

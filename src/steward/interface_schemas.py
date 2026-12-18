@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, create_model
@@ -381,6 +382,7 @@ class TaskTokens(TypedDict):
     tool_outputs: list[ToolOutput]
     windows: NotRequired[list[TaskWindow]]  # X05: with --format json; oldest first
     attempts: NotRequired[list[TaskAttempt]]  # D02: a sprint task's attempts by the supervisor; newest first
+    cache_share: NotRequired[float | None]  # T5 (1.3): cache reads / all input; null when a log does not record them
 
 
 class SourceFile(TypedDict):
@@ -435,7 +437,7 @@ _add("storage verify", "StorageVerify", artifacts=list[Artifact], problems=list[
 _add("study list", "StudyList", studies=list[Study], invalid=list[str])
 _add("timeline", "Timeline", milestones=list[MilestoneStatus], drift=TimelineDrift)
 _add("tokens report", "TokensReport", tasks=list[TaskTokens], sources=dict[str, Source], issues=list[str],
-     currency=str | None)
+     currency=str | None, cache_share=(float | None, None))  # T5 (1.3): optional, over the tasks listed
 
 
 class PlanTask(TypedDict):
@@ -834,7 +836,7 @@ _add_tag(OTHER_SCHEMAS["init"], "InitPlan", tool_version=str, dry_run=Literal[Tr
          goals=list[str], templates=list[str], actions=list[InitAction], tables=list[str], next=list[str])
 _add_tag(OTHER_SCHEMAS["skills list"], "SkillsList", tool_version=str, bundles=list[Bundle], skills=list[Skill],
          project=SkillsProject | None)
-_add_tag(ERROR_SCHEMA, "Error", tool_version=str, code=Literal["not_configured", "invalid_input"], message=str, exit=int,
+_add_tag(ERROR_SCHEMA, "Error", tool_version=str, code=Literal["not_configured", "invalid_input", "incomplete"], message=str, exit=int,
          hint=str | None)
 
 
@@ -1526,6 +1528,12 @@ class TrendTotals(TypedDict):
     unknown_records: int
     tasks: int
     unavailable: list[TrendUnavailable]
+    # T5 (1.3): optional; cache reads / all input (null: not recorded), the tasks accepted by review attributed here
+    # (null: not attributable, by model or session), observed tokens per accepted task and, when null, why
+    cache_share: NotRequired[float | None]
+    accepted_tasks: NotRequired[int | None]
+    tokens_per_accepted_task: NotRequired[int | None]
+    tokens_per_accepted_task_reason: NotRequired[str | None]
 
 
 class TrendGroup(TrendTotals):
@@ -1535,6 +1543,17 @@ class TrendGroup(TrendTotals):
     last: str
     status: Literal["available", "partial", "unavailable"]
     issues: list[str]
+    previous: NotRequired[int | None]  # T5: by day, week or month, the previous period's tokens per accepted task
+
+
+class TrendHeadline(TypedDict):
+    """T5: the two numbers above the chart."""
+    period: str
+    tokens_per_accepted_task: int | None
+    previous: int | None
+    change: float | None
+    cache_share: float | None
+    reason: str | None
 
 
 class TrendTask(TypedDict):
@@ -1543,27 +1562,156 @@ class TrendTask(TypedDict):
 
 
 class TokensTrend(BaseModel):
-    """Observed tokens grouped by sprint, agent or day (`steward tokens trend`), from the events `tokens report`
+    """Observed tokens grouped by sprint, agent, day, week, month, model or session (`steward tokens trend`), from
+    the events `tokens report`
     attributes to tasks. Each group and the totals carry input, output, cache read, cache write and reasoning
     tokens (reasoning is part of output), the usage `records` counted, the `unknown_records` that were missing or
     incomplete, and the `tasks` with usage. A count a usage record lacks is null and named in `unavailable` (with how
-    many records lack it), never zero. `key` is the sprint ID, agent or UTC day; null for usage outside every sprint.
-    `reason` says why there is nothing to draw (no agent logs named, or no usage matched), else null."""
+    many records lack it), never zero. `key` is the sprint ID, agent, UTC day, ISO week (2026-W49), month (2026-12),
+    model ID or agent-prefixed session hash; null for usage outside every sprint, or without a recorded model or
+    session. `reason` says why there is nothing to draw (no agent logs named, or no usage matched), else null. From 1.3
+    (T5), optional: each group's and the totals' `cache_share`, `accepted_tasks`, `tokens_per_accepted_task` (with
+    `tokens_per_accepted_task_reason` when null), a day's, week's or month's `previous`, and the `headline`."""
 
     model_config = ConfigDict(extra="forbid")
 
     schema_: Literal["steward.tokens_trend/0.1"] = Field(alias="schema")
     project: str
-    by: Literal["sprint", "agent", "day"]
+    by: Literal["sprint", "agent", "day", "week", "month", "model", "session"]
     reason: str | None
     groups: list[TrendGroup]
     totals: TrendTotals
     tasks_without_usage: list[TrendTask]
     sources: dict[str, Source]
     issues: list[str]
+    headline: TrendHeadline | None = None  # T5 (1.3): optional
 
 
 SCHEMAS[OTHER_SCHEMAS["tokens trend"].replace("/", "-") + ".schema.json"] = TokensTrend
+
+
+ProfileCategory = Literal["reading", "searching", "listing", "git", "tests_builds", "steward", "editing", "web",
+                          "other"]
+ProfileCount = Literal["input", "cached_input", "cache_write", "output", "reasoning"]
+
+
+class ProfileScope(TypedDict):
+    task: str | None
+    since: str | None
+
+
+class ProfileTotals(TypedDict):
+    tokens: int | None
+    input: int | None
+    cached_input: int | None
+    cache_write: int | None
+    output: int | None
+    reasoning: int | None
+    records: int
+    unknown_records: int
+    not_recorded: list[ProfileCount]
+
+
+class ProfileAgent(ProfileTotals):
+    agent: str
+
+
+class ProfileToolResults(TypedDict):
+    calls: int
+    bytes: int
+    words: int
+    tool_not_recorded: int
+
+
+class ProfileByCategory(TypedDict):
+    category: ProfileCategory
+    calls: int
+    bytes: int
+    words: int
+    share: float
+
+
+class ProfileByTool(TypedDict):
+    tool: str | None
+    calls: int
+    bytes: int
+    words: int
+    share: float
+
+
+class ProfileByCommand(TypedDict):
+    command: str
+    category: ProfileCategory
+    calls: int
+    bytes: int
+    words: int
+    share: float
+
+
+class ProfileFile(TypedDict):
+    path: str
+    reads: int
+    bytes: int
+
+
+class ProfileReread(TypedDict):
+    path: str
+    count: int
+    bytes: int
+    sessions: int
+
+
+class ProfileWideSearch(TypedDict):
+    tool: str | None
+    command: str | None
+    bytes: int
+    lines: int | None
+    rule: Literal["lines > 200", "bytes > 16 KiB (lines not recorded)"]
+
+
+class ProfileResult(TypedDict):
+    tool: str | None
+    command: str | None
+    category: ProfileCategory
+    bytes: int
+    lines: int | None
+
+
+class TokensProfile(BaseModel):
+    """Where an agent's context went (`steward tokens profile`, 1.3), from the local harness logs `tokens report`
+    reads, for all activity or one task's windows (`scope`). `totals` and `agents` are provider-reported tokens:
+    `input` includes cached input, `reasoning` is part of `output`; a count a log lacks is null and named in
+    `not_recorded`, never zero. Every other number is the size of recorded tool output in bytes, lines or words, never
+    converted to tokens. `tool` is the harness tool name and `command` a shell command's family (`git diff`,
+    `pytest`), never the command line; either is null where the log does not record it. `share` is the percentage of
+    all tool-output bytes. `files` are repository-relative (`(outside)/NAME` outside the repository); a file's
+    `bytes` count only results that read that file alone. A re-read is a file read again in one session with no edit
+    to it between: `count` is the reads in such runs, `bytes` the output of the reads after the first. A wide search
+    returned more than 200 lines, or, where lines are not recorded, more than 16 KiB (`rule` says which). No content
+    is included. `reason` says why there is nothing to profile, else null."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_: Literal["steward.tokens_profile/0.1"] = Field(alias="schema")
+    project: str
+    scope: ProfileScope
+    reason: str | None
+    totals: ProfileTotals
+    agents: list[ProfileAgent]
+    tool_results: ProfileToolResults
+    by_category: list[ProfileByCategory]
+    by_tool: list[ProfileByTool]
+    by_command: list[ProfileByCommand]
+    files: list[ProfileFile]
+    rereads: list[ProfileReread]
+    wide_searches: list[ProfileWideSearch]
+    wide_search_count: int
+    largest: list[ProfileResult]
+    sources: dict[str, Source]
+    issues: list[str]
+
+
+SCHEMAS[OTHER_SCHEMAS["tokens profile"].replace("/", "-") + ".schema.json"] = TokensProfile
 
 
 class ReadinessVersion(TypedDict):
@@ -1615,6 +1763,152 @@ class ReleaseReadiness(BaseModel):
 
 
 SCHEMAS[OTHER_SCHEMAS["release readiness"].replace("/", "-") + ".schema.json"] = ReleaseReadiness
+
+
+class OutlineItem(TypedDict):
+    kind: str
+    name: str
+    start: int
+    end: int
+    depth: int
+    words: NotRequired[int]
+
+
+OutlineKind = Literal["python", "markdown", "toml", "json", "yaml", "typescript", "javascript", "r", "shell", "text",
+                      "binary"]
+OutlineExactness = Literal["exact", "approximate", "none"]
+
+
+class OutlineFile(TypedDict):
+    path: str
+    lines: int | None
+    kind: OutlineKind
+    exactness: OutlineExactness
+    status: Literal["parsed", "unparsed", "plain", "binary", "unreadable"]
+    items: list[OutlineItem]
+
+
+class OutlineEntry(TypedDict):
+    path: str
+    lines: int | None
+    kind: Literal["text", "binary", "link", "unreadable"]
+
+
+class OutlineDirectory(TypedDict):
+    path: str
+    files: int
+    listed: bool
+    entries: list[OutlineEntry]
+
+
+class OutlineMatch(OutlineItem):
+    path: str
+    exactness: OutlineExactness
+
+
+class OutlineRefused(TypedDict):
+    path: str
+    reason: str
+
+
+class Outline(BaseModel):
+    """A file's symbols or sections with line ranges (`steward outline PATH... [--find NAME]`), so an agent reads only
+    the part it needs. Read-only; paths are repository-relative (a refused path is shown as given). Each file has its
+    `lines` (null for a binary file), `kind`, `exactness` (exact: Python by `ast`, Markdown ATX headings outside fenced
+    code, TOML tables checked with `tomllib`, JSON top-level keys; approximate: YAML top-level keys and the TypeScript,
+    JavaScript, R and shell patterns, or a file that did not parse; none: no outline, read it whole) and `status`.
+    Each item has a `kind` (class, def, async def, h1 – h6, table, array table, key, function, const, export, …), a
+    `name`, 1-based inclusive `start` and `end` lines, a nesting `depth` (a method is 1; a Markdown heading is its
+    level minus one) and, for Markdown, the `words` in its section. A directory lists its tracked files with line
+    counts when it has at most 200 (`listed`), else only their number. `matches` are the definitions named `find`.
+    Order: `files`, `directories` and `refused` in the order the paths were given; items in file order (by line);
+    directory entries and `matches` by path (A to Z), then by line."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_: Literal["steward.outline/0.1"] = Field(alias="schema")
+    find: str | None
+    files: list[OutlineFile]
+    directories: list[OutlineDirectory]
+    matches: list[OutlineMatch]
+    refused: list[OutlineRefused]
+
+
+SCHEMAS[OTHER_SCHEMAS["outline"].replace("/", "-") + ".schema.json"] = Outline
+
+
+class RtcHolder(TypedDict):
+    permit: int | None
+    project: str | None
+    run: str | None
+    label: str | None
+    pid: int | None
+    since: str | None
+    estimate_min: float | None
+
+
+class RtcHolding(TypedDict):
+    position: int
+    pid: int | None
+    since: str | None
+    expected_start: str | None
+
+
+class RtcSlot(TypedDict):
+    name: str
+    permits: int
+    cleared: list[RtcHolder]
+    unknown_busy: int
+    stale: list[RtcHolder]
+    holding: list[RtcHolding]
+
+
+class RtcAirspace(TypedDict):
+    scope: Literal["shared", "repository"]
+    dir: str
+
+
+class RtcNotam(TypedDict):
+    agent: str
+    until: str
+    reason: str
+    state: str
+
+
+class RtcGroundStop(TypedDict):
+    id: str
+    since: str
+    reason: str
+
+
+class RtcAdvisory(TypedDict):
+    sprint: str
+    tasks: list[str]
+    files: list[str]
+
+
+class RtcStatus(BaseModel):
+    """Resource Traffic Control (`steward rtc status`, 1.3): the run slots of this machine's airspace (a shared
+    `slots_dir`, else this repository's), read without taking any lock. Per slot: `cleared` holders (running, their
+    process alive), `unknown_busy` permits held without a record while jobs are queued (a run from before 1.3), `stale` holder records (the holder ended; the permit is free) and `holding` jobs (queued, first
+    come first served, with an `expected_start` from the holders' estimates, null when unknown). `notams` are the
+    coworker blackouts; `ground_stop` is the active machine-wide stop on new runs, or null; `advisories` are pairs of
+    running or in-review tasks of an open sprint that change the same files; `problems` name a record that could not be
+    read. Order: slots by name (A to Z); holders by permit; holding by position; notams as the blackout record lists
+    them; advisories by sprint file, then task order."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_: Literal["steward.rtc_status/0.1"] = Field(alias="schema")
+    airspace: RtcAirspace
+    slots: list[RtcSlot]
+    notams: list[RtcNotam]
+    ground_stop: RtcGroundStop | None
+    advisories: list[RtcAdvisory]
+    problems: list[str]
+
+
+SCHEMAS[OTHER_SCHEMAS["rtc status"].replace("/", "-") + ".schema.json"] = RtcStatus
 
 
 class PathRule(TypedDict):
@@ -1746,6 +2040,11 @@ ORDER = {
                     "first); `tasks_without_usage` newest first (by the start of the task's latest window, then by "
                     "task, highest first); `unavailable` in the order input, output, cache read, cache write, "
                     "reasoning; `issues` A to Z.",
+    "tokens_profile": "Order: `agents` A to Z; `by_category`, `by_tool`, `by_command`, `files`, `rereads`, "
+                      "`wide_searches` and `largest` largest first (by bytes, then by calls or reads, then by name); "
+                      "`by_command` the 15 largest, `files`, `rereads`, `wide_searches` and `largest` the 10 "
+                      "largest; `not_recorded` in the order input, cached input, cache write, output, reasoning; "
+                      "`issues` A to Z.",
     "validations": "Order: records newest first (by date, then by natural ID, highest first); `claims` by their "
                    "newest record, each with its records and current outcomes newest first; `contradictions` newest "
                    "first; `invalid` by path; `superseded_by` by natural ID, highest first.",
@@ -1757,12 +2056,204 @@ ORDER = {
 def _describe_order() -> None:
     for name, model in SCHEMAS.items():
         stem = name.removesuffix(".schema.json").rsplit("-", 1)[0].removeprefix("steward.")
-        if stem in ("agents_list", "agents_status", "timeline_events", "charts", "release_readiness"):  # its docstring already says its order
+        if stem in ("agents_list", "agents_status", "timeline_events", "charts", "release_readiness",
+                    "outline", "rtc_status"):  # its docstring already says its order
             continue
-        own = (model.__doc__ or "").strip() if model in (ProgressAudit, LastError) else ""
+        # cleandoc: Python 3.13 dedents docstrings when compiling and 3.11 does not; the schema must not depend on it
+        own = inspect.cleandoc(model.__doc__ or "") if model in (ProgressAudit, LastError, TokensProfile) else ""
         text = ORDER.get(stem, _UNDATED)
         model.model_config["json_schema_extra"] = {"description": f"{own} {text}" if own else text}
         model.model_rebuild(force=True)
 
 
 _describe_order()
+
+
+class StoryFact(TypedDict):
+    section: str
+    text: str
+    source: str
+
+
+class StoryStale(TypedDict):
+    path: str
+    message: str
+
+
+class StoryFile(TypedDict):
+    path: str
+    exists: bool
+    stamped: bool
+    stale: list[StoryStale]
+
+
+class Story(BaseModel):
+    """The storyteller (`steward story`, 1.3, C9): the facts the project's records hold, each with the record it comes
+    from (`source`), grouped by the story's sections for one audience (`for`: newcomer, paper, talk or report). It
+    never states a fact without a source. `story` is the living STORY.md: whether it exists, whether its sources were
+    stamped (`steward story stamp`), and the linked records that changed since (`stale`). Order: facts by section, as `sections` lists them; stale by path."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_: Literal["steward.story/0.1"] = Field(alias="schema")
+    project: str
+    for_: Literal["newcomer", "paper", "talk", "report"] = Field(alias="for")
+    sections: list[str]
+    facts: list[StoryFact]
+    story: StoryFile
+
+
+SCHEMAS[OTHER_SCHEMAS["story"].replace("/", "-") + ".schema.json"] = Story
+
+
+class ResearcherStatus(BaseModel):
+    """Researcher availability (`steward researcher status`, 1.3, H5). `mode` is what a person set (available, limited,
+    away, overnight, paused); `state` is the mode, or `overdue` once `until` passed while away: expected, not confirmed
+    (`confirmed` false); overdue widens nothing. `scope`: the project's own record, the machine-wide default, or
+    `default` when neither exists. `set_by` is always `human` when set. Order: not applicable (one record)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_: Literal["steward.researcher_status/0.1"] = Field(alias="schema")
+    mode: Literal["available", "limited", "away", "overnight", "paused"]
+    state: Literal["available", "limited", "away", "overnight", "paused", "overdue"]
+    scope: Literal["project", "machine", "default"]
+    since: str | None
+    until: str | None
+    set_by: str | None
+    note: str | None
+    sprint: str | None
+    confirmed: bool
+    file: str | None
+
+
+class DecisionOption(TypedDict):
+    command: str
+    consequence: str
+
+
+class DecisionBasis(TypedDict):
+    seq: int | None
+    event: str
+
+
+class SprintDecision(TypedDict):
+    id: str
+    sprint: str
+    task: str | None
+    class_: Annotated[Literal["critical blocking", "deferred human", "delegable", "pre-authorized", "prohibited"],
+                      Field(alias="class")]
+    reason: str
+    options: list[DecisionOption]
+    recommendation: dict[str, str] | None
+    evidence: list[str]
+    blocks: list[str]
+    continues: list[str]
+    authorization: Literal["none", "signature", "terminal"]
+    basis: DecisionBasis
+    time: str | None
+
+
+class SprintDecisions(TypedDict):
+    sprint: str
+    source: str
+    decisions: list[SprintDecision]
+
+
+class ResearcherDecisions(BaseModel):
+    """The decision inbox (`steward researcher decisions`, 1.3, H7): per sprint, the recorded decisions that still wait
+    (their task has not moved since), from `.steward/sprints/<id>/decisions.jsonl`. Each is answered only with the
+    existing commands its `options` name. Order: sprints by ID (A to Z); decisions critical first, then deferred,
+    then delegable, newest first within a class."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_: Literal["steward.researcher_decisions/0.1"] = Field(alias="schema")
+    sprints: list[SprintDecisions]
+
+
+class DebriefTask(TypedDict):
+    task: str
+    title: str
+    state: str
+    checks_passed: int
+    checks: int
+    merged: str | None
+    attempts: int
+    peak_mem_mb: float | None
+    tokens: int | None
+    report: str | None
+
+
+class DebriefDecision(TypedDict):
+    id: str
+    task: str | None
+    class_: Annotated[str, Field(alias="class")]
+    reason: str
+    options: list[DecisionOption]
+    authorization: str
+
+
+class DebriefResource(TypedDict):
+    time: str | None
+    task: str | None
+    action: str
+    readings: dict[str, JsonValue]
+    source: str
+
+
+class DebriefFact(TypedDict):
+    section: str
+    text: str
+    source: str
+    time: str | None
+
+
+class DebriefTokens(TypedDict):
+    recorded: bool
+    total: int | None
+    note: str | None
+
+
+class DebriefAvailability(TypedDict):
+    state: str
+    line: str
+
+
+class ResearcherDebrief(BaseModel):
+    """The debrief (`steward researcher debrief`, alias `briefing`; 1.3, H8): what the records hold for a returning
+    researcher: one sentence, the decisions that wait (critical first), each task's state, checks and merge, resource
+    events with their readings, tokens where a record holds them, risks, and the night's story (facts with their
+    sources). Built from records only; it never states that a sprint succeeded. Order: `tasks` in the sprint's order;
+    `decisions` critical first; `resources` and `story` oldest first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_: Literal["steward.researcher_debrief/0.1"] = Field(alias="schema")
+    sprint: str
+    sentence: str
+    ran: str | None
+    availability: DebriefAvailability
+    decisions: list[DebriefDecision]
+    tasks: list[DebriefTask]
+    resources: list[DebriefResource]
+    tokens: DebriefTokens
+    risks: list[str]
+    story: list[DebriefFact]
+    sources: list[str]
+
+
+for _name, _model in (("researcher status", ResearcherStatus), ("researcher decisions", ResearcherDecisions),
+                      ("researcher debrief", ResearcherDebrief)):
+    SCHEMAS[OTHER_SCHEMAS[_name].replace("/", "-") + ".schema.json"] = _model
+
+for name, fields in {
+    "adoption explain": {"tool_version": str, "registry_digest": str, "capability": Object},
+    "adoption status": {"tool_version": str, "registry_digest": str, "from": str, "to": str, "share_preview": bool, "items": list[Object], "build": Literal["development", "packaged"], "coverage": (Object | None, None)},
+}.items():
+    tag = OTHER_SCHEMAS[name]
+    stem, version = tag.split("/")
+    model = _document(name.title().replace(" ", ""), tag, **fields)
+    model.model_config["json_schema_extra"] = {"description": "Order: capabilities by stable ID, local evidence by declaration then run ID."}
+    model.model_rebuild(force=True)
+    SCHEMAS[f"{stem}-{version}.schema.json"] = model

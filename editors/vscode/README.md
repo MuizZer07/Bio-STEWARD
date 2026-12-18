@@ -2,7 +2,9 @@
 
 # Bio-STEWARD for VS Code
 
-Check your computational biology project inside VS Code and jump straight to the files that need attention: a gene
+Release 1.3.0.
+
+Keep research work checkable and monitor running work inside VS Code and jump straight to the files that need attention: a gene
 symbol a spreadsheet turned into a date, a data table missing a required column, a record a paper still needs.
 Start with **Quick setup**; you add checks for your own project as you go.
 The same sidebar tells you what needs you today, what work is open and what waits for your approval.
@@ -44,21 +46,22 @@ result in a sentence and the problems first. Click a problem to open the file at
 
 ## What else you see
 
-Five views at most, each shown only when it has something for you:
+The cockpit uses these views:
 
 | View | Answers |
 |---|---|
 | **Today** | What needs me now? |
-| **Checks** | Did the project pass its checks, and what blocks it? |
+| **Preflight** | Is the declared gate GO or NO-GO? |
 | **Work** | Which tasks are in review, blocked or due? |
-| **Approvals** | Is a request waiting for my signature? (Only if your project uses signed approvals.) |
+| **RTC Board** | Which permits are cleared, holding or stopped? |
+| **Clearances** | Is a request waiting for my signature? (Only if your project uses signed approvals.) |
 | **Papers & Talks** | Did the paper build, and are the slides exported? |
 
 ![Papers & Talks: the paper with its built PDF, readiness and submission manifest, and the talk with its exported slides](media/readme/publication.png)
 
 **More tools…** opens plans, the timeline, milestones, decisions, research records and more, one at a time in the
 bottom panel. **Where am I?** and **Prepare release** (a checklist of what still blocks a release) open as editor tabs.
-The [full guide](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/vscode.md) shows every view and tool.
+**Open Research Story** and **Open Researcher Debrief** open local record-based views. Worker Availability lists coworker availability and blackouts. Token Trends groups measured task usage by week, month, model or session. The [full guide](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/vscode.md) shows every view and tool.
 
 ## Safe by design
 
@@ -92,3 +95,6 @@ The [full guide](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/
 - [Cite Bio-STEWARD · DOI 10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977)
 - [MIT licence](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 - [Source, releases and issues](https://github.com/MuizZer07/Bio-STEWARD)
+- Listing: [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward).
+
+[Worked example: a seeded biological data fault and the RTC board](../../docs/assets/rtc-demo.svg) (recorded CLI timings, illustrative editor layout).

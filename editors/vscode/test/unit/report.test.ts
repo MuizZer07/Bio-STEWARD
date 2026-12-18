@@ -103,3 +103,15 @@ it('test_AH9_accepts_gate_evidence_and_other_optional_fields', () => {
   result.reason = 3;
   assert.equal(reportValidator()(report), false);
 });
+
+it('reads both the released 1.2 report and the 1.3 candidate report', () => {
+  const root = join(__dirname, '..', '..', '..', 'test');
+  for (const [version, path] of [
+    ['1.2.0', join(root, 'recorded', 'v1.2', 'geo-report.json')],
+    ['1.3.0', join(root, 'fixtures', 'reports', 'geo.json')],
+  ]) {
+    const report = JSON.parse(readFileSync(path, 'utf8')) as Report;
+    assert.equal(report.envelope.tool_version, version);
+    assert.ok(reportValidator()(report), JSON.stringify(reportValidator().errors));
+  }
+});

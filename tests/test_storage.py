@@ -45,7 +45,7 @@ def record(cli, path="models/w.bin", retrieval="dvc pull models/w.bin", *extra):
     return out
 
 
-def test_not_configured_is_not_applicable(cli, tmp_path):
+def test_storage_not_configured_is_not_applicable(cli, tmp_path):
     cli("init", "--repo", tmp_path)
     _, out, _ = cli("check", "--repo", tmp_path, "--format", "json", "storage")
     assert one(json.loads(out), "R-50")["status"] == "NOT_APPLICABLE"
@@ -144,7 +144,7 @@ def test_a_large_tracked_file_is_reported_until_registered(cli, repo):
     assert "R-50.large_tracked" not in codes(r50(cli, repo))
 
 
-def test_paths_outside_the_repository_are_refused(cli, repo, tmp_path):
+def test_storage_paths_outside_the_repository_are_refused(cli, repo, tmp_path):
     outside = tmp_path / "outside.bin"
     outside.write_bytes(b"x")
     (repo / "models/link.bin").symlink_to(outside)

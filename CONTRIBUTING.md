@@ -31,3 +31,11 @@ Other people may triage when the maintainer names them there.
 
 ## Licence
 By contributing you agree that your contribution is licensed under the [MIT licence](LICENSE).
+
+## Feature admission checklist
+
+- Name the project need and a real demand signal or documented defect. Explain why existing capabilities cannot absorb it.
+- Define scope, evidence, status meanings, prerequisites, failure cases and authority boundaries. Preserve existing 1.x commands, configuration and report contracts.
+- Specify named acceptance tests and an independent review. Keep fixtures generic and offline. Record unsupported measurements and limitations.
+- For a skill, identify the kit and justify admission without raising its description budget. Measure footprint and any agent-facing changes.
+- Add a user-facing example, upgrade notes, and the release and adoption evidence required by the specification.

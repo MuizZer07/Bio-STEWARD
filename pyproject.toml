@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "bio-steward"
-version = "1.2.0"
+version = "1.3.0"
 description = "Bio-STEWARD (Scientific Toolkit for Engineering, Workflow Assurance, Reproducibility, and Development): the engineering and integrity layer for agentic computational biology."
 readme = "docs/pypi.md"
 license = "MIT"
@@ -12,8 +12,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Muiz Khan" }]
 requires-python = ">=3.11"
 dependencies = ["pydantic>=2.6,<3", "psutil>=5.9"]
-keywords = ["computational biology", "bioinformatics", "ai agents", "agentic engineering", "research integrity",
-            "benchmark leakage", "provenance", "agent skills", "claude code", "llm evaluation"]
+keywords = ["computational biology", "bioinformatics", "reproducibility", "scientific workflow", "research integrity", "provenance", "benchmarking", "agent skills"]
 classifiers = [
   "Development Status :: 5 - Production/Stable",
   "Intended Audience :: Science/Research",
@@ -58,7 +57,7 @@ steward = "steward.cli:main"
 [tool.hatch.build.targets.sdist]
 include = ["/src", "/skills", "/templates", "/schemas", "/tests", "/examples", "/tools", "/README.md", "/docs/pypi.md",
            "/docs/assets", "/LICENSE",
-           "/CHANGELOG.md", "/CITATION.cff", "/CONSTITUTION.md", "/pyproject.toml"]
+           "/CHANGELOG.md", "/CITATION.cff", "/release_identity.toml", "/CONSTITUTION.md", "/pyproject.toml"]
 exclude = ["/development", "/.github", "/.steward", "**/.steward", "**/__pycache__", "**/*.pyc", "**/.DS_Store",
            "**/*.aux", "**/*.fls", "**/*.fdb_latexmk"]
 

@@ -427,19 +427,24 @@ def _short(n: float) -> str:
 def trend(doc: dict[str, Any], title: str = "Observed tokens", width: int = 720) -> str:
     """The token trend (`steward tokens trend --format svg`): one column per group, oldest on the left so time runs
     left to right, each split into input and output tokens. A group whose counts are unavailable is drawn as an empty
-    dashed column marked n/a. It has a title, a text alternative (`<desc>`, newest first) and no script."""
+    dashed column marked n/a. It has a title, a text alternative (`<desc>`, newest first) and no script. T5 (1.3): the
+    headline (tokens per accepted task, cache share) is drawn above the columns and opens the text alternative."""
+    from .tokens_trend import headline_lines
+
     groups = doc["groups"]
+    headline = headline_lines(doc)
     shown = list(reversed(groups[:TREND_LIMIT]))  # drawn oldest first
-    left, right, top, bottom_pad = 64, 20, 64, 64
+    left, right, top, bottom_pad = 64, 20, 64 + 18 * len(headline), 64
     col = max(14, min(56, (width - left - right) // max(1, len(shown))))
     width = max(width, left + right + col * len(shown))
-    height = 320
+    height = 256 + top
     plot_h = height - top - bottom_pad
     vmax = max([g["tokens"] for g in shown if g["tokens"] is not None] + [1])
     total = doc["totals"]["tokens"]
     desc = [f"{len(groups)} group(s) by {doc['by']}"
             + (f" from {groups[-1]['first'][:10]} to {groups[0]['last'][:10]}" if groups else "")
             + (f"; {total:,} observed tokens in all." if total is not None else ".")]
+    desc += [f"{line}." for line in headline]
     if doc.get("reason"):
         desc.append(f"Unavailable: {doc['reason']}.")
     if len(groups) > len(shown):
@@ -462,7 +467,9 @@ def trend(doc: dict[str, Any], title: str = "Observed tokens", width: int = 720)
            f'<rect class="trend-input" x="{width - 190}" y="16" width="10" height="10" rx="2"/>'
            f'<text class="muted" x="{width - 176}" y="25">input</text>',
            f'<rect class="trend-output" x="{width - 120}" y="16" width="10" height="10" rx="2"/>'
-           f'<text class="muted" x="{width - 106}" y="25">output</text>']
+           f'<text class="muted" x="{width - 106}" y="25">output</text>',
+           *(f'<text class="ink" x="16" y="{64 + 18 * i}" font-size="12">{escape(line)}</text>'
+             for i, line in enumerate(headline))]
     base = top + plot_h
     for k in range(5):
         y = base - plot_h * k / 4
@@ -491,5 +498,58 @@ def trend(doc: dict[str, Any], title: str = "Observed tokens", width: int = 720)
         if i % step == 0:
             out.append(f'<text class="muted" x="{x + w / 2:.1f}" y="{base + 16}" text-anchor="middle" '
                        f'font-size="10">{escape(str(g["label"])[:12])}</text>')
+    out.append("</svg>")
+    return "\n".join(out) + "\n"
+
+
+# ---------------------------------------------------------------- where the tokens went (1.3, T1)
+PROFILE_STYLE = """<style>
+  .profile-bar { fill: #4c7bd9; }
+  @media (prefers-color-scheme: dark) { .profile-bar { fill: #7ea3ee; } }
+</style>"""
+
+
+def profile(doc: dict[str, Any], title: str = "Tool output by category", width: int = 720) -> str:
+    """`steward tokens profile --format svg`: one horizontal bar per category of tool output, largest first, in bytes
+    (the recorded output size; never converted to tokens). It has a title, a text alternative (`<desc>`) and no
+    script."""
+    rows = doc["by_category"]
+    total = doc["tool_results"]["bytes"]
+    bar_h, gap, left, top = 18, 8, 120, 60
+    height = top + max(1, len(rows)) * (bar_h + gap) + 36
+    plot = width - left - 150
+    vmax = max([r["bytes"] for r in rows] + [1])
+    desc = [f"{doc['tool_results']['calls']:,} tool results, {total:,} bytes in all"
+            + (f"; provider-reported tokens {doc['totals']['tokens']:,}." if doc["totals"]["tokens"] is not None
+               else "; provider-reported tokens not recorded.")]
+    if doc.get("reason"):
+        desc.append(f"Unavailable: {doc['reason']}.")
+    if rows:
+        desc.append("Largest first: " + "; ".join(f"{r['category']} {r['bytes']:,} bytes ({r['share']}%, "
+                                                    f"{r['calls']} calls)" for r in rows) + ".")
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="100%" role="img" '
+           'aria-labelledby="profile-title profile-desc">',
+           f'<title id="profile-title">{escape(title)}</title>',
+           f'<desc id="profile-desc">{_map_xml(" ".join(desc))}</desc>', STYLE, PROFILE_STYLE,
+           f'<rect class="bg" width="{width}" height="{height}" rx="10"/>',
+           f'<text class="ink" x="16" y="26" font-weight="600" font-size="15">{escape(title)}</text>',
+           f'<text class="muted" x="16" y="44">{escape(desc[0])}</text>']
+    for k in range(5):
+        x = left + plot * k / 4
+        out.append(f'<line class="grid" x1="{x:.1f}" y1="{top - 6}" x2="{x:.1f}" y2="{height - 28}"/>')
+        out.append(f'<text class="muted" x="{x:.1f}" y="{height - 12}" text-anchor="middle">'
+                   f'{_short(vmax * k / 4)}B</text>')
+    if not rows:
+        out.append(f'<text class="muted" x="{left + 10}" y="{top + 13}">'
+                   f'{escape(doc.get("reason") or "No tool output recorded.")}</text>')
+    for i, r in enumerate(rows):
+        y = top + i * (bar_h + gap)
+        w = max(2.0, plot * r["bytes"] / vmax)
+        label = escape(r["category"].replace("_", " and ") if r["category"] == "tests_builds" else r["category"])
+        out.append(f'<text class="ink" x="{left - 10}" y="{y + 13}" text-anchor="end">{label}</text>')
+        out.append(f'<rect class="profile-bar" x="{left}" y="{y}" width="{w:.1f}" height="{bar_h}" rx="4">'
+                   f'<title>{label}: {r["bytes"]:,} bytes, {r["share"]}%, {r["calls"]} calls</title></rect>')
+        out.append(f'<text class="muted" x="{left + w + 6:.1f}" y="{y + 13}">{_short(r["bytes"])}B  '
+                   f'{r["share"]}%</text>')
     out.append("</svg>")
     return "\n".join(out) + "\n"

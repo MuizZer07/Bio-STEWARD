@@ -261,6 +261,10 @@ def check(agent: str, now: dt.datetime) -> None:
 
 
 def spawn(agent: str, create, clock=None):
+    from . import rtc
+
+    if (grounded := rtc.refuse_if_ground_stop()) is not None:  # RTC N4: a ground stop holds every new launch
+        raise Refused(grounded)
     # Only the actual process creation is inside the policy lock.
     with _policy(create=True) as (_, _, _, active, _):
         if agent in active:

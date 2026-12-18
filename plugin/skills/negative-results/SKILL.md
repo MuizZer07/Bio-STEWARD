@@ -1,6 +1,6 @@
 ---
 name: negative-results
-description: Record every failed or negative result with where it will be reported; never drop or relabel it. Use when an experiment, run, check or hypothesis fails or gives a null result.
+description: Record every failed or null result and where it is reported; never drop or relabel it. Use when an experiment, run, check or hypothesis fails.
 ---
 
 # Negative results

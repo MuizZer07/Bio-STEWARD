@@ -1,0 +1,56 @@
+{
+  "agents": [],
+  "by_category": [],
+  "by_command": [],
+  "by_tool": [],
+  "files": [],
+  "issues": [],
+  "largest": [],
+  "project": "Demo",
+  "reason": "no agent logs named in steward.toml [tokens] or on the command line",
+  "rereads": [],
+  "schema": "steward.tokens_profile/0.1",
+  "scope": {
+    "since": null,
+    "task": null
+  },
+  "sources": {
+    "claude": {
+      "files": [],
+      "status": "unavailable"
+    },
+    "codex": {
+      "files": [],
+      "status": "unavailable"
+    },
+    "gemini": {
+      "files": [],
+      "status": "unavailable"
+    }
+  },
+  "tool_results": {
+    "bytes": 0,
+    "calls": 0,
+    "tool_not_recorded": 0,
+    "words": 0
+  },
+  "totals": {
+    "cache_write": null,
+    "cached_input": null,
+    "input": null,
+    "not_recorded": [
+      "input",
+      "cached_input",
+      "cache_write",
+      "output",
+      "reasoning"
+    ],
+    "output": null,
+    "reasoning": null,
+    "records": 0,
+    "tokens": null,
+    "unknown_records": 0
+  },
+  "wide_search_count": 0,
+  "wide_searches": []
+}

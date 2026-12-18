@@ -1,6 +1,6 @@
 ---
 name: task-lifecycle
-description: Spec, hold for a recorded GO, implement, get independent review, never self-approve. Use when starting, implementing or reviewing a task, or when a human grants or withholds a go-ahead.
+description: Spec, hold for a recorded GO, implement, get independent review, never self-approve. Use when starting, implementing or reviewing a task, or when a human grants or withholds a GO.
 ---
 
 # Task lifecycle

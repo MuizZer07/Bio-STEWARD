@@ -11,7 +11,7 @@ import type { TestApi } from '../../src/extension';
 import { parseBoard, type BoardDocument } from '../../src/model/full';
 import { priorityTask } from '../../src/model/tasks';
 import { orderProjects } from '../../src/model/today';
-import { EMPTY_SENTENCES, logFolderHints, parseTokensReport, SETTING_KEYS, type TokensReport } from '../../src/model/tokens';
+import { costText, EMPTY_SENTENCES, logFolderHints, parseTokensReport, SETTING_KEYS, type TokensReport } from '../../src/model/tokens';
 import { homedir } from 'node:os';
 import type { ViewNode } from '../../src/model/views';
 import { emptySettings, windowTarget } from '../../src/ui/tokens';
@@ -164,7 +164,8 @@ describe('Tasks and Tokens (U03)', () => {
       assert.equal(nodes.some((n) => n.kind === 'tokens-setup'), false);
       const rows = rowsOf(nodes);
       assert.deepEqual(rows.map((n) => n.label), expected.tasks.map((t) => t.task));
-      assert.equal(rows[0].description, `${expected.tasks[0].tokens?.toLocaleString('en-US')} tokens · ${expected.tasks[0].status}` +
+      const cost = expected.tasks[0].cost === null ? '' : ` · ${costText(expected.tasks[0].cost, expected.currency)}`;
+      assert.equal(rows[0].description, `${expected.tasks[0].tokens?.toLocaleString('en-US')} tokens${cost} · ${expected.tasks[0].status}` +
         (expected.tasks[0].task === 'all activity' ? ' · shared across projects' : ''));
       assert.deepEqual(rows[0].children?.filter((n) => n.kind === 'tokens-model').map((n) => n.label),
         expected.tasks[0].models.map((m) => `${m.agent} / ${m.model}`));

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="100%" role="img" aria-label="Unattended sprints: before leaving, the researcher approves the execution envelope with steward researcher overnight. While away, the dispatcher runs only the sprint's tasks inside the envelope; a task that needs the researcher becomes a decision record and other tasks continue; with no eligible work left, the dispatcher ends after writing its decisions. On return, steward researcher debrief reads the records, decisions critical first, and the researcher answers each decision with an existing sprint command.">
+  <style>
+    .bg { fill: #f6f8fb; } .box { fill: #ffffff; stroke: #c7cfdc; stroke-width: 1.5; } .ink { fill: #1d2330; }
+    .muted { fill: #5b6475; } .line { stroke: #8792a6; stroke-width: 1.6; fill: none; }
+    .done { fill: #e3f4e8; stroke: #3d9a5b; stroke-width: 1.5; } .run { fill: #e6eefb; stroke: #4a72c4; stroke-width: 1.5; }
+    .warn { fill: #fdf1e1; stroke: #d08a26; stroke-width: 1.5; } .arrow { fill: #8792a6; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f1219; } .box { fill: #171b25; stroke: #3a4254; } .ink { fill: #e6e9ef; } .muted { fill: #9aa3b5; }
+      .line { stroke: #6b768b; } .arrow { fill: #6b768b; }
+      .done { fill: #13301d; stroke: #4caf6e; } .run { fill: #172440; stroke: #5b86d6; } .warn { fill: #33250f; stroke: #d89a3c; }
+    }
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="arrow" d="M0 0L10 5L0 10z"/></marker></defs>
+  <rect class="bg" width="960" height="300" rx="12"/>
+  <rect class="done" x="24" y="60" width="200" height="170" rx="10"/>
+  <text class="ink" x="40" y="88" font-size="16" font-weight="600">Evening (a person)</text>
+  <text class="muted" x="40" y="114" font-size="12.5">[sprint.unattended]</text>
+  <text class="muted" x="40" y="134" font-size="12.5">the execution envelope</text>
+  <text class="muted" x="40" y="162" font-size="12.5">steward researcher</text>
+  <text class="muted" x="40" y="180" font-size="12.5">  overnight --sprint ID</text>
+  <text class="muted" x="40" y="208" font-size="12.5">approval in the ledger</text>
+  <path class="line" d="M224 145H262" marker-end="url(#a)"/>
+  <rect class="run" x="266" y="40" width="250" height="210" rx="10"/>
+  <text class="ink" x="282" y="68" font-size="16" font-weight="600">Night (the dispatcher)</text>
+  <text class="muted" x="282" y="94" font-size="12.5">only the sprint's tasks, inside the envelope</text>
+  <text class="muted" x="282" y="116" font-size="12.5">holding: a pause is a ground stop</text>
+  <text class="muted" x="282" y="138" font-size="12.5">for this project's dispatcher</text>
+  <text class="muted" x="282" y="166" font-size="12.5">needs you → a decision record;</text>
+  <text class="muted" x="282" y="186" font-size="12.5">other tasks continue</text>
+  <text class="muted" x="282" y="214" font-size="12.5">no eligible work → decisions, then end</text>
+  <path class="line" d="M516 145H554" marker-end="url(#a)"/>
+  <rect class="warn" x="558" y="60" width="170" height="170" rx="10"/>
+  <text class="ink" x="574" y="88" font-size="16" font-weight="600">The inbox</text>
+  <text class="muted" x="574" y="114" font-size="12.5">decisions.jsonl</text>
+  <text class="muted" x="574" y="136" font-size="12.5">critical first</text>
+  <text class="muted" x="574" y="164" font-size="12.5">Needs you: "3 decisions</text>
+  <text class="muted" x="574" y="182" font-size="12.5">wait in sprint X"</text>
+  <path class="line" d="M728 145H766" marker-end="url(#a)"/>
+  <rect class="box" x="770" y="60" width="166" height="170" rx="10"/>
+  <text class="ink" x="786" y="88" font-size="16" font-weight="600">Morning</text>
+  <text class="muted" x="786" y="114" font-size="12.5">researcher debrief</text>
+  <text class="muted" x="786" y="136" font-size="12.5">from records only</text>
+  <text class="muted" x="786" y="164" font-size="12.5">answer with sprint go,</text>
+  <text class="muted" x="786" y="182" font-size="12.5">skip, accept, rework</text>
+  <text class="muted" x="786" y="210" font-size="12.5">researcher available</text>
+  <text class="muted" x="24" y="282" font-size="12.5">Absence never authorizes anything: signing, waivers, amendments, scope, frozen protocols and releases keep their own checks.</text>
+</svg>

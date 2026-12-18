@@ -92,7 +92,13 @@ def family(spdx: str) -> str:
 
 
 # ---------------------------------------------------------------- SPDX expressions
+UNDECIDED = "NOASSERTION"
 TOKEN = re.compile(r"\s*(\(|\)|AND\b|OR\b|WITH\b|[A-Za-z0-9.+:-]+)\s*")
+
+
+def is_undecided(declared: str) -> bool:
+    """True when `[licence] declared` is SPDX's NOASSERTION ('not chosen yet')."""
+    return declared.strip() == UNDECIDED
 
 
 def parse_expr(expr: str) -> Any:
@@ -115,7 +121,7 @@ def parse_expr(expr: str) -> Any:
                 raise ValueError("unbalanced parenthesis")
             pos += 1
             return e
-        if t in (")", "AND", "OR", "WITH"):
+        if t in (")", "AND", "OR", "WITH") or t.upper() == UNDECIDED:
             raise ValueError(f"unexpected {t}")
         if pos < len(toks) and toks[pos] == "WITH":
             if pos + 1 >= len(toks) or toks[pos + 1] in ("(", ")", "AND", "OR", "WITH"):
@@ -635,6 +641,8 @@ def release_findings(root: Path, cfg: Any, files: dict[str, bytes]) -> list[str]
             dest.write_bytes(data)
         read = lambda rel: (tmp / rel).read_bytes()  # noqa: E731 - the export, in a private folder
         decl = declarations(tmp, read)
+        if is_undecided(cfg.licence.declared):
+            out.append("R-79: declared licence is NOASSERTION (a licence must be chosen before distribution)")
         if not any(src.startswith(("LICENSE", "LICENCE", "COPYING")) for src, _ in decl):
             out.append("R-79: no LICENSE file among the published files")
         for src, stated in decl:

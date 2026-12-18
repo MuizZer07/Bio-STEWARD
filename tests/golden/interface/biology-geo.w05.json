@@ -481,6 +481,7 @@
   "tokens report": {
     "exit": 0,
     "stdout": {
+      "cache_share": 0.3333,
       "currency": "USD",
       "issues": [
         "run ledger development/runs.jsonl is unavailable"
@@ -514,6 +515,7 @@
               "tokens": 80
             }
           ],
+          "cache_share": 0.3333,
           "cost": null,
           "files_read": [
             {

@@ -16,8 +16,8 @@
   <a href="https://doi.org/10.5281/zenodo.24548977"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.24548977.svg"></a>
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-1d7a4e">
   <img alt="tests" src="https://img.shields.io/badge/tests-2000%2B-1d7a4e">
-  <img alt="agent skills" src="https://img.shields.io/badge/Agent%20Skills-24-a6550f">
-  <img alt="rules" src="https://img.shields.io/badge/deterministic%20rules-85-1d2330">
+  <img alt="agent skills" src="https://img.shields.io/badge/Agent%20Skills-26-a6550f">
+  <img alt="rules" src="https://img.shields.io/badge/deterministic%20rules-90-1d2330">
 </p>
 
 <p align="center">
@@ -39,8 +39,8 @@
 > verdict in the editor, 24 portable [Agent Skills](https://agentskills.io/), a [GitHub Action](action.yml),
 > [pre-commit hooks](.pre-commit-hooks.yaml) and a [Claude Code plugin](plugin/). It keeps a deterministic record of
 > what was planned, run, frozen, found and claimed, and refuses the controlled operations (runs, unsealing, spend,
-> policy changes) that you did not approve. **Everything it offers** (the agents it works with, its 24 skills by kit,
-> its commands and its 85 rules) is on one page: [docs/capabilities.md](docs/capabilities.md).
+> policy changes) that you did not approve. **Everything it offers** (the agents it works with, its 26 skills by kit,
+> its commands and its 90 rules) is on one page: [docs/capabilities.md](docs/capabilities.md).
 >
 > **Using Bio-STEWARD in your work? Please cite it:** [doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977)
 > (BibTeX and details under [Cite](#-cite)).
@@ -56,7 +56,7 @@
 |---|---|---|
 | 🐍 **The CLI** (`steward`) | [PyPI: bio-steward](https://pypi.org/project/bio-steward/) | `uv tool install bio-steward` (or `pipx install bio-steward`) |
 | 🧩 **The VS Code extension** | [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) · [Open VSX](https://open-vsx.org/extension/MuizZer07/bio-steward) (VSCodium, Cursor) | search **Bio-STEWARD** in the Extensions view, or `code --install-extension MuizZer07.bio-steward` |
-| 🗂️ **Source, releases, issues** | [GitHub: MuizZer07/Bio-STEWARD](https://github.com/MuizZer07/Bio-STEWARD) · [releases](https://github.com/MuizZer07/Bio-STEWARD/releases) | `uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.2.0"` |
+| 🗂️ **Source, releases, issues** | [GitHub: MuizZer07/Bio-STEWARD](https://github.com/MuizZer07/Bio-STEWARD) · [releases](https://github.com/MuizZer07/Bio-STEWARD/releases) | `uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.3.0"` |
 | 📑 **Cite it** | [Zenodo: doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977) (every version) | [BibTeX below](#-cite) |
 
 The extension reads what the CLI writes and decides nothing itself, so install both: the CLI does the checking,
@@ -98,8 +98,8 @@ steward check --summary
 ```
 Then just ask your coding agent: **"Run the using-steward skill."** It runs the checks, reads the result and tells you
 what is ready. It is a development tool, never a runtime dependency. Pinning in a requirements file:
-`bio-steward==1.2.0`, or a tag of the public repository: `bio-steward @
-git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.2.0`.
+`bio-steward==1.3.0`, or a tag of the public repository: `bio-steward @
+git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.3.0`.
 
 **Try it on real data** (0.20.0): a public GEO series, GSE7621 (Parkinson's disease substantia nigra, 25 samples),
 fetched with its checksum, its samples checked, a pre-written analysis run, its tables and paper numbers traced:
@@ -182,22 +182,38 @@ Every check returns one of five statuses; a separate **gate** decides whether yo
 
 The same files always give the same verdict: the report's `verdict` object is byte-identical between runs (the
 envelope also carries the time it was made, `created`, so compare `verdict`). `--summary` lists every non-PASS result and
-nothing else, so agents read less without losing anything; `steward report FILE --rule R-xx` shows one rule's
+nothing else, and never cuts one; `steward report FILE --rule R-xx` shows one rule's
 evidence.
 
+## Safe to leave running
+
+The run watchdog supervises resource limits, and sprint worktree modes isolate changes. Coworker blackouts and Resource Traffic Control show cleared permits, holding jobs and ground stops. `steward sprint resume` resumes recorded work, and `steward freeze --supersede` changes a frozen design only with the appropriate authorization. Each release is checked by public CI before it is published.
+
+![Unattended sprints, execution envelope and decision inbox](docs/assets/unattended-sprints.svg)
+
+[Worked example: a 75-second playback of a seeded fault, with RTC board schematic](docs/assets/rtc-demo.svg).
+
+The researcher controls availability, execution envelopes and release clearance. The cockpit's RTC board, Preflight, Clearances and research story read the same records as the CLI. [Enforcement boundaries](docs/guides/enforcement.md) · [Adopt in an existing project](docs/guides/adopt-existing.md).
+
 ## 🪙 Token cost, measured
-Steward is built to be cheap for a coding agent to use, and says what it costs (measured on 0.19.0; a token is about
+Steward says what it costs a coding agent to read (measured on 1.3; a token is about
 three quarters of a word):
 
 | What the agent reads | Size |
 |---|---|
-| Always loaded: the AGENTS block and the core kit's skill descriptions | ~435 words |
+| Always loaded: the AGENTS block and the core kit's skill descriptions | ~390 words (100 + 290) |
 | `steward check --quiet` when nothing needs attention | 14 words |
-| `steward check --summary` (a new project / the worked example) | 230 / 187 words |
-| `steward check` (everything, for a human) | ~840 – 960 words |
+| `steward check --summary` (a new project / the worked example) | 250 / 196 words (previous measurement) |
+| `steward check --summary` (1.3 candidate measurement fixture) | 202 words |
+| `steward next --brief` (same fixture) | 23 words |
+| `steward check` (everything, for a human) | ~940 – 1,040 words |
 
 Skills load their full text only when a task needs them; `--summary` lists every result that needs action and
-nothing else. `steward tokens report` shows what your own sessions cost per task, from your agents' logs.
+nothing else, and never cuts one. `steward outline` lists a file's functions or sections with line ranges, when you
+want one part of a large file. No token saving is claimed: in 1.3's trial the guidance to read less did not lower
+tokens per task, so it was not shipped.
+`steward tokens report` shows what your own sessions cost per task, and `steward tokens profile` shows where the
+context went (reading files, searching, commands, re-reads), from your agents' own logs.
 
 ## 🧰 Kits and skills
 | Kit | Skills | For |
@@ -303,7 +319,7 @@ require_validated` (use the gate field). Each prints one notice on standard erro
 </details>
 
 <details>
-<summary><b>📐 Rules (85)</b></summary>
+<summary><b>📐 Rules (90)</b></summary>
 
 | Area | Rules |
 |---|---|
@@ -313,9 +329,9 @@ require_validated` (use the gate field). Each prints one notice on standard erro
 | Runs, approvals, spend | R-31 ledger · R-32 run records · R-33 policy baseline · R-34 spend |
 | Research integrity | R-35 – R-39: frozen sets, dataset roles, sealed use, decisions, contract frozen before its first run |
 | Benchmark | R-45 splits · R-46 dataset hashes · R-47 results · R-48 comparison provenance · R-49 leakage · R-67 power · R-78 LLM evaluation |
-| Studies, data and models | R-75 study records (inputs, conventions, samples, confounding, reference preflight) · R-76 research records (advisory) · R-83 table data contracts (identifiers, statistics) · R-84 pipeline comparisons (advisory) · R-86 model records |
+| Studies, data and models | R-75 study records (inputs, conventions, samples, confounding, reference preflight) · R-76 research records (advisory) · R-83 table data contracts (identifiers, statistics) · R-84 pipeline comparisons (advisory) · R-86 model records · R-92 shared reference snapshots match byte for byte · R-93 not behind a superseded snapshot (advisory) |
 | Licences | R-79 declared licence · R-80 dependencies · R-81 copied code · R-82 provenance hints (advisory) |
-| Review | R-91 review rounds (advisory) |
+| Review and story | R-91 review rounds (advisory) · R-94 the project's story is current (advisory) · R-95 figure quality (advisory) · R-96 research draft (advisory) |
 | Evidence and release | R-40 claim map · R-41 prior-work links · R-42 release integrity · R-43 independent review · R-44 runtime fingerprint · R-87 stranger test (advisory) · R-90 validation records (advisory) |
 | Process and projects | R-50 – R-74: storage, constitution, exchange, sessions, tasks, changelog, branches, skills, agents, stages, frozen sets, containers, dependencies, docs, milestones, sprints, pins · R-88 tidying (advisory) · R-89 delegation's agents installed (advisory) |
 
@@ -363,7 +379,7 @@ python tools/measure_footprint.py --check
 tools/ci_local.sh                        # the same checks in Linux containers, on a clean export of HEAD
 ```
 
-> **Status: stable, latest release `v1.2.0`.** Tested (2000+ tests on macOS, and on Linux with Python 3.11 and
+> **Status: stable, latest release `v1.2.0`.** Candidate under review: `v1.3.0`. Tested (2000+ tests on macOS, and on Linux with Python 3.11 and
 > 3.13). The CLI is on [PyPI](https://pypi.org/project/bio-steward/), the extension on the
 > [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward). Commands, JSON documents, exit codes, configuration keys and rule IDs
 > keep their meaning until 2.0 ([docs/stability.md](docs/stability.md)). See the [changelog](CHANGELOG.md).

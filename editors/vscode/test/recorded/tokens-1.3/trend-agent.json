@@ -1,0 +1,127 @@
+{
+  "by": "agent",
+  "groups": [
+    {
+      "accepted_tasks": 1,
+      "cache_read": 140,
+      "cache_share": 0.4667,
+      "cache_write": 40,
+      "first": "2026-11-09T10:30:00+00:00",
+      "input": 300,
+      "issues": [],
+      "key": "claude",
+      "label": "claude",
+      "last": "2026-11-17T10:30:00+00:00",
+      "output": 150,
+      "reasoning": null,
+      "records": 2,
+      "status": "available",
+      "tasks": 2,
+      "tokens": 450,
+      "tokens_per_accepted_task": 450,
+      "tokens_per_accepted_task_reason": null,
+      "unavailable": [
+        {
+          "field": "reasoning",
+          "reason": "2 of 2 usage records do not record it (claude)",
+          "records": 2
+        }
+      ],
+      "unknown_records": 0
+    },
+    {
+      "accepted_tasks": 1,
+      "cache_read": 2,
+      "cache_share": 0.1667,
+      "cache_write": null,
+      "first": "2026-11-10T10:30:00+00:00",
+      "input": 12,
+      "issues": [],
+      "key": "codex",
+      "label": "codex",
+      "last": "2026-11-10T10:30:00+00:00",
+      "output": 5,
+      "reasoning": 2,
+      "records": 1,
+      "status": "available",
+      "tasks": 1,
+      "tokens": 17,
+      "tokens_per_accepted_task": 17,
+      "tokens_per_accepted_task_reason": null,
+      "unavailable": [
+        {
+          "field": "cache_write",
+          "reason": "1 of 1 usage records do not record it (codex)",
+          "records": 1
+        }
+      ],
+      "unknown_records": 0
+    }
+  ],
+  "headline": {
+    "cache_share": 0.4551,
+    "change": null,
+    "period": "all",
+    "previous": null,
+    "reason": null,
+    "tokens_per_accepted_task": 234
+  },
+  "issues": [],
+  "project": "Demo",
+  "reason": null,
+  "schema": "steward.tokens_trend/0.1",
+  "sources": {
+    "claude": {
+      "files": [
+        {
+          "issues": [],
+          "path": "claude log 1",
+          "status": "available"
+        }
+      ],
+      "status": "available"
+    },
+    "codex": {
+      "files": [
+        {
+          "issues": [],
+          "path": "codex log 1",
+          "status": "available"
+        }
+      ],
+      "status": "available"
+    },
+    "gemini": {
+      "files": [],
+      "status": "unavailable"
+    }
+  },
+  "tasks_without_usage": [],
+  "totals": {
+    "accepted_tasks": 2,
+    "cache_read": 142,
+    "cache_share": 0.4551,
+    "cache_write": null,
+    "input": 312,
+    "output": 155,
+    "reasoning": null,
+    "records": 3,
+    "tasks": 3,
+    "tokens": 467,
+    "tokens_per_accepted_task": 234,
+    "tokens_per_accepted_task_reason": null,
+    "unavailable": [
+      {
+        "field": "cache_write",
+        "reason": "1 of 3 usage records do not record it (codex)",
+        "records": 1
+      },
+      {
+        "field": "reasoning",
+        "reason": "2 of 3 usage records do not record it (claude)",
+        "records": 2
+      }
+    ],
+    "unknown_records": 0
+  }
+}

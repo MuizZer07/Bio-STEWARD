@@ -70,7 +70,9 @@ def problems() -> list[str]:
                 bad = [u for u in unknown if u.startswith("-")]
                 if bad:
                     out.append(f"{d}: `{ln}`: no option {' '.join(bad)}")
-            except SystemExit:
+            except SystemExit as exc:
+                if exc.code == 0:
+                    continue
                 msg = (err.getvalue().strip().splitlines() or ["error"])[-1]
                 if not re.search(r"required|expected (one|at least one) argument|COMMAND", msg + ln):
                     out.append(f"{d}: `{ln}`: {msg[:120]}")

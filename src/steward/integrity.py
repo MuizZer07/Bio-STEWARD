@@ -368,11 +368,10 @@ def dataset_files(root: Path, d: DatasetDef) -> list[str]:
     return [r for r in iter_repo_files(root) if any(glob_match(r, p) for p in d.paths)]
 
 
-def dataset_hash(root: Path, d: DatasetDef) -> str | None:
-    files = dataset_files(root, d)
-    if not files:
-        return None
-    return _canon_hash([[f, file_sha(root, f)] for f in files])
+def dataset_hash(root: Path, d: DatasetDef, *, fingerprints: list[tuple[str, str | None]] | None = None) -> str | None:
+    if fingerprints is None:
+        fingerprints = [(f, file_sha(root, f)) for f in dataset_files(root, d)]
+    return _canon_hash(fingerprints) if fingerprints else None
 
 
 def sealed_owner(root: Path, cfg: Any, rel: str, *, read=None, hash_file=None) -> str | None:

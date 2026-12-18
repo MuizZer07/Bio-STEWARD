@@ -4,7 +4,7 @@ import { toolView } from '../model/cockpit';
 // command links and no local resources, under a content security policy that allows data images only.
 import * as vscode from 'vscode';
 import {
-  handoffNodes, sprintHistoryNodes, TREND_GROUPING_LABELS, TREND_GROUPINGS, trendNodes, type TrendGrouping,
+  handoffNodes, projectsOfferTrendPeriods, sprintHistoryNodes, TREND_GROUPING_LABELS, trendGroupings, trendNodes, type TrendGrouping,
 } from '../model/agentWorkspace';
 import { fullProblem } from '../model/full';
 import { chartHtml, type ChartImage } from '../model/researchMap';
@@ -17,7 +17,7 @@ interface ChartPage {
   image?: ChartImage;
 }
 
-const trendTitle = (project: Project, by: TrendGrouping) => `Token trend ${TREND_GROUPING_LABELS[by].toLowerCase()} · ${project.name}`;
+const trendTitle =(project: Project, by: TrendGrouping) => `Token trend ${TREND_GROUPING_LABELS[by].toLowerCase()} · ${project.name}`;
 
 export class AgentWorkspaceViews implements vscode.Disposable {
   readonly handoffsTree = new NodeTree();
@@ -57,11 +57,13 @@ export class AgentWorkspaceViews implements vscode.Disposable {
   }
 
   // The grouping picker: one choice for every open project (the panel shows them together).
+  // T8: week, month, model and session only when every open project's CLI offers them (1.3).
   async pickGrouping(projects: readonly Project[]): Promise<TrendGrouping | undefined> {
     const current = projects[0]?.state.tokensTrendBy ?? 'sprint';
-    const picked = await vscode.window.showQuickPick(TREND_GROUPINGS.map((by) => ({
+    const choices = trendGroupings(projectsOfferTrendPeriods(projects));
+    const picked = await vscode.window.showQuickPick(choices.map((by) => ({
       label: TREND_GROUPING_LABELS[by], description: by === current ? 'current' : undefined, detail: `Totals for each ${by}`, by,
-    })), { title: 'Token Trends: group by', placeHolder: 'Group the observed tokens by sprint, agent or day' });
+    })), { title: 'Token Trends: group by', placeHolder: `Group the observed tokens by ${choices.join(', ')}` });
     return picked?.by;
   }
 

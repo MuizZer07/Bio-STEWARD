@@ -20,6 +20,9 @@ steward run --contract x --input ... -- python evaluate.py      # refuses sealed
 ```
 
 - **Before the first run:** a confirmatory contract is frozen before its first run (R-39 fails a later freeze).
+- **Between the freeze and the first run** the comparison output cannot exist yet: R-48 reports "awaiting the
+  first run" (not blocking) until a run of that contract is recorded. A leakage type declared `unknown` (R-49)
+  stays blocking: resolve it, or keep the contract exploratory.
 - **Amendments:** after freezing, changes are amendments. `steward amend propose design --reason ...` records the
   diff, and only the human's signed `amend` authorization applies it.
 - **Unsealing:** held-out data is unsealed only with a signed `unseal`, after which it is `spent`.

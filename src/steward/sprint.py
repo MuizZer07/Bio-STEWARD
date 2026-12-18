@@ -55,6 +55,8 @@ from pydantic import Field, ValidationError, field_validator, model_validator
 
 from .fsutil import SAFE_GIT_CONFIG
 from .models import Strict, Text
+from . import unattended as _unattended
+from .unattended import SprintEnvelope
 
 DIR = "development/sprints"
 WORK = ".steward/sprints"  # worktrees (by default) and task logs; git-ignored
@@ -392,6 +394,7 @@ class SprintMeta(Strict):
     worktree: Literal["full", "sparse", "none"] = "full"
     resources: SprintResources = Field(default_factory=SprintResources)
     watchdog: SprintWatchdog = Field(default_factory=SprintWatchdog)
+    unattended: SprintEnvelope | None = None  # 1.3 H6: the execution envelope ([sprint.unattended])
 
     @model_validator(mode="after")
     def _none_is_serial(self) -> "SprintMeta":
@@ -2015,6 +2018,7 @@ def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, no
     running: dict[str, Attempt] = {}
     refused: dict[str, dict[str, str]] = {}
     watchdog = _Watchdog(root, lg, out)
+    unattended = _unattended.Session(root, cfg, sf, lg, out)  # 1.3 H5/H6/H7: pause, envelope, decisions
     if not any(e.get("kind") == "opened" for e in events(root, sid)):
         lg.append("opened", {"sprint": sid, "tasks": order(sf), "dispatch": sf.sprint.dispatch})
     for tid, s in states(sf, events(root, sid)).items():  # V12: work an ended dispatcher left unfinished
@@ -2028,6 +2032,7 @@ def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, no
     limit_said: dt.datetime | None = None  # D02: the reset time last named as waited for
     while True:
         sf = source.refresh({tid: r[3] for tid, r in running.items()})
+        unattended.refresh(sf)
         idle_poll = min(poll, sf.sprint.watchdog.interval_s) if sf.sprint.watchdog.enabled else poll
         tasks = {t.id: t for t in sf.task}
         evs = events(root, sid)
@@ -2167,6 +2172,9 @@ def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, no
         for tid, run_id in settled:
             if st[tid]["state"] not in (*BUSY, "stopped by watchdog"):
                 _remove_control(root, run_id, baseline=True)
+        unattended.sweep(sf, evs)
+        evs = events(root, sid)
+        st = states(sf, evs)
         stop = stopped(evs)
         planned = plan(evs) or order(sf)
         for tid in order(sf):
@@ -2175,7 +2183,8 @@ def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, no
                 out(f"{tid} is in the sprint file but not in the sprint; record it with: steward sprint add {sid} {tid}")
         t_now = now()
         in_window = sf.sprint.window.start <= t_now < sf.sprint.window.end
-        if not stop and in_window and not watchdog.pressure and watchdog.paused is None:
+        held = not unattended.may_start(evs, t_now)  # this project's ground stop, or the envelope's max_hours
+        if not stop and in_window and not watchdog.pressure and watchdog.paused is None and not held:
             for tid in order(sf):
                 if len(running) >= sf.sprint.max_parallel:
                     break
@@ -2244,6 +2253,13 @@ def _dispatch(root: Path, cfg: Any, sf: SprintFile, watch: bool, poll: float, no
         if running:
             time.sleep(min(idle_poll, 0.5))
             continue
+        if unattended.no_eligible_work(sf, events(root, sid), t_now):
+            break
+        if held and not stopped(events(root, sid)):
+            if watch and unattended.holding and now() < sf.sprint.window.end:
+                time.sleep(idle_poll)  # holding for the researcher's `available`, never spinning
+                continue
+            break
         st = states(sf, events(root, sid))
         waiting = [i for i, s in st.items() if s["state"] in STARTABLE and i in planned]
         t_now = now()
@@ -2484,9 +2500,15 @@ def _last_agent(evs: list[dict[str, Any]], tid: str) -> str | None:
 def assign(root: Path, cfg: Any, t: Task, s: dict[str, Any], evs: list[dict[str, Any]],
            now: dt.datetime, refused: dict[str, str] | None = None) -> tuple[str, dict[str, Any]]:
     """Select an agent, or return the reason for a wait, failure or policy refusal."""
-    from . import blackouts
+    from . import blackouts, rtc
     from . import delegation as dg
 
+    try:  # RTC N4: the task holds until a person lifts the stop; `until` is the stop's own (fixed) time, so the
+        stop = rtc.ground_stop()  # dispatcher asks again each round without writing a new waiting event
+    except Exception as exc:  # a damaged RTC record holds the task too
+        return "refused", {"why": str(exc)}
+    if stop is not None:
+        return "wait", {"until": stop["since"], "why": rtc.describe_stop(stop)}
     if t.agent != AUTO and not (role_of(cfg, t.agent) == "worker" and moved(evs, t.id)):
         try:
             if t.agent in dg.AGENTS:

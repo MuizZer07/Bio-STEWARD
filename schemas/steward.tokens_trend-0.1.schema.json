@@ -52,6 +52,17 @@
     "TrendGroup": {
       "additionalProperties": false,
       "properties": {
+        "accepted_tasks": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Accepted Tasks"
+        },
         "cache_read": {
           "anyOf": [
             {
@@ -62,6 +73,17 @@
             }
           ],
           "title": "Cache Read"
+        },
+        "cache_share": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cache Share"
         },
         "cache_write": {
           "anyOf": [
@@ -126,6 +148,17 @@
           ],
           "title": "Output"
         },
+        "previous": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Previous"
+        },
         "reasoning": {
           "anyOf": [
             {
@@ -165,6 +198,28 @@
           ],
           "title": "Tokens"
         },
+        "tokens_per_accepted_task": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tokens Per Accepted Task"
+        },
+        "tokens_per_accepted_task_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tokens Per Accepted Task Reason"
+        },
         "unavailable": {
           "items": {
             "$ref": "#/$defs/TrendUnavailable"
@@ -198,6 +253,81 @@
       "title": "TrendGroup",
       "type": "object"
     },
+    "TrendHeadline": {
+      "additionalProperties": false,
+      "description": "T5: the two numbers above the chart.",
+      "properties": {
+        "cache_share": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cache Share"
+        },
+        "change": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Change"
+        },
+        "period": {
+          "title": "Period",
+          "type": "string"
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Previous"
+        },
+        "reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reason"
+        },
+        "tokens_per_accepted_task": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tokens Per Accepted Task"
+        }
+      },
+      "required": [
+        "period",
+        "tokens_per_accepted_task",
+        "previous",
+        "change",
+        "cache_share",
+        "reason"
+      ],
+      "title": "TrendHeadline",
+      "type": "object"
+    },
     "TrendTask": {
       "additionalProperties": false,
       "properties": {
@@ -223,6 +353,17 @@
     "TrendTotals": {
       "additionalProperties": false,
       "properties": {
+        "accepted_tasks": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Accepted Tasks"
+        },
         "cache_read": {
           "anyOf": [
             {
@@ -233,6 +374,17 @@
             }
           ],
           "title": "Cache Read"
+        },
+        "cache_share": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cache Share"
         },
         "cache_write": {
           "anyOf": [
@@ -296,6 +448,28 @@
             }
           ],
           "title": "Tokens"
+        },
+        "tokens_per_accepted_task": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tokens Per Accepted Task"
+        },
+        "tokens_per_accepted_task_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tokens Per Accepted Task Reason"
         },
         "unavailable": {
           "items": {
@@ -364,7 +538,11 @@
       "enum": [
         "sprint",
         "agent",
-        "day"
+        "day",
+        "week",
+        "month",
+        "model",
+        "session"
       ],
       "title": "By",
       "type": "string"
@@ -375,6 +553,17 @@
       },
       "title": "Groups",
       "type": "array"
+    },
+    "headline": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TrendHeadline"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "issues": {
       "items": {

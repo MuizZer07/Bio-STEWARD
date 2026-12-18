@@ -32,3 +32,22 @@ check presentation, availability and command handling.
 The unit suite `test/unit/sprint.test.ts` reads both and checks every displayed state, time and exit code against
 the ledger lines. A second test runs a scratch sprint on the pinned CLI (a shell task that commits twice) when
 `.cli/` is installed, so the view is also checked against a ledger written during the test.
+
+## `tokens-1.3/`: token trend and profile documents of the 1.3 CLI code (T8)
+
+`test/fixtures/` is pinned to the released CLI that `package.json` names (`testedWithCli`), and 1.3.0 is not
+released yet, so these documents are recorded here instead. They were printed by the development CLI built from the
+1.3 code (it still reports version 1.2.0) on synthetic projects with synthetic agent logs:
+
+- `trend-*.json`: `steward tokens trend --by BY --format json` for every grouping, on two sprint tasks accepted after
+  review in consecutive weeks (300 and 167 tokens per accepted task) with cache reads recorded;
+  `trend-week-none-accepted.json`: the same with no task accepted by review; `trend-week-no-cache.json`: logs that
+  record no cache reads.
+- `profile-all.json`: `steward tokens profile --format json` over a Claude Code log with reads (one file read three
+  times), a wide search, Git, a listing, a test run, an edit and a file outside the project; `profile-empty.json`:
+  no agent log named, so nothing to profile.
+- `interface.json`: `steward interface --format json` of the same CLI, which lists `tokens profile`.
+
+The unit suite `test/unit/tokensT8.test.ts` reads them and checks each against the repository's schema when the
+schema is there. When the extension pins a released 1.3 CLI, `scripts/fixtures.mjs` should generate the equivalent
+outputs into `test/fixtures/` and these files can go.

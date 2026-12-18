@@ -47,18 +47,18 @@ describe('Tokens (U03)', () => {
       const rows = nodes.filter((n) => n.kind === 'tokens-task');
       assert.deepEqual(rows.map((n) => n.label), json.tasks.map((t) => t.task));
       for (const [i, task] of json.tasks.entries()) {
-        assert.equal(rows[i].description, `${task.tokens.toLocaleString('en-US')} tokens · ${task.status}` +
+        assert.equal(rows[i].description, `${task.tokens.toLocaleString('en-US')} tokens · estimated cost 0.0010875 USD · ${task.status}` +
           (task.task === 'all activity' ? ' · shared across projects' : ''));
         const models = rows[i].children?.filter((n) => n.kind === 'tokens-model') ?? [];
         assert.deepEqual(models.map((n) => [n.label, n.description]), task.models.map((m) => [`${m.agent} / ${m.model}`,
           `${m.tokens.toLocaleString('en-US')} tokens · input ${m.input.toLocaleString('en-US')} · output ${m.output} · ` +
-          `cache read ${m.cache_read.toLocaleString('en-US')} · cache write ${m.cache_write}`]));
+          `cache read ${m.cache_read.toLocaleString('en-US')} · cache write ${m.cache_write} · estimated cost 0.0010875 USD`]));
         for (const [j, m] of task.models.entries()) {
           assert.ok(models[j].tooltip?.includes(`input ${m.input}, output ${m.output}, cache read ${m.cache_read}, cache write ${m.cache_write}`));
         }
       }
       const total = nodes.find((n) => n.kind === 'tokens-total');
-      assert.equal(total?.description, '1,170 tokens · 1 task');
+      assert.equal(total?.description, '1,170 tokens · 1 task · estimated cost 0.0010875 USD (1 of 1 tasks priced)');
       assert.deepEqual(total?.children?.map((n) => [n.label, n.description]), [['claude / claude-fixture', '1,170 tokens']]);
       const files = nodes.flatMap(walk).filter((n) => n.id.includes('/files/'));
       assert.deepEqual(files.map((n) => [n.label, n.description]), [['README.md', '1 read']]);

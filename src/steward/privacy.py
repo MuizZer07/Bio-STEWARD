@@ -22,7 +22,7 @@ from .fsutil import glob_match
 
 MARKER = "steward: allow R-07"
 CONTROLLED_ACCESS = re.compile(
-    r"(?<![A-Za-z0-9])(?:ph[astv][0-9]{6}|EGA[CDFNPRS][0-9]{11})(?![A-Za-z0-9])",
+    r"(?<![A-Za-z0-9])(?:ph[astv][0-9]{6}|EGA[CDEFNPRSXZ][0-9]{11})(?![A-Za-z0-9])",
     re.IGNORECASE | re.ASCII,
 )
 CONTROLLED_ACCESS_MESSAGE = "A controlled-access accession. Keep it in a private record."
@@ -122,16 +122,41 @@ def load(root: Path, cfg: Any, read=None) -> list[TermSource]:
             elif (root / src.file).is_file():
                 raw = read(src.file)
             else:
+                raw = None
                 src.state = "missing"
-                continue
-            parse(src, raw)
+            if raw is not None:
+                parse(src, raw)
         except FileNotFoundError:
             src.state = "missing"
         except RecordRefused as e:
             src.state = "missing" if e.reason == "missing" else "unreadable"
         except (OSError, ValueError):
             src.state = "unreadable"
+        if src.state == "missing" and not src.public:
+            _from_checkout(root, src)
     return out
+
+
+def _from_checkout(root: Path, src: TermSource) -> None:
+    """C10 (1.3, development/design/DESIGN_hooks_1.3.md §1): while a hook checks a staged copy of a pushed
+    commit, a private list kept out of Git is read from the checkout the push started from (read-only, through the
+    link-safe reader). A list the commit carries is never replaced; public lists are the commit's own."""
+    from .authorize import _CHECKOUT_HINT
+    from .records import RecordRefused, read_rel
+
+    for origin in reversed(_CHECKOUT_HINT):
+        if origin == Path(root).resolve():
+            continue
+        try:
+            raw = read_rel(origin, src.file)
+        except (FileNotFoundError, RecordRefused, OSError):
+            continue
+        src.terms, src.state = [], "ok"
+        try:
+            parse(src, raw)  # may set "empty"
+        except ValueError:
+            src.state = "unreadable"
+        return
 
 
 URL = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://\S+")

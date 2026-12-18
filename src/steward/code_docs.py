@@ -288,6 +288,7 @@ CODE_DOCS: dict[str, str] = {
     "R-42.forbidden_member": "a distribution archive contains a forbidden file or directory",
     "R-42.identity_missing": "the release manifest is missing a required project identity field",
     "R-42.controlled_access": "a release artifact name or member includes a controlled-access accession",
+    "R-42.licence_undecided": "the declared licence is NOASSERTION; a licence must be chosen before release",
     "R-42.local_path": "a release artifact contains an absolute local home path",
     "R-42.lock_changed": "a lock file changed after the release manifest was written",
     "R-42.lock_unavailable": "a declared lock file could not be read for the release check",
@@ -301,6 +302,8 @@ CODE_DOCS: dict[str, str] = {
     "R-42.policy_term": "a public policy term appeared inside a release artifact member",
     "R-42.policy_term_in_name": "a public policy term appeared in a release artifact member's path",
     "R-42.private_term": "a private denylist term appeared inside a release artifact member",
+    "R-42.reference_not_redistributable": "a release file or archive member has the hash of a reference snapshot "
+                                          "file whose source may not be redistributed (no or unknown)",
     "R-42.private_term_in_name": "a private denylist term appeared in a release artifact member's path",
     "R-42.shipped_secret": "a secret-like file or pattern was found inside a built distribution",
     "R-42.terms_unavailable": "a configured term list could not be loaded during the release audit",
@@ -367,6 +370,7 @@ CODE_DOCS: dict[str, str] = {
     # R-48 benchmark.comparison
     "R-48.inputs_changed": "a split file changed after the recorded comparison run executed",
     "R-48.no_output": "the declared comparison output file does not exist",
+    "R-48.awaiting_first_run": "a frozen contract has no recorded run yet, so its comparison output cannot exist (not blocking)",
     "R-48.not_from_run": "no finished steward run recorded the comparison output with its current hash",
     "R-48.path_outside": "the comparison output path escapes the repository root",
     "R-48.procedure_unrecorded": "the comparison run did not record required inputs or seed metadata",
@@ -412,6 +416,8 @@ CODE_DOCS: dict[str, str] = {
     # R-53 exchange.valid
     "R-53.bad_transition": "an exchange item's ledger records a disallowed state transition",
     "R-53.controlled_access": "an outgoing exchange item includes a controlled-access accession",
+    "R-53.recipient_term": "an outgoing item not yet committed uses a word its recipient's public term list refuses",
+    "R-53.recipient_terms_unknown": "the recipient's public term lists could not be read, so the item is unchecked",
     "R-53.deferred_stale": "a deferred inbox item's target version has already been released",
     "R-53.duplicate_id": "two exchange items or aliases claim the same exchange ID",
     "R-53.ledger_broken": "exchange/log.jsonl failed hash-chain verification or has a torn tail",
@@ -753,6 +759,40 @@ CODE_DOCS: dict[str, str] = {
     # R-89 delegation.installed
     "R-89.missing": "an agent configured under [delegation] is not installed on PATH or in its install folder",
 
+    # R-92 references.snapshots
+    "R-92.record_missing": "a pinned snapshot has no record copy in the [references] dir",
+    "R-92.record_invalid": "a pinned snapshot's record copy cannot be read, fails its schema or names another ID",
+    "R-92.content_id": "a record copy's file list does not give the content ID it records",
+    "R-92.mismatch": "a file under a role's folder differs from the snapshot's recorded SHA-256",
+    "R-92.missing": "a file of the pinned snapshot is missing from the role's folder",
+    "R-92.extra": "a file under a role's folder is not in the pinned snapshot",
+    "R-92.unreadable": "a file under a role's folder could not be read",
+    # R-93 references.current
+    "R-93.behind": "the pinned snapshot was superseded (record copy or received notice) and is not re-pinned",
+    "R-93.declined": "the notice of a newer snapshot was declined with a reason, so the pin is not behind",
+    # R-95 figure quality and R-96 research draft
+    "R-95.font": "minimum printed font size or unavailable vector text",
+    "R-95.pdf": "figure PDF missing, unreadable or unsupported",
+    "R-95.shape": "advisory rectangle-only vector paths",
+    "R-95.overflow": "text box outside figure canvas",
+    "R-95.overlap": "overlapping text boxes",
+    "R-95.bbox": "unavailable text bounding-box measurement",
+    "R-95.empty": "empty-cell fraction or unavailable raster measurement",
+    "R-95.float": "forced LaTeX float placement",
+    "R-95.caption": "caption length or panel references incomplete",
+    "R-95.repeat": "caption repeated in citing paragraph",
+    "R-95.encoding": "LaTeX document is not UTF-8 text",
+    "R-95.placement": "figure placement size unreadable, so font and empty space are not measured",
+    "R-96.missing": "configured draft missing",
+    "R-96.sections": "required draft section missing",
+    "R-96.version": "status box or version incomplete",
+    "R-96.status": "roadmap or evaluation item lacks status",
+    "R-96.proposal": "proposal needs separate approval marker",
+    "R-96.citation": "undefined or uncited bibliography entry",
+    "R-96.numbers": "advisory unmatched numbers in results records",
+    "R-96.encoding": "draft or bibliography is not UTF-8 text",
+    # R-94 story.current
+    "R-94.stale": "a record the story links changed, or is gone, since the story was stamped",
     # R-91 review.rounds
     "R-91.comment_incomplete": "a review comment needs a disposition, a reason for declining, or a response, "
                                "or the round has no readable comments",

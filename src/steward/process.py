@@ -1620,14 +1620,22 @@ def r79(ctx: Ctx) -> list[Result]:
     lc = ctx.config.licence
     if lc is None:
         return [result("R-79", ".", Status.NOT_APPLICABLE, "[licence] is not configured")]
-    try:
-        li.parse_expr(lc.declared)
-    except ValueError as e:
-        return [result("R-79", "steward.toml", Status.FAIL, f"the declared licence is not an SPDX expression ({e})",
-                       [{"code": "R-79.declared_invalid", "value": lc.declared}])]
+    undecided = li.is_undecided(lc.declared)
+    if undecided and lc.distribution == "internal":
+        return [result("R-79", ".", Status.NOT_APPLICABLE,
+                       "licence not chosen yet (declared NOASSERTION, distribution internal)")]
+    if not undecided:
+        try:
+            li.parse_expr(lc.declared)
+        except ValueError as e:
+            return [result("R-79", "steward.toml", Status.FAIL, f"the declared licence is not an SPDX expression ({e})",
+                           [{"code": "R-79.declared_invalid", "value": lc.declared}])]
     decl = li.declarations(ctx.root, _licence_read(ctx))
     details: list[dict[str, Any]] = []
     causes: list[Status] = []
+    if undecided:
+        causes.append(Status.FAIL)
+        details.append({"code": "R-79.undecided", "value": lc.distribution, "message": "a licence must be chosen before distribution"})
     if not any(src.startswith(("LICENSE", "LICENCE", "COPYING")) for src, _ in decl):
         causes.append(Status.FAIL)
         details.append({"code": "R-79.no_licence_file", "message": "no LICENSE file"})
@@ -1640,8 +1648,10 @@ def r79(ctx: Ctx) -> list[Result]:
             details.append({"code": "R-79.mismatch", "path": src, "value": stated,
                             "message": f"states {stated}, not the declared {lc.declared}"})
     status = combine(causes)
+    fail_reason = ("no licence has been chosen yet (declared NOASSERTION)"
+                   if undecided else "a declaration file states another licence")
     return [result("R-79", ".", status, _why(status, f"{lc.declared}, stated consistently in {len(decl)} file(s)",
-                                              "a declaration file states another licence",
+                                              fail_reason,
                                               "a declaration file states no identifiable licence"), details)]
 
 

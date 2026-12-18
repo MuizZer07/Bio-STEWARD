@@ -1,0 +1,12 @@
+# The release candidate and last observed public release are distinct until owner publishing completes.
+version = "1.3.0"
+published_version = "1.2.0"
+minimum_cli = "1.0.0"
+keywords = ["computational biology", "bioinformatics", "reproducibility", "scientific workflow", "research integrity", "provenance", "benchmarking", "agent skills"]
+
+[channels]
+pypi = "https://pypi.org/project/bio-steward/"
+marketplace = "https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward"
+open_vsx = "https://open-vsx.org/extension/MuizZer07/bio-steward"
+github = "https://github.com/MuizZer07/Bio-STEWARD"
+doi = "https://doi.org/10.5281/zenodo.24548977"

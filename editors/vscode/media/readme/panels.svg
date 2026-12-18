@@ -3,10 +3,11 @@
 <rect width="850" height="365" rx="10" fill="#181818"/>
 <text x="20" y="34" fill="#ffffff" font-weight="700" font-size="14">Sidebar</text>
 <text x="20" y="61" fill="#cccccc" font-size="13">Today</text>
-<text x="20" y="83" fill="#cccccc" font-size="13">Checks</text>
+<text x="20" y="83" fill="#cccccc" font-size="13">Preflight</text>
 <text x="20" y="105" fill="#cccccc" font-size="13">Work</text>
-<text x="20" y="127" fill="#cccccc" font-size="13">Approvals</text>
-<text x="20" y="149" fill="#cccccc" font-size="13">Papers &amp; Talks</text>
+<text x="20" y="127" fill="#cccccc" font-size="13">RTC Board</text>
+<text x="20" y="149" fill="#cccccc" font-size="13">Clearances</text>
+<text x="20" y="171" fill="#cccccc" font-size="13">Papers &amp; Talks</text>
 <text x="290" y="34" fill="#ffffff" font-weight="700" font-size="14">Bio-STEWARD Tools</text>
 <text x="290" y="61" fill="#cccccc" font-size="13">Plans</text>
 <text x="290" y="83" fill="#cccccc" font-size="13">Timeline</text>

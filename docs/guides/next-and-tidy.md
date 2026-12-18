@@ -79,7 +79,11 @@ flowchart LR
   class S ok;
 ```
 
-`steward next --brief` prints the same, shorter, for an agent starting a session. `steward next --format json` holds
+`steward next --brief` prints the same, shorter, for an agent starting a session. Its first line (1.3) counts each
+section that has something in it: the changes since the last handoff, what waits on you, what waits on agents, what
+blocks the milestone, and what needs tidying (`Open: nothing waiting, nothing to tidy` when none has). An empty section
+is left out. `--brief` never shortens what waits on you, the milestone's blockers or the handoff's next steps.
+It lists three of the changes and three agent tasks, each section with its count. `steward next --format json` holds
 every field, each item with its source record and one command; `since` holds the changes since the handoff, each
 with its `kind`, `id`, `title`, `source`, `line` (or null) and `time`. `--now 2026-12-01T09:00:00Z` evaluates at another
 time, so a state (a milestone at risk) can be reproduced; `steward timeline --now` does the same.
@@ -149,6 +153,13 @@ Sprint activity remains in the `next.since` history.
 Tasks still awaiting an order or review in active sprints appear in `next.waiting_on_human`.
 
 The feed decides nothing for you and keeps no state: which items you have read is the reader's to keep.
+
+`steward notifications --summary` (1.3) is the compact form, one line per item that needs action, each with its
+command. An item needs action when it is urgent, when `next` also lists it as waiting on you (`approval`, `exchange`,
+`upgrade`, `task_failed`, `task_waiting` or `task_finished`), or when it is a late milestone. Release notices newer
+than this CLI share one line that names each notice. A milestone at risk is counted on one line per kind;
+`steward timeline --summary` lists each one in full. The first line gives the total and how many need action, and the
+last line points to the full feed. The exit code is the full form's. With `--format json`, `--summary` exits 64.
 
 `--against` takes a report written by `steward check --format json`. A file that is not such a report (no
 `verdict` object, or `gates` that is not a list) exits 65; with `--format json`, stdout holds a `steward.error/0.1`

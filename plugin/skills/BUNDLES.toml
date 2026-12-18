@@ -4,8 +4,8 @@
 # Every budget names the decision that set it (checked by tests against development/DECISIONS.md). Raising a budget
 # needs a new recorded decision; tools/measure_footprint.py warns at 90 % so trimming or merging comes first.
 [core]
-budget_words = 325
-decision     = "2026-11-23 — core budget 325 for the container-release and dependency-upgrade skills"
+budget_words = 290
+decision     = "2026-12-04 — core budget 290 and AGENTS block 100 (T6)"
 skills = ["using-steward", "task-lifecycle", "benchmark-contract", "prior-work-grounding",
           "signature-and-attribution", "negative-results", "run-estimate", "no-paid-tests", "change-impact",
           "red-team-review", "container-release", "dependency-upgrade"]
@@ -24,7 +24,7 @@ skills = ["presentation-planning", "presentation-building", "presentation-review
 [manage]
 budget_words = 80
 decision     = "2026-11-24 — progress-audit skill in a new [manage] bundle, budget 80"
-skills = ["progress-audit"]
+skills = ["progress-audit", "resource-traffic-control"]
 
 [research]
 budget_words = 60
@@ -35,3 +35,8 @@ skills = ["research-review"]
 budget_words = 50
 decision     = "2026-11-25 — licence-compliance skill in a new [licence] bundle, budget 50"
 skills = ["licence-compliance"]
+
+[story]
+budget_words = 60
+decision     = "2026-12-07 — storyteller skill in a new [story] bundle, budget 60"
+skills = ["storyteller"]

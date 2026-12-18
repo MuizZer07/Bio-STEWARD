@@ -29,13 +29,13 @@ function sidebar(api: TestApi): string[] {
 }
 
 describe('Cockpit shell', function () {
-  it('uses five plain sidebar titles and preserves the old view commands', async function () {
+  it('uses six plain sidebar titles and preserves the old view commands', async function () {
     if (scenario !== 'cockpit') this.skip();
     this.timeout(90_000);
     const api = await extension().activate();
     await until(() => api.approvalsVisible, 'the CLI to report a waiting approval');
     const titles = sidebar(api);
-    assert.deepEqual(titles, ['Today', 'Checks', 'Work', 'Approvals', 'Papers & Talks']);
+    assert.deepEqual(titles, ['Today', 'Preflight', 'Work', 'RTC Board', 'Clearances', 'Papers & Talks']);
     const allViews = Object.values(extension().packageJSON.contributes.views).flat() as { name: string }[];
     assert.ok(allViews.every(({ name }) => !name.includes('·')));
     for (const panel of Object.values(PANELS)) {
@@ -88,7 +88,7 @@ describe('Cockpit shell', function () {
     await vscode.commands.executeCommand('bioSteward.runCheck');
     const [verdict, ...findings] = api.checks.tree.getChildren();
     assert.equal(verdict.kind, 'verdict');
-    assert.match(verdict.description ?? '', /^checked /);
+    assert.match(verdict.description ?? '', /^(?:GO|NO-GO) · checked /);
     assert.ok(findings.every((node) => node.kind === 'result' || node.kind === 'shell-section'));
     const passed = findings.at(-1);
     assert.equal(passed?.label, 'Passed checks');

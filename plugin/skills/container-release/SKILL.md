@@ -1,6 +1,6 @@
 ---
 name: container-release
-description: Ship container images after auditing build contexts and compose files, then record and verify the bundle. Use before shipping images.
+description: Audit build contexts and compose files, then record and verify the bundle. Use before shipping container images.
 ---
 
 # A container release, step by step

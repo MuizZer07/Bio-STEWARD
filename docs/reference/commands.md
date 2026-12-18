@@ -6,6 +6,7 @@ Every `steward` command with its one-line purpose. `steward COMMAND --help` list
 
 | Command | Purpose |
 |---|---|
+| `steward adoption` | offline capability discovery and voluntary usage evidence |
 | `steward agents` | multi-agent attribution and scores (append-only) |
 | `steward amend` | propose or apply an amendment to a frozen set |
 | `steward audit` | read-only evidence for audits |
@@ -36,15 +37,20 @@ Every `steward` command with its one-line purpose. `steward COMMAND --help` list
 | `steward mcp` | optional MCP server over stdio (read-only tools) |
 | `steward next` | where you left off, what changed since, the next milestone, what waits on you and on agents, what to tidy |
 | `steward notifications` | one feed: CLI releases, exchange items, sprint tasks, approvals, gates, milestones |
+| `steward outline` | a file's symbols or sections with line ranges, so you read only the part you need |
 | `steward paper` | PaperKit helpers |
 | `steward path` | publication stages, records and next steps |
 | `steward pins` | pinned dependencies: deprecate, retire (keep the artifact), restore |
 | `steward plans` | project plans, progress and drift |
+| `steward preflight` | check --summary, then one GO or NO-GO line with the first blocking reason |
+| `steward references` | shared reference snapshots: record, supersede, verify, status, pin (R-92, R-93) |
 | `steward release` | release manifest, distribution audit and readiness |
 | `steward report` | render an existing JSON report |
 | `steward repro` | reproduction gate: re-derived outputs against a reference manifest |
 | `steward research` | literature reviews, novelty maps, gaps, dead ends |
+| `steward researcher` | researcher availability, overnight sprints, the decision inbox and the debrief |
 | `steward review` | review rounds: comments answered one file each, changes since submission, the letter |
+| `steward rtc` | Resource Traffic Control: who holds the run slots, who is queued, ground stop |
 | `steward run` | run a command under resource limits and record it |
 | `steward seal` | seal a dataset declared in datasets.toml |
 | `steward session` | session sign-off and resumption (constitution Article VIII.2) |
@@ -54,6 +60,7 @@ Every `steward` command with its one-line purpose. `steward COMMAND --help` list
 | `steward sprint` | a supervised sequence of agent tasks for a window of time |
 | `steward stage` | staged runs: a recorded GO before outcomes, accrual minimum |
 | `steward storage` | large artifacts by hash; resource audit |
+| `steward story` | the facts the records hold for the project's plain-language story, each with its source |
 | `steward stranger-test` | a newcomer's first hour with a release, by an agent that has never seen it |
 | `steward study` | study records: inputs, references, tools, results, papers |
 | `steward talk` | PresentationKit helpers |

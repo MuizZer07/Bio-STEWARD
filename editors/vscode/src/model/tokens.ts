@@ -154,6 +154,74 @@ export function parseTokensReport(stdout: string): TokensReport | undefined {
   return { ...parsed.value, tasks: parsed.value.tasks.map((task) => ({ ...task, files_read: task.files_read ?? [] })) };
 }
 
+// ── T8: steward tokens profile --format json (steward.tokens_profile/0.1, CLI 1.3) ─────────────────────────────────
+// Where an agent's context went: the size of the recorded tool output by category, the files read most and the files
+// read again. Sizes are bytes of tool output, never converted to tokens; no content is included.
+
+export const PROFILE_SOURCE = 'steward tokens profile';
+export const PROFILE_CATEGORIES = ['reading', 'searching', 'listing', 'git', 'tests_builds', 'steward', 'editing', 'web',
+  'other'] as const;
+export type ProfileCategory = typeof PROFILE_CATEGORIES[number];
+
+export const CATEGORY_LABELS: Readonly<Record<ProfileCategory, string>> = Object.freeze({
+  reading: 'Reading files', searching: 'Searching', listing: 'Listing folders', git: 'Git',
+  tests_builds: 'Tests and builds', steward: 'Steward', editing: 'Editing', web: 'Web and browser', other: 'Other',
+});
+
+export interface TokensProfile {
+  readonly scope: { readonly task: string | null; readonly since: string | null };
+  readonly reason: string | null;
+  readonly tool_results: { readonly calls: number; readonly bytes: number; readonly words: number; readonly tool_not_recorded: number };
+  // Largest first, `share` in percent of all tool-output bytes.
+  readonly by_category: readonly { readonly category: ProfileCategory; readonly calls: number; readonly bytes: number;
+    readonly words: number; readonly share: number }[];
+  readonly by_command: readonly { readonly command: string; readonly category: ProfileCategory; readonly calls: number;
+    readonly bytes: number }[];
+  // Repository-relative paths; `(outside)/NAME` outside the repository.
+  readonly files: readonly { readonly path: string; readonly reads: number; readonly bytes: number }[];
+  readonly rereads: readonly { readonly path: string; readonly count: number; readonly bytes: number; readonly sessions: number }[];
+}
+
+// The profile the Tokens panel shows: read, not offered by this CLI (older than 1.3), or why there is nothing.
+export type ProfileState =
+  | { readonly kind: 'none' | 'loading' | 'not-configured' | 'unreadable' | 'failed' }
+  | { readonly kind: 'ready'; readonly doc: TokensProfile }
+  | { readonly kind: 'update-cli' };
+
+const category = { enum: PROFILE_CATEGORIES } as const;
+const validateProfile = ajv.compile<TokensProfile>({
+  type: 'object',
+  required: ['schema', 'scope', 'reason', 'tool_results', 'by_category', 'by_command', 'files', 'rereads'],
+  properties: {
+    schema: { const: 'steward.tokens_profile/0.1' },
+    scope: { type: 'object', required: ['task', 'since'],
+      properties: { task: { type: ['string', 'null'], maxLength: 1000 }, since: { type: ['string', 'null'], maxLength: 100 } } },
+    reason: { type: ['string', 'null'], maxLength: 1000 },
+    tool_results: { type: 'object', required: ['calls', 'bytes', 'words', 'tool_not_recorded'],
+      properties: { calls: count, bytes: count, words: count, tool_not_recorded: count } },
+    by_category: { type: 'array', maxItems: 100, items: { type: 'object', required: ['category', 'calls', 'bytes', 'words', 'share'],
+      properties: { category, calls: count, bytes: count, words: count, share: { type: 'number', minimum: 0, maximum: 100 } } } },
+    by_command: { type: 'array', maxItems: 1000, items: { type: 'object', required: ['command', 'category', 'calls', 'bytes'],
+      properties: { command: text, category, calls: count, bytes: count } } },
+    files: { type: 'array', maxItems: 1000, items: { type: 'object', required: ['path', 'reads', 'bytes'],
+      properties: { path: text, reads: count, bytes: count } } },
+    rereads: { type: 'array', maxItems: 1000, items: { type: 'object', required: ['path', 'count', 'bytes', 'sessions'],
+      properties: { path: text, count, bytes: count, sessions: count } } },
+  },
+});
+
+export function parseTokensProfile(stdout: string): TokensProfile | undefined {
+  const parsed = parseJson(stdout, validateProfile);
+  return parsed.kind === 'valid' ? parsed.value : undefined;
+}
+
+// The task the profile covers: the one task the report shows a window for, when there is exactly one; otherwise none
+// (all activity). Only an ID `--task` accepts.
+export function profileTask(report: TokensReport | undefined): string | undefined {
+  const tasks = (report?.tasks ?? []).filter((task) => task.task !== ALL_ACTIVITY);
+  return tasks.length === 1 && isWindowId(tasks[0].task) ? tasks[0].task : undefined;
+}
+
 // The task rows, newest first: by the start of a task's latest window (CLI 0.21 and later give windows), then by task
 // label, highest first (the JSON keeps the CLI's documented order, A to Z).
 export function tasksNewestFirst(tasks: readonly TokenTask[]): TokenTask[] {
@@ -454,6 +522,84 @@ export interface TokensInput {
   // E04: the agents whose log setting is empty, and the folder each usually keeps this project's logs in.
   readonly empty?: readonly TokenAgent[];
   readonly hints?: Readonly<Record<TokenAgent, string>>;
+  // T8 (CLI 1.3): `steward tokens profile`, or 'update-cli' when the CLI is older.
+  readonly profile?: ProfileState;
+}
+
+// ── T8: "Where it went" ──────────────────────────────────────────────────────────────────────────────────────
+// One section under the tasks. Rows: each category that holds at least 5% of the tool output (at most five, largest
+// first), then the five files read most, then the five files read again; each file row opens the file. Empty parts
+// are hidden; the whole section is hidden when there is no tool output. With a CLI older than 1.3, one row says to
+// update it. Measured sizes only: no estimate, no saving.
+
+export const PROFILE_MIN_SHARE = 5;
+export const PROFILE_ROWS = 5;
+
+const OUTSIDE = '(outside)/';
+const plural = (n: number, one: string, many = `${one}s`) => `${number(n)} ${n === 1 ? one : many}`;
+
+export function kilobytes(bytes: number): string {
+  const kb = bytes / 1024;
+  return `${kb < 10 ? Number(kb.toFixed(1)) : Math.round(kb)} KB`;
+}
+
+export function categoryLine(entry: TokensProfile['by_category'][number]): string {
+  return `${CATEGORY_LABELS[entry.category]} — ${Math.round(entry.share)}% of tool output (${plural(entry.calls, 'call')})`;
+}
+
+export function whereItWentNodes(state: ProfileState | undefined, prefix: string, root: string,
+  names?: ReadonlyMap<string, MeteredTask>): ViewNode[] {
+  const id = `${prefix}/where`;
+  // Master review (host walk): with a CLI older than 1.3 the section is hidden. An update row could not act before 1.3
+  // is published, and the extension's own update notice covers it once it is (UX-00 rule 4).
+  if (state?.kind !== 'ready' || state.doc.tool_results.calls === 0) return [];
+  const doc = state.doc;
+  const categories = [...doc.by_category].filter((entry) => entry.share >= PROFILE_MIN_SHARE)
+    .sort((a, b) => b.bytes - a.bytes || b.calls - a.calls || a.category.localeCompare(b.category)).slice(0, PROFILE_ROWS);
+  const inside = <T extends { path: string }>(rows: readonly T[]) => rows.filter((row) => !row.path.startsWith(OUTSIDE));
+  const fileRow = (key: string, n: number, path: string, description: string, tooltip: string): ViewNode => ({
+    id: `${id}/${key}/${n}`, kind: 'tokens-item', root, label: path, description, tooltip, path, command: 'openFile',
+    icon: { codicon: 'file' },
+  });
+  const files = inside(doc.files).sort((a, b) => b.bytes - a.bytes || b.reads - a.reads).slice(0, PROFILE_ROWS)
+    .map((file, n) => fileRow('files', n, file.path, `${plural(file.reads, 'read')}, ${kilobytes(file.bytes)}`,
+      `${file.path}: read ${plural(file.reads, 'time')}, ${kilobytes(file.bytes)} of tool output in all. Opens the file.`));
+  const rereads = inside(doc.rereads).sort((a, b) => b.bytes - a.bytes || b.count - a.count).slice(0, PROFILE_ROWS)
+    .map((file, n) => fileRow('rereads', n, file.path, `read ${plural(file.count, 'time')}`,
+      `${file.path}: read ${plural(file.count, 'time')} in one session with no edit between; the reads after the ` +
+      `first came to ${kilobytes(file.bytes)}. Opens the file.`));
+  const children: ViewNode[] = categories.map((entry): ViewNode => {
+    const commands = doc.by_command.filter((command) => command.category === entry.category)
+      .map((command) => `${command.command}: ${kilobytes(command.bytes)}, ${plural(command.calls, 'call')}`);
+    return {
+      id: `${id}/category/${entry.category}`, kind: 'tokens-item', root, label: categoryLine(entry),
+      icon: { codicon: 'symbol-numeric' },
+      tooltip: `${kilobytes(entry.bytes)} of recorded tool output in ${plural(entry.calls, 'call')}.`,
+      details: [`${CATEGORY_LABELS[entry.category]}: ${number(entry.bytes)} bytes, ${number(entry.words)} words, ` +
+        `${plural(entry.calls, 'call')}; ${entry.share}% of all recorded tool output.`,
+      ...(commands.length ? ['Commands in this category:', ...commands] : []),
+      'Sizes of the tool output the agents received, from their local logs; never converted to tokens.'].join('\n'),
+      source: PROFILE_SOURCE,
+    };
+  });
+  if (files.length) {
+    children.push({ id: `${id}/files`, kind: 'tokens-group', root, label: 'Files read most', expanded: true,
+      tooltip: 'The files whose reads returned the most output.', icon: { codicon: 'files' }, children: files });
+  }
+  if (rereads.length) {
+    children.push({ id: `${id}/rereads`, kind: 'tokens-group', root, label: 'Read again', expanded: true,
+      tooltip: 'Files read again in one session with no edit between.', icon: { codicon: 'history' }, children: rereads });
+  }
+  if (!children.length) return [];
+  const task = doc.scope.task;
+  return [{
+    id, kind: 'tokens-group', root, label: 'Where it went',
+    description: task ? `task ${names?.get(task)?.title ?? task}` : 'all activity',
+    tooltip: `What filled the agents' context${task ? ' in this task' : ''}: the tool output they received, by kind, ` +
+      `and the files they read most and read again. Sizes from the local logs (${plural(doc.tool_results.calls, 'tool result')}); ` +
+      'never converted to tokens.',
+    icon: { codicon: 'pie-chart' }, expanded: true, children, source: PROFILE_SOURCE,
+  }];
 }
 
 // Whether the report holds a task window from a record: a task row other than "all activity".
@@ -512,6 +658,8 @@ function projectNodes(input: TokensInput, prefix: string): ViewNode[] {
   if (report.tasks.length) nodes.push(totalsNode(report, prefix));
   // Newest first: the latest window first, then the highest task label.
   nodes.push(...tasksNewestFirst(report.tasks).map((task) => taskNode(task, report, prefix, input.root, input.names)));
+  // T8: where the tool output went, under the tasks.
+  nodes.push(...whereItWentNodes(input.profile, prefix, input.root, input.names));
   nodes.push(...report.issues.map((issue, i): ViewNode => ({ id: `${prefix}/issue/${i}`, kind: 'tokens-issue', label: issue,
     tooltip: `Source: ${SOURCE}`, icon: { codicon: 'warning', tone: 'warning' } })));
   if (configuredAgents(input.logs).length) nodes.push(sourcesNode(report, input.logs, prefix));

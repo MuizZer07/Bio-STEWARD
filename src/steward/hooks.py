@@ -494,7 +494,7 @@ def _quiet(report_text: str, gate: str) -> str:
     return "\n".join(keep)
 
 
-def _check(root: Path, gate: str) -> tuple[int, str]:
+def _check(root: Path, gate: str, details: bool = False) -> tuple[int, str]:
     from .engine import UnknownGate, run_check
     from .report import render_summary
     from .status import gate_exit_code
@@ -504,7 +504,92 @@ def _check(root: Path, gate: str) -> tuple[int, str]:
     except UnknownGate:
         return 64, f"steward: unknown gate {gate!r}"
     g = next(x for x in rep["verdict"]["gates"] if x["name"] == rep["_gate"])
-    return gate_exit_code(g), render_summary(rep)
+    text = render_summary(rep)
+    if details:
+        text += "".join("\n" + line for line in _detail_lines(rep))
+    return gate_exit_code(g), text
+
+
+def _detail_lines(rep: dict, limit: int = 10) -> list[str]:
+    """C10: where a refused push's findings are (path:line, and list:line for a term), as the report records
+    them; a report never holds a private term."""
+    out = []
+    for r in rep["verdict"]["results"]:
+        if r.get("status") not in ("FAIL", "UNKNOWN"):
+            continue
+        for d in r.get("details") or []:
+            where = d.get("path") or r.get("subject") or ""
+            if d.get("line"):
+                where += f":{d['line']}"
+            what = d.get("term") or d.get("message") or ""
+            out.append(f"  {r.get('rule', '')} {d.get('code', '')} {where} {what}".rstrip())
+    return out[:limit] + ([f"  … {len(out) - limit} more (steward check)"] if len(out) > limit else [])
+
+
+def _staged_git(root: Path, *args: str, text: bool = True):
+    """git on the index this commit is built from: `git commit -a` and `git commit PATH` use a temporary index named
+    by GIT_INDEX_FILE, the one variable kept from the hook's environment (git_env drops the rest)."""
+    import subprocess
+
+    from .fsutil import SAFE_GIT_CONFIG, git_env
+
+    env = git_env()
+    index = os.environ.get("GIT_INDEX_FILE")
+    if index:
+        env["GIT_INDEX_FILE"] = index if os.path.isabs(index) else str(root / index)
+    cmd = ["git", "--no-optional-locks", *[a for c in SAFE_GIT_CONFIG for a in ("-c", c)], *args]
+    return subprocess.run(cmd, cwd=root, capture_output=True, text=text, env=env, timeout=120)
+
+
+DIRECT_COMMIT_OVERRIDE = "STEWARD_ALLOW_DIRECT_COMMIT"
+
+
+def staged_refusal(root: Path) -> str | None:
+    """C2 (1.3, development/design/DESIGN_hooks_1.3.md §2): a commit that would change a frozen set's file,
+    or a plain commit on a protected integration or release branch. None when the commit may go ahead."""
+    import hashlib
+
+    from .fsutil import git_run
+    from .models import load_config
+
+    try:
+        cfg = load_config(root)
+    except Exception:  # noqa: BLE001  the gate reports a broken configuration (R-01)
+        return None
+    br = getattr(cfg, "branches", None)
+    if br is not None:
+        head = git_run(root, "symbolic-ref", "--short", "-q", "HEAD", text=True)
+        branch = head.stdout.strip() if head.returncode == 0 else ""
+        protected = set(getattr(cfg.release, "protected", None) or []) | set(br.protected or [])
+        merge_head = git_run(root, "rev-parse", "--git-path", "MERGE_HEAD", text=True, safe_config=False)
+        merging = merge_head.returncode == 0 and (root / merge_head.stdout.strip()).exists()
+        if (branch and branch in protected and branch in {br.integration, br.release} and not merging
+                and os.environ.get(DIRECT_COMMIT_OVERRIDE) != "1"):
+            return (f"steward: commit blocked: '{branch}' takes merges only. Commit on a task branch, or skip "
+                    f"consciously with --no-verify (or {DIRECT_COMMIT_OVERRIDE}=1).")
+    if getattr(cfg, "integrity", None) is None or not (root / cfg.integrity.ledger).is_file():
+        return None
+    from . import integrity as ig
+
+    try:
+        frozen = ig.state(root, cfg).frozen
+    except (ig.IntegrityError, OSError, ValueError):
+        return None  # R-31 reports a broken ledger
+    names = _staged_git(root, "diff", "--cached", "--name-only", "-z", "--no-renames", "HEAD")
+    if names.returncode != 0:  # the first commit: everything staged is new
+        names = _staged_git(root, "diff", "--cached", "--name-only", "-z", "--no-renames",
+                            "4b825dc642cb6eb9a060e54bf8d69288fbee4904")
+    staged = {n for n in names.stdout.split("\0") if n}
+    for name, entry in sorted(frozen.items()):
+        files = entry.get("snapshot", {}).get("files", {})
+        for path in sorted(staged & set(files)):
+            blob = _staged_git(root, "cat-file", "blob", f":{path}", text=False)
+            now = hashlib.sha256(blob.stdout).hexdigest() if blob.returncode == 0 else None
+            if now != files[path]:
+                what = "deleted" if now is None else "changed"
+                return (f"steward: commit blocked: frozen set '{name}' would change ({path} {what}). Propose an "
+                        "amendment (steward amend propose), or skip consciously with --no-verify.")
+    return None
 
 
 def run_pre_commit(cwd: Path, gate: str) -> int:
@@ -515,6 +600,18 @@ def run_pre_commit(cwd: Path, gate: str) -> int:
     if not (root / "steward.toml").is_file():
         print("steward: no steward.toml in this checkout; pre-commit check skipped", file=sys.stderr)
         return 0
+    refusal = staged_refusal(root)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 1
+    from .exchange_terms import staged as staged_exchange  # 1.3 C11: the recipient's public term lists
+
+    refusal, notices = staged_exchange(root)
+    for line in notices:
+        print(line, file=sys.stderr)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 1
     code, text = _check(root, gate)
     if code == 1:
         print(text)
@@ -525,8 +622,10 @@ def run_pre_commit(cwd: Path, gate: str) -> int:
         print(text, file=sys.stderr)
         return 1
     quiet = _quiet(text, gate)
-    if quiet:
-        print(quiet)
+    if quiet:  # 1.3 sprint 3 (lever 1): a passing check prints one line, the gate's
+        lines = quiet.splitlines()
+        blocking = [l for l in lines if not l.startswith(("Summary:", f"Gate {gate}"))]
+        print(quiet if blocking else next((l for l in lines if l.startswith(f"Gate {gate}")), quiet))
     return 0
 
 
@@ -773,7 +872,7 @@ def run_pre_push(cwd: Path, gate: str, protected: list[str], unconfigured: str, 
                 from .authorize import checkout_hint
 
                 with checkout_hint(root):  # review O4: the staged copy is judged against this checkout's pin
-                    code, _ = _check(wt, gate)
+                    code, text = _check(wt, gate, details=True)
             except (RuntimeError, OSError) as e:
                 print(f"steward: push refused: {local_ref}: {e}", file=sys.stderr)
                 status = 1
@@ -784,6 +883,11 @@ def run_pre_push(cwd: Path, gate: str, protected: list[str], unconfigured: str, 
                           "(run: git worktree prune)", file=sys.stderr)
                     status = 1
             if code != 0:
+                quiet = "\n".join(l for l in text.splitlines()
+                                  if l.startswith(("  R-", "  next: ")) or l in _quiet(text, gate).splitlines())
+                # C10: what blocks and where (list:line, never a term); 1.3 sprint 3 (lever 1): and the next command
+                if quiet:
+                    print(quiet, file=sys.stderr)
                 print(f"steward: push refused: gate '{gate}' is not eligible for {local_ref} ({local_sha[:12]})", file=sys.stderr)
                 status = 1
     return status

@@ -13,7 +13,9 @@ from pathlib import Path, PurePosixPath
 from datetime import date as _dt_date
 from typing import Annotated, Any, Literal, Union
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_serializer, model_validator
+
+from .unattended import UnattendedSection
 
 TBD = "TBD"
 UNKNOWN = "unknown"
@@ -70,8 +72,8 @@ Hex64 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 RULE_IDS = ("R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07", "R-08", "R-09", "R-10", "R-11", "R-12", "R-13", "R-14", "R-15",
             "R-21", "R-22", "R-23", "R-24", "R-25", "R-26", "R-27", "R-28", "R-29", "R-31", "R-32", "R-33", "R-34",
             "R-35", "R-36", "R-37", "R-38", "R-39", "R-40", "R-41", "R-42", "R-43", "R-44",
-            "R-45", "R-46", "R-47", "R-48", "R-49", "R-50", "R-51", "R-52", "R-53", "R-54", "R-55", "R-56", "R-57", "R-58", "R-59", "R-60", "R-61", "R-62", "R-63", "R-64", "R-65", "R-66", "R-67", "R-68", "R-69", "R-70", "R-71", "R-72", "R-73", "R-74", "R-75", "R-76", "R-77", "R-78", "R-79", "R-80", "R-81", "R-82", "R-83", "R-84", "R-85", "R-86", "R-87", "R-88", "R-89", "R-90", "R-91")
-ADVISORY = ("R-91", "R-55", "R-58", "R-70", "R-71", "R-72", "R-74", "R-76", "R-82", "R-84", "R-87", "R-88", "R-89", "R-90")  # rules the default gate does not require; a named gate may (0.9.0 B5)
+            "R-45", "R-46", "R-47", "R-48", "R-49", "R-50", "R-51", "R-52", "R-53", "R-54", "R-55", "R-56", "R-57", "R-58", "R-59", "R-60", "R-61", "R-62", "R-63", "R-64", "R-65", "R-66", "R-67", "R-68", "R-69", "R-70", "R-71", "R-72", "R-73", "R-74", "R-75", "R-76", "R-77", "R-78", "R-79", "R-80", "R-81", "R-82", "R-83", "R-84", "R-85", "R-86", "R-87", "R-88", "R-89", "R-90", "R-91", "R-92", "R-93", "R-94", "R-95", "R-96")
+ADVISORY = ("R-95", "R-96", "R-93", "R-94", "R-91", "R-55", "R-58", "R-70", "R-71", "R-72", "R-74", "R-76", "R-82", "R-84", "R-87", "R-88", "R-89", "R-90")  # rules the default gate does not require; a named gate may (0.9.0 B5)
 CONFIG_SCHEMAS = ("steward.toml/0.1", "steward.toml/0.2")
 
 
@@ -549,7 +551,7 @@ class Channel(Strict):
 class LicenceSection(Strict):
     """Licence governance (0.19.0, REQ-012; R-79 – R-82). Checks declared rules and package metadata; not legal
     advice."""
-    declared: Text                                       # the project's SPDX expression, e.g. "MIT"
+    declared: Text                                       # the project's SPDX expression, e.g. "MIT", or "NOASSERTION" (internal only)
     distribution: Literal["internal", "network", "public"] = "internal"
     policy: Literal["permissive-only", "weak-copyleft-ok", "gpl-compatible"] = "weak-copyleft-ok"
     allow: list[str] = Field(default_factory=list)       # SPDX ids (globs) always accepted
@@ -918,6 +920,79 @@ class PathSection(Strict):
     hide: list[PathStageId] = Field(default_factory=list)
 
 
+class StorySection(Strict):
+    """1.3 (C9): where the living plain-language story is kept (`steward story`, R-94)."""
+    path: SafePath = "development/STORY.md"
+
+
+REFERENCE_NAME = r"^[a-z][a-z0-9_-]*$"
+SNAPSHOT_ID = r"^[a-z][a-z0-9._-]*$"
+ROLE_NAME = r"^[a-z0-9][a-z0-9_-]*$"
+
+
+class ReferencesSection(Strict):
+    """1.3 (H1): shared reference snapshots pinned by this project (R-92 byte match, R-93 behind). A reference names
+    one snapshot (`uses = { pathways = "pathways-2026-11" }`, role `pathways`) or named roles
+    (`uses = { pathways = { current = "…", previous = "…" } }`, roles `pathways.current`, `pathways.previous`); each
+    role has a folder in `paths`; a role in `frozen` is never reported behind. Record copies live in `dir`."""
+    registry: Annotated[str, Field(pattern=r"^[A-Z]{2,6}$")] | None = None
+    dir: SafePath = "development/references"
+    uses: dict[Annotated[str, Field(pattern=REFERENCE_NAME)],
+               Annotated[str, Field(pattern=SNAPSHOT_ID)]
+               | dict[Annotated[str, Field(pattern=ROLE_NAME)], Annotated[str, Field(pattern=SNAPSHOT_ID)]]] \
+        = Field(default_factory=dict)
+    paths: dict[str, SafePath] = Field(default_factory=dict)
+    frozen: list[str] = Field(default_factory=list)
+
+    def roles(self) -> list[tuple[str, str, str]]:
+        """(role key, reference, snapshot ID), in declaration order."""
+        out = []
+        for ref, v in self.uses.items():
+            if isinstance(v, str):
+                out.append((ref, ref, v))
+            else:
+                out += [(f"{ref}.{role}", ref, sid) for role, sid in v.items()]
+        return out
+
+    @model_validator(mode="after")
+    def _roles(self) -> "ReferencesSection":
+        keys = [k for k, _, _ in self.roles()]
+        missing = [k for k in keys if k not in self.paths]
+        if missing:
+            raise ValueError(f"[references] role(s) without a path in paths: {', '.join(missing)}")
+        extra = [k for k in self.paths if k not in keys]
+        if extra:
+            raise ValueError(f"[references] paths names role(s) not in uses: {', '.join(extra)}")
+        stray = [k for k in self.frozen if k not in keys]
+        if stray:
+            raise ValueError(f"[references] frozen names role(s) not in uses: {', '.join(stray)}")
+        return self
+
+
+class CheckSection(Strict):
+    max_seconds: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+
+
+class FigureQualitySection(Strict):
+    min_pt: float = Field(default=8, gt=0)
+    max_empty: float = Field(default=0.30, ge=0, le=1)
+    max_repeat_words: int = Field(default=12, ge=1)
+    text_width_pt: float = Field(default=345, gt=0)
+    cell_inches: float = Field(default=0.5, gt=0)
+    min_caption_words: int = Field(default=12, ge=1)
+
+
+DRAFT_SECTIONS = ["Status", "Research problem", "Research questions and contributions", "Prior work and novelty",
+                  "Data, method and inference", "Evaluation", "Statistical assumptions and limitations",
+                  "Generalizability and validation", "Publication strategy", "Roadmap", "Glossary", "Bibliography"]
+
+
+class ResearchDraftSection(Strict):
+    path: SafePath
+    sections: list[str] = Field(default_factory=lambda: list(DRAFT_SECTIONS))
+    results: list[SafePath] = Field(default_factory=lambda: ["results", "development"])
+
+
 class StewardConfig(Strict):
     steward: StewardSection
     paths: PathsSection = Field(default_factory=PathsSection)
@@ -925,6 +1000,9 @@ class StewardConfig(Strict):
     privacy: PrivacySection | None = None
     terms: list[TermList] = Field(default_factory=list)
     paper: dict[str, PaperSection] = Field(default_factory=dict)
+    paper_figures: FigureQualitySection | None = Field(default=None, exclude=True)
+    research_draft: ResearchDraftSection | None = Field(default=None, exclude=True)
+    check: CheckSection = Field(default_factory=CheckSection)
     talk: dict[str, TalkSection] = Field(default_factory=dict)
     run: RunSection | None = None
     policy: PolicySection | None = None
@@ -937,6 +1015,8 @@ class StewardConfig(Strict):
     governance: GovernanceSection | None = None
     exchange: ExchangeSection | None = None
     report: ReportSection | None = None
+    story: StorySection | None = None                        # 1.3: the storyteller (C9, R-94)
+    references: ReferencesSection | None = None              # 1.3: shared reference snapshots (H1, R-92, R-93)
     boundary: BoundarySection | None = None
     tasks: TasksSection | None = None
     tokens: TokensSection | None = None
@@ -967,6 +1047,48 @@ class StewardConfig(Strict):
     containers: ContainersSection | None = None
     docs: DocsSection | None = None
     gates: dict[str, GateSection] = Field(default_factory=dict)
+    unattended: UnattendedSection | None = None              # 1.3 H6: named execution envelopes
+
+    @model_serializer(mode="wrap")
+    def _serialize_paper_options(self, handler):
+        data = handler(self)
+        if "paper" in data:
+            if self.paper_figures is not None:
+                data["paper"]["figures"] = self.paper_figures.model_dump()
+            if self.research_draft is not None:
+                data["paper"]["research_draft"] = self.research_draft.model_dump()
+        return data
+
+    @model_validator(mode="before")
+    @classmethod
+    def _extract_paper_options(cls, data):
+        if not isinstance(data, dict) or not isinstance(data.get("paper"), dict):
+            return data
+        data = dict(data)
+        papers = dict(data["paper"])
+        for name, field in (("figures", "paper_figures"), ("research_draft", "research_draft")):
+            value = papers.get(name)
+            # a table with `dir` is a 1.x named paper of that name, not the settings table
+            if isinstance(value, dict) and "dir" not in value:
+                if data.get(field) is not None:
+                    raise ValueError(f"duplicate paper {name} configuration")
+                data[field] = papers.pop(name)
+        data["paper"] = papers
+        return data
+
+    @classmethod
+    def __get_pydantic_json_schema__(cls, core_schema, handler):
+        schema = handler.resolve_ref_schema(handler(core_schema))
+        properties = schema.get("properties", {})
+        if "paper" in properties:
+            # Retain the existing named-paper map and add two explicitly named settings tables.
+            figure_ref = properties["paper_figures"]["anyOf"][0]
+            draft_ref = properties["research_draft"]["anyOf"][0]
+            properties["paper"]["properties"] = {
+                "figures": {"anyOf": [properties["paper"]["additionalProperties"], figure_ref]},
+                "research_draft": {"anyOf": [properties["paper"]["additionalProperties"], draft_ref]},
+            }
+        return schema
 
     @field_validator("paper")
     @classmethod
@@ -978,7 +1100,7 @@ class StewardConfig(Strict):
 
     @model_validator(mode="after")
     def _paper_needs_02(self) -> "StewardConfig":
-        if self.paper and self.steward.schema_ == "steward.toml/0.1":
+        if (self.paper or self.paper_figures or self.research_draft) and self.steward.schema_ == "steward.toml/0.1":
             raise ValueError("[paper] requires schema steward.toml/0.2")
         if self.talk and self.steward.schema_ == "steward.toml/0.1":
             raise ValueError("[talk] requires schema steward.toml/0.2")

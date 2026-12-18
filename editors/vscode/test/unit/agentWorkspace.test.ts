@@ -61,7 +61,7 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
       assert.equal(invocation.confirmation, false);
       assert.deepEqual(invocation.paths, []);
     }
-    assert.throws(() => commands.tokensTrend('week' as 'day', 'json'));
+    assert.throws(() => commands.tokensTrend('year' as 'day', 'json'));
     assert.throws(() => commands.tokensTrend('day', 'text' as 'json'));
     // The chart index's tokens-trend entry (CLI 0.27) runs as its stdout form only.
     assert.deepEqual(chartInvocation(['tokens', 'trend', '--format', 'svg'])?.args, ['tokens', 'trend', '--format', 'svg']);
@@ -237,8 +237,8 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
     it('shows the total and each group with every count, and names an unavailable count with the CLI\'s reason', () => {
       const doc = trend('agent');
       const nodes = trendNodes([{ ...one, by: 'agent', read: { kind: 'ready', doc } }]);
-      assert.equal(nodes[0].kind, 'trend-image');
-      assert.equal(nodes[0].source, 'steward tokens trend --by agent --format svg');
+      assert.equal(nodes.find((node) => node.kind === 'trend-image')?.kind, 'trend-image');
+      assert.equal(nodes.find((node) => node.kind === 'trend-image')?.source, 'steward tokens trend --by agent --format svg');
       const total = nodes.find((n) => n.kind === 'trend-total');
       assert.equal(total?.description, '53,510 tokens · 3 tasks · reasoning unavailable');
       const group = nodes.find((n) => n.kind === 'trend-group');
@@ -268,7 +268,7 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
       }
       assert.throws(() => commands.tokensTrend('sprint', 'json', { claude: ['--codex'] }));
       const nodes = trendNodes([{ ...one, by: 'sprint', read: { kind: 'ready', doc: trend('sprint') }, logs: 3 }]);
-      assert.equal(nodes[1].label, 'Agent logs: 3 files from user settings');
+      assert.equal(nodes.find((node) => node.label.startsWith('Agent logs:'))?.label, 'Agent logs: 3 files from user settings');
       assert.equal(trendLogsLine(undefined), 'Agent logs: from project configuration');
       assert.equal(trendLogsLine(1), 'Agent logs: 1 file from user settings');
     });
@@ -313,7 +313,7 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
 
     it('says what is missing when the CLI is older, and when the chart could not be read', () => {
       const nodes = trendNodes([{ ...one, by: 'day', read: { kind: 'ready', doc: trend('day') }, image: { kind: 'unreadable' } }]);
-      assert.match(nodes[0].description ?? '', /Could not read the token trends chart/);
+      assert.match(nodes.find((node) => node.kind === 'trend-image')?.description ?? '', /Could not read the token trends chart/);
     });
   });
 

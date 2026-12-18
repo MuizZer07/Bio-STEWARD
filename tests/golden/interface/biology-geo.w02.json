@@ -340,6 +340,26 @@
       [
         "R-91",
         "review"
+      ],
+      [
+        "R-92",
+        "references"
+      ],
+      [
+        "R-93",
+        "references"
+      ],
+      [
+        "R-94",
+        "story"
+      ],
+      [
+        "R-95",
+        "paper"
+      ],
+      [
+        "R-96",
+        "paper"
       ]
     ],
     "scope": {
@@ -444,9 +464,9 @@
         "verb": "unchanged"
       },
       {
-        "note": "steward block current",
+        "note": "steward block",
         "path": "AGENTS.md",
-        "verb": "unchanged"
+        "verb": "update"
       }
     ],
     "dry_run": true,
@@ -480,7 +500,7 @@
   "skills list": {
     "bundles": [
       {
-        "budget_words": 325,
+        "budget_words": 290,
         "name": "core",
         "skills": [
           "using-steward",
@@ -522,7 +542,8 @@
         "budget_words": 80,
         "name": "manage",
         "skills": [
-          "progress-audit"
+          "progress-audit",
+          "resource-traffic-control"
         ]
       },
       {
@@ -537,6 +558,13 @@
         "name": "licence",
         "skills": [
           "licence-compliance"
+        ]
+      },
+      {
+        "budget_words": 60,
+        "name": "story",
+        "skills": [
+          "storyteller"
         ]
       }
     ],
@@ -553,28 +581,28 @@
         "bundles": [
           "core"
         ],
-        "description": "Fix datasets, splits, baselines, metrics, comparison and thresholds before results are seen. Use when designing an evaluation, comparing methods with baselines, or planning a confirmatory analysis.",
+        "description": "Fix datasets, splits, baselines, metrics and thresholds before results are seen. Use when designing an evaluation, comparing with baselines, or planning a confirmatory analysis.",
         "name": "benchmark-contract"
       },
       {
         "bundles": [
           "core"
         ],
-        "description": "Trace which results, contracts and artifacts a change may invalidate, and state what was not traced. Use after changing preprocessing, data, parameters, metrics, baselines, prompts or evaluation code.",
+        "description": "Trace which results, contracts and artifacts a change may invalidate; state what was not traced. Use after changing preprocessing, data, parameters, metrics, baselines, prompts or evaluation code.",
         "name": "change-impact"
       },
       {
         "bundles": [
           "core"
         ],
-        "description": "Ship container images after auditing build contexts and compose files, then record and verify the bundle. Use before shipping images.",
+        "description": "Audit build contexts and compose files, then record and verify the bundle. Use before shipping container images.",
         "name": "container-release"
       },
       {
         "bundles": [
           "core"
         ],
-        "description": "Upgrade a pinned dependency with parity harnesses, a record and approval before the pins move. Use before changing a pin.",
+        "description": "Upgrade a pin with parity harnesses, a record and approval before it moves. Use before changing a pin.",
         "name": "dependency-upgrade"
       },
       {
@@ -609,14 +637,14 @@
         "bundles": [
           "core"
         ],
-        "description": "Record every failed or negative result with where it will be reported; never drop or relabel it. Use when an experiment, run, check or hypothesis fails or gives a null result.",
+        "description": "Record every failed or null result and where it is reported; never drop or relabel it. Use when an experiment, run, check or hypothesis fails.",
         "name": "negative-results"
       },
       {
         "bundles": [
           "core"
         ],
-        "description": "Keep tests free of live paid calls to LLM APIs or cloud services; use recorded fixtures. Use when writing or running tests or verification scripts for code calling paid services.",
+        "description": "Keep tests free of live paid LLM or cloud calls; use recorded fixtures. Use when writing or running tests for code that calls paid services.",
         "name": "no-paid-tests"
       },
       {
@@ -658,7 +686,7 @@
         "bundles": [
           "core"
         ],
-        "description": "Record closest prior methods, comparisons, claimed differences and distinguishing experiments; never judge novelty. Use when claiming a contribution, choosing baselines, writing related work, or after a failed experiment.",
+        "description": "Record closest prior methods, claimed differences and distinguishing experiments; never judge novelty. Use when claiming a contribution, choosing baselines, writing related work, or after a failed experiment.",
         "name": "prior-work-grounding"
       },
       {
@@ -672,7 +700,7 @@
         "bundles": [
           "core"
         ],
-        "description": "Run and record an independent adversarial review before a release, with findings, regression tests and re-verification kept separate from fixing. Use before any public release or when asked to red-team a repository.",
+        "description": "Record an independent adversarial review with findings, regression tests and re-verification, kept separate from fixing. Use before any public release or when asked to red-team a repository.",
         "name": "red-team-review"
       },
       {
@@ -684,17 +712,31 @@
       },
       {
         "bundles": [
+          "manage"
+        ],
+        "description": "Share the machine's run slots with other jobs and agents - ask for a slot, wait in the queue, read steward rtc status; never stop another job or touch a ground stop.",
+        "name": "resource-traffic-control"
+      },
+      {
+        "bundles": [
           "core"
         ],
-        "description": "State count, duration, memory, disk and cost before a run, with the basis; compare with actuals after. Use before long, heavy or paid computations.",
+        "description": "State count, duration, memory, disk and cost before a run, with basis; compare actuals after. Use before long, heavy or paid computations.",
         "name": "run-estimate"
       },
       {
         "bundles": [
           "core"
         ],
-        "description": "Sign substantive work with date, harness, provider and exact model ID; unknowns stay unknown. Use when finishing a document, report, task, review or commit message.",
+        "description": "Sign substantive work with date, harness, provider and exact model ID, unknowns as unknown. Use when finishing a document, report, task, review or commit.",
         "name": "signature-and-attribution"
+      },
+      {
+        "bundles": [
+          "story"
+        ],
+        "description": "Write and keep a project's plain-language STORY.md from its records, every fact linked to its source. Use when asked to explain the project, write its story, or brief a newcomer.",
+        "name": "storyteller"
       },
       {
         "bundles": [
@@ -707,14 +749,14 @@
         "bundles": [
           "core"
         ],
-        "description": "Spec, hold for a recorded GO, implement, get independent review, never self-approve. Use when starting, implementing or reviewing a task, or when a human grants or withholds a go-ahead.",
+        "description": "Spec, hold for a recorded GO, implement, get independent review, never self-approve. Use when starting, implementing or reviewing a task, or when a human grants or withholds a GO.",
         "name": "task-lifecycle"
       },
       {
         "bundles": [
           "core"
         ],
-        "description": "Run and read steward checks. Use in any repository with steward.toml before reporting work as ready, or when asked whether research code, contracts or records are ready.",
+        "description": "Run and read steward checks. Use in any repository with steward.toml before reporting work ready, or when asked if code, contracts or records are ready.",
         "name": "using-steward"
       }
     ],

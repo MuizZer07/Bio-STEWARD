@@ -450,6 +450,18 @@ def test_DEF_012_a_real_signal_at_any_time_after_start_is_recorded(cli, tmp_path
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     p = subprocess.Popen([sys.executable, "-m", "steward.cli", "run", "--", "sleep", "100"], cwd=tmp_path, env=env,
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # "after start" is the recorded start, not a wall-clock guess: on a loaded runner the interpreter may still be
+    # importing at 0.4 s, before any handler exists (1.3 sprint 1: a Linux container run failed that way)
+    def started():
+        try:
+            return any(e.get("kind") == "started" for e in _run_entries(tmp_path))
+        except ValueError:  # a line still being written
+            return False
+
+    deadline = time.monotonic() + 30
+    while not started():
+        assert p.poll() is None and time.monotonic() < deadline, "the run never recorded its start"
+        time.sleep(0.05)
     time.sleep(delay)
     p.send_signal(signal.SIGTERM)
     assert p.wait(timeout=30) == 128 + signal.SIGTERM
@@ -532,7 +544,7 @@ def test_DEF_028_announce_ships_what_the_changelog_delivers_and_the_notice_lists
     assert code == 0, err
     _, st, _ = cli("exchange", "status")
     row = lambda i: [l for l in st.splitlines() if l.startswith(i)][0]  # noqa: E731
-    assert "shipped" in row("BBB-REQ-001") and "shipped" not in row("BBB-REQ-002")
+    assert "Delivered" in row("BBB-REQ-001") and "Delivered" not in row("BBB-REQ-002")  # 1.3: display word for shipped
     notice = next((xproj / "exchange/oneway").glob("AAA-REL-*.md")).read_text()
     assert "## Shipped items\n- BBB-REQ-001\n" in notice
     _, rep = cli.check(xproj, "governance")

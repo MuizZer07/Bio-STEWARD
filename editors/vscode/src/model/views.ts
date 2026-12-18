@@ -71,6 +71,8 @@ export interface ProjectState {
   // P4: `steward tokens report --format json`.
   readonly tokens?: TokensState;
   readonly tokenTaskTitles?: ReadonlyMap<string, import('./tokens').MeteredTask>;
+  // T8 (CLI 1.3): `steward tokens profile --format json`, for the Tokens panel's "Where it went".
+  readonly tokensProfile?: import('./tokens').ProfileState;
   readonly tokenTrendTaskTitles?: ReadonlyMap<string, import('./tokens').MeteredTask>;
   // The versioned approval queue.
   readonly approvals?: ApprovalsState;
@@ -212,7 +214,7 @@ export type NodeKind =
   | 'release-readiness-note' | 'release-readiness-summary' | 'release-readiness-item' | 'release-readiness-project'
   | 'charts-project' | 'charts-note' | 'chart'
   | 'agents-project' | 'agents-note' | 'agents-group' | 'agents-item' | 'agents-file'
-  | 'availability-note' | 'availability-worker' | 'today-watchdog' | 'handoff' | 'sprint-history' | 'trend-image' | 'trend-total' | 'trend-group'
+  | 'availability-note' | 'availability-worker' | 'today-watchdog' | 'handoff' | 'sprint-history' | 'trend-headline' | 'trend-image' | 'trend-total' | 'trend-group'
   | 'records-project' | 'records-note' | 'records-file'
   | 'validation-project' | 'validation-note' | 'validation-record'
   | 'publication-project' | 'publication-note' | 'path-stage' | 'publication-file' | 'publication-detail'

@@ -88,25 +88,59 @@ def history(root: Path) -> dict:
     return {"sprints": [_summary(root, path, sf) for path, sf in plans]}
 
 
+# 1.3 (T3): task states that keep a closed sprint in `sprint list --summary` (a failure, a refusal, a watchdog stop or
+# work that waits for the master's review). Existing states of `sprint.states`, no new ones.
+ATTENTION = ("failed", "refused", "review", "stopped by watchdog")
+
+
+def needs_attention(row: dict) -> bool:
+    """A sprint that `--summary` lists in full: open (not closed), or closed with a task in an ATTENTION state."""
+    return not row.get("closed") or any(row["state_counts"].get(state) for state in ATTENTION)
+
+
+def _show_row(row: dict, out) -> None:
+    window = row["window"]
+    counts = ", ".join(f"{name} {count}" for name, count in sorted(row["state_counts"].items()))
+    agents = ", ".join(f"{agent['agent']} ({agent['tasks']})" for agent in row["agents"])
+    closed = row.get("closed")
+    out(f"{row['id']}  {window['start']} – {window['end']}  ({row['path']})" + ("  closed" if closed else ""))
+    out(f"  dispatch {row['dispatch']}, max parallel {row['max_parallel']}, tasks {row['task_count']}"
+        + (f" ({counts})" if counts else ""))
+    out(f"  agents {agents or '—'}")
+    out(f"  merged {row['merged']}, accepted {row['accepted']}, reworked {row['reworked']}")
+    if row["started"] is not None:
+        out(f"  started {row['started']}, finished {row['finished']}, elapsed {row['elapsed_seconds']:g}s")
+    if closed:
+        out(f"  closed {closed['time'] or '—'} ("
+            + ("sprint close" if closed["via"] == "close" else "stopped; every task done or skipped") + ")")
+    if row["report"]:
+        out(f"  report {row['report']}")
+
+
 def show(document: dict, out=print) -> None:
     rows = document["sprints"]
     if not rows:
         out("No sprints recorded.")
         return
     for row in rows:
-        window = row["window"]
-        counts = ", ".join(f"{name} {count}" for name, count in sorted(row["state_counts"].items()))
-        agents = ", ".join(f"{agent['agent']} ({agent['tasks']})" for agent in row["agents"])
-        closed = row.get("closed")
-        out(f"{row['id']}  {window['start']} – {window['end']}  ({row['path']})" + ("  closed" if closed else ""))
-        out(f"  dispatch {row['dispatch']}, max parallel {row['max_parallel']}, tasks {row['task_count']}"
-            + (f" ({counts})" if counts else ""))
-        out(f"  agents {agents or '—'}")
-        out(f"  merged {row['merged']}, accepted {row['accepted']}, reworked {row['reworked']}")
-        if row["started"] is not None:
-            out(f"  started {row['started']}, finished {row['finished']}, elapsed {row['elapsed_seconds']:g}s")
-        if closed:
-            out(f"  closed {closed['time'] or '—'} ("
-                + ("sprint close" if closed["via"] == "close" else "stopped; every task done or skipped") + ")")
-        if row["report"]:
-            out(f"  report {row['report']}")
+        _show_row(row, out)
+
+
+def show_summary(document: dict, out=print) -> None:
+    """`steward sprint list --summary` (1.3, T3): every open sprint and every sprint with a task that needs attention in
+    full; the other closed sprints folded into one line (their count and the newest three), newest first."""
+    rows = document["sprints"]
+    if not rows:
+        out("No sprints recorded.")
+        return
+    closed = sum(1 for row in rows if row.get("closed"))
+    out(f"Sprints ({len(rows)}): {len(rows) - closed} open, {closed} closed")
+    folded = []
+    for row in rows:
+        if needs_attention(row):
+            _show_row(row, out)
+        else:
+            folded.append(row["id"])
+    if folded:
+        out(f"Closed with nothing waiting ({len(folded)}): newest {', '.join(folded[:3])}")
+    out("all: steward sprint list")

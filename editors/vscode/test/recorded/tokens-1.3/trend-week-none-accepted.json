@@ -1,0 +1,134 @@
+{
+  "by": "week",
+  "groups": [
+    {
+      "accepted_tasks": 0,
+      "cache_read": 100,
+      "cache_share": 0.5,
+      "cache_write": 40,
+      "first": "2026-11-17T10:30:00+00:00",
+      "input": 200,
+      "issues": [],
+      "key": "2026-W47",
+      "label": "2026-W47",
+      "last": "2026-11-17T10:30:00+00:00",
+      "output": 100,
+      "previous": null,
+      "reasoning": null,
+      "records": 1,
+      "status": "available",
+      "tasks": 1,
+      "tokens": 300,
+      "tokens_per_accepted_task": null,
+      "tokens_per_accepted_task_reason": "no task accepted by review in this group",
+      "unavailable": [
+        {
+          "field": "reasoning",
+          "reason": "1 of 1 usage records do not record it (claude)",
+          "records": 1
+        }
+      ],
+      "unknown_records": 0
+    },
+    {
+      "accepted_tasks": 0,
+      "cache_read": 42,
+      "cache_share": 0.375,
+      "cache_write": null,
+      "first": "2026-11-09T10:30:00+00:00",
+      "input": 112,
+      "issues": [],
+      "key": "2026-W46",
+      "label": "2026-W46",
+      "last": "2026-11-10T10:30:00+00:00",
+      "output": 55,
+      "previous": null,
+      "reasoning": null,
+      "records": 2,
+      "status": "available",
+      "tasks": 2,
+      "tokens": 167,
+      "tokens_per_accepted_task": null,
+      "tokens_per_accepted_task_reason": "no task accepted by review in this group",
+      "unavailable": [
+        {
+          "field": "cache_write",
+          "reason": "1 of 2 usage records do not record it (codex)",
+          "records": 1
+        },
+        {
+          "field": "reasoning",
+          "reason": "1 of 2 usage records do not record it (claude)",
+          "records": 1
+        }
+      ],
+      "unknown_records": 0
+    }
+  ],
+  "headline": {
+    "cache_share": 0.5,
+    "change": null,
+    "period": "2026-W47",
+    "previous": null,
+    "reason": "no task accepted by review in this group",
+    "tokens_per_accepted_task": null
+  },
+  "issues": [],
+  "project": "Demo",
+  "reason": null,
+  "schema": "steward.tokens_trend/0.1",
+  "sources": {
+    "claude": {
+      "files": [
+        {
+          "issues": [],
+          "path": "claude log 1",
+          "status": "available"
+        }
+      ],
+      "status": "available"
+    },
+    "codex": {
+      "files": [
+        {
+          "issues": [],
+          "path": "codex log 1",
+          "status": "available"
+        }
+      ],
+      "status": "available"
+    },
+    "gemini": {
+      "files": [],
+      "status": "unavailable"
+    }
+  },
+  "tasks_without_usage": [],
+  "totals": {
+    "accepted_tasks": 0,
+    "cache_read": 142,
+    "cache_share": 0.4551,
+    "cache_write": null,
+    "input": 312,
+    "output": 155,
+    "reasoning": null,
+    "records": 3,
+    "tasks": 3,
+    "tokens": 467,
+    "tokens_per_accepted_task": null,
+    "tokens_per_accepted_task_reason": "no task accepted by review in the sprint records",
+    "unavailable": [
+      {
+        "field": "cache_write",
+        "reason": "1 of 3 usage records do not record it (codex)",
+        "records": 1
+      },
+      {
+        "field": "reasoning",
+        "reason": "2 of 3 usage records do not record it (claude)",
+        "records": 2
+      }
+    ],
+    "unknown_records": 0
+  }
+}

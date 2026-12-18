@@ -4,6 +4,8 @@
 
 # Bio-STEWARD
 
+Release 1.3.0.
+
 **Scientific Toolkit for Engineering, Workflow Assurance, Reproducibility, and Development:** the engineering and
 integrity layer for agentic computational biology. Your agents move fast; your science stays checkable.
 
@@ -16,6 +18,10 @@ plugin. It keeps a deterministic record of what was planned, run, frozen, found 
 controlled operations (runs, unsealing, spend, policy changes) that you did not approve.
 
 <p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/docs/assets/demo.svg" alt="steward check catching a leaked donor, a changed GEO input and contaminated LLM test cases" width="92%"></p>
+
+## Safe to leave running
+
+The watchdog, coworker blackouts, sprint worktree modes and Resource Traffic Control track running and holding work. Researcher availability, execution envelopes, decision inboxes and debriefs support unattended sprints. Shared reference snapshots, the story, figure-quality checks, bounded checks and offline capability discovery maintain evidence. Signed release clearance binds a reviewed release plan. Each release is checked by public CI before it is published.
 
 ## What it catches
 | Failure | Caught by |

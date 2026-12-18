@@ -116,7 +116,7 @@ export const PANELS = Object.freeze({
   },
   tokenTrends: {
     view: 'bioSteward.tokenTrends', group: 'Agents', name: 'Token Trends', refresh: 'bioSteward.tokenTrends.refresh',
-    helps: 'Token Trends shows how many tokens your agents used over time, by sprint, agent or day, counted from their own logs.',
+    helps: 'Token Trends shows how many tokens your agents used over time, and per task accepted after review, counted from their own logs.',
   },
 } satisfies Record<string, Panel>);
 

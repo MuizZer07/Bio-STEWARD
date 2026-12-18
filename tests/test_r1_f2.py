@@ -167,7 +167,7 @@ def test_AH4_noninteractive_release_refuses_before_transport(cli, xproj, tmp_pat
 
 @pytest.mark.parametrize("operation", ["publish", "go-public"])
 @pytest.mark.parametrize("answer", ["", "n", "y"])
-def test_AH4_terminal_confirms_after_showing_the_plan(cli, xproj, tmp_path, fake_gh, monkeypatch, operation, answer):
+def test_ai5_pty_answer_cannot_publish_or_go_public(cli, xproj, tmp_path, fake_gh, monkeypatch, operation, answer):
     from steward import upgrade
 
     pub = _dev(xproj, tmp_path)
@@ -183,10 +183,11 @@ def test_AH4_terminal_confirms_after_showing_the_plan(cli, xproj, tmp_path, fake
 
     monkeypatch.setattr(upgrade, "_interactive_terminal", lambda: True)
     monkeypatch.setattr("builtins.input", prompt)
-    code, _, err = cli("release", operation, *args)
-    assert code == (0 if answer == "y" else 65), err
-    assert bool(gsh(pub, "git", "tag", "--list")) == (answer == "y")
-    assert fake_gh.exists() == (operation == "go-public" and answer == "y")
+    code, out, err = cli("release", operation, *args)
+    assert code == 65 and "release authorization refused" in err
+    assert "scanned tree sha256:" in out
+    assert not gsh(pub, "git", "tag", "--list")
+    assert not fake_gh.exists()
 
 
 @pytest.mark.parametrize("operation", ["publish", "go-public"])
@@ -199,7 +200,14 @@ def test_AH4_signed_release_binds_the_plan_and_is_single_use(cli, xproj, tmp_pat
     baseline = gsh(xproj, "git", "rev-parse", "HEAD").strip()
     monkeypatch.setenv("STEWARD_TRUST_BASELINE", baseline)
     monkeypatch.setenv("STEWARD_TRUST_SIGNERS", "human ssh-ed25519 fixture")
-    monkeypatch.setattr(authorize, "trust_file", lambda: tmp_path / "no-user-pin.toml")
+    # test-only seam: the executor's owner configuration directory (the environment never selects it)
+    monkeypatch.setattr(authorize, "owner_config_dir", lambda: tmp_path / "owner-config")
+    pin = authorize.owner_trust_file()
+    pin.parent.mkdir(parents=True)
+    from steward.records import _toml_str
+    cfg = load_config(xproj)
+    pin.write_text(f"[repos.{_toml_str(cfg.steward.repo_id)}]\nbaseline = {_toml_str(baseline)}\n"
+                   f"checkout = {_toml_str(str(xproj.resolve()))}\nsigners = {_toml_str(chr(10).join(['human ssh-ed25519 fixture', '']))}\n")
 
     def invoke(tag="v1.0.0", auth=None, *options):
         args = (tag, "--push") if operation == "publish" else (
@@ -244,6 +252,9 @@ def test_AH4_signed_release_binds_the_plan_and_is_single_use(cli, xproj, tmp_pat
     code, _, err = invoke("v1.0.0", auth)
     assert code == 0, err
     assert "v1.0.0" in gsh(pub, "git", "tag", "--list")
+    from steward.ledger import verify as verify_ledger
+    entries = verify_ledger(xproj / "development/authorizations.jsonl").entries
+    assert any(e.get("kind") == "release_outcome" and e.get("outcome") == "completed" for e in entries)
     config.write_text(original + 'ledger = "development/another-ledger.jsonl"\n')
     code, _, err = invoke("v1.0.0", auth)
     assert code == 65 and "already used" in err

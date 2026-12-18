@@ -150,7 +150,9 @@ def handoff_summary(tests: str | None, first_step: str | None, *, dirty: bool | 
 
     def sentence(text: str) -> str:
         text = re.split(r"(?<=[.!?])\s+", plain_markdown(text), maxsplit=1)[0]
-        return text[:200].rstrip(" ,.?!")
+        if len(text) > 200:  # AJ7: cut at a word, never inside one, and say so
+            return text[:200].rsplit(" ", 1)[0].rstrip(" ,;:.?!") + "…"
+        return text.rstrip(" ,.?!")
 
     reported = sentence(tests or "")
     step = sentence(re.sub(r"^[A-Z][A-Z0-9-]*\d:\s+", "", first_step or ""))
@@ -165,7 +167,10 @@ def handoff_summary(tests: str | None, first_step: str | None, *, dirty: bool | 
         state = state_excerpt[:1].upper() + state_excerpt[1:]
     else:
         state = "The handoff records where the last session stopped"
-    return f"{state}. " + (f"Next, {step[:1].lower()}{step[1:]}." if step else "There is no next step recorded.")
+    def end(text: str) -> str:
+        return text if text.endswith("…") else text + "."
+
+    return end(state) + " " + (end(f"Next, {step[:1].lower()}{step[1:]}") if step else "There is no next step recorded.")
 
 
 def _capped(items: list[str]) -> str:

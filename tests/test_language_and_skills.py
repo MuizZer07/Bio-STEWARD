@@ -20,7 +20,7 @@ CORE_SKILLS = sorted([
 ])
 EXPECTED_SKILLS = [
     "benchmark-contract", "change-impact", "container-release", "dependency-upgrade", "negative-results", "no-paid-tests", "figures-and-tables", "licence-compliance", "manuscript-drafting", "manuscript-review", "number-crosscheck", "paper-kit",
-    "presentation-building", "presentation-planning", "presentation-review", "prior-work-grounding", "progress-audit", "red-team-review", "research-review", "run-estimate", "signature-and-attribution", "submission-readiness", "task-lifecycle",
+    "presentation-building", "presentation-planning", "presentation-review", "prior-work-grounding", "progress-audit", "red-team-review", "research-review", "resource-traffic-control", "run-estimate", "signature-and-attribution", "storyteller", "submission-readiness", "task-lifecycle",
     "using-steward",
 ]
 
@@ -85,8 +85,15 @@ def test_A5_C2_nothing_the_example_or_tests_need_is_git_ignored():
 
 
 @pytest.mark.skipif(not (REPO / "development/DECISIONS.md").is_file(), reason="the development records are private (a public clone)")
-def test_v090_the_core_budget_is_325_by_a_recorded_decision():
+def test_v130_the_core_budget_is_290_by_a_recorded_decision():  # T6 (was 325 since 0.9.0)
     import tomllib
     b = tomllib.loads((REPO / "skills/BUNDLES.toml").read_text())["core"]
-    assert b["budget_words"] == 325 and b["decision"] in (REPO / "development/DECISIONS.md").read_text()
+    assert b["budget_words"] == 290 and b["decision"] in (REPO / "development/DECISIONS.md").read_text()
     assert {"container-release", "dependency-upgrade"} <= set(b["skills"])
+
+
+def test_T7_lint_catches_condensed_evidence():
+    # DESIGN_token_optimization_v1.3 T7: evidence is read whole; the lint flags advice to condense it.
+    assert lint_language.lint_text("To save room, condense the test output before reading it.")
+    assert lint_language.lint_text("Filter the check output with a pager.")
+    assert not lint_language.lint_text("Never condense evidence: read checks and test output whole.")

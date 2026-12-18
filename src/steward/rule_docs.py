@@ -98,7 +98,8 @@ RULE_DOCS: dict[str, dict[str, str]] = {
     "R-41": D(checks="Prior-work links resolve.", why="Dead links make prior work uncheckable.",
               **{"not": "The linked work is relevant."}, scope="project"),
     "R-42": D(checks="A release has its required files, a manifest that matches the distributions and bundles, and "
-              "an audit with no development files, secrets, private terms or controlled-access accessions.",
+              "an audit with no development files, secrets, private terms or controlled-access accessions, and no "
+              "file of a reference snapshot that may not be redistributed (matched by hash).",
               why="What ships must be what was declared, and nothing more.", **{"not": "The software does what it should."}, scope="project"),
     "R-43": D(checks="An independent review is recorded before a release, with its findings closed.",
               why="No agent approves its own work.", **{"not": "The review found everything."}, scope="project"),
@@ -122,7 +123,9 @@ RULE_DOCS: dict[str, dict[str, str]] = {
               why="Published outputs must still be re-derived after every change.",
               **{"not": "The reproduction ran on independent hardware."}, scope="project"),
     "R-53": D(checks="Exchange items pass their schema, are uniquely numbered, in their places, with legal state transitions, and "
-              "what this project sends holds no public term or controlled-access accession. An outbox item without a receipt after the configured number "
+              "what this project sends holds no public term or controlled-access accession. An outgoing item not yet committed "
+              "and addressed to a declared peer must also pass that peer's committed public term lists (FAIL on a hit, naming the "
+              "peer's list:line, never the term); an undeclared, unreadable or URL-only peer is an advisory note. An outbox item without a receipt after the configured number "
               "of days is advisory. Check the peer's ref and ask it to pull and commit the receipt. An outbox item that "
               "differs from the bytes the peer's committed receipt records is INCOMPLETE at once. Untracked files that "
               "git ignores, and untracked OS metadata files (.DS_Store, Thumbs.db, desktop.ini, ._*), are left out.",
@@ -214,7 +217,9 @@ RULE_DOCS: dict[str, dict[str, str]] = {
                   "moving prompts.",
               **{"not": "That a model never saw a case: a cutoff is the provider's statement."}, scope="project"),
     "R-79": D(checks="The declared SPDX licence is the one LICENSE, pyproject.toml, package.json, DESCRIPTION and "
-                     "CITATION.cff state.", why="A package that states two licences cannot be relied on by anyone.",
+                     "CITATION.cff state; declared = \"NOASSERTION\" is NOT_APPLICABLE only when distribution = \"internal\" "
+                     "and fails for network, public or release.",
+              why="A package that states two licences cannot be relied on by anyone.",
               **{"not": "That the licence suits the project (not legal advice)."}, scope="project"),
     "R-80": D(checks="Every dependency's licence (from its installed metadata: License-Expression, classifiers, the "
                      "licence field) against the policy for the distribution state: incompatible fails, unknown is "
@@ -275,6 +280,34 @@ RULE_DOCS: dict[str, dict[str, str]] = {
                      "a linked comment. The review stage of steward path shows the result.",
               why="Unanswered comments and unexplained changes can be missed when preparing a revision.",
               **{"not": "The responses satisfy the reviewers."}, scope="project"),
+    "R-92": D(checks="Each pinned role in [references] (a reference, or one of its named roles) holds exactly the "
+                     "files of its snapshot record, each with the recorded SHA-256. The record copy in "
+                     "development/references/ must exist and give its own content ID. A changed or extra file is "
+                     "FAIL, a missing file INCOMPLETE.",
+              why="Two projects that compare results must have read the same bytes; a stray file is how two "
+                  "snapshots get mixed silently.",
+              **{"not": "That the snapshot is the right one for the analysis, or that a derived file (a filtered "
+                        "table) came from it."}, scope="multi-project"),
+    "R-93": D(checks="Advisory: no pinned snapshot is superseded: its record copy names no superseded_by and no "
+                     "received reference notice replaces it, unless the notice was declined with a reason or the "
+                     "role is frozen. Behind is INCOMPLETE, never FAIL; a project's own gate may require it.",
+              why="After the owner adopts a newer snapshot, a project still on the old one compares results "
+                  "against different reference data.",
+              **{"not": "That the project should move: a frozen analysis or a declined notice stays on its "
+                        "snapshot on purpose."}, scope="multi-project"),
+    "R-95": D(checks="Opt-in figure quality: printed PDF text size, bounding boxes, raster cell variation, captions, repetition and float placement.",
+              why="Figures need to be legible and interpretable at their placed size.",
+              **{"not": "A scientific or design judgement; unsupported measurements remain UNKNOWN."}, scope="project"),
+    "R-96": D(checks="Configured research draft headings, status and version, status words, citations, proposal markers and advisory number tracing.",
+              why="A living research draft preserves the project's evidence and proposed work.",
+              **{"not": "Scientific validation or authorization for experiments."}, scope="project"),
+    "R-94": D(checks="Advisory: the project's story (development/STORY.md, or [story] path) is current: every record "
+                     "it links, stamped with its SHA-256 by steward story stamp, is unchanged. A changed or removed "
+                     "record, or a story without stamped sources, is INCOMPLETE, never FAIL.",
+              why="A plain-language story that has fallen behind its records tells a newcomer, a reader or a funder "
+                  "something that is no longer true.",
+              **{"not": "That the story's prose is right: steward story check finds an unlinked factual line or a "
+                        "number its record does not hold, and a person reads the rest."}, scope="project"),
     "R-90": D(checks="Advisory: each validation record (development/validation/<ID>.toml) is well formed; its claim "
                      "(a claim-map entry, a values-registry key or a paper section), its study and its evidence "
                      "exist, and an evidence file keeps the SHA-256 recorded with it. A committed record is never "
@@ -301,8 +334,9 @@ DYNAMIC_CODES: dict[str, list[str]] = {
              "R-13.missing_declaration"],
     "R-32": ["R-32.interrupted", "R-32.failed", "R-32.killed"],
     "R-35": ["protocol.drift", "cohort.changed", "params.changed"],
-    "R-42": ["R-42.terms_unavailable", "R-42.excluded", "R-42.private_term_in_name", "R-42.policy_term_in_name",
-             "R-42.controlled_access", "R-42.local_path", "R-42.private_term", "R-42.policy_term", "R-42.forbidden_member",
-             "R-42.missing_member", "R-42.missing_artifact", "R-42.version_mismatch"],
+    "R-42": ["R-42.terms_unavailable", "R-42.licence_undecided", "R-42.excluded", "R-42.private_term_in_name",
+             "R-42.policy_term_in_name", "R-42.controlled_access", "R-42.local_path", "R-42.private_term",
+             "R-42.policy_term", "R-42.forbidden_member", "R-42.missing_member", "R-42.missing_artifact",
+             "R-42.version_mismatch", "R-42.reference_not_redistributable"],
     "R-88": ["R-88.stale_task", "R-88.contradiction", "R-88.stale_page", "R-88.exchange", "R-88.leftover"],
 }

@@ -173,15 +173,6 @@ Other panels also keep machine data behind a named action. If a row opens a file
 The extension reads local upgrade notices with `steward upgrade --check --format json`. **Upgrade CLI** shows
 the available version and asks before opening `steward upgrade --to VERSION` in a terminal.
 
-### Review Rounds
-
-Expand **Review rounds** in **Papers & Talks**. Rounds appear newest first by received date. Select a round
-for its status, or a comment for the response or the reported file error. **Open comment file** opens the source.
-
-**Submitted manifest** lists the files recorded at submission and offers the exact snapshot as a separate action.
-**Impact since submission** shows what changed and which comments explain it. **Build Letter** previews the response
-letter when it can be built and lists the blockers when responses are outstanding.
-
 ## Work
 
 ### Work
@@ -274,20 +265,27 @@ Nothing leaves the machine, and the extension calls no model.
 - **Shared activity.** The logs are this machine's, the same for every open project, and the CLI matches records to a
   window by time, agent, model and session, not by project. Another project's work in the same period can count
   too; the **all activity** row is marked *shared*.
+- **Where it went** (CLI 1.3) answers "where did this task's tokens go?". It reads `steward tokens profile --format
+  json` with the same logs: for the one task the panel shows when there is exactly one, otherwise for all activity.
+  - One row per kind of tool output that took at least 5% of it, largest first, at most five: for example
+    *Reading files — 66% of tool output (256 calls)*. The kinds are reading files, searching, listing folders, Git,
+    tests and builds, Steward, editing, web and browser, and other. Click a row for its sizes and the commands in it.
+  - **Files read most**: the five files whose reads returned the most output, with the number of reads and the size.
+  - **Read again**: the five files read again in one session with no edit in between, and how many times.
+  - A file row opens the file in the project. Files outside the project are left out.
+  - The numbers are the sizes of the tool output in the agents' logs. They are never converted to tokens, and the
+    panel claims no saving: it shows what was used.
+  - Parts with nothing to show are hidden, and so is the whole section when the logs hold no tool output. The section needs
+    CLI 1.3 or later; with an older CLI it does not appear.
 - A file is passed to the CLI only if, when the CLI starts, it is still inside the file or folder you named and
   reached without a link.
 
-Open **Token Trends** for totals grouped by sprint, agent or day.
+Open **Token Trends** for totals grouped by sprint, agent or day (with CLI 1.3 also by week, month, model or session).
 
 **Use it:** let the sprint record the windows (or start one when an agent picks up a task by hand), and see what
 each task cost.
 
 ## Direction
-
-### Path
-
-Choose **Open Publication Path** or expand **Publication path** in **Papers & Talks**. Select a stage to see its
-state and next step. Expand a stage to see the supporting records and findings. **Refresh Path** rereads the stages.
 
 ### Plans
 
@@ -461,6 +459,20 @@ This panel appears when a trusted project has a paper configured.
 
 **Use it:** to see which paper is ready to submit, open its PDF, and hand what is missing to an agent.
 
+### Path
+
+Choose **Open Publication Path** or expand **Publication path** in **Papers & Talks**. Select a stage to see its
+state and next step. Expand a stage to see the supporting records and findings. **Refresh Path** rereads the stages.
+
+### Review Rounds
+
+Expand **Review rounds** in **Papers & Talks**. Rounds appear newest first by received date. Select a round
+for its status, or a comment for the response or the reported file error. **Open comment file** opens the source.
+
+**Submitted manifest** lists the files recorded at submission and offers the exact snapshot as a separate action.
+**Impact since submission** shows what changed and which comments explain it. **Build Letter** previews the response
+letter when it can be built and lists the blockers when responses are outstanding.
+
 ### Talks
 
 Talks shows each talk's plan, its exported deck and its layout checks, so you know what is ready to present.
@@ -602,17 +614,27 @@ Sprint History shows how each past sprint of your agents went: its task states, 
 
 ### Token Trends
 
-Token Trends shows how many tokens your agents used over time, by sprint, agent or day, counted from their own logs.
+Token Trends shows how many tokens your agents used over time, and per task accepted after review, counted from their own logs.
 
 - **Where it comes from:** `steward tokens trend --by sprint|agent|day --format json`: the totals
-  `steward tokens report` computes, grouped over time, from the agent logs.
+  `steward tokens report` computes, grouped over time, from the agent logs. CLI 1.3 adds week, month, model and
+  session.
+- **Two headline rows** (CLI 1.3), above the chart:
+  - **Tokens per accepted task**: the tokens used divided by the tasks accepted after review. By day, week or month
+    it is the latest period's, compared with the one before, for example *Tokens per accepted task, latest week:
+    300 — 80% more than the week before (167)*. By sprint, agent, model or session it covers all recorded use. When
+    no task has been accepted by review yet, the row says so.
+  - **Cache share**: how much of the input the agents read from the model's cache, for example *Cache share: 50% of
+    input read from cache*. When the logs do not record cache reads, it says *not recorded*, never zero.
+  - Each opens the chart. They show measured use only, not a saving. With a CLI older than 1.3 they are not shown.
 - **Which logs:** the same ones the Tokens panel passes. When your machine settings name log files or folders
   (`bioSteward.tokens.claudeLogs`, `…codexLogs`, `…geminiLogs`), the extension passes those files as `--claude`,
   `--codex` and `--gemini`, and they replace the logs `steward.toml` names in `[tokens]`. With no setting, the CLI
   reads `[tokens]`. The **Agent logs** row under the chart says which. The CLI reads the files; the extension only
   lists them. Changing a setting reads the trend again.
-- **Group by** (the list button in the title bar) picks sprint, agent or day; the default is sprint. The choice
-  applies to every open project and holds until you change it.
+- **Group by** (the list button in the title bar) picks sprint, agent or day, and with CLI 1.3 also week, month,
+  model or session (offered only when every open project's CLI has them); the default is sprint. The choice applies
+  to every open project and holds until you change it.
 - **Open Token Trend Chart** shows the chart `steward tokens trend --format svg` draws, as an image in a page that
   runs no script.
 - **Total** and **each group**, newest first: tokens, input, output, cache read, cache write and reasoning, the usage

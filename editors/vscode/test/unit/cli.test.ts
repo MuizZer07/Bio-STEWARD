@@ -228,11 +228,11 @@ describe('CLI layer', () => {
     const runner = new CliRunner({ cli, root, isTrusted: () => true });
     const builders = Object.keys(commands);
     assert.deepEqual(builders.sort(), [
-      'agentsStatus', 'auditProgress', 'authorizePendingJson', 'charts', 'check', 'decisions', 'exchangeNoted',
+      'agentsStatus', 'auditProgress', 'authorizePendingJson', 'charts', 'check', 'debrief', 'decisions', 'exchangeNoted',
       'exchangePull', 'exchangeRespond', 'exchangeStatus', 'explain', 'explainCatalog',
       'init', 'interface', 'next', 'nextBrief', 'notifications', 'paperStatus', 'path', 'plans', 'recordPaths', 'releaseReadiness', 'report', 'researchList', 'researchMap', 'reviewImpact',
-      'reviewLetter', 'reviewStatus', 'sessionHistory', 'sessionHistoryShow', 'skillsList', 'sprintList', 'sprintStatus', 'studyList', 'talkStatus', 'taskBoard',
-      'taskBrief', 'taskDone', 'taskStart', 'tidy', 'timeline', 'timelineEvents', 'tokensReport', 'tokensTrend', 'upgradeCheck',
+      'reviewLetter', 'reviewStatus', 'rtcStatus', 'sessionHistory', 'sessionHistoryShow', 'skillsList', 'sprintList', 'sprintStatus', 'story', 'storyJson', 'studyList', 'talkStatus', 'taskBoard',
+      'taskBrief', 'taskDone', 'taskStart', 'tidy', 'timeline', 'timelineEvents', 'tokensProfile', 'tokensReport', 'tokensTrend', 'upgradeCheck',
       'validationList', 'validationNew', 'version', 'workerAvailability',
     ]);
     for (const name of denied) {
@@ -460,7 +460,8 @@ describe('CLI layer', () => {
       publicationPath: false, reviewImpact: false, reviewStatus: false, researchRecords: false, studies: false, recordPaths: true,
       notifications: true, upgradeCheck: true, nextBrief: true, timelineEvents: false, paperStatus: false,
       talkStatus: false, validationList: false, researchMap: true, charts: true, releaseReadiness: false,
-      sessionHistory: false, sprintList: false, tokensTrend: true, workerAvailability: false });
+      sessionHistory: false, sprintList: false, tokensTrend: true, workerAvailability: false, tokensProfile: false,
+      tokensTrendPeriods: true });
     // Clearing the cache forces a fresh interface probe (used after Upgrade CLI).
     const beforeClear = interfaceCalls;
     detector.clear();

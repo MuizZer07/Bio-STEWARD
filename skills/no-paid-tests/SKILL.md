@@ -1,6 +1,6 @@
 ---
 name: no-paid-tests
-description: Keep tests free of live paid calls to LLM APIs or cloud services; use recorded fixtures. Use when writing or running tests or verification scripts for code calling paid services.
+description: Keep tests free of live paid LLM or cloud calls; use recorded fixtures. Use when writing or running tests for code that calls paid services.
 ---
 
 # No live paid calls in tests

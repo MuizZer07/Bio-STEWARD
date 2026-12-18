@@ -1,6 +1,6 @@
 ---
 name: using-steward
-description: Run and read steward checks. Use in any repository with steward.toml before reporting work as ready, or when asked whether research code, contracts or records are ready.
+description: Run and read steward checks. Use in any repository with steward.toml before reporting work ready, or when asked if code, contracts or records are ready.
 ---
 
 # Using steward
@@ -8,10 +8,10 @@ description: Run and read steward checks. Use in any repository with steward.tom
 steward evaluates declared rules deterministically, one status per result; it never judges the science.
 
 ## When to run it
-- At session start: `steward session start`; read nothing else until needed.
+- At session start: `steward session start`; read nothing else yet.
 - Before reporting a task ready or done.
 - After editing `steward.toml`, `*.contract.toml` or `*.prior.toml`.
-- When asked whether the repository is ready.
+- When asked if the repository is ready.
 
 Start by saying in one line that you are using this skill and why.
 
@@ -24,11 +24,7 @@ steward report .steward/report.json --format md   # human report
 ```
 - `--summary` lists non-PASS results, counts and gates, keeping statuses and exit codes.
 - **Read each FAIL with `--rule` before editing.** Never guess fixes.
-- Never emulate checks; tell the human when steward is missing.
-- **Optional, routine output only:** if the person has installed the open-source build of RTK, you may filter
-  routine display output with it (a directory listing, routine `git status`, a successful build). Never filter a
-  check, a test, a run or anything that is evidence: run those directly and read them whole. Without RTK, run the
-  command as it is. Measure with `steward tokens report`; claim no savings.
+- Never emulate checks; say when steward is missing.
 
 ## Read the whole result
 Reports end with summary and gate lines:
@@ -37,7 +33,7 @@ Summary: PASS 4 · FAIL 0 · INCOMPLETE 1 · UNKNOWN 1 · NOT_APPLICABLE 1
 Gate default: NOT ELIGIBLE (blocking results; 2 blocking)
 ```
 - **The gate decides; the summary describes.** Ready only when ELIGIBLE. Partial checks never evaluate a gate.
-- **Read all five counts**, even when ELIGIBLE: non-gating results still matter.
+- **Read all five counts**, even when ELIGIBLE: non-gating results matter.
 
 | Status | Meaning | What you do |
 |---|---|---|
@@ -54,7 +50,7 @@ Exit codes: 0 eligible; 1 FAIL; 2 INCOMPLETE; 3 UNKNOWN or empty gate; 64 usage;
 - Never replace `TBD` or `unknown` with invented values.
 - Never edit `steward.toml` to pass a rule without telling the human why.
 - Never mark rules not applicable; only config does.
-- Report summary, gate and coverage lines verbatim.
+- Quote summary and gate lines; state coverage.
 - File toolkit defects with `steward issue`; keep project issues local.
 
 ## Delegating subtasks
@@ -75,7 +71,7 @@ Config schema: `steward.toml/0.2`. Generated catalogue:
 - **contract:** R-02 `contract.valid` · R-03 `contract.consistent` · R-04 `contract.required`
 - **prior-work:** R-05 `prior_work.valid` · R-06 `prior_work.required`
 - **privacy:** R-07 `privacy.denylist`
-- **paper:** R-08 `paper.spec_valid` · R-09 `paper.placeholders` · R-10 `paper.values` · R-11 `paper.displays` · R-12 `paper.build` · R-13 `paper.venue` · R-14 `paper.citations` · R-15 `paper.consistency` · R-77 `paper.citations_verified` · R-85 `paper.data_availability`
+- **paper:** R-08 `paper.spec_valid` · R-09 `paper.placeholders` · R-10 `paper.values` · R-11 `paper.displays` · R-12 `paper.build` · R-13 `paper.venue` · R-14 `paper.citations` · R-15 `paper.consistency` · R-77 `paper.citations_verified` · R-85 `paper.data_availability` · R-95 `paper.figure_quality` · R-96 `paper.research_draft`
 - **talk:** R-21 `talk.plan_valid` · R-22 `talk.stage_confirmed` · R-23 `talk.claim_ceiling` · R-24 `talk.values` · R-25 `talk.limitations` · R-26 `talk.structure` · R-27 `talk.figures` · R-28 `talk.visual` · R-29 `talk.language`
 - **run:** R-31 `ledger.integrity` · R-32 `run.records`
 - **policy:** R-33 `policy.baseline`
@@ -112,6 +108,8 @@ Config schema: `steward.toml/0.2`. Generated catalogue:
 - **tidy:** R-88 `tidy.stale`
 - **validation:** R-90 `validation.records`
 - **review:** R-91 `review.rounds`
+- **story:** R-94 `story.current`
+- **references:** R-92 `references.snapshots` · R-93 `references.current`
 <!-- rules:end -->
 
 A PASS means the declared inputs are consistent with these rules, not that a result holds, a method is new or a

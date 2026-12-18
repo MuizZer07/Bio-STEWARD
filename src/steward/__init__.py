@@ -3,4 +3,4 @@
 Deterministic checks wherever possible; agentic reasoning wherever necessary; human judgment wherever required.
 """
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"

@@ -470,6 +470,14 @@
           ],
           "schema": "steward.notifications/0.1"
         },
+        "outline": {
+          "argv": [
+            "PATH",
+            "--format",
+            "json"
+          ],
+          "schema": "steward.outline/0.1"
+        },
         "paper citations": {
           "argv": [
             "--format",
@@ -560,6 +568,27 @@
           ],
           "schema": "steward.research_map/0.1"
         },
+        "researcher debrief": {
+          "argv": [
+            "--format",
+            "json"
+          ],
+          "schema": "steward.researcher_debrief/0.1"
+        },
+        "researcher decisions": {
+          "argv": [
+            "--format",
+            "json"
+          ],
+          "schema": "steward.researcher_decisions/0.1"
+        },
+        "researcher status": {
+          "argv": [
+            "--format",
+            "json"
+          ],
+          "schema": "steward.researcher_status/0.1"
+        },
         "review impact": {
           "argv": [
             "ROUND",
@@ -574,6 +603,13 @@
             "json"
           ],
           "schema": "steward.review_round/0.1"
+        },
+        "rtc status": {
+          "argv": [
+            "--format",
+            "json"
+          ],
+          "schema": "steward.rtc_status/0.1"
         },
         "session history": {
           "argv": [
@@ -658,6 +694,13 @@
             "--json"
           ],
           "schema": "steward.storage_verify/0.1"
+        },
+        "story": {
+          "argv": [
+            "--format",
+            "json"
+          ],
+          "schema": "steward.story/0.1"
         },
         "study fingerprint": {
           "argv": [
@@ -752,6 +795,13 @@
           ],
           "schema": null
         },
+        "tokens profile": {
+          "argv": [
+            "--format",
+            "json"
+          ],
+          "schema": "steward.tokens_profile/0.1"
+        },
         "tokens report": {
           "argv": [
             "--format",
@@ -813,6 +863,8 @@
       "interface_version": 1,
       "schema": "steward.interface/1",
       "schema_files": {
+        "steward.adoption_explain/0.1": "steward.adoption_explain-0.1.schema.json",
+        "steward.adoption_status/0.1": "steward.adoption_status-0.1.schema.json",
         "steward.agents_availability/0.1": "steward.agents_availability-0.1.schema.json",
         "steward.agents_list/0.1": "steward.agents_list-0.1.schema.json",
         "steward.agents_status/0.1": "steward.agents_status-0.1.schema.json",
@@ -851,6 +903,7 @@
         "steward.milestones/0.1": "steward.milestones-0.1.schema.json",
         "steward.next/0.1": "steward.next-0.1.schema.json",
         "steward.notifications/0.1": "steward.notifications-0.1.schema.json",
+        "steward.outline/0.1": "steward.outline-0.1.schema.json",
         "steward.paper_citations/0.1": "steward.paper_citations-0.1.schema.json",
         "steward.paper_displays/0.1": "steward.paper_displays-0.1.schema.json",
         "steward.paper_spec/0.1": "steward.paper_spec-0.1.schema.json",
@@ -867,10 +920,14 @@
         "steward.report/0.1": "steward.report-0.1.schema.json",
         "steward.research_list/0.1": "steward.research_list-0.1.schema.json",
         "steward.research_map/0.1": "steward.research_map-0.1.schema.json",
+        "steward.researcher_debrief/0.1": "steward.researcher_debrief-0.1.schema.json",
+        "steward.researcher_decisions/0.1": "steward.researcher_decisions-0.1.schema.json",
+        "steward.researcher_status/0.1": "steward.researcher_status-0.1.schema.json",
         "steward.review_comment/0.1": "steward.review_comment-0.1.schema.json",
         "steward.review_impact/0.1": "steward.review_impact-0.1.schema.json",
         "steward.review_round/0.1": "steward.review_round-0.1.schema.json",
         "steward.review_round_file/0.1": "steward.review_round_file-0.1.schema.json",
+        "steward.rtc_status/0.1": "steward.rtc_status-0.1.schema.json",
         "steward.session_start/0.1": "steward.session_start-0.1.schema.json",
         "steward.shards/0.1": "steward.shards-0.1.schema.json",
         "steward.skills/0.1": "steward.skills-0.1.schema.json",
@@ -881,6 +938,7 @@
         "steward.storage_audit/0.1": "steward.storage_audit-0.1.schema.json",
         "steward.storage_scan/0.1": "steward.storage_scan-0.1.schema.json",
         "steward.storage_verify/0.1": "steward.storage_verify-0.1.schema.json",
+        "steward.story/0.1": "steward.story-0.1.schema.json",
         "steward.study_fingerprint/0.1": "steward.study_fingerprint-0.1.schema.json",
         "steward.study_list/0.1": "steward.study_list-0.1.schema.json",
         "steward.study_show/0.1": "steward.study_show-0.1.schema.json",
@@ -894,6 +952,7 @@
         "steward.tidy/0.1": "steward.tidy-0.1.schema.json",
         "steward.timeline/0.1": "steward.timeline-0.1.schema.json",
         "steward.timeline_events/0.1": "steward.timeline_events-0.1.schema.json",
+        "steward.tokens_profile/0.1": "steward.tokens_profile-0.1.schema.json",
         "steward.tokens_report/0.1": "steward.tokens_report-0.1.schema.json",
         "steward.tokens_trend/0.1": "steward.tokens_trend-0.1.schema.json",
         "steward.toml/0.2": "steward.toml-0.2.schema.json",
@@ -1057,6 +1116,7 @@
   "tokens report": {
     "exit": 0,
     "stdout": {
+      "cache_share": 0.3333,
       "currency": null,
       "issues": [
         "run ledger development/runs.jsonl is unavailable"
@@ -1090,6 +1150,7 @@
               "tokens": 80
             }
           ],
+          "cache_share": 0.3333,
           "cost": null,
           "files_read": [
             {

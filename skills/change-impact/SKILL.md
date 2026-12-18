@@ -1,6 +1,6 @@
 ---
 name: change-impact
-description: Trace which results, contracts and artifacts a change may invalidate, and state what was not traced. Use after changing preprocessing, data, parameters, metrics, baselines, prompts or evaluation code.
+description: Trace which results, contracts and artifacts a change may invalidate; state what was not traced. Use after changing preprocessing, data, parameters, metrics, baselines, prompts or evaluation code.
 ---
 
 # Change impact (advisory)

@@ -1,4 +1,5 @@
 {
+  "cache_share": 0.7915,
   "currency": "USD",
   "issues": [],
   "schema": "steward.tokens_report/0.1",
@@ -30,6 +31,7 @@
           "tokens": 13850
         }
       ],
+      "cache_share": 0.8209,
       "cost": 0.017550000000000003,
       "files_read": [],
       "issues": [],
@@ -65,6 +67,7 @@
           "tokens": 13960
         }
       ],
+      "cache_share": 0.7463,
       "cost": null,
       "files_read": [],
       "issues": [],
@@ -105,6 +108,7 @@
     },
     {
       "agents": [],
+      "cache_share": null,
       "cost": null,
       "files_read": [],
       "issues": [
@@ -131,6 +135,7 @@
           "tokens": 25700
         }
       ],
+      "cache_share": 0.8,
       "cost": 0.033,
       "files_read": [],
       "issues": [],
@@ -161,6 +166,7 @@
     },
     {
       "agents": [],
+      "cache_share": null,
       "cost": null,
       "files_read": [],
       "issues": [
@@ -182,6 +188,7 @@
     },
     {
       "agents": [],
+      "cache_share": null,
       "cost": null,
       "files_read": [],
       "issues": [
@@ -203,6 +210,7 @@
     },
     {
       "agents": [],
+      "cache_share": null,
       "cost": null,
       "files_read": [],
       "issues": [
@@ -224,6 +232,7 @@
     },
     {
       "agents": [],
+      "cache_share": null,
       "cost": null,
       "files_read": [],
       "issues": [

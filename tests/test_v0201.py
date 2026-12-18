@@ -31,7 +31,8 @@ def test_the_readme_states_the_current_version_and_rule_count():
     from steward.rules import RULES
     text = (REPO / "README.md").read_text()
     assert f"deterministic%20rules-{len(RULES)}-" in text and f"Rules ({len(RULES)})" in text
-    assert f"version-{__version__}%20stable" in text and f"latest release `v{__version__}`" in text
+    published = __import__("tomllib").loads((REPO / "release_identity.toml").read_text())["published_version"]
+    assert f"version-{published}%20stable" in text and f"latest release `v{published}`" in text
     for r in ("R-83", "R-84", "R-85", "R-86", "R-79"):
         assert r in text.split("📐 Rules")[1].split("</details>")[0], r
 

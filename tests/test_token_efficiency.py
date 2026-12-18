@@ -101,7 +101,9 @@ def test_A4_no_option_selects_rules_by_budget():
     commands = parser._subparsers._group_actions[0].choices  # noqa: SLF001 (introspection in a test)
     for command, action in commands.items():
         if command == "tokens":  # DESIGN_v0.5 A4 allows these names for usage reporting (A03: the trend).
-            assert set(action._subparsers._group_actions[0].choices) == {"check", "report", "trend"}  # noqa: SLF001
+            # DESIGN_token_optimization_v1.3 T1 (observability, allowed by A4): "profile"
+            assert set(action._subparsers._group_actions[0].choices) == {  # noqa: SLF001
+                "check", "report", "trend", "profile"}
             continue
         for a in action._actions:  # noqa: SLF001
             names += list(a.option_strings) + [a.dest]
@@ -149,3 +151,30 @@ def test_A6_every_rule_has_a_next_action_and_kits_are_shown(cli, example):
     mixed(example)
     _, text, _ = cli("check", "--repo", example, "--summary")
     assert "  next: make the contract's cross-references consistent" in text
+
+
+# ---------------------------------------------------------------- 1.3 sprint 3, levers 1 and 2
+def test_summary_footers_only_on_a_terminal(cli, example, monkeypatch):
+    import io
+    import sys
+
+    _, piped, _ = cli("check", "--repo", example, "--summary")
+    assert "Coverage:" not in piped and "Details:" not in piped and piped.startswith("Summary: ")
+
+    class Tty(io.StringIO):
+        def isatty(self):
+            return True
+
+    from steward import report as rp
+    from steward.engine import run_check
+
+    rep = run_check(example)
+    assert "Coverage:" in rp.render_summary(rep) and "Details: steward check" in rp.render_summary(rep)
+    assert "Coverage:" not in rp.render_summary(rep, footers=False)
+    assert "Details: steward report r.json" in rp.render_summary(rep, "r.json", footers=False)
+    tty = Tty()
+    monkeypatch.setattr(sys, "stdout", tty)
+    from steward.cli import main
+
+    main(["check", "--repo", str(example), "--summary"])
+    assert "Coverage:" in tty.getvalue()

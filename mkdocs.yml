@@ -63,6 +63,14 @@ nav:
       - Find the charts a project can draw: guides/charts.md
       - Run a supervised sprint: guides/sprint.md
       - Track tokens per task: guides/tokens.md
+      - Outline a file before reading it: guides/outline.md
+      - Share the machine's slots (RTC): guides/rtc.md
+      - Tell the project's story: guides/storyteller.md
+      - Leave a sprint running (unattended sprints): guides/unattended-sprints.md
+      - Share reference snapshots: guides/reference-snapshots.md
+      - Check performance, figure quality and adoption: guides/sprint8-checks.md
+      - Adopt or remove integration: guides/adopt-existing.md
+      - Enforcement boundaries: guides/enforcement.md
       - Progress Audit: guides/progress-audit.md
       - GitHub Action, pre-commit and the plugin: guides/integrations.md
       - Release software and containers: guides/release.md

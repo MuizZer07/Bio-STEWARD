@@ -10,7 +10,7 @@
       "python": "fixture"
     },
     "tool": "steward",
-    "tool_version": "1.2.0"
+    "tool_version": "1.3.0"
   },
   "schema": "steward.report/0.1",
   "verdict": {
@@ -44,6 +44,7 @@
           "policy",
           "prior-work",
           "privacy",
+          "references",
           "release",
           "repro",
           "research",
@@ -55,6 +56,7 @@
           "sprints",
           "stages",
           "storage",
+          "story",
           "studies",
           "talk",
           "tasks",
@@ -493,16 +495,41 @@
             "rule": "R-91",
             "status": "UNKNOWN",
             "subject": "."
+          },
+          {
+            "rule": "R-92",
+            "status": "UNKNOWN",
+            "subject": "."
+          },
+          {
+            "rule": "R-93",
+            "status": "UNKNOWN",
+            "subject": "."
+          },
+          {
+            "rule": "R-94",
+            "status": "UNKNOWN",
+            "subject": "."
+          },
+          {
+            "rule": "R-95",
+            "status": "UNKNOWN",
+            "subject": "."
+          },
+          {
+            "rule": "R-96",
+            "status": "UNKNOWN",
+            "subject": "."
           }
         ],
         "eligible": false,
         "evaluated": true,
-        "evaluated_count": 85,
+        "evaluated_count": 90,
         "name": "default",
         "not_applicable_count": 0,
         "pass_count": 0,
         "reason": "blocking results",
-        "required_count": 85,
+        "required_count": 90,
         "waived": []
       }
     ],
@@ -1461,6 +1488,61 @@
         "rule_version": 1,
         "status": "UNKNOWN",
         "subject": "."
+      },
+      {
+        "area": "references",
+        "details": [],
+        "evidence": [],
+        "name": "references.snapshots",
+        "reason": "not evaluated: config is not valid (R-01)",
+        "rule": "R-92",
+        "rule_version": 1,
+        "status": "UNKNOWN",
+        "subject": "."
+      },
+      {
+        "area": "references",
+        "details": [],
+        "evidence": [],
+        "name": "references.current",
+        "reason": "not evaluated: config is not valid (R-01)",
+        "rule": "R-93",
+        "rule_version": 1,
+        "status": "UNKNOWN",
+        "subject": "."
+      },
+      {
+        "area": "story",
+        "details": [],
+        "evidence": [],
+        "name": "story.current",
+        "reason": "not evaluated: config is not valid (R-01)",
+        "rule": "R-94",
+        "rule_version": 1,
+        "status": "UNKNOWN",
+        "subject": "."
+      },
+      {
+        "area": "paper",
+        "details": [],
+        "evidence": [],
+        "name": "paper.figure_quality",
+        "reason": "not evaluated: config is not valid (R-01)",
+        "rule": "R-95",
+        "rule_version": 1,
+        "status": "UNKNOWN",
+        "subject": "."
+      },
+      {
+        "area": "paper",
+        "details": [],
+        "evidence": [],
+        "name": "paper.research_draft",
+        "reason": "not evaluated: config is not valid (R-01)",
+        "rule": "R-96",
+        "rule_version": 1,
+        "status": "UNKNOWN",
+        "subject": "."
       }
     ],
     "scope": {
@@ -1474,7 +1556,7 @@
         "INCOMPLETE": 0,
         "NOT_APPLICABLE": 0,
         "PASS": 0,
-        "UNKNOWN": 84
+        "UNKNOWN": 89
       },
       "worst": "FAIL"
     },

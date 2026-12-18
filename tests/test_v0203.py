@@ -14,7 +14,7 @@ from test_v0190_publish import _dev
 pytestmark = pytest.mark.usefixtures("confirm_release")
 
 REPO = Path(__file__).parents[1]
-WORKFLOWS = (".github/workflows/ci.yml", ".github/workflows/publish.yml")
+WORKFLOWS = (".github/workflows/ci.yml", ".github/workflows/publish.yml", ".github/workflows/verify-listings.yml")
 
 
 @pytest.mark.parametrize("path", WORKFLOWS)

@@ -1,0 +1,316 @@
+{
+  "$defs": {
+    "OutlineDirectory": {
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/OutlineEntry"
+          },
+          "title": "Entries",
+          "type": "array"
+        },
+        "files": {
+          "title": "Files",
+          "type": "integer"
+        },
+        "listed": {
+          "title": "Listed",
+          "type": "boolean"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "files",
+        "listed",
+        "entries"
+      ],
+      "title": "OutlineDirectory",
+      "type": "object"
+    },
+    "OutlineEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "text",
+            "binary",
+            "link",
+            "unreadable"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "lines": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lines"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "lines",
+        "kind"
+      ],
+      "title": "OutlineEntry",
+      "type": "object"
+    },
+    "OutlineFile": {
+      "additionalProperties": false,
+      "properties": {
+        "exactness": {
+          "enum": [
+            "exact",
+            "approximate",
+            "none"
+          ],
+          "title": "Exactness",
+          "type": "string"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/OutlineItem"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "python",
+            "markdown",
+            "toml",
+            "json",
+            "yaml",
+            "typescript",
+            "javascript",
+            "r",
+            "shell",
+            "text",
+            "binary"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "lines": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lines"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "parsed",
+            "unparsed",
+            "plain",
+            "binary",
+            "unreadable"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "lines",
+        "kind",
+        "exactness",
+        "status",
+        "items"
+      ],
+      "title": "OutlineFile",
+      "type": "object"
+    },
+    "OutlineItem": {
+      "additionalProperties": false,
+      "properties": {
+        "depth": {
+          "title": "Depth",
+          "type": "integer"
+        },
+        "end": {
+          "title": "End",
+          "type": "integer"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "start": {
+          "title": "Start",
+          "type": "integer"
+        },
+        "words": {
+          "title": "Words",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "start",
+        "end",
+        "depth"
+      ],
+      "title": "OutlineItem",
+      "type": "object"
+    },
+    "OutlineMatch": {
+      "additionalProperties": false,
+      "properties": {
+        "depth": {
+          "title": "Depth",
+          "type": "integer"
+        },
+        "end": {
+          "title": "End",
+          "type": "integer"
+        },
+        "exactness": {
+          "enum": [
+            "exact",
+            "approximate",
+            "none"
+          ],
+          "title": "Exactness",
+          "type": "string"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "start": {
+          "title": "Start",
+          "type": "integer"
+        },
+        "words": {
+          "title": "Words",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "start",
+        "end",
+        "depth",
+        "path",
+        "exactness"
+      ],
+      "title": "OutlineMatch",
+      "type": "object"
+    },
+    "OutlineRefused": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "reason"
+      ],
+      "title": "OutlineRefused",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A file's symbols or sections with line ranges (`steward outline PATH... [--find NAME]`), so an agent reads only\nthe part it needs. Read-only; paths are repository-relative (a refused path is shown as given). Each file has its\n`lines` (null for a binary file), `kind`, `exactness` (exact: Python by `ast`, Markdown ATX headings outside fenced\ncode, TOML tables checked with `tomllib`, JSON top-level keys; approximate: YAML top-level keys and the TypeScript,\nJavaScript, R and shell patterns, or a file that did not parse; none: no outline, read it whole) and `status`.\nEach item has a `kind` (class, def, async def, h1 – h6, table, array table, key, function, const, export, …), a\n`name`, 1-based inclusive `start` and `end` lines, a nesting `depth` (a method is 1; a Markdown heading is its\nlevel minus one) and, for Markdown, the `words` in its section. A directory lists its tracked files with line\ncounts when it has at most 200 (`listed`), else only their number. `matches` are the definitions named `find`.\nOrder: `files`, `directories` and `refused` in the order the paths were given; items in file order (by line);\ndirectory entries and `matches` by path (A to Z), then by line.",
+  "properties": {
+    "directories": {
+      "items": {
+        "$ref": "#/$defs/OutlineDirectory"
+      },
+      "title": "Directories",
+      "type": "array"
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/OutlineFile"
+      },
+      "title": "Files",
+      "type": "array"
+    },
+    "find": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Find"
+    },
+    "matches": {
+      "items": {
+        "$ref": "#/$defs/OutlineMatch"
+      },
+      "title": "Matches",
+      "type": "array"
+    },
+    "refused": {
+      "items": {
+        "$ref": "#/$defs/OutlineRefused"
+      },
+      "title": "Refused",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.outline/0.1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "find",
+    "files",
+    "directories",
+    "matches",
+    "refused"
+  ],
+  "title": "Outline",
+  "type": "object"
+}

@@ -37,6 +37,8 @@ TAGGED_COMMANDS = {
 
 # 0.21.0 (W02): documents of commands that have no legacy --json flag, and the error document (C6).
 OTHER_SCHEMAS = {
+    "adoption explain": "steward.adoption_explain/0.1",
+    "adoption status": "steward.adoption_status/0.1",
     "agents status --availability": "steward.agents_availability/0.1",
     "authorize verify": "steward.authorize_verify/0.1",
     "constitution": "steward.constitution/0.1",
@@ -78,8 +80,20 @@ OTHER_SCHEMAS = {
     "charts": "steward.charts/0.1",
     # 0.27.0 (A03): token trends
     "tokens trend": "steward.tokens_trend/0.1",
+    # 1.3 (T1): where an agent's context went
+    "tokens profile": "steward.tokens_profile/0.1",
     # 0.27.0 (A04): the release checklist
     "release readiness": "steward.release_readiness/0.1",
+    # 1.3.0 (T2): a file's symbols or sections with line ranges
+    "outline": "steward.outline/0.1",
+    # 1.3.0 (RTC): Resource Traffic Control
+    "rtc status": "steward.rtc_status/0.1",
+    # 1.3.0 (C9): the facts the records hold for the project's story
+    "story": "steward.story/0.1",
+    # 1.3.0 (H5, H7, H8): researcher availability, the decision inbox, the debrief
+    "researcher status": "steward.researcher_status/0.1",
+    "researcher decisions": "steward.researcher_decisions/0.1",
+    "researcher debrief": "steward.researcher_debrief/0.1",
 }
 # Read commands without a legacy --json option (W05, STW-050).
 READ_COMMANDS = {
@@ -197,7 +211,14 @@ def describe() -> dict[str, Any]:
         "validation show": {"argv": ["ID", "--format", "json"], "schema": OTHER_SCHEMAS["validation show"]},
         "charts": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["charts"]},
         "tokens trend": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["tokens trend"]},
+        "tokens profile": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["tokens profile"]},
         "release readiness": {"argv": ["VERSION", "--format", "json"], "schema": OTHER_SCHEMAS["release readiness"]},
+        "outline": {"argv": ["PATH", "--format", "json"], "schema": OTHER_SCHEMAS["outline"]},
+        "rtc status": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["rtc status"]},
+        "story": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["story"]},
+        "researcher status": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["researcher status"]},
+        "researcher decisions": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["researcher decisions"]},
+        "researcher debrief": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["researcher debrief"]},
         "interface": {"argv": ["--format", "json"], "schema": INTERFACE_SCHEMA},
         "licence notices": {"argv": ["--format", "cyclonedx"], "schema": "CycloneDX/1.5"},
         "paper manifest": {"argv": [], "schema": "steward.submission_manifest/0.1"},

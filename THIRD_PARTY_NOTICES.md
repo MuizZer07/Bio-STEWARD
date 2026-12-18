@@ -8,7 +8,7 @@ bio-steward is licensed under MIT. It depends on the following packages, each un
 - psutil 7.2.2: BSD-3-Clause
 - pydantic 2.14.4: MIT
 - pydantic_core 2.50.5: MIT
-- pypdf 7.1.1: BSD-3-Clause
+- pypdf 7.2.0: BSD-3-Clause
 - python-pptx 1.0.2: MIT
 - PyYAML 6.0.4: MIT
 - typing-inspection 0.4.5: MIT

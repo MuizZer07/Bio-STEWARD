@@ -3,7 +3,9 @@
     "by": "agent",
     "groups": [
       {
+        "accepted_tasks": 0,
         "cache_read": 20,
+        "cache_share": 0.1538,
         "cache_write": 10,
         "first": "2026-11-25T12:01:00+00:00",
         "input": 130,
@@ -17,6 +19,8 @@
         "status": "available",
         "tasks": 2,
         "tokens": 180,
+        "tokens_per_accepted_task": null,
+        "tokens_per_accepted_task_reason": "no task accepted by review in this group",
         "unavailable": [
           {
             "field": "reasoning",
@@ -27,7 +31,9 @@
         "unknown_records": 0
       },
       {
+        "accepted_tasks": 0,
         "cache_read": 7,
+        "cache_share": 0.28,
         "cache_write": null,
         "first": "2026-11-25T11:59:00+00:00",
         "input": 25,
@@ -41,6 +47,8 @@
         "status": "available",
         "tasks": 1,
         "tokens": 36,
+        "tokens_per_accepted_task": null,
+        "tokens_per_accepted_task_reason": "no task accepted by review in this group",
         "unavailable": [
           {
             "field": "cache_write",
@@ -51,7 +59,9 @@
         "unknown_records": 0
       },
       {
+        "accepted_tasks": 0,
         "cache_read": 5,
+        "cache_share": 0.2083,
         "cache_write": null,
         "first": "2026-11-25T12:01:00+00:00",
         "input": 24,
@@ -65,6 +75,8 @@
         "status": "available",
         "tasks": 1,
         "tokens": 35,
+        "tokens_per_accepted_task": null,
+        "tokens_per_accepted_task_reason": "no task accepted by review in this group",
         "unavailable": [
           {
             "field": "cache_write",
@@ -75,6 +87,14 @@
         "unknown_records": 0
       }
     ],
+    "headline": {
+      "cache_share": 0.1788,
+      "change": null,
+      "period": "all",
+      "previous": null,
+      "reason": "no task accepted by review in the sprint records",
+      "tokens_per_accepted_task": null
+    },
     "issues": [
       "run ledger development/runs.jsonl is unavailable"
     ],
@@ -127,7 +147,9 @@
       }
     ],
     "totals": {
+      "accepted_tasks": 0,
       "cache_read": 32,
+      "cache_share": 0.1788,
       "cache_write": null,
       "input": 179,
       "output": 72,
@@ -135,6 +157,8 @@
       "records": 6,
       "tasks": 4,
       "tokens": 251,
+      "tokens_per_accepted_task": null,
+      "tokens_per_accepted_task_reason": "no task accepted by review in the sprint records",
       "unavailable": [
         {
           "field": "cache_write",
@@ -154,7 +178,9 @@
     "by": "day",
     "groups": [
       {
+        "accepted_tasks": 0,
         "cache_read": 0,
+        "cache_share": 0.0,
         "cache_write": 0,
         "first": "2026-11-26T09:00:00+00:00",
         "input": 70,
@@ -163,11 +189,14 @@
         "label": "2026-11-26",
         "last": "2026-11-26T09:00:00+00:00",
         "output": 30,
+        "previous": null,
         "reasoning": null,
         "records": 1,
         "status": "available",
         "tasks": 1,
         "tokens": 100,
+        "tokens_per_accepted_task": null,
+        "tokens_per_accepted_task_reason": "no task accepted by review in this group",
         "unavailable": [
           {
             "field": "reasoning",
@@ -178,7 +207,9 @@
         "unknown_records": 0
       },
       {
+        "accepted_tasks": 0,
         "cache_read": 32,
+        "cache_share": 0.2936,
         "cache_write": null,
         "first": "2026-11-25T11:59:00+00:00",
         "input": 109,
@@ -187,11 +218,14 @@
         "label": "2026-11-25",
         "last": "2026-11-25T12:02:00+00:00",
         "output": 42,
+        "previous": null,
         "reasoning": null,
         "records": 5,
         "status": "available",
         "tasks": 3,
         "tokens": 151,
+        "tokens_per_accepted_task": null,
+        "tokens_per_accepted_task_reason": "no task accepted by review in this group",
         "unavailable": [
           {
             "field": "cache_write",
@@ -207,6 +241,14 @@
         "unknown_records": 0
       }
     ],
+    "headline": {
+      "cache_share": 0.0,
+      "change": null,
+      "period": "2026-11-26",
+      "previous": null,
+      "reason": "no task accepted by review in this group",
+      "tokens_per_accepted_task": null
+    },
     "issues": [
       "run ledger development/runs.jsonl is unavailable"
     ],
@@ -259,7 +301,9 @@
       }
     ],
     "totals": {
+      "accepted_tasks": 0,
       "cache_read": 32,
+      "cache_share": 0.1788,
       "cache_write": null,
       "input": 179,
       "output": 72,
@@ -267,6 +311,8 @@
       "records": 6,
       "tasks": 4,
       "tokens": 251,
+      "tokens_per_accepted_task": null,
+      "tokens_per_accepted_task_reason": "no task accepted by review in the sprint records",
       "unavailable": [
         {
           "field": "cache_write",
@@ -286,7 +332,9 @@
     "by": "sprint",
     "groups": [
       {
+        "accepted_tasks": 0,
         "cache_read": 27,
+        "cache_share": 0.1742,
         "cache_write": null,
         "first": "2026-11-25T11:59:00+00:00",
         "input": 155,
@@ -300,6 +348,8 @@
         "status": "available",
         "tasks": 3,
         "tokens": 216,
+        "tokens_per_accepted_task": null,
+        "tokens_per_accepted_task_reason": "no task accepted by review in this group",
         "unavailable": [
           {
             "field": "cache_write",
@@ -315,7 +365,9 @@
         "unknown_records": 0
       },
       {
+        "accepted_tasks": 0,
         "cache_read": 5,
+        "cache_share": 0.2083,
         "cache_write": null,
         "first": "2026-11-25T12:01:00+00:00",
         "input": 24,
@@ -329,6 +381,8 @@
         "status": "available",
         "tasks": 1,
         "tokens": 35,
+        "tokens_per_accepted_task": null,
+        "tokens_per_accepted_task_reason": "no task accepted by review in this group",
         "unavailable": [
           {
             "field": "cache_write",
@@ -339,6 +393,14 @@
         "unknown_records": 0
       }
     ],
+    "headline": {
+      "cache_share": 0.1788,
+      "change": null,
+      "period": "all",
+      "previous": null,
+      "reason": "no task accepted by review in the sprint records",
+      "tokens_per_accepted_task": null
+    },
     "issues": [
       "run ledger development/runs.jsonl is unavailable"
     ],
@@ -391,7 +453,9 @@
       }
     ],
     "totals": {
+      "accepted_tasks": 0,
       "cache_read": 32,
+      "cache_share": 0.1788,
       "cache_write": null,
       "input": 179,
       "output": 72,
@@ -399,6 +463,8 @@
       "records": 6,
       "tasks": 4,
       "tokens": 251,
+      "tokens_per_accepted_task": null,
+      "tokens_per_accepted_task_reason": "no task accepted by review in the sprint records",
       "unavailable": [
         {
           "field": "cache_write",

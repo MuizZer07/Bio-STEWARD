@@ -1,0 +1,10 @@
+[steward]
+schema  = "steward.toml/0.2"
+repo_id = "8a3e61f0-7b2c-4d95-b0e4-6c1f9d2e3b02"
+project = "pipeline-release-notes"
+profile = "exploratory"
+constitution = "2"
+
+[paths]
+contracts  = ["benchmarks/**/*.contract.toml"]
+prior_work = ["development/prior_work/**/*.prior.toml"]

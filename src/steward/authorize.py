@@ -57,6 +57,32 @@ def trust_file() -> Path:
     return config_home() / "trust.toml"
 
 
+def owner_config_dir() -> Path:
+    """The executor account's own steward configuration directory, independent of the environment (H3 review): the
+    release-clearance trust pin and use records live here. STEWARD_CONFIG_HOME, XDG_CONFIG_HOME and HOME are ignored,
+    so a proposing agent cannot redirect them. This protects only when the agent cannot write to this directory: the
+    executor runs as a principal separate from the agent. Tests replace this function; no variable overrides it."""
+    try:
+        import pwd
+
+        home = Path(pwd.getpwuid(os.getuid()).pw_dir)
+    except (ImportError, KeyError, AttributeError):
+        home = Path.home()
+    return home / ".config" / "steward"
+
+
+def owner_trust_file() -> Path:
+    return owner_config_dir() / "trust.toml"
+
+
+def owner_consumed_file(repo_id: str) -> Path:
+    """Release-clearance use records outside every checkout, beside the owner pin (H3 review): restoring a
+    checkout's ledger cannot unlock a consumed clearance."""
+    name = repo_id if re.fullmatch(r"[A-Za-z0-9._-]{1,128}", repo_id or "") and not repo_id.startswith(".") \
+        else "sha256-" + hashlib.sha256((repo_id or "").encode()).hexdigest()
+    return owner_config_dir() / "consumed" / f"{name}.jsonl"
+
+
 def env_value(value: str) -> bytes | None:
     """STEWARD_TRUST_SIGNERS is a file path, or the allowed-signers lines themselves (adopter review, 0.8.1): a CI
     secret naturally holds the line. A value with a key type in it is content; otherwise it is a path."""
@@ -83,12 +109,12 @@ class checkout_hint:
         _CHECKOUT_HINT.pop()
 
 
-def pin_for_checkout(root: Path | None) -> str | None:
+def pin_for_checkout(root: Path | None, *, owner_pin: bool = False) -> str | None:
     """The repo_id a per-user pin records for this checkout (or for the checkout a hook is checking on behalf of),
-    or None (review N3, O4)."""
+    or None (review N3, O4). With owner_pin, only the environment-independent owner pin is read."""
     import tomllib
 
-    tf = trust_file()
+    tf = owner_trust_file() if owner_pin else trust_file()
     if (root is None and not _CHECKOUT_HINT) or not tf.is_file():
         return None
     try:
@@ -128,17 +154,19 @@ def policy_active(cfg: Any, root: Path | None = None) -> bool:
     return pol.state != "pending" or pinned_trust_exists(cfg, root) is not None
 
 
-def resolve_trust(root: Path, cfg: Any) -> Trust:
+def resolve_trust(root: Path, cfg: Any, *, owner_pin: bool = False) -> Trust:
     """The trust root, in order of strength (red-team A3): STEWARD_TRUST_BASELINE + STEWARD_TRUST_SIGNERS (maintainer
     CI), then the per-user trust.toml entry for this repo_id (signer keys stored by value), then the working-tree
     [policy] (unpinned: an agent that edits steward.toml can repoint it)."""
     import tomllib
 
     env_ref, env_signers = os.environ.get("STEWARD_TRUST_BASELINE"), os.environ.get("STEWARD_TRUST_SIGNERS")
-    if env_ref and env_signers:
+    if env_ref and env_signers and not owner_pin:
         rv = Path(os.environ.get("STEWARD_TRUST_REVOKED", "/nonexistent"))
         return Trust(env_ref, env_value(env_signers), "env", rv.read_text() if rv.is_file() else "")
-    tf = trust_file()
+    # the owner pin never follows STEWARD_CONFIG_HOME or XDG_CONFIG_HOME (H3 review): an agent could point them at a
+    # trust.toml holding its own key
+    tf = owner_trust_file() if owner_pin else trust_file()
     if tf.is_file():
         try:
             repos = tomllib.loads(tf.read_text(encoding="utf-8")).get("repos", {})
@@ -297,6 +325,10 @@ def prepare(root: Path, cfg: Any, action: str, obj: str | None, scope: str, budg
     else:
         if obj is None:
             raise AuthError("object", f"--object is required for {action}")
+        if action == "spend":
+            from . import spend as sp
+
+            sp.validate_authorization(cfg, budget, scope)
         target = object_hash(root, obj)
         baseline = resolve_baseline(root, resolve_trust(root, cfg).baseline_ref)
     nonce = secrets.token_hex(16)
@@ -603,8 +635,11 @@ def revoked_nonces(root: Path, cfg: Any, trust: "Trust", commit: str) -> set[str
     return {l.strip() for t in texts for l in t.splitlines() if l.strip() and not l.startswith("#")}
 
 
-def _verification_signers(root: Path, cfg: Any, *, require_pinned: bool = False) -> tuple[Trust, str, bytes]:
-    trust = resolve_trust(root, cfg)
+def _verification_signers(root: Path, cfg: Any, *, require_pinned: bool = False, owner_pin: bool = False) -> tuple[Trust, str, bytes]:
+    trust = resolve_trust(root, cfg, owner_pin=True) if owner_pin else resolve_trust(root, cfg)
+    if owner_pin and (trust.source != "user" or pin_for_checkout(root, owner_pin=True) != cfg.steward.repo_id):
+        raise AuthError("trust_root", f"release clearance requires the executor owner pin for this checkout in "
+                                      f"{owner_trust_file()} (STEWARD_CONFIG_HOME and XDG_CONFIG_HOME are not followed)")
     if trust.source == "unreadable":  # S2: never verified against a repository-selected signer list instead
         raise AuthError("trust_root", "the per-user trust pin cannot be read; repair it or re-pin")
     if require_pinned and trust.source == "working-tree":
@@ -617,10 +652,11 @@ def _verification_signers(root: Path, cfg: Any, *, require_pinned: bool = False)
 
 
 def verify(root: Path, cfg: Any, tag: str, *, action: str | None = None, expected_object: str | None = None,
-           now: datetime | None = None, consumed: set[str] | None = None, require_pinned: bool = False) -> Verified:
+           now: datetime | None = None, consumed: set[str] | None = None, require_pinned: bool = False,
+           owner_pin: bool = False) -> Verified:
     """All checks of DESIGN_v0.4 §2.2. Raises AuthError naming the failed step. Controlled operations pass
     require_pinned=True: an unpinned trust root is refused (red-team B3)."""
-    trust, base, signers = _verification_signers(root, cfg, require_pinned=require_pinned)
+    trust, base, signers = _verification_signers(root, cfg, require_pinned=require_pinned, owner_pin=True) if owner_pin else _verification_signers(root, cfg, require_pinned=require_pinned)
     principal, raw = verify_ssh_tag(root, tag, signers)
     payload = parse(raw.split("\n\n", 1)[1] if "\n\n" in raw else "")
     if payload["repo_id"] != cfg.steward.repo_id:
@@ -638,6 +674,8 @@ def verify(root: Path, cfg: Any, tag: str, *, action: str | None = None, expecte
         raise AuthError("revoked", "authorization revoked")
     if payload["action"] in SINGLE_USE and payload["nonce"] in (consumed if consumed is not None else consumed_nonces(root, cfg, base)):
         raise AuthError("consumed", "single-use authorization already used")
+    if owner_pin and payload["nonce"] in owner_consumed_nonces(cfg.steward.repo_id):
+        raise AuthError("consumed", "single-use authorization already used (owner use record)")
     return Verified(tag, principal, payload, trust.source, base)
 
 
@@ -720,6 +758,19 @@ def consumed_nonces(root: Path, cfg: Any, commit: str | None = None) -> set[str]
     return nonces
 
 
+def owner_consumed_nonces(repo_id: str) -> set[str]:
+    """Nonces recorded in the owner use records for this repository. A record that is not intact refuses."""
+    from .ledger import Ledger
+
+    path = owner_consumed_file(repo_id)
+    if not path.parent.is_dir():
+        return set()
+    v = Ledger(path, "release-clearances", repo_id).read_checked()
+    if v.errors:
+        raise AuthError("consumed", f"owner use record {path} is not intact; refusing")
+    return {e["nonce"] for e in v.entries if e.get("kind") == "consume"}
+
+
 def consume(root: Path, cfg: Any, verified: Verified, use: str, *, pinned_ledger: bool = False) -> None:
     from .ledger import Ledger
 
@@ -729,8 +780,26 @@ def consume(root: Path, cfg: Any, verified: Verified, use: str, *, pinned_ledger
         # red-team D7: single use is decided under the ledger lock, not only by the earlier verify()
         if verified.payload["action"] in SINGLE_USE and any(e.get("kind") == "consume" and e.get("nonce") == nonce for e in entries):
             raise AuthError("consumed", "single-use authorization already used")
-        return "consume", {"nonce": nonce, "tag": verified.tag, "action": verified.payload["action"],
-                           "principal": verified.principal, "use": use}
+        if pinned_ledger:
+            trust = resolve_trust(root, cfg, owner_pin=True)
+            if trust.source != "user" or resolve_baseline(root, trust.baseline_ref) != verified.baseline:
+                raise AuthError("trust_root", "release clearance trust changed before consumption")
+            if datetime.strptime(verified.payload["expires"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+                raise AuthError("expires", "authorization expired before consumption")
+            if nonce in revoked_nonces(root, cfg, trust, verified.baseline):
+                raise AuthError("revoked", "authorization revoked before consumption")
+        body = {"nonce": nonce, "tag": verified.tag, "action": verified.payload["action"],
+                "principal": verified.principal, "use": use}
+        if pinned_ledger:
+            # H3 review: the owner use record is written first, under both locks, and refuses on its own; if the
+            # checkout ledger then fails to append, the clearance stays used (fail closed)
+            def owner_decide(owner_entries: list[dict[str, Any]]) -> tuple[str, dict[str, Any]]:
+                if any(e.get("kind") == "consume" and e.get("nonce") == nonce for e in owner_entries):
+                    raise AuthError("consumed", "single-use authorization already used (owner use record)")
+                return "consume", body
+
+            Ledger(owner_consumed_file(cfg.steward.repo_id), "release-clearances", cfg.steward.repo_id).transaction(owner_decide)
+        return "consume", body
 
     path = cfg.policy.ledger
     if pinned_ledger:
@@ -741,6 +810,32 @@ def consume(root: Path, cfg: Any, verified: Verified, use: str, *, pinned_ledger
             raise AuthError("consumed", "the pinned baseline has an invalid authorization ledger path")
         os.close(open_dir_beneath(root, Path(path).parent.parts, create=True))
     Ledger(root / path, "authorizations", cfg.steward.repo_id, base=root if pinned_ledger else None).transaction(decide)
+
+
+RELEASE_OUTCOMES = ("completed", "failed", "unknown")
+
+
+def record_release_outcome(root: Path, cfg: Any, verified: Verified, outcome: str) -> None:
+    """Append the outcome of a consumed release clearance: completed, failed (refused after consumption, before any
+    external effect) or unknown (an effect may have started). No outcome after consumption means pending."""
+    from .fsutil import escapes_root
+    from .ledger import Ledger
+
+    if verified.payload["action"] not in ("release.publish", "release.go-public") or outcome not in RELEASE_OUTCOMES:
+        raise AuthError("outcome", "invalid release outcome")
+    path = _baseline_policy(root, verified.baseline).get("ledger", "development/authorizations.jsonl")
+    if not isinstance(path, str) or escapes_root(path) or not Path(path).name:
+        raise AuthError("outcome", "invalid pinned ledger path")
+    nonce = verified.payload["nonce"]
+
+    def decide(entries):
+        if not any(e.get("kind") == "consume" and e.get("nonce") == nonce for e in entries):
+            raise AuthError("outcome", "clearance was not consumed")
+        if any(e.get("kind") == "release_outcome" and e.get("nonce") == nonce for e in entries):
+            raise AuthError("outcome", "release outcome already recorded")
+        return "release_outcome", {"nonce": nonce, "tag": verified.tag, "outcome": outcome}
+
+    Ledger(root / path, "authorizations", cfg.steward.repo_id, base=root).transaction(decide)
 
 
 def tag_times(root: Path) -> dict[str, int]:

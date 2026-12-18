@@ -1,0 +1,220 @@
+{
+  "$defs": {
+    "DecisionBasis": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "title": "Event",
+          "type": "string"
+        },
+        "seq": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Seq"
+        }
+      },
+      "required": [
+        "seq",
+        "event"
+      ],
+      "title": "DecisionBasis",
+      "type": "object"
+    },
+    "DecisionOption": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "title": "Command",
+          "type": "string"
+        },
+        "consequence": {
+          "title": "Consequence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "command",
+        "consequence"
+      ],
+      "title": "DecisionOption",
+      "type": "object"
+    },
+    "SprintDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "authorization": {
+          "enum": [
+            "none",
+            "signature",
+            "terminal"
+          ],
+          "title": "Authorization",
+          "type": "string"
+        },
+        "basis": {
+          "$ref": "#/$defs/DecisionBasis"
+        },
+        "blocks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Blocks",
+          "type": "array"
+        },
+        "class": {
+          "enum": [
+            "critical blocking",
+            "deferred human",
+            "delegable",
+            "pre-authorized",
+            "prohibited"
+          ],
+          "title": "Class",
+          "type": "string"
+        },
+        "continues": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Continues",
+          "type": "array"
+        },
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "options": {
+          "items": {
+            "$ref": "#/$defs/DecisionOption"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "recommendation": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Recommendation"
+        },
+        "sprint": {
+          "title": "Sprint",
+          "type": "string"
+        },
+        "task": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Task"
+        },
+        "time": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Time"
+        }
+      },
+      "required": [
+        "id",
+        "sprint",
+        "task",
+        "class",
+        "reason",
+        "options",
+        "recommendation",
+        "evidence",
+        "blocks",
+        "continues",
+        "authorization",
+        "basis",
+        "time"
+      ],
+      "title": "SprintDecision",
+      "type": "object"
+    },
+    "SprintDecisions": {
+      "additionalProperties": false,
+      "properties": {
+        "decisions": {
+          "items": {
+            "$ref": "#/$defs/SprintDecision"
+          },
+          "title": "Decisions",
+          "type": "array"
+        },
+        "source": {
+          "title": "Source",
+          "type": "string"
+        },
+        "sprint": {
+          "title": "Sprint",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sprint",
+        "source",
+        "decisions"
+      ],
+      "title": "SprintDecisions",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The decision inbox (`steward researcher decisions`, 1.3, H7): per sprint, the recorded decisions that still wait\n(their task has not moved since), from `.steward/sprints/<id>/decisions.jsonl`. Each is answered only with the\nexisting commands its `options` name. Order: sprints by ID (A to Z); decisions critical first, then deferred,\nthen delegable, newest first within a class.",
+  "properties": {
+    "schema": {
+      "const": "steward.researcher_decisions/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "sprints": {
+      "items": {
+        "$ref": "#/$defs/SprintDecisions"
+      },
+      "title": "Sprints",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "sprints"
+  ],
+  "title": "ResearcherDecisions",
+  "type": "object"
+}

@@ -1,0 +1,775 @@
+{
+  "$defs": {
+    "ProfileAgent": {
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "title": "Agent",
+          "type": "string"
+        },
+        "cache_write": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cache Write"
+        },
+        "cached_input": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cached Input"
+        },
+        "input": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Input"
+        },
+        "not_recorded": {
+          "items": {
+            "enum": [
+              "input",
+              "cached_input",
+              "cache_write",
+              "output",
+              "reasoning"
+            ],
+            "type": "string"
+          },
+          "title": "Not Recorded",
+          "type": "array"
+        },
+        "output": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Output"
+        },
+        "reasoning": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reasoning"
+        },
+        "records": {
+          "title": "Records",
+          "type": "integer"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tokens"
+        },
+        "unknown_records": {
+          "title": "Unknown Records",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tokens",
+        "input",
+        "cached_input",
+        "cache_write",
+        "output",
+        "reasoning",
+        "records",
+        "unknown_records",
+        "not_recorded",
+        "agent"
+      ],
+      "title": "ProfileAgent",
+      "type": "object"
+    },
+    "ProfileByCategory": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "calls": {
+          "title": "Calls",
+          "type": "integer"
+        },
+        "category": {
+          "enum": [
+            "reading",
+            "searching",
+            "listing",
+            "git",
+            "tests_builds",
+            "steward",
+            "editing",
+            "web",
+            "other"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "share": {
+          "title": "Share",
+          "type": "number"
+        },
+        "words": {
+          "title": "Words",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "category",
+        "calls",
+        "bytes",
+        "words",
+        "share"
+      ],
+      "title": "ProfileByCategory",
+      "type": "object"
+    },
+    "ProfileByCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "calls": {
+          "title": "Calls",
+          "type": "integer"
+        },
+        "category": {
+          "enum": [
+            "reading",
+            "searching",
+            "listing",
+            "git",
+            "tests_builds",
+            "steward",
+            "editing",
+            "web",
+            "other"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "command": {
+          "title": "Command",
+          "type": "string"
+        },
+        "share": {
+          "title": "Share",
+          "type": "number"
+        },
+        "words": {
+          "title": "Words",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "command",
+        "category",
+        "calls",
+        "bytes",
+        "words",
+        "share"
+      ],
+      "title": "ProfileByCommand",
+      "type": "object"
+    },
+    "ProfileByTool": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "calls": {
+          "title": "Calls",
+          "type": "integer"
+        },
+        "share": {
+          "title": "Share",
+          "type": "number"
+        },
+        "tool": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tool"
+        },
+        "words": {
+          "title": "Words",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tool",
+        "calls",
+        "bytes",
+        "words",
+        "share"
+      ],
+      "title": "ProfileByTool",
+      "type": "object"
+    },
+    "ProfileFile": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "reads": {
+          "title": "Reads",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "reads",
+        "bytes"
+      ],
+      "title": "ProfileFile",
+      "type": "object"
+    },
+    "ProfileReread": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "count": {
+          "title": "Count",
+          "type": "integer"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sessions": {
+          "title": "Sessions",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "count",
+        "bytes",
+        "sessions"
+      ],
+      "title": "ProfileReread",
+      "type": "object"
+    },
+    "ProfileResult": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "category": {
+          "enum": [
+            "reading",
+            "searching",
+            "listing",
+            "git",
+            "tests_builds",
+            "steward",
+            "editing",
+            "web",
+            "other"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Command"
+        },
+        "lines": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lines"
+        },
+        "tool": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tool"
+        }
+      },
+      "required": [
+        "tool",
+        "command",
+        "category",
+        "bytes",
+        "lines"
+      ],
+      "title": "ProfileResult",
+      "type": "object"
+    },
+    "ProfileScope": {
+      "additionalProperties": false,
+      "properties": {
+        "since": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Since"
+        },
+        "task": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Task"
+        }
+      },
+      "required": [
+        "task",
+        "since"
+      ],
+      "title": "ProfileScope",
+      "type": "object"
+    },
+    "ProfileToolResults": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "calls": {
+          "title": "Calls",
+          "type": "integer"
+        },
+        "tool_not_recorded": {
+          "title": "Tool Not Recorded",
+          "type": "integer"
+        },
+        "words": {
+          "title": "Words",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "calls",
+        "bytes",
+        "words",
+        "tool_not_recorded"
+      ],
+      "title": "ProfileToolResults",
+      "type": "object"
+    },
+    "ProfileTotals": {
+      "additionalProperties": false,
+      "properties": {
+        "cache_write": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cache Write"
+        },
+        "cached_input": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cached Input"
+        },
+        "input": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Input"
+        },
+        "not_recorded": {
+          "items": {
+            "enum": [
+              "input",
+              "cached_input",
+              "cache_write",
+              "output",
+              "reasoning"
+            ],
+            "type": "string"
+          },
+          "title": "Not Recorded",
+          "type": "array"
+        },
+        "output": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Output"
+        },
+        "reasoning": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reasoning"
+        },
+        "records": {
+          "title": "Records",
+          "type": "integer"
+        },
+        "tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tokens"
+        },
+        "unknown_records": {
+          "title": "Unknown Records",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "tokens",
+        "input",
+        "cached_input",
+        "cache_write",
+        "output",
+        "reasoning",
+        "records",
+        "unknown_records",
+        "not_recorded"
+      ],
+      "title": "ProfileTotals",
+      "type": "object"
+    },
+    "ProfileWideSearch": {
+      "additionalProperties": false,
+      "properties": {
+        "bytes": {
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Command"
+        },
+        "lines": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Lines"
+        },
+        "rule": {
+          "enum": [
+            "lines > 200",
+            "bytes > 16 KiB (lines not recorded)"
+          ],
+          "title": "Rule",
+          "type": "string"
+        },
+        "tool": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Tool"
+        }
+      },
+      "required": [
+        "tool",
+        "command",
+        "bytes",
+        "lines",
+        "rule"
+      ],
+      "title": "ProfileWideSearch",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "items": {
+            "$ref": "#/$defs/SourceFile"
+          },
+          "title": "Files",
+          "type": "array"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "files"
+      ],
+      "title": "Source",
+      "type": "object"
+    },
+    "SourceFile": {
+      "additionalProperties": false,
+      "properties": {
+        "issues": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Issues",
+          "type": "array"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "status": {
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "status",
+        "issues"
+      ],
+      "title": "SourceFile",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Where an agent's context went (`steward tokens profile`, 1.3), from the local harness logs `tokens report`\nreads, for all activity or one task's windows (`scope`). `totals` and `agents` are provider-reported tokens:\n`input` includes cached input, `reasoning` is part of `output`; a count a log lacks is null and named in\n`not_recorded`, never zero. Every other number is the size of recorded tool output in bytes, lines or words, never\nconverted to tokens. `tool` is the harness tool name and `command` a shell command's family (`git diff`,\n`pytest`), never the command line; either is null where the log does not record it. `share` is the percentage of\nall tool-output bytes. `files` are repository-relative (`(outside)/NAME` outside the repository); a file's\n`bytes` count only results that read that file alone. A re-read is a file read again in one session with no edit\nto it between: `count` is the reads in such runs, `bytes` the output of the reads after the first. A wide search\nreturned more than 200 lines, or, where lines are not recorded, more than 16 KiB (`rule` says which). No content\nis included. `reason` says why there is nothing to profile, else null. Order: `agents` A to Z; `by_category`, `by_tool`, `by_command`, `files`, `rereads`, `wide_searches` and `largest` largest first (by bytes, then by calls or reads, then by name); `by_command` the 15 largest, `files`, `rereads`, `wide_searches` and `largest` the 10 largest; `not_recorded` in the order input, cached input, cache write, output, reasoning; `issues` A to Z.",
+  "properties": {
+    "agents": {
+      "items": {
+        "$ref": "#/$defs/ProfileAgent"
+      },
+      "title": "Agents",
+      "type": "array"
+    },
+    "by_category": {
+      "items": {
+        "$ref": "#/$defs/ProfileByCategory"
+      },
+      "title": "By Category",
+      "type": "array"
+    },
+    "by_command": {
+      "items": {
+        "$ref": "#/$defs/ProfileByCommand"
+      },
+      "title": "By Command",
+      "type": "array"
+    },
+    "by_tool": {
+      "items": {
+        "$ref": "#/$defs/ProfileByTool"
+      },
+      "title": "By Tool",
+      "type": "array"
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/ProfileFile"
+      },
+      "title": "Files",
+      "type": "array"
+    },
+    "issues": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Issues",
+      "type": "array"
+    },
+    "largest": {
+      "items": {
+        "$ref": "#/$defs/ProfileResult"
+      },
+      "title": "Largest",
+      "type": "array"
+    },
+    "project": {
+      "title": "Project",
+      "type": "string"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Reason"
+    },
+    "rereads": {
+      "items": {
+        "$ref": "#/$defs/ProfileReread"
+      },
+      "title": "Rereads",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.tokens_profile/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "scope": {
+      "$ref": "#/$defs/ProfileScope"
+    },
+    "sources": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Source"
+      },
+      "title": "Sources",
+      "type": "object"
+    },
+    "tool_results": {
+      "$ref": "#/$defs/ProfileToolResults"
+    },
+    "totals": {
+      "$ref": "#/$defs/ProfileTotals"
+    },
+    "wide_search_count": {
+      "title": "Wide Search Count",
+      "type": "integer"
+    },
+    "wide_searches": {
+      "items": {
+        "$ref": "#/$defs/ProfileWideSearch"
+      },
+      "title": "Wide Searches",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "project",
+    "scope",
+    "reason",
+    "totals",
+    "agents",
+    "tool_results",
+    "by_category",
+    "by_tool",
+    "by_command",
+    "files",
+    "rereads",
+    "wide_searches",
+    "wide_search_count",
+    "largest",
+    "sources",
+    "issues"
+  ],
+  "title": "TokensProfile",
+  "type": "object"
+}

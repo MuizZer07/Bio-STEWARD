@@ -88,6 +88,7 @@ invocation error.
 | Unknown gate in a readable, valid configuration | Invocation error | 64 | `steward.error/0.1` with `code: invalid_input` |
 | Missing `steward.toml` | Invocation error | 78 | `steward.error/0.1` with `code: not_configured` |
 | Malformed TOML or a configuration that fails R-01 | Check verdict | 1 | `steward.report/0.1` with R-01 FAIL |
+| The time budget (`--max-seconds` or `[check] max_seconds`, 1.3.0) runs out | Check stopped, no verdict | 2 | `steward.error/0.1` with `code: incomplete`, naming the slow rule |
 
 Unknown-gate and missing-config errors also write a diagnostic to standard error. If the
 configuration fails R-01, the check reports the failure even when a named gate was requested.

@@ -14,6 +14,7 @@ import { reportIgnored } from './cli/git';
 import { locateCli } from './cli/locator';
 import { readJson } from './cli/output';
 import { confinedPath, unlinkedFile } from './cli/paths';
+import { profileInProject } from './projectFiles';
 import { CliRunner, type RunResult } from './cli/runner';
 import { downgrade, freshnessOfRun, isWatchedInput, withInputChanged } from './model/freshness';
 import { escapesRoot, globRegExp } from './model/globs';
@@ -31,9 +32,12 @@ import { parseRecordPaths, parseResearchRecords, parseStudies, type RecordsPanel
 import { parseSchedule, parseTimelineEvents, type Schedule } from './model/events';
 import { parseReleaseReadiness, RELEASE_READINESS_EXITS } from './model/releaseReadiness';
 import { parseChartImage, parseCharts, parseResearchMap, RESEARCH_MAP_SVG, type ChartImage } from './model/researchMap';
-import { parseHandoffs, parseSprints, parseTokensTrend, type TrendGrouping } from './model/agentWorkspace';
+import { offeredGrouping, parseHandoffs, parseSprints, parseTokensTrend, type TrendGrouping } from './model/agentWorkspace';
 import { parseAuditProgress, type AuditState } from './model/today';
-import { ALL_ACTIVITY, NO_LOGS, parseTokensReport, tokenSprintTask, type LogSelection, type MeteredTask, type TokensState } from './model/tokens';
+import {
+  ALL_ACTIVITY, NO_LOGS, parseTokensProfile, parseTokensReport, profileTask, tokenSprintTask, type LogSelection, type MeteredTask,
+  type ProfileState, type TokensState,
+} from './model/tokens';
 import { type ApprovalsState } from './model/approvals';
 import { parseWorkerAvailability } from './model/workerAvailability';
 import { parseNotifications, type NotificationsState } from './model/notifications';
@@ -106,6 +110,9 @@ export class Project implements vscode.Disposable {
   #notificationsRunner: CliRunner | undefined;
   #notificationsGeneration = 0;
   #offersWorkerAvailability = false;
+  // T8 (CLI 1.3): `tokens profile`, and the trend's week, month, model and session groupings with its headline.
+  #offersTokensProfile = false;
+  #offersTrendPeriods = false;
   #upgradeRunner: CliRunner | undefined;
   #upgradeGeneration = 0;
   #tasksGeneration = 0;
@@ -308,6 +315,7 @@ export class Project implements vscode.Disposable {
       releaseReadiness: undefined, publicationPath: undefined, reviews: undefined, reviewImpacts: undefined, researchMap: undefined,
       researchMapImage: undefined, charts: undefined, researchRecords: undefined, studies: undefined, recordPaths: undefined,
       handoffs: undefined, workerAvailability: undefined, sprintHistory: undefined, tokensTrend: undefined, tokensTrendImage: undefined,
+      tokensProfile: undefined,
       cli: { kind: 'detecting' } });
     const { log } = this.options;
     const config = vscode.workspace.getConfiguration('bioSteward', vscode.Uri.file(this.root));
@@ -362,6 +370,8 @@ export class Project implements vscode.Disposable {
       this.#cliVersion = detected.version;
       this.#authorizePrune = detected.capabilities.authorizePrune;
       this.#offersWorkerAvailability = detected.capabilities.workerAvailability;
+      this.#offersTokensProfile = detected.capabilities.tokensProfile;
+      this.#offersTrendPeriods = detected.capabilities.tokensTrendPeriods;
       const state = changedCli ? downgrade(this.#state, 'stale') : this.#state;
       this.#set({
         ...state,
@@ -580,6 +590,11 @@ export class Project implements vscode.Disposable {
     if (!runner || this.#state.cli.kind !== 'ready' || !this.#trusted()) return undefined;
     const result = await this.#runnerFor(runner.cliPath, 'row-read').run(invocation, { signal: this.#lifetime.signal });
     return runner === this.#runner && this.#trusted() ? result : undefined;
+  }
+
+  // T8: whether this project's CLI groups the token trend by week, month, model and session (CLI 1.3).
+  get offersTrendPeriods(): boolean {
+    return this.#state.cli.kind === 'ready' && this.#offersTrendPeriods;
   }
 
   // The CLI version the project's runner uses, when it is ready.
@@ -945,7 +960,8 @@ export class Project implements vscode.Disposable {
   async refreshTokensTrend(by?: TrendGrouping): Promise<void> {
     if (!this.cliPath) return;
     const generation = ++this.#tokenTrendGeneration;
-    const grouping = by ?? this.#state.tokensTrendBy ?? 'sprint';
+    // T8: a grouping this CLI does not offer (week, month, model or session before 1.3) falls back to sprint.
+    const grouping = offeredGrouping(by ?? this.#state.tokensTrendBy ?? 'sprint', this.#offersTrendPeriods) ?? 'sprint';
     if (!this.#state.tokensTrend || grouping !== this.#state.tokensTrendBy) {
       this.#set({ ...this.#state, tokensTrendBy: grouping, tokensTrend: { kind: 'loading' }, tokensTrendImage: { kind: 'loading' } });
     }
@@ -1150,7 +1166,24 @@ export class Project implements vscode.Disposable {
     const tokenTaskTitles = tokens.kind === 'ready' ? await this.tokenTaskTitles(tokens.report.tasks.map(({ task }) => task)) : undefined;
     if (generation !== this.#tokensGeneration || runner !== this.#tokensRunner || !this.#trusted()) return this.#state.tokens;
     this.#set({ ...this.#state, tokens, tokenTaskTitles });
+    await this.#refreshTokensProfile(logs, tokens.kind === 'ready' ? profileTask(tokens.report) : undefined, generation);
     return tokens;
+  }
+
+  // T8: `steward tokens profile --format json` with the same logs, for the one task the report shows (else all
+  // activity). With a CLI older than 1.3, the panel says to update it. Read-only.
+  async #refreshTokensProfile(logs: LogSelection, task: string | undefined, generation: number): Promise<void> {
+    if (!this.#offersTokensProfile) {
+      if (this.#state.tokensProfile?.kind !== 'update-cli') this.#set({ ...this.#state, tokensProfile: { kind: 'update-cli' } });
+      return;
+    }
+    const read = await this.#readDocument('tokens-profile',
+      commands.tokensProfile({ task, logs: { ...logs.files, boundaries: logs.boundaries } }), parseTokensProfile);
+    if (!read || generation !== this.#tokensGeneration || !this.#trusted()) return;
+    const doc = read.kind === 'ready' ? await profileInProject(this.root, read.doc) : undefined;
+    if (generation !== this.#tokensGeneration || !this.#trusted()) return;
+    const tokensProfile: ProfileState = doc ? { kind: 'ready', doc } : read;
+    this.#set({ ...this.#state, tokensProfile });
   }
 
   async refreshApprovals(): Promise<ApprovalsState | undefined> {

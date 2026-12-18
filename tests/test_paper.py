@@ -251,7 +251,7 @@ def test_init_paper_on_existing_config_appends_its_table(cli, tmp_path):
 
 def test_paper_area_is_partial(cli, example):
     code, rep = cli.check(example, "paper")
-    assert not gate(rep)["evaluated"] and {x["rule"] for x in rep["verdict"]["results"]} == {"R-01", "R-08", "R-09", "R-10", "R-11", "R-12", "R-13", "R-14", "R-15", "R-77", "R-85"}
+    assert not gate(rep)["evaluated"] and {x["rule"] for x in rep["verdict"]["results"]} == {"R-01", "R-08", "R-09", "R-10", "R-11", "R-12", "R-13", "R-14", "R-15", "R-77", "R-85", "R-95", "R-96"}
 
 
 # ---------------------------------------------------------------- red-team round 4: E4

@@ -147,6 +147,26 @@
             "rule_version": 1,
             "status": "PASS",
             "subject": "paper/data-availability.md"
+          },
+          {
+            "details": [],
+            "evidence": [],
+            "name": "paper.figure_quality",
+            "reason": "[paper.figures] not configured; standalone checks use defaults",
+            "rule": "R-95",
+            "rule_version": 1,
+            "status": "NOT_APPLICABLE",
+            "subject": "."
+          },
+          {
+            "details": [],
+            "evidence": [],
+            "name": "paper.research_draft",
+            "reason": "[paper.research_draft] not configured",
+            "rule": "R-96",
+            "rule_version": 1,
+            "status": "NOT_APPLICABLE",
+            "subject": "."
           }
         ],
         "submission_manifest": {
@@ -161,7 +181,7 @@
           "counts": {
             "FAIL": 0,
             "INCOMPLETE": 0,
-            "NOT_APPLICABLE": 5,
+            "NOT_APPLICABLE": 7,
             "PASS": 6,
             "UNKNOWN": 0
           },

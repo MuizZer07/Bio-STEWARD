@@ -1,0 +1,7 @@
+# steward configuration (schema steward.toml/0.2)
+[steward]
+schema  = "steward.toml/0.2"
+repo_id = "6f0c5a52-3f7e-4b55-9a0e-2b1d7d0c0a17"
+project = "unit-tools"
+profile = "exploratory"
+constitution = "2"

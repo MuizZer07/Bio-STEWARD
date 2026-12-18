@@ -1,8 +1,8 @@
 {
   "name": "bio-steward",
   "displayName": "Bio-STEWARD",
-  "description": "Check computational-biology projects, track open work, and review approvals inside VS Code.",
-  "version": "1.2.0",
+  "description": "Check research workflows, monitor running work, and review evidence and clearances in VS Code.",
+  "version": "1.3.0",
   "publisher": "MuizZer07",
   "license": "MIT",
   "icon": "icon.png",
@@ -20,18 +20,23 @@
     "vscode": "^1.100.0"
   },
   "categories": [
-    "Linters",
+    "Testing",
+    "Data Science",
     "Other"
   ],
   "keywords": [
-    "bio-steward",
-    "reproducibility",
     "computational biology",
-    "research software"
+    "bioinformatics",
+    "reproducibility",
+    "scientific workflow",
+    "research integrity",
+    "provenance",
+    "benchmarking",
+    "agent skills"
   ],
   "bioSteward": {
     "minimumCli": "1.0.0",
-    "testedWithCli": "1.2.0"
+    "testedWithCli": "1.3.0"
   },
   "extensionKind": [
     "workspace"
@@ -1056,6 +1061,25 @@
         "title": "Clean up",
         "category": "Bio-STEWARD",
         "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.rtc.refresh",
+        "title": "Refresh RTC Board",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.story.open",
+        "title": "Open Research Story",
+        "category": "Bio-STEWARD",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.debrief.open",
+        "title": "Open Researcher Debrief",
+        "category": "Bio-STEWARD",
+        "enablement": "isWorkspaceTrusted"
       }
     ],
     "viewsContainers": {
@@ -1083,7 +1107,7 @@
         },
         {
           "id": "bioSteward.overview",
-          "name": "Checks",
+          "name": "Preflight",
           "contextualTitle": "Bio-STEWARD",
           "when": "bioSteward.shell.project",
           "visibility": "collapsed"
@@ -1096,9 +1120,17 @@
           "when": "bioSteward.shell.work"
         },
         {
+          "id": "bioSteward.rtc",
+          "type": "webview",
+          "name": "RTC Board",
+          "contextualTitle": "Bio-STEWARD",
+          "when": "bioSteward.shell.project",
+          "visibility": "collapsed"
+        },
+        {
           "id": "bioSteward.approvals",
           "type": "webview",
-          "name": "Approvals",
+          "name": "Clearances",
           "contextualTitle": "Bio-STEWARD",
           "when": "bioSteward.shell.approvals",
           "visibility": "collapsed"
@@ -1337,12 +1369,12 @@
       },
       {
         "view": "bioSteward.tool.tokenTrends",
-        "contents": "Token Trends shows how many tokens your agents used over time, by sprint, agent or day, counted from their own logs.\nOpen a Bio-STEWARD project folder.",
+        "contents": "Token Trends shows how many tokens your agents used over time, and per task accepted after review, counted from their own logs.\nOpen a Bio-STEWARD project folder.",
         "when": "bioSteward.tokenTrendsEmpty == 'none'"
       },
       {
         "view": "bioSteward.tool.tokenTrends",
-        "contents": "Token Trends shows how many tokens your agents used over time, by sprint, agent or day, counted from their own logs.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
+        "contents": "Token Trends shows how many tokens your agents used over time, and per task accepted after review, counted from their own logs.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.tokenTrendsEmpty == 'untrusted'"
       },
       {
@@ -2019,6 +2051,11 @@
           "command": "bioSteward.decisions.focus",
           "when": "view == bioSteward.tasks && isWorkspaceTrusted",
           "group": "work@3"
+        },
+        {
+          "command": "bioSteward.rtc.refresh",
+          "when": "view == bioSteward.rtc",
+          "group": "navigation"
         }
       ],
       "commandPalette": [
@@ -2476,6 +2513,14 @@
         },
         {
           "command": "bioSteward.releaseReadiness.focus",
+          "when": "bioSteward.shell.project && isWorkspaceTrusted"
+        },
+        {
+          "command": "bioSteward.story.open",
+          "when": "bioSteward.shell.project && isWorkspaceTrusted"
+        },
+        {
+          "command": "bioSteward.debrief.open",
           "when": "bioSteward.shell.project && isWorkspaceTrusted"
         },
         {

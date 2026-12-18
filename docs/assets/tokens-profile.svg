@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 304" width="100%" role="img" aria-labelledby="profile-title profile-desc">
+<title id="profile-title">Tool output by category: Profile fixture</title>
+<desc id="profile-desc">17 tool results, 24,464 bytes in all; provider-reported tokens 413. Largest first: searching 18,254 bytes (74.6%, 2 calls); reading 5,281 bytes (21.6%, 6 calls); tests_builds 369 bytes (1.5%, 3 calls); listing 185 bytes (0.8%, 1 calls); git 154 bytes (0.6%, 1 calls); other 123 bytes (0.5%, 1 calls); web 92 bytes (0.4%, 1 calls); editing 6 bytes (0.0%, 2 calls).</desc>
+<style>
+  .bg { fill: #ffffff; } .ink { fill: #1d2330; } .muted { fill: #5b6475; } .grid { stroke: #e3e6ec; }
+  @media (prefers-color-scheme: dark) {
+    .bg { fill: #14171f; } .ink { fill: #e8ebf2; } .muted { fill: #a3abba; } .grid { stroke: #2a2f3b; }
+  }
+  text { font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 12px; }
+</style>
+<style>
+  .profile-bar { fill: #4c7bd9; }
+  @media (prefers-color-scheme: dark) { .profile-bar { fill: #7ea3ee; } }
+</style>
+<rect class="bg" width="720" height="304" rx="10"/>
+<text class="ink" x="16" y="26" font-weight="600" font-size="15">Tool output by category: Profile fixture</text>
+<text class="muted" x="16" y="44">17 tool results, 24,464 bytes in all; provider-reported tokens 413.</text>
+<line class="grid" x1="120.0" y1="54" x2="120.0" y2="276"/>
+<text class="muted" x="120.0" y="292" text-anchor="middle">0B</text>
+<line class="grid" x1="232.5" y1="54" x2="232.5" y2="276"/>
+<text class="muted" x="232.5" y="292" text-anchor="middle">4.56kB</text>
+<line class="grid" x1="345.0" y1="54" x2="345.0" y2="276"/>
+<text class="muted" x="345.0" y="292" text-anchor="middle">9.13kB</text>
+<line class="grid" x1="457.5" y1="54" x2="457.5" y2="276"/>
+<text class="muted" x="457.5" y="292" text-anchor="middle">13.7kB</text>
+<line class="grid" x1="570.0" y1="54" x2="570.0" y2="276"/>
+<text class="muted" x="570.0" y="292" text-anchor="middle">18.3kB</text>
+<text class="ink" x="110" y="73" text-anchor="end">searching</text>
+<rect class="profile-bar" x="120" y="60" width="450.0" height="18" rx="4"><title>searching: 18,254 bytes, 74.6%, 2 calls</title></rect>
+<text class="muted" x="576.0" y="73">18.3kB  74.6%</text>
+<text class="ink" x="110" y="99" text-anchor="end">reading</text>
+<rect class="profile-bar" x="120" y="86" width="130.2" height="18" rx="4"><title>reading: 5,281 bytes, 21.6%, 6 calls</title></rect>
+<text class="muted" x="256.2" y="99">5.28kB  21.6%</text>
+<text class="ink" x="110" y="125" text-anchor="end">tests and builds</text>
+<rect class="profile-bar" x="120" y="112" width="9.1" height="18" rx="4"><title>tests and builds: 369 bytes, 1.5%, 3 calls</title></rect>
+<text class="muted" x="135.1" y="125">369B  1.5%</text>
+<text class="ink" x="110" y="151" text-anchor="end">listing</text>
+<rect class="profile-bar" x="120" y="138" width="4.6" height="18" rx="4"><title>listing: 185 bytes, 0.8%, 1 calls</title></rect>
+<text class="muted" x="130.6" y="151">185B  0.8%</text>
+<text class="ink" x="110" y="177" text-anchor="end">git</text>
+<rect class="profile-bar" x="120" y="164" width="3.8" height="18" rx="4"><title>git: 154 bytes, 0.6%, 1 calls</title></rect>
+<text class="muted" x="129.8" y="177">154B  0.6%</text>
+<text class="ink" x="110" y="203" text-anchor="end">other</text>
+<rect class="profile-bar" x="120" y="190" width="3.0" height="18" rx="4"><title>other: 123 bytes, 0.5%, 1 calls</title></rect>
+<text class="muted" x="129.0" y="203">123B  0.5%</text>
+<text class="ink" x="110" y="229" text-anchor="end">web</text>
+<rect class="profile-bar" x="120" y="216" width="2.3" height="18" rx="4"><title>web: 92 bytes, 0.4%, 1 calls</title></rect>
+<text class="muted" x="128.3" y="229">92B  0.4%</text>
+<text class="ink" x="110" y="255" text-anchor="end">editing</text>
+<rect class="profile-bar" x="120" y="242" width="2.0" height="18" rx="4"><title>editing: 6 bytes, 0.0%, 2 calls</title></rect>
+<text class="muted" x="128.0" y="255">6B  0.0%</text>
+</svg>

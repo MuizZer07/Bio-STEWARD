@@ -1,0 +1,35 @@
+{
+  "always_loaded_words": 435,
+  "surfaces": {
+    "check --summary": {
+      "bytes": 1564,
+      "lines": 7,
+      "words": 250
+    },
+    "exchange status": {
+      "bytes": 159,
+      "lines": 2,
+      "words": 21
+    },
+    "hooks pre-commit": {
+      "bytes": 209,
+      "lines": 2,
+      "words": 35
+    },
+    "hooks pre-push": {
+      "bytes": 0,
+      "lines": 0,
+      "words": 0
+    },
+    "next --brief": {
+      "bytes": 314,
+      "lines": 6,
+      "words": 45
+    },
+    "session close --dry-run": {
+      "bytes": 647,
+      "lines": 30,
+      "words": 103
+    }
+  }
+}

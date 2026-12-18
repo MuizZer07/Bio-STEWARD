@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="100%" role="img" aria-label="The storyteller: the project's records (decisions, runs, findings, exchange, contracts) feed steward story, which lists each fact with its source; the storyteller skill writes STORY.md in plain words, steward story check verifies links and numbers, steward story stamp records each source's SHA-256, and R-94 reports the story stale when a source changes. A page is built only on request.">
+  <style>
+    .bg { fill: #f6f8fb; } .box { fill: #ffffff; stroke: #c7cfdc; stroke-width: 1.5; } .ink { fill: #1d2330; }
+    .muted { fill: #5b6475; } .line { stroke: #8792a6; stroke-width: 1.6; fill: none; }
+    .done { fill: #e3f4e8; stroke: #3d9a5b; stroke-width: 1.5; } .run { fill: #e6eefb; stroke: #4a72c4; stroke-width: 1.5; }
+    .warn { fill: #fdf1e1; stroke: #d08a26; stroke-width: 1.5; } .old { fill: #eef0f4; stroke: #a5adbb; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .arrow { fill: #8792a6; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0f1219; } .box { fill: #171b25; stroke: #3a4254; } .ink { fill: #e6e9ef; } .muted { fill: #9aa3b5; }
+      .line { stroke: #6b768b; } .arrow { fill: #6b768b; }
+      .done { fill: #13301d; stroke: #4caf6e; } .run { fill: #172440; stroke: #5b86d6; }
+      .warn { fill: #33250f; stroke: #d89a3c; } .old { fill: #1b1f29; stroke: #4a5266; }
+    }
+    text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+  </style>
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="arrow" d="M0 0L10 5L0 10z"/></marker></defs>
+  <rect class="bg" width="960" height="300" rx="12"/>
+  <rect class="box" x="24" y="40" width="190" height="200" rx="10"/>
+  <text class="ink" x="40" y="68" font-size="16" font-weight="600">The records</text>
+  <text class="muted" x="40" y="96" font-size="13">decisions</text>
+  <text class="muted" x="40" y="118" font-size="13">runs (flight recorder)</text>
+  <text class="muted" x="40" y="140" font-size="13">findings</text>
+  <text class="muted" x="40" y="162" font-size="13">exchange</text>
+  <text class="muted" x="40" y="184" font-size="13">contracts, gates</text>
+  <text class="muted" x="40" y="206" font-size="13">changelog, version</text>
+  <path class="line" d="M214 140H262" marker-end="url(#a)"/>
+  <rect class="run" x="266" y="90" width="180" height="100" rx="10"/>
+  <text class="ink" x="282" y="120" font-size="15" font-weight="600">steward story</text>
+  <text class="muted" x="282" y="144" font-size="12.5">each fact with its source</text>
+  <text class="muted" x="282" y="164" font-size="12.5">--for newcomer · paper ·</text>
+  <text class="muted" x="282" y="180" font-size="12.5">talk · report</text>
+  <path class="line" d="M446 140H494" marker-end="url(#a)"/>
+  <rect class="done" x="498" y="70" width="190" height="140" rx="10"/>
+  <text class="ink" x="514" y="100" font-size="15" font-weight="600">STORY.md</text>
+  <text class="muted" x="514" y="124" font-size="12.5">nine sections, plain words</text>
+  <text class="muted" x="514" y="144" font-size="12.5">written by the storyteller</text>
+  <text class="muted" x="514" y="164" font-size="12.5">skill; every factual line</text>
+  <text class="muted" x="514" y="184" font-size="12.5">links its record; signed</text>
+  <path class="line" d="M688 110H736" marker-end="url(#a)"/>
+  <path class="line" d="M688 180H736" marker-end="url(#a)"/>
+  <rect class="box" x="740" y="40" width="196" height="96" rx="10"/>
+  <text class="ink" x="756" y="66" font-size="14" font-weight="600">story check · stamp</text>
+  <text class="muted" x="756" y="88" font-size="12.5">links and numbers checked;</text>
+  <text class="muted" x="756" y="106" font-size="12.5">each source's SHA-256 kept</text>
+  <rect class="warn" x="740" y="150" width="196" height="96" rx="10"/>
+  <text class="ink" x="756" y="176" font-size="14" font-weight="600">R-94 (advisory)</text>
+  <text class="muted" x="756" y="198" font-size="12.5">a source changed: the story</text>
+  <text class="muted" x="756" y="216" font-size="12.5">is stale (INCOMPLETE,</text>
+  <text class="muted" x="756" y="234" font-size="12.5">never FAIL)</text>
+  <rect class="old" x="498" y="232" width="190" height="44" rx="10"/>
+  <text class="muted" x="514" y="259" font-size="12.5">story page: only on request</text>
+  <path class="line" d="M593 210V228" marker-end="url(#a)"/>
+</svg>

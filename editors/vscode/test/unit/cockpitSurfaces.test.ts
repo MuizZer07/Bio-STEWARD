@@ -21,7 +21,7 @@ describe('Human-first cockpit surfaces', () => {
     const gate = report.verdict.gates.find(({ name }) => name === 'default');
     assert.ok(gate);
     assert.equal(summary.label, `All ${gate.pass_count} checks that apply pass`);
-    assert.equal(summary.description, 'checked 5 minutes ago');
+    assert.equal(summary.description, 'GO · checked 5 minutes ago');
     assert.equal(rows.at(-1)?.label, 'Passed checks');
     assert.ok(rows.every(({ label }) => !/^R-\d+/.test(label)));
   });

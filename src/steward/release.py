@@ -200,6 +200,7 @@ def _content_findings(dist: Path, artifact: str, member: str, lists: list[Any], 
 
 def audit_for(root: Path, cfg: Any, dist: Path, read=None) -> dict[str, Any]:
     """The audit as configured: R-42 and `steward release audit` call this one function (SR-007 parity)."""
+    from . import licence as li
     from . import privacy as pv
 
     rc = cfg.release
@@ -207,6 +208,9 @@ def audit_for(root: Path, cfg: Any, dist: Path, read=None) -> dict[str, Any]:
     lists = pv.load(root, cfg, read=read)
     out = audit(dist, DEFAULT_EXCLUDE + (rc.exclude if rc else []), lists, bool(priv is None or priv.local_paths),
                 list(priv.allow) if priv else [])
+    if getattr(cfg, "licence", None) is not None and li.is_undecided(cfg.licence.declared):
+        out["findings"].append({"artifact": "(configuration)", "member": "steward.toml",
+                                "code": "licence_undecided", "value": cfg.licence.declared})
     if rc is not None:
         out["findings"] += artifact_findings(dist, rc)
         out["declared"] = []
@@ -243,11 +247,37 @@ def audit_for(root: Path, cfg: Any, dist: Path, read=None) -> dict[str, Any]:
                 else:
                     keep.append(f)
             out["findings"] = keep
+    from .references import audit_findings  # 1.3 (H1): non-redistributable reference snapshot files, by hash
+
+    out["findings"] += audit_findings(root, cfg, dist, read=read)
     for row in out["findings"]:
         for key in ("artifact", "member"):
             if pv.CONTROLLED_ACCESS.search(row[key]):
                 row[key] = f"({key} name withheld)"
+    _withhold_private_names(out, lists)
     return out
+
+
+def withheld(kind: str, name: str) -> str:
+    """AI4: a name that carries a private term, as a finding shows it: redacted, with a short hash to tell it apart."""
+    return f"({kind} name withheld, sha256 {hashlib.sha256(name.encode('utf-8')).hexdigest()[:12]})"
+
+
+def _withhold_private_names(out: dict[str, Any], lists: list[Any]) -> None:
+    """AI4: the audit never echoes an artifact or member name that a private term matches, in its findings, its
+    declared and unscanned members, or its list of audited artifacts (the command and R-42 print these)."""
+    private = [t for s in lists or [] if not isinstance(s, str) and s.state == "ok" for t in s.terms if not t.public]
+    if not private:
+        return
+
+    def hide(kind: str, name: Any) -> Any:
+        return withheld(kind, name) if isinstance(name, str) and any(t.regex.search(name) for t in private) else name
+
+    for key in ("findings", "declared", "unscanned"):
+        for row in out.get(key, []):
+            row["artifact"] = hide("artifact", row.get("artifact"))
+            row["member"] = hide("member", row.get("member"))
+    out["artifacts"] = {hide("artifact", name): n for name, n in out["artifacts"].items()}
 
 
 def cff_problems(path: Path) -> list[str]:

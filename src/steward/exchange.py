@@ -34,8 +34,9 @@ from .models import ExchangePeer, ExchangeSection, Strict, Text
 FOLDER = "exchange"
 SUBDIRS = ("outbox", "inbox", "responses", "oneway")
 FILES = ("README.md", "log.jsonl", "log.jsonl.lock")
-KINDS = {"request": "REQ", "defect": "DEF", "feedback": "FB", "response": "RSP", "question": "Q", "release": "REL"}
-ID = re.compile(r"^([A-Z]{2,6})-(REQ|DEF|FB|RSP|Q|REL)-(\d{3,})$")
+KINDS = {"request": "REQ", "defect": "DEF", "feedback": "FB", "response": "RSP", "question": "Q", "release": "REL",
+         "reference": "REF"}  # 1.3 (H2): a reference snapshot notice
+ID = re.compile(r"^([A-Z]{2,6})-(REQ|DEF|FB|RSP|Q|REL|REF)-(\d{3,})$")
 PROTOCOL_MAJOR = 1
 PROJECT_CODE_PATTERN = r"^[A-Z]{2,6}$"
 Code = Field(pattern=PROJECT_CODE_PATTERN)
@@ -119,7 +120,7 @@ def retired_receipt(item_id: str, entries: list[dict[str, Any]]) -> bool:
     holds the file's hash; its history ends superseded or withdrawn (or closed right after); a superseded entry names
     a replacement from the same sender. The CLI's advice, R-53, `exchange status` and a later receive all use it."""
     m = ID.match(item_id) if valid_id(item_id) else None
-    if m is None or m.group(2) in ("RSP", "REL") or receipt_sha(entries) is None:  # AC6: requests, defects,
+    if m is None or m.group(2) in ("RSP", "REL", "REF") or receipt_sha(entries) is None:  # AC6: requests, defects,
         return False                                                                # feedback and questions only
     done = [e.get("state") for e in entries]
     at = len(done) - 1 if done[-1] in RETIRED_STATES else \
@@ -227,7 +228,7 @@ def valid_id(v: Any) -> bool:
 class Item(Strict):
     schema_: Literal["steward.exchange/1"] = Field(alias="schema")
     id: str = Field(pattern=ITEM_ID.pattern)
-    kind: Literal["request", "defect", "feedback", "response", "question", "release"]
+    kind: Literal["request", "defect", "feedback", "response", "question", "release", "reference"]
     from_: str = Field(alias="from", pattern=PROJECT_CODE_PATTERN)
     to: str = Field(pattern=PROJECT_CODE_PATTERN)
     title: Text
@@ -244,6 +245,10 @@ class Item(Strict):
     tag: str | None = None
     previous: str | None = None
     breaking: bool | None = None
+    reference: str | None = None         # reference notices (1.3, H2): the reference, the old and new snapshot IDs
+    snapshot: str | None = None          # and the new snapshot's content ID
+    supersedes: str | None = None
+    content_id: str | None = Field(default=None, pattern=r"^sha256:[0-9a-f]{64}$")
 
     @model_validator(mode="after")
     def _shape(self) -> "Item":
@@ -258,6 +263,8 @@ class Item(Strict):
             raise ValueError("a response names responds_to")
         if self.kind == "release" and not (self.version and self.tag):
             raise ValueError("a release notice names its version and tag")
+        if self.kind == "reference" and not (self.snapshot and self.supersedes and self.content_id):
+            raise ValueError("a reference notice names both snapshot IDs (snapshot, supersedes) and the content ID")
         return self
 
 
@@ -281,7 +288,8 @@ def render(fields: dict[str, Any], body: str) -> str:
             return v.isoformat()
         return '"' + str(v).replace("\\", "\\\\").replace('"', '\\"') + '"'
     order = ["schema", "id", "kind", "from", "to", "title", "filed", "against", "priority", "reproduced", "relates",
-             "aliases", "responds_to", "channel", "sent", "version", "tag", "previous", "breaking"]
+             "aliases", "responds_to", "channel", "sent", "version", "tag", "previous", "breaking",
+             "reference", "snapshot", "supersedes", "content_id"]
     lines = [f"{k} = {val(fields[k])}" for k in order if fields.get(k) not in (None, [], "")]
     return "+++\n" + "\n".join(lines) + "\n+++\n" + body.lstrip("\n")
 
@@ -599,7 +607,7 @@ def next_id(root: Path, code: str, kind: str, peers: dict[str, str | ExchangePee
 def machine_for(place: str, kind: str | None) -> dict[str | None, set[str]]:
     if place == "oneway":
         return ONE_WAY
-    if kind == "release":
+    if kind in ("release", "reference"):  # 1.3 (H2): a reference notice uses the release-notice states
         return RELEASE
     if kind == "response" and place == "inbox":
         return RECEIVED_RESPONSE
@@ -1316,7 +1324,8 @@ def plain_markdown(text: str) -> str:
     # Only real HTML tags: a placeholder such as <nonce> or <peer item's title> is part of the sentence.
     text = re.sub(r"</?(?:a|abbr|b|br|code|del|details|div|em|i|img|kbd|mark|p|s|small|span|strong|sub|summary|sup|u)(?:\s[^<>]*)?/?>", "", text, flags=re.I)
     text = re.sub(r"^\s*(?:[-+*>#]+|\d+\.)\s+", "", text, flags=re.M)
-    text = re.sub(r"(\*{1,3}|_{1,3}|~~)(\S.*?)\1", r"\2", text)
+    text = re.sub(r"(\*{1,3}|~~)(\S.*?)\1", r"\2", text)
+    text = re.sub(r"(?<!\w)(_{1,3})(\S.*?)\1(?!\w)", r"\2", text)  # AJ7: never inside a name (ci_local)
     return " ".join(unescape(text.replace("`", "")).split())
 
 
@@ -1330,11 +1339,51 @@ def display_facts(body: str, kind: str) -> dict[str, str | None]:
     return {"excerpt": first[:200] or None, "decision": word[0].lower() if kind == "response" and word else None}
 
 
+def planning_note(root: Path, cfg: Any, source: Path, note: str) -> str:
+    """Record a planning response with a receipt and no lifecycle change (C15)."""
+    import hashlib
+    from .ledger import verify
+
+    original = source.read_bytes()
+    head, _ = parse(original.decode("utf-8"))
+    item = Item.model_validate(head)
+    if item.kind not in ("request", "defect", "feedback", "question"):
+        raise ValueError("planning notes apply to open requests, defects, feedback or questions")
+    code = cfg.exchange.code
+    peers, _ = discover_peers(root, cfg.exchange)
+    rid = next_id(root, code, "response", peers)
+    fields = {"schema": "steward.exchange/1", "id": rid, "kind": "response", "from": code, "to": item.from_,
+              "title": f"Planning note: {item.id}", "filed": date.today(), "responds_to": item.id}
+    digest = hashlib.sha256(original).hexdigest()
+    data = render(fields, f"## Decision\nnoted: {note}\n\n## Answers\n{item.id} sha256:{digest}\n").encode()
+    Item.model_validate(parse(data.decode())[0])
+    screen_outbound(root, cfg, "responses", f"{rid}.md", data)
+    ledger_ok(root)
+    dest = write_new(root, "responses", f"{rid}.md", data)
+
+    def decide(entries):
+        state = current(_state_history(entries).get(item.id, []))
+        if state not in ("acknowledged", "verified", "accepted", "deferred", "not-reproduced"):
+            raise ValueError("planning notes require an open received item")
+        if source.read_bytes() != original:
+            raise ValueError("received item changed during planning")
+        return "note", {"item": item.id, "response": rid, "by": code, "note": note, "answers_sha256": digest}
+    try:
+        ledger(root, cfg.steward.repo_id).transaction(decide)
+    except BaseException:
+        if not any(e.get("kind") == "note" and e.get("response") == rid for e in verify(folder(root) / "log.jsonl").entries):
+            rollback(root, dest)
+        raise
+    finally:
+        forget(dest)
+    return rid
+
+
 def decided_state(text: str) -> str:
     """The state a response reports, from its `## Decision` section (`STATE: note`), or `responded`."""
     m = re.search(r"^## Decision\s*\n+([a-z-]+):", text, re.M)
     states = {s for v in TWO_WAY.values() for s in v}
-    return m.group(1) if m and m.group(1) in states else "responded"
+    return m.group(1) if m and m.group(1) in states | {"noted"} else "responded"
 
 
 class _Recorded(Exception):
@@ -1419,3 +1468,106 @@ def changelog_section(text: str, version: str) -> str | None:
 def version_key(v: str) -> tuple[int, ...] | None:
     m = re.match(r"^v?(\d+(?:\.\d+)*)", v)
     return tuple(int(x) for x in m.group(1).split(".")) if m else None
+
+
+# ---------------------------------------------------------------- 1.3 Clearances (display only; the wire states stay)
+# PLAN_v1.3.0_sprints §5.3: what a person reads; `--format json` and every peer keep the `steward.exchange/1` states.
+DISPLAY = {"filed": "Filed", "acknowledged": "Acknowledged", "verified": "Verified", "not-reproduced": "Not reproduced",
+           "accepted": "Go-ahead", "deferred": "Holding", "declined": "Declined", "shipped": "Delivered",
+           "adopted": "Adopted", "closed": "Closed", "merged": "Merged", "noted": "Noted", "superseded": "Superseded",
+           "withdrawn": "Withdrawn", "sent": "Sent", "answered": "Answered", "no-reply": "No reply"}
+ASSIGNED = "Assigned"  # acknowledged, and a task names the item: someone owns it
+_TASK_FROM = re.compile(r"\*\*From:\*\*\s*([A-Z]{2,6}-(?:REQ|DEF|FB|Q)-\d{3,})")
+
+
+def display_state(state: str | None, assigned: bool = False) -> str:
+    if state == "acknowledged" and assigned:
+        return ASSIGNED
+    return DISPLAY.get(state or "", state or "(none)")
+
+
+def linked_tasks(root: Path, cfg: Any) -> dict[str, str]:
+    """item ID -> the task file that names it on its **From:** line (the acknowledgement's task)."""
+    tasks = getattr(cfg, "tasks", None)
+    out: dict[str, str] = {}
+    for pattern in (getattr(tasks, "specs", None) or ["development/tasks/**/*.md"]):  # the default, as tokens uses
+        for p in sorted(root.glob(pattern)):
+            try:
+                text = p.read_text(encoding="utf-8", errors="replace")[:4000]
+            except OSError:
+                continue
+            for m in _TASK_FROM.finditer(text):
+                out.setdefault(m[1], p.stem)
+    return out
+
+
+def verify_lines(body: str) -> list[str]:
+    """The top-level items of an item's `## Verify` section: what a readback restates, one by one."""
+    lines, inside = [], False
+    for line in body.splitlines():
+        if line.startswith("## "):
+            inside = line.strip().lower() == "## verify"
+            continue
+        if inside and line.startswith(("- ", "* ")) or inside and re.match(r"\d+\. ", line):
+            lines.append(re.sub(r"^(?:[-*]|\d+\.)\s+", "", line).strip())
+    return lines
+
+
+def readback_body(restated: list[str]) -> str:
+    rows = "\n".join(f"{i}. {t}" for i, t in enumerate(restated, 1))
+    return f"\n## Readback\n{rows}\n"
+
+
+def parse_readback(body: str) -> list[str] | None:
+    """The numbered restatements of a response's `## Readback` section, or None when it has none."""
+    if "\n## Readback\n" not in "\n" + body:
+        return None
+    section = ("\n" + body).split("\n## Readback\n", 1)[1].split("\n## ", 1)[0]
+    return [re.sub(r"^\d+\.\s+", "", ln).strip() for ln in section.splitlines() if re.match(r"\d+\.\s+", ln)]
+
+
+def answered_sha(body: str, item_id: str) -> str | None:
+    m = re.search(rf"^{re.escape(item_id)} sha256:([0-9a-f]{{64}})\s*$", body, re.MULTILINE)
+    return m[1] if m else None
+
+
+def readbacks(root: Path) -> dict[str, dict[str, Any]]:
+    """For each own outbox item, the latest readback received for it: the response, and whether it matches the item
+    as it stands now (the same bytes were read back, and every Verify line was restated). A display record only."""
+    import hashlib
+
+    found = items(root)
+    own = {}
+    for rel, text in found.get("outbox", []):
+        try:
+            head, body = parse(text)
+        except (ValueError, RecursionError):
+            continue
+        if head.get("id"):
+            own[head["id"]] = (hashlib.sha256((root / rel).read_bytes()).hexdigest(), len(verify_lines(body)))
+    out: dict[str, dict[str, Any]] = {}
+    for rel, text in found.get("inbox", []):
+        try:
+            head, body = parse(text)
+        except (ValueError, RecursionError):
+            continue
+        target = head.get("responds_to")
+        restated = parse_readback(body)
+        if head.get("kind") != "response" or target not in own or restated is None:
+            continue
+        sha, count = own[target]
+        why = []
+        if answered_sha(body, target) != sha:
+            why.append("the item changed after it was read back")
+        if len(restated) != count:
+            why.append(f"{len(restated)} of {count} Verify lines read back")
+        out[target] = {"response": head.get("id"), "matches": not why, "why": "; ".join(why),
+                       "lines": len(restated), "verify": count}
+    return out
+
+
+def readback_text(rb: dict[str, Any] | None) -> str:
+    if rb is None:
+        return ""
+    return (f"  [read back {rb['lines']}/{rb['verify']} ({rb['response']})]" if rb["matches"]
+            else f"  [readback MISMATCH ({rb['response']}): {rb['why']}]")

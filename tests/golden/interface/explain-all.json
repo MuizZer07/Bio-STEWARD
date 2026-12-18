@@ -1492,7 +1492,7 @@
       "areas": [
         "release"
       ],
-      "checks": "A release has its required files, a manifest that matches the distributions and bundles, and an audit with no development files, secrets, private terms or controlled-access accessions.",
+      "checks": "A release has its required files, a manifest that matches the distributions and bundles, and an audit with no development files, secrets, private terms or controlled-access accessions, and no file of a reference snapshot that may not be redistributed (matched by hash).",
       "codes": [
         {
           "code": "R-42.artifact_mismatch",
@@ -1563,6 +1563,10 @@
           "fix": "recorded, not verified"
         },
         {
+          "code": "R-42.licence_undecided",
+          "fix": "the declared licence is NOASSERTION; a licence must be chosen before release"
+        },
+        {
           "code": "R-42.local_path",
           "fix": "a release artifact contains an absolute local home path"
         },
@@ -1625,6 +1629,10 @@
         {
           "code": "R-42.private_term_in_name",
           "fix": "a private denylist term appeared in a release artifact member's path"
+        },
+        {
+          "code": "R-42.reference_not_redistributable",
+          "fix": "a release file or archive member has the hash of a reference snapshot file whose source may not be redistributed (no or unknown)"
         },
         {
           "code": "R-42.shipped_secret",
@@ -1969,6 +1977,10 @@
       "checks": "The declared comparison was made against the declared baselines.",
       "codes": [
         {
+          "code": "R-48.awaiting_first_run",
+          "fix": "a frozen contract has no recorded run yet, so its comparison output cannot exist (not blocking)"
+        },
+        {
           "code": "R-48.inputs_changed",
           "fix": "a split file changed after the recorded comparison run executed"
         },
@@ -2195,7 +2207,7 @@
       "areas": [
         "governance"
       ],
-      "checks": "Exchange items pass their schema, are uniquely numbered, in their places, with legal state transitions, and what this project sends holds no public term or controlled-access accession. An outbox item without a receipt after the configured number of days is advisory. Check the peer's ref and ask it to pull and commit the receipt. An outbox item that differs from the bytes the peer's committed receipt records is INCOMPLETE at once. Untracked files that git ignores, and untracked OS metadata files (.DS_Store, Thumbs.db, desktop.ini, ._*), are left out.",
+      "checks": "Exchange items pass their schema, are uniquely numbered, in their places, with legal state transitions, and what this project sends holds no public term or controlled-access accession. An outgoing item not yet committed and addressed to a declared peer must also pass that peer's committed public term lists (FAIL on a hit, naming the peer's list:line, never the term); an undeclared, unreadable or URL-only peer is an advisory note. An outbox item without a receipt after the configured number of days is advisory. Check the peer's ref and ask it to pull and commit the receipt. An outbox item that differs from the bytes the peer's committed receipt records is INCOMPLETE at once. Untracked files that git ignores, and untracked OS metadata files (.DS_Store, Thumbs.db, desktop.ini, ._*), are left out.",
       "codes": [
         {
           "code": "R-53.awaiting_reply",
@@ -2252,6 +2264,14 @@
         {
           "code": "R-53.receipt_mismatch",
           "fix": "an outbox item differs from the bytes the peer recorded in its receipt"
+        },
+        {
+          "code": "R-53.recipient_term",
+          "fix": "an outgoing item not yet committed uses a word its recipient's public term list refuses"
+        },
+        {
+          "code": "R-53.recipient_terms_unknown",
+          "fix": "the recipient's public term lists could not be read, so the item is unchecked"
         },
         {
           "code": "R-53.removed_after_retirement",
@@ -3557,7 +3577,7 @@
       "areas": [
         "licence"
       ],
-      "checks": "The declared SPDX licence is the one LICENSE, pyproject.toml, package.json, DESCRIPTION and CITATION.cff state.",
+      "checks": "The declared SPDX licence is the one LICENSE, pyproject.toml, package.json, DESCRIPTION and CITATION.cff state; declared = \"NOASSERTION\" is NOT_APPLICABLE only when distribution = \"internal\" and fails for network, public or release.",
       "codes": [
         {
           "code": "R-79.declared_invalid",
@@ -3570,6 +3590,10 @@
         {
           "code": "R-79.no_licence_file",
           "fix": "no LICENSE file"
+        },
+        {
+          "code": "R-79.undecided",
+          "fix": "a licence must be chosen before distribution"
         },
         {
           "code": "R-79.unreadable",
@@ -4177,6 +4201,211 @@
       "run": "steward check review --summary",
       "version": 1,
       "why": "Unanswered comments and unexplained changes can be missed when preparing a revision."
+    },
+    {
+      "area": "references",
+      "areas": [
+        "references"
+      ],
+      "checks": "Each pinned role in [references] (a reference, or one of its named roles) holds exactly the files of its snapshot record, each with the recorded SHA-256. The record copy in development/references/ must exist and give its own content ID. A changed or extra file is FAIL, a missing file INCOMPLETE.",
+      "codes": [
+        {
+          "code": "R-92.content_id",
+          "fix": "a record copy's file list does not give the content ID it records"
+        },
+        {
+          "code": "R-92.extra",
+          "fix": "a file under a role's folder is not in the pinned snapshot"
+        },
+        {
+          "code": "R-92.mismatch",
+          "fix": "a file under a role's folder differs from the snapshot's recorded SHA-256"
+        },
+        {
+          "code": "R-92.missing",
+          "fix": "a file of the pinned snapshot is missing from the role's folder"
+        },
+        {
+          "code": "R-92.record_invalid",
+          "fix": "a pinned snapshot's record copy cannot be read, fails its schema or names another ID"
+        },
+        {
+          "code": "R-92.record_missing",
+          "fix": "a pinned snapshot has no record copy in the [references] dir"
+        },
+        {
+          "code": "R-92.unreadable",
+          "fix": "a file under a role's folder could not be read"
+        }
+      ],
+      "fix": "put exactly the snapshot's files under the role's folder (steward references verify ID names the store), or re-pin; never edit a record copy",
+      "governance": "multi-project",
+      "name": "references.snapshots",
+      "pass_does_not_mean": "That the snapshot is the right one for the analysis, or that a derived file (a filtered table) came from it.",
+      "rule": "R-92",
+      "run": "steward check references --summary",
+      "version": 1,
+      "why": "Two projects that compare results must have read the same bytes; a stray file is how two snapshots get mixed silently."
+    },
+    {
+      "area": "references",
+      "areas": [
+        "references"
+      ],
+      "checks": "Advisory: no pinned snapshot is superseded: its record copy names no superseded_by and no received reference notice replaces it, unless the notice was declined with a reason or the role is frozen. Behind is INCOMPLETE, never FAIL; a project's own gate may require it.",
+      "codes": [
+        {
+          "code": "R-93.behind",
+          "fix": "the pinned snapshot was superseded (record copy or received notice) and is not re-pinned"
+        },
+        {
+          "code": "R-93.declined",
+          "fix": "the notice of a newer snapshot was declined with a reason, so the pin is not behind"
+        }
+      ],
+      "fix": "re-pin to the newer snapshot (steward references pin ID --from ITEM), or decline its notice with a reason (steward exchange respond ITEM declined --note REASON)",
+      "governance": "multi-project",
+      "name": "references.current",
+      "pass_does_not_mean": "That the project should move: a frozen analysis or a declined notice stays on its snapshot on purpose.",
+      "rule": "R-93",
+      "run": "steward check references --summary",
+      "version": 1,
+      "why": "After the owner adopts a newer snapshot, a project still on the old one compares results against different reference data."
+    },
+    {
+      "area": "story",
+      "areas": [
+        "story"
+      ],
+      "checks": "Advisory: the project's story (development/STORY.md, or [story] path) is current: every record it links, stamped with its SHA-256 by steward story stamp, is unchanged. A changed or removed record, or a story without stamped sources, is INCOMPLETE, never FAIL.",
+      "codes": [
+        {
+          "code": "R-94.stale",
+          "fix": "a record the story links changed, or is gone, since the story was stamped"
+        }
+      ],
+      "fix": "update the story with the storyteller skill (steward story lists the facts), then steward story stamp",
+      "governance": "project",
+      "name": "story.current",
+      "pass_does_not_mean": "That the story's prose is right: steward story check finds an unlinked factual line or a number its record does not hold, and a person reads the rest.",
+      "rule": "R-94",
+      "run": "steward check story --summary",
+      "version": 1,
+      "why": "A plain-language story that has fallen behind its records tells a newcomer, a reader or a funder something that is no longer true."
+    },
+    {
+      "area": "paper",
+      "areas": [
+        "paper"
+      ],
+      "checks": "Opt-in figure quality: printed PDF text size, bounding boxes, raster cell variation, captions, repetition and float placement.",
+      "codes": [
+        {
+          "code": "R-95.bbox",
+          "fix": "unavailable text bounding-box measurement"
+        },
+        {
+          "code": "R-95.caption",
+          "fix": "caption length or panel references incomplete"
+        },
+        {
+          "code": "R-95.empty",
+          "fix": "empty-cell fraction or unavailable raster measurement"
+        },
+        {
+          "code": "R-95.encoding",
+          "fix": "LaTeX document is not UTF-8 text"
+        },
+        {
+          "code": "R-95.float",
+          "fix": "forced LaTeX float placement"
+        },
+        {
+          "code": "R-95.font",
+          "fix": "minimum printed font size or unavailable vector text"
+        },
+        {
+          "code": "R-95.overflow",
+          "fix": "text box outside figure canvas"
+        },
+        {
+          "code": "R-95.overlap",
+          "fix": "overlapping text boxes"
+        },
+        {
+          "code": "R-95.pdf",
+          "fix": "figure PDF missing, unreadable or unsupported"
+        },
+        {
+          "code": "R-95.placement",
+          "fix": "figure placement size unreadable, so font and empty space are not measured"
+        },
+        {
+          "code": "R-95.repeat",
+          "fix": "caption repeated in citing paragraph"
+        },
+        {
+          "code": "R-95.shape",
+          "fix": "advisory rectangle-only vector paths"
+        }
+      ],
+      "fix": "run steward paper figures --check on the figure and document, then correct the reported measurements",
+      "governance": "project",
+      "name": "paper.figure_quality",
+      "pass_does_not_mean": "A scientific or design judgement; unsupported measurements remain UNKNOWN.",
+      "rule": "R-95",
+      "run": "steward check paper --summary",
+      "version": 1,
+      "why": "Figures need to be legible and interpretable at their placed size."
+    },
+    {
+      "area": "paper",
+      "areas": [
+        "paper"
+      ],
+      "checks": "Configured research draft headings, status and version, status words, citations, proposal markers and advisory number tracing.",
+      "codes": [
+        {
+          "code": "R-96.citation",
+          "fix": "undefined or uncited bibliography entry"
+        },
+        {
+          "code": "R-96.encoding",
+          "fix": "draft or bibliography is not UTF-8 text"
+        },
+        {
+          "code": "R-96.missing",
+          "fix": "configured draft missing"
+        },
+        {
+          "code": "R-96.numbers",
+          "fix": "advisory unmatched numbers in results records"
+        },
+        {
+          "code": "R-96.proposal",
+          "fix": "proposal needs separate approval marker"
+        },
+        {
+          "code": "R-96.sections",
+          "fix": "required draft section missing"
+        },
+        {
+          "code": "R-96.status",
+          "fix": "roadmap or evaluation item lacks status"
+        },
+        {
+          "code": "R-96.version",
+          "fix": "status box or version incomplete"
+        }
+      ],
+      "fix": "update the living research draft with the required sections, version and evidence links",
+      "governance": "project",
+      "name": "paper.research_draft",
+      "pass_does_not_mean": "Scientific validation or authorization for experiments.",
+      "rule": "R-96",
+      "run": "steward check paper --summary",
+      "version": 1,
+      "why": "A living research draft preserves the project's evidence and proposed work."
     }
   ],
   "schema": "steward.explain/0.1",

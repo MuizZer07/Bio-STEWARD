@@ -45,41 +45,34 @@ repository are carried back to the private one by hand.
 1. Create the GitHub Release from the public tag. **Publish release** builds the Python distributions and the VSIX,
    records their SHA-256 checksums in the job summary and checks which versions are new.
 2. Review the build summary and the version decisions. The maintainer reviews the `pypi` and `marketplace` deployments
-   in GitHub Actions and approves the jobs that should publish. Open VSX also uses the `marketplace` environment.
-3. Verify the published versions and the VSIX and checksum attached to the GitHub Release. To exercise the version
-   checks without uploading, dispatch **Publish release** on a tag whose versions are already live using
-   `gh workflow run publish.yml --ref vX.Y.Z` from the public checkout.
+   in GitHub Actions and approves the jobs that should publish: PyPI (Trusted Publishing) and Open VSX (token). Open
+   VSX also uses the `marketplace` environment.
+3. **Upload the VSIX to the VS Code Marketplace by hand** (about 2 minutes; 1.3 onwards). Marketplace personal access
+   tokens ended on 2026-12-01, and the automated job needs Azure IDs, so the `publish-marketplace` job is skipped
+   unless the repository variable `MARKETPLACE_AUTOMATED` is `true`.
+   1. Download `bio-steward-X.Y.Z.vsix` and `SHA256SUMS` from the GitHub Release.
+   2. Check it: `shasum -a 256 -c SHA256SUMS --ignore-missing` (macOS) or `sha256sum -c SHA256SUMS --ignore-missing`.
+   3. Sign in to the Marketplace publisher management page with the publisher's Microsoft account, open
+      **bio-steward**, choose **⋯ → Update**, and upload that VSIX.
+4. Verify all three listings: run **Verify listings** with the CLI and extension versions,
+   `gh workflow run verify-listings.yml -f cli-version=X.Y.Z -f extension-version=X.Y.Z`. It fails unless PyPI, Open
+   VSX and the Marketplace all show them. Dispatching **Publish release** on a tag whose versions are already live
+   (`gh workflow run publish.yml --ref vX.Y.Z`) exercises the version checks without uploading.
 
 If a publish job fails after another succeeds, use **Re-run failed jobs** to keep the original build and version
 decisions. For a manual fallback, verify the checksums and use the same checked files. Upload the wheel and source
 distribution with `twine` using an authorized PyPI credential, upload the VSIX through the Marketplace publisher
-portal or with `vsce publish --azure-credential`, and upload the same VSIX to Open VSX with `ovsx publish`.
+portal (step 3), and upload the same VSIX to Open VSX with `ovsx publish`.
 
-## Confirm a release or authorize it for CI
+## Release clearance for mirror pushes and go-public
 
-`release publish --push` and `release go-public --apply` show the release tag, the SHA-256 digest of the
-scanned public tree, the destination remote and the branch. With both standard input and standard output attached
-to a terminal, answer the `[y/N]` prompt to proceed. Enter, EOF or a negative answer cancels the operation.
+`release publish --push` and `release go-public --apply` require an owner-signed clearance in every terminal mode. Set up one protected executor per project with its own pinned trust root, persistent authorization ledger and publishing credentials. Its configuration, clock, credentials and records require isolation from the proposing agent. Use `steward authorize pin` in the trusted executor checkout. Environment-supplied CI trust does not grant release clearance.
 
-For CI, configure `[policy]` and pin the maintainer's trust root outside the repository. Set
-`STEWARD_TRUST_BASELINE` to the trusted policy commit and `STEWARD_TRUST_SIGNERS` to the maintainer's SSH allowed-signers
-content or the path to that file. Use the same trust root in the maintainer's checkout when preparing and
-reviewing the authorization. Keep the signing key with the maintainer.
+1. Run the intended release command without `--authorization`. It prints the plan and the exact `steward authorize prepare` command, including the plan digest, scope and expiry, and exits 65 before protected effects.
+2. Review the complete scope and payload hash from `steward authorize pending --format json`. The owner signs with `steward authorize sign NONCE --expect-sha256 HASH` from their separate trusted environment. Transfer the signed `steward/auth/NONCE` tag to the executor.
+3. Run the intended release command with `--authorization steward/auth/NONCE`. The clearance binds the source tag commit, scanned tree, destination and branch. Go-public includes the exact external steps and visibility.
 
-1. Run the intended release command without a terminal and without `--authorization`. It prints the plan and the
-   exact `steward authorize prepare` command, including the plan hash, scope and expiry, then exits 65 before using
-   the remote. Run that prepare command in the release checkout.
-2. Review the scope and the payload hash from `steward authorize pending --format json`. The maintainer runs
-   `steward authorize sign NONCE --expect-sha256 HASH` in their own terminal. Make the signed
-   `steward/auth/NONCE` tag available to the release checkout.
-3. Run the intended release command again with `--authorization steward/auth/NONCE`. The authorization is checked
-   against the freshly scanned export. For `go-public`, it also binds the owner, the public and development names,
-   and the requested visibility.
-
-Steward records consumption in the pinned baseline's authorization ledger before starting the operation. Use one
-persistent release checkout or persist that ledger between CI jobs and serialize them against the same ledger.
-Obtain a fresh authorization after a failed attempt that recorded consumption. For the signing key's confirmation
-policy, see [Sign ahead, or sign later](signing-ahead.md).
+The executor reads its trust pin only from `~/.config/steward/trust.toml` in the home directory of the account it runs as; `STEWARD_CONFIG_HOME`, `XDG_CONFIG_HOME` and `HOME` are not followed. Pin with `steward authorize pin` as that account with neither variable set. The preflight runs after the signature verifies and before the clearance is reserved, so a predictable refusal leaves it unused. Consumption is recorded before external effects, in the checkout's authorization ledger and in `~/.config/steward/consumed/` of the executor account; either record refuses a replay, so restoring the checkout's ledger does not unlock a used clearance. Each consumed clearance reports its outcome: `completed`, `failed` (refused after consumption, before any external effect), or `unknown` (an effect may have started); none yet means pending. After interruption, inspect the destination and obtain a fresh clearance for the remaining operation. See [Sign ahead, or sign later](signing-ahead.md) for the signing policy. Run the executor as a principal separate from the agent, such as another operating-system account: the owner pin and the use records protect only while the agent cannot write to them. A same-user agent with access to publishing credentials or mutable executor records can bypass local controls.
 
 ## Use the stable or the development version
 A project that uses another of your tools declares both sources once:

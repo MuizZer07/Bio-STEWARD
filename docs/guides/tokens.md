@@ -153,14 +153,18 @@ commands and tool result contents stay out of the report.
 
 ## See the trend (0.27.0)
 
-`steward tokens trend` groups the totals `tokens report` computes over time: per sprint, per agent or per day. The
-usage is attributed to tasks exactly as the report attributes it (the same windows, in the same order of
+`steward tokens trend` groups the totals `tokens report` computes over time: per sprint, per agent or per day, and from
+1.3 per ISO week, per month, per model or per agent session. The usage is attributed to tasks exactly as the report attributes it (the same windows, in the same order of
 precedence), so the trend's total equals the sum of the report's task totals.
 
 ```sh
 steward tokens trend                        # per sprint (the default), newest first
 steward tokens trend --by day               # per UTC day
 steward tokens trend --by agent             # per agent: claude, codex, gemini
+steward tokens trend --by week              # per ISO week (UTC), such as 2026-W49 (1.3)
+steward tokens trend --by month             # per month (UTC), such as 2026-12 (1.3)
+steward tokens trend --by model             # per model ID as the log names it (1.3)
+steward tokens trend --by session           # per agent session, such as claude:session-1a2b3c4d (1.3)
 steward tokens trend --format json          # steward.tokens_trend/0.1, for CI, scripts and agents
 steward tokens trend --by day --format svg > token-trend.svg
 ```
@@ -171,7 +175,7 @@ Each group, and the totals, carries:
 
 | Field | What it holds |
 |---|---|
-| `key`, `label` | The sprint ID, agent or day. Usage outside every sprint has the key null and the label `outside sprints`. |
+| `key`, `label` | The sprint ID, agent, day, week, month, model or session. Usage outside every sprint has the key null and the label `outside sprints`; usage whose log names no model or session has the key null and the label `not recorded`. A session is named by its agent and the short hash `tokens report` shows, never the raw ID. |
 | `first`, `last` | The times of the group's first and last usage records. |
 | `tokens`, `input`, `output` | Observed tokens; input includes cache reads and writes. |
 | `cache_read`, `cache_write`, `reasoning` | Where the logs record them. Reasoning tokens are part of output; Codex and Gemini logs record them, Claude Code transcripts do not. |
@@ -179,6 +183,10 @@ Each group, and the totals, carries:
 | `tasks` | The tasks with usage in the group. |
 | `unavailable` | Each count a usage record lacks: its `field`, how many `records` lack it, and the `reason` (which agents' logs). |
 | `status`, `issues` | `available`, `partial` (a record was missing, or a task's coverage has a gap) or `unavailable`, with the gaps named. |
+| `cache_share` | 1.3: cache reads ÷ all input, from 0 to 1. Null (shown as `not recorded`) when a usage record in the group does not count cache reads. |
+| `accepted_tasks` | 1.3: the sprint tasks the master accepted after review (`steward sprint accept`) whose acceptance falls in the group: its sprint, the agent that did it, or its day, week or month. A task done by its checks alone is not counted. Null by model or session: a task is accepted as a whole, not per model or session. |
+| `tokens_per_accepted_task`, `tokens_per_accepted_task_reason` | 1.3: observed tokens (input + output) ÷ accepted tasks, rounded to a whole token; when null, the reason (no task accepted, no usable counts, or not attributable). |
+| `previous` | 1.3, by day, week or month only: the tokens per accepted task of the period of equal length just before (null when that period has no usage or no accepted task). |
 
 A count a log does not record is null and named in `unavailable`; it is never shown as zero. The text view prints it
 as, for example, `reasoning unavailable [3 of 3 usage records do not record it (claude)]`. The document also lists the
@@ -198,6 +206,113 @@ steward tokens trend --claude ~/.claude/projects/demo/session.jsonl --codex ~/.c
 
 It reads only local files and makes no network call. `steward charts` lists it as `tokens-trend`.
 
+### The headline (1.3)
+
+The text view, the SVG and the JSON (`headline`) open with two numbers: the tokens per accepted task, and the cache
+share. By day, week or month they are the newest period's, with the period before and the relative change; otherwise
+they cover all usage (`period` is `all`).
+
+```text
+Tokens per accepted task (2026-W50): 300; previous week (2026-W49) 167, change +79.6%
+Cache share (2026-W50): 50.0% of input tokens read from cache
+```
+
+| `headline` field | What it holds |
+|---|---|
+| `period` | The newest group's key by day, week or month, else `all`. |
+| `tokens_per_accepted_task`, `reason` | The figure for the period, or null and why. |
+| `previous`, `change` | The previous period's figure, and the change as a fraction (0.25 is a quarter more tokens per accepted task); null when either is missing, and always null when the grouping is not by time. |
+| `cache_share` | The period's cache share, or null where the logs do not record cache reads. |
+
+The newest period may still be running, so its figure can move. `tokens report` shows the same cache share for each
+task (`cache_share` in its JSON, with an overall `cache_share`; the legacy `--json` output is unchanged). Prices are
+not downloaded: estimated cost stays the dated prices of `[spend]`.
+
+## Where the tokens went (1.3)
+
+`steward tokens profile` reads the same logs as `tokens report` and shows where an agent's context went: which tools,
+command families and files filled it, which files were read again, and which searches came back wide. It takes the
+same log options (`[tokens]`, or `--claude`, `--codex` and `--gemini FILE`, each repeatable), `--task ID` for one
+task's windows and `--since YYYY-MM-DD`.
+
+```sh
+steward tokens profile                                  # all activity in the logs [tokens] names
+steward tokens profile --task PROJ-042                  # only that task's windows, as tokens report counts them
+steward tokens profile --since 2026-12-01 --claude "$CLAUDE_LOG" --codex "$CODEX_LOG"
+steward tokens profile --format json                    # steward.tokens_profile/0.1, for scripts and the extension
+steward tokens profile --format svg > tokens-profile.svg
+```
+
+```mermaid
+flowchart LR
+  L[local agent logs<br/>Claude · Codex · Gemini] --> U[usage records] --> T[Totals: provider-reported tokens]
+  L --> R[tool results: sizes only] --> C[category · tool · command family]
+  R --> F[files read · re-reads]
+  R --> W[wide searches · largest results]
+```
+
+An example, from three short sessions:
+
+```text
+Where the tokens went: Demo (all activity)
+Provider-reported tokens: 413; input 374 (cached 115, cache write not recorded)  output 39 (reasoning not recorded)
+  claude  330; input 310 (cached 100, cache write 10)  output 20 (reasoning not recorded)
+  codex  48; input 40 (cached 10, cache write not recorded)  output 8 (reasoning 3)
+Tool results: 17 calls, 24,464 bytes, 1,493 words (sizes of the recorded output; never converted to tokens)
+By category
+  searching     ############################ 18,254 bytes  74.6%  2 call(s)
+  reading       ######## 5,281 bytes  21.6%  6 call(s)
+  tests_builds  # 369 bytes  1.5%  3 call(s)
+By command family (top 15)
+  rg  8,139 bytes  1 call(s)  [searching]
+  nl  949 bytes  1 call(s)  [reading]
+Files read most (top 10, by bytes)
+       4,756 bytes    4 read(s)  src/big.py
+          92 bytes    1 read(s)  (outside)/outside.txt
+Re-read in one session with no edit between
+  2 reads, 1,269 bytes again  src/big.py
+Wide searches (2)
+  10,115 bytes, 300 lines  Grep  (lines > 200)
+```
+
+![Tool output by category as horizontal bars, largest first: searching, then reading, then tests and builds, listing, git and the rest](../assets/tokens-profile.svg)
+
+| Section | What it holds |
+|---|---|
+| Totals | Input (cached input included), cached input, cache writes, output and reasoning tokens, overall and per agent, from the providers' usage records only. A count a log lacks is `not recorded` (null in JSON, and named in `not_recorded`), never zero. |
+| By category | Bytes, words, share and calls of tool output per category (below). |
+| By tool, by command | The same per harness tool (`Read`, `Bash`, `exec_command`, `read_file` …) and per command family (`git diff`, `rg`, `uv run pytest`; the 15 largest). |
+| Files | The 10 files read most, by bytes, with their read counts. Repository-relative; a file outside the repository shows as `(outside)/NAME`. |
+| Re-reads | A file read again in one session with no edit or write to it between: the reads in such runs and the bytes of the reads after the first. |
+| Wide searches | Searches that returned more than 200 lines; where a log does not record lines, more than 16 KiB (the `rule` says which). |
+| Largest | The 10 largest single tool results: tool, command family, category and bytes. |
+
+| Category | Tools and commands |
+|---|---|
+| `reading` | `Read`, `read_file`; `cat`, `sed`, `head`, `tail`, `less`, `nl`; a command Codex parsed as a read |
+| `searching` | `Grep`, `Glob`, `search_file_content`; `grep`, `rg`, `find`; a Codex search |
+| `listing` | `LS`, `list_directory`; `ls`, `tree`; a Codex file listing |
+| `git` | every `git` command |
+| `tests_builds` | `pytest`, `npm`, `npx`, `tsc`, `make`, `cargo`, `uv run pytest`, `python -m pytest` … |
+| `steward` | `steward …`, `uv run steward`, `python -m steward` |
+| `editing` | `Edit`, `Write`, `apply_patch`, `replace`, `write_file` |
+| `web` | `WebFetch`, `WebSearch`, `web_fetch`, `google_web_search` |
+| `other` | everything else, and a result whose tool the log does not record |
+
+What it measures and what it never prints:
+
+- **Tokens come only from the providers' usage records.** Tool output is measured in bytes, lines and words and is
+  never converted to tokens: there is no estimate from characters.
+- **No content.** Prompts, replies and tool output stay in the logs. A shell command appears only as its family: the
+  program, plus the subcommand for `git`, `npm`, `uv`, `steward` and the like, or the module of `python -m`. Its
+  arguments, paths and values are never kept.
+- **What a log does not record is named.** Claude Code transcripts carry every tool result with its tool and command.
+  Codex logs carry them for function calls, shell runs and the newer JavaScript exec calls (the first command of a call
+  sets its family). Gemini CLI chats carry them for tool calls. A result whose tool is missing is counted under
+  `tool not recorded` (null in JSON).
+
+It reads only local files and makes no network call.
+
 [Claude token accounting](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) · [Codex usage event definitions](https://github.com/openai/codex/blob/main/codex-rs/protocol/src/protocol.rs) · [Gemini CLI session record definitions](https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/services/chatRecordingTypes.ts)
 
 ---
@@ -205,3 +320,5 @@ It reads only local files and makes no network call. `steward charts` lists it a
 2026-11-25 · STW-018 · implementation · Codex (installed CLI 0.171.0) · OpenAI · exact model ID unknown · verified with fixture logs and simulated Claude integration input.
 
 2026-11-27 · W05 documentation · Codex CLI 0.171.0 · OpenAI · exact model ID unknown · verified with worked-example fixtures.
+
+2026-12-04 · T5 implementation (1.3) · Claude Code (harness version unknown) · Anthropic · claude-opus-5-5 · verified with synthetic agent logs and sprint ledgers; the newest period may still be running.

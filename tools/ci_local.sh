@@ -31,6 +31,7 @@ for v in ${versions[@]}; do
       git init -q && git add -A && git -c user.name=CI -c user.email=ci@example.invalid commit -qm export
       python -m pytest -q
       python tools/lint_language.py
+      python tools/check_release_identity.py
       python tools/measure_footprint.py --check
       python tools/regenerate_schemas.py --check
       steward check --final --summary --repo examples/toy-expression-benchmark"'

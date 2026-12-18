@@ -1,6 +1,6 @@
 ---
 name: signature-and-attribution
-description: Sign substantive work with date, harness, provider and exact model ID; unknowns stay unknown. Use when finishing a document, report, task, review or commit message.
+description: Sign substantive work with date, harness, provider and exact model ID, unknowns as unknown. Use when finishing a document, report, task, review or commit.
 ---
 
 # Signature and attribution

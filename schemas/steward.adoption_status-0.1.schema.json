@@ -1,0 +1,80 @@
+{
+  "$defs": {
+    "JsonValue": {}
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: capabilities by stable ID, local evidence by declaration then run ID.",
+  "properties": {
+    "build": {
+      "enum": [
+        "development",
+        "packaged"
+      ],
+      "title": "Build",
+      "type": "string"
+    },
+    "coverage": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Coverage"
+    },
+    "from": {
+      "title": "From",
+      "type": "string"
+    },
+    "items": {
+      "items": {
+        "additionalProperties": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "type": "object"
+      },
+      "title": "Items",
+      "type": "array"
+    },
+    "registry_digest": {
+      "title": "Registry Digest",
+      "type": "string"
+    },
+    "schema": {
+      "const": "steward.adoption_status/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "share_preview": {
+      "title": "Share Preview",
+      "type": "boolean"
+    },
+    "to": {
+      "title": "To",
+      "type": "string"
+    },
+    "tool_version": {
+      "title": "Tool Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "tool_version",
+    "registry_digest",
+    "from",
+    "to",
+    "share_preview",
+    "items",
+    "build"
+  ],
+  "title": "AdoptionStatus",
+  "type": "object"
+}

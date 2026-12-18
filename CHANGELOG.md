@@ -3,6 +3,251 @@
 Stable from 1.0.0: what 1.0 keeps fixed until 2.0 is on [the stability page](docs/stability.md). On PyPI from 1.0.1
 (`bio-steward`). Versions follow semantic versioning.
 
+## 1.3.0 (2026-12-18): unattended sprints, Resource Traffic Control, signed release clearance
+
+### Onboarding, cockpit and planning notes
+- The cockpit gains the read-only RTC board, GO/NO-GO preflight wording, research story and researcher debrief pages. PDF zoom reuses the document's page placeholders and observer.
+- `steward exchange respond ID --note-only --note TEXT` records a planning response without moving a request through verification or acceptance. Reference adoption and superseded pins appear in `steward next`.
+- `researcher limited` records a human's limited availability. Task board history is read in one batch and adoption audit groups exchange records once.
+- Guides cover installation failures, adopting and removing integration, and enforceable boundaries.
+
+### Release clearance, adoption and document quality (H3, H4, C12–C14)
+- Mirror push and go-public apply require a pinned, owner-signed plan in every terminal mode. The plan binds the source commit, export digest, destination and operation steps. The trusted executor keeps the signing boundary and persistent consumption record.
+- Offline `steward adoption explain` and `adoption status` read the bundled capability registry and selected local evidence. An explicit share preview contains only allowlisted usage fields.
+- R-95 figure quality and R-96 research draft, and `steward paper figures --check`, add deterministic document quality checks and the living draft template. Figure and presentation skills include the default standards. The optional Poppler executables are external dependencies for measurements.
+- R-37 reuses sealed dataset file hashes during one check; focused rule checks evaluate required dependencies. Long checks report progress and accept a time budget (`--max-seconds`, `[check] max_seconds`). A timed-out check is INCOMPLETE. R-42 detects restricted loose distribution files even without an archive.
+- See [the guide](docs/guides/sprint8-checks.md).
+
+### Independent review fixes (sprints 8–10)
+- **Release clearance.** The owner trust pin and a second record of each used clearance live in the executor
+ account's own config folder (`~/.config/steward`, found from the account, never from `STEWARD_CONFIG_HOME` or
+ `XDG_CONFIG_HOME`), so neither an environment variable nor rolling back the repository ledger can unlock a release.
+ go-public runs its preflight before the clearance is reserved. A refusal before any side effect is recorded as
+ `failed`. The executor must run as a principal separate from the agent ([publish guide](docs/guides/publish.md)).
+- **Checks.** A check no longer exits 70 when the process already runs an interval timer. A time budget that cannot
+ be honoured (Windows, or off the main thread) is a usage error for `--max-seconds` and a warning for
+ `[check] max_seconds`. A focused `--rule R-67` gives the full check's verdict, and a test compares every focused rule
+ with the full check. `--area` with `--rule` merges the areas again. A 1.x paper named `research_draft` still works.
+ A time-budget stop is the documented `steward.error/0.1` code `incomplete` (exit 2).
+- **Figures and drafts.** R-95 reads `scale=` and `height=` placements, needs two or more panel letters, and accepts
+ the caption forms `(A)`, `panel A`, `A–C`; a non-UTF-8 document is UNKNOWN, not a crash. R-96.version is a
+ pre-commit check (documented).
+- **Cockpit.** Task times read in one batch include merge commits and projects in a subfolder of the repository. A
+ withdrawn or superseded reference notice leaves `steward next`. The decision record's default next step is marked
+ `"by": "steward default"`, matching its schema.
+- **Extension.** The RTC board refreshes when the CLI is found or the workspace is trusted. Story and debrief show the
+ CLI's own message. "Where it went" lists only files inside the selected project.
+
+### Known issues in 1.3.0
+- Codex keeps its sessions in one folder for every project, and `steward tokens report` and `tokens profile` count
+ them for whichever project is selected (the report labels this "shared across projects"); the profile's file
+ shares can include other projects' Codex activity.
+- `steward authorize pin` follows `XDG_CONFIG_HOME` / `STEWARD_CONFIG_HOME`, while the release check reads the
+ account's own config folder: pin with neither variable set (the check refuses, naming the folder it reads).
+
+### Unattended sprints (H5 – H8): leave a sprint running, safely
+- **`steward researcher status | away --until | overnight --sprint | available | pause`**: where the researcher is,
+ per project (`.steward/availability.json`, not committed) with a machine-wide default (`--machine`) kept beside
+ the blackouts record. Only a person at a terminal sets it; an agent is refused. At `until` the state reads
+ **overdue** (expected back, not confirmed): nothing is widened, and only `researcher available` ends the absence.
+ Changes are appended to the ledger of every open sprint. `--format json` (`steward.researcher_status/0.1`).
+- **`researcher pause`** is a **ground stop for this project's dispatcher**: tasks hold, running ones finish; the
+ machine-wide `steward rtc ground-stop` is unchanged.
+- **The execution envelope** `[sprint.unattended]` (`approved_by`, `max_hours`, `retry_limit`, `stop_when`,
+ `human_decisions = queue | stop`, `allow`) and profiles `[unattended.profiles.NAME]`. An envelope that names
+ signing, waivers, amendments, scope, frozen edits or releases is refused when read. `researcher overnight` records
+ the approval with the envelope's SHA-256; automatic retries apply only while it stands. An agent's `sprint add` is
+ refused while the researcher is away or overnight. `stop_when = ["no-eligible-work"]` ends the dispatcher after it
+ writes its decisions.
+- **The decision inbox**: a decision that waits for the researcher is a record in
+ `.steward/sprints/<id>/decisions.jsonl` (class, reason, options with consequences, evidence, blocks, continues,
+ authorization), answered only with existing sprint commands. `steward next` shows one row per sprint, "N decisions
+ wait in sprint X", expanded. `steward researcher decisions` (`steward.researcher_decisions/0.1`). Notifications keep
+ their kinds.
+- **`steward researcher debrief`** (the morning briefing; `briefing` is kept as its name too): one sentence,
+ decisions critical first, each task's state, checks and merge, resource events, tokens where recorded, risks, and
+ **the night's story**, each fact with its source. Built from records only; it never says a sprint succeeded
+ (`steward.researcher_debrief/0.1`). Guide: [Unattended sprints](docs/guides/unattended-sprints.md).
+
+### Shared reference snapshots (H1, H2; consumer request C4)
+- **Record `steward.reference_snapshot/1`** (`references/<id>.toml` in the registry project): files by SHA-256 and
+ size, sources with licence, terms and `redistribute = yes | no | unknown`, and `[[location]]` outside git. The
+ **content ID** hashes the sorted file list only, so the same bytes get the same ID wherever they were fetched.
+- **`steward references snapshot DIR --id ID --reference NAME [--store DIR]`** hashes the files, writes the record
+ and copies the files into a content-addressed store outside the project. No default store: `--store` is asked
+ once and recorded in `[[location]]`; off a terminal the command refuses without it. **`references verify ID`**,
+ **`references status`**, **`references pin ID --from FILE|ITEM`** (the record copy, from a file or a notice).
+- **`[references]`** in `steward.toml`: `uses` (one snapshot per reference, or named roles such as `current` and
+ `previous`), `paths` per role, `frozen` roles, `dir` for the record copies.
+- **Rule R-92 `references.snapshots`:** each role's folder holds exactly the snapshot's files; a changed or extra
+ file is FAIL (naming the file and both hashes), a missing one INCOMPLETE. **Rule R-93 `references.current`**
+ (advisory): a superseded pin is INCOMPLETE until re-pinned or declined with a reason; a frozen role is exempt.
+- **`steward references supersede OLD NEW`** writes `superseded_by` and files one **reference notice** (new kind
+ `reference`, ID infix `REF`, the release-notice states) per `[exchange] consumers`. `exchange respond ID adopted`
+ is accepted only when `uses` names the new snapshot and R-92 passes; `declined` with a reason clears R-93. The
+ notices are listed by `steward next` and `steward notifications`. Existing kinds, states and JSON are unchanged.
+- **Release audit and R-42** refuse a `dist/` file or archive member whose hash is a file of a snapshot that is not
+ redistributable (`no` or `unknown`), with code `reference_not_redistributable`. A derived file is not detected.
+ Guide: [Share reference snapshots](docs/guides/reference-snapshots.md).
+
+### The storyteller (C9): a living, plain-language STORY.md
+- **`steward story`** lists the facts the records hold (version, changelog, runs, findings, exchange, decisions,
+ contracts and gates), each with its source; `--for newcomer | paper | talk | report` selects sections;
+ `--format json` (`steward.story/0.1`). It never prints a fact without a source.
+- **`steward story template [--write]`**: the nine sections at `[story] path` (default `development/STORY.md`).
+ **`story check`**: missing sections, no signature, a factual line without a link, a number not in its linked
+ record. **`story stamp`**: the SHA-256 of every linked file. **`story page --output FILE`**: one self-contained HTML
+ page, only on request.
+- **Rule R-94 `story.current`** (advisory): INCOMPLETE when a stamped source changed, never FAIL.
+- **Skill `storyteller`** in a new `story` kit (`steward init --kits core,story`). Guide:
+ [Tell the project's story](docs/guides/storyteller.md).
+
+### Clearances, Preflight and the flight recorder (aviation words, display only)
+- **Exchange states in plain words:** `exchange status` shows Filed, Acknowledged, **Assigned** (a task names the
+ item), Verified, **Go-ahead** (accepted), **Holding** (deferred), Declined, **Delivered** (shipped), Adopted.
+ `--format json`, the ledger and every peer keep the `steward.exchange/1` states.
+- **`steward exchange readback ID --verify TEXT...`**: the receiver restates each Verify line in its own words, as a
+ response that changes no state; the sender's `exchange status` shows `[read back 3/3]`, or a mismatch when the
+ request changed after it was read back. See [Readback](docs/guides/multi-project.md#readback-13).
+- **`steward preflight`**: `check --summary`, then one GO or NO-GO line naming the first result that blocks the gate.
+ Gate lines end with `· GO` or `· NO-GO`; `release readiness` has a GO / NO-GO line. JSON and exit codes unchanged.
+- The run ledger is called the **flight recorder** in the docs, and `session close` names the handoff the **relief
+ briefing**.
+
+### Resource Traffic Control (RTC) (design: development/design/DESIGN_rtc_1.3.md)
+- **`steward rtc status`** (`steward.rtc_status/0.1`): the run slots of this machine as an air traffic board, each
+ word paired with a plain one: jobs **cleared (running)** with their project, run and estimate; jobs **holding
+ (queued)** in order with an **expected start**; stale records; coworker blackouts as **NOTAM (blackout)**; a
+ **ground stop**; **traffic advisories (file overlap)** between parallel sprint tasks. Read-only: it never takes a
+ slot's lock. See [Resource Traffic Control](docs/guides/rtc.md).
+- **A first-come queue for slots:** `steward run --slot NAME --wait` now waits in arrival order and says its place;
+ a run without `--wait` no longer takes a slot ahead of queued jobs. Each holder writes a record beside its slot.
+- **`steward rtc ground-stop` and `steward rtc resume`**: a person pauses every new run, sprint attempt and coworker
+ launch on the machine, in every project; running jobs continue; lifted only by a person (both need a terminal).
+- **`steward rtc release NAME[.I]`**: clears records whose holder has ended; a slot held by a running job is released
+ by stopping that run, by a person at a terminal who confirms.
+- **The `resource-traffic-control` skill** (`[manage]` kit, outside the always-loaded core budget).
+- Nothing renamed: `[run] slots`, `slots_dir`, `[sprint] watchdog`, recorded states and JSON keys are unchanged.
+
+### Token tools, opt-in (design: development/design/DESIGN_token_optimization_v1.3.md; stripped per its §6.4 decision)
+- **`steward tokens profile`** (T1; `steward.tokens_profile/0.1`): where an agent's context went, from the same local
+ logs as `tokens report`: tool output by category (reading files, searching, listing, git, tests and builds, steward,
+ editing, web, other), by tool and command family, the files read most, files read again without an edit between,
+ wide searches and the largest results. Sizes only, never content or full command lines; tokens only from the
+ providers' own counts. `--task`, `--since`, `--format text|json|svg`. See
+ [Where the tokens went](docs/guides/tokens.md#where-the-tokens-went-13).
+- **`steward outline PATH...`** (T2; `steward.outline/0.1`): a file's classes and functions, Markdown sections, TOML
+ tables or JSON keys with line ranges, for reading one part of a large file (`--find NAME` across tracked files).
+ Exact for Python, Markdown, TOML and JSON; labelled approximate for YAML, TypeScript, JavaScript, R and shell.
+ Standard library only, read-only. See [Outline a file](docs/guides/outline.md).
+- **Compact lists** (T3): `sprint list --summary`, `notifications --summary` and `timeline --summary` keep every item
+ that needs action and count the rest. `next --brief` opens with a count per section, and `next` no longer cuts
+ "Waiting on you", the milestone blockers or the handoff's next steps ("and N more" is gone for action items).
+- **`tokens trend`** (T5): `--by week|month|model|session`; a cache share (cached input / all input); tokens per
+ accepted task (sprint tasks accepted after review), with the previous period's figure and the change, as a two-line
+ headline in text, JSON (`headline`) and SVG. `tokens report` gains the cache share.
+- **Shorter routine output:** `next --brief` names only the sections with something in them (`Open: nothing
+ waiting, nothing to tidy` when nothing is). `check --summary` leaves out the Coverage line and the generic Details
+ line when its output is not a terminal, but still names a report written with `--output`. A passing pre-commit
+ hook prints one line, and a refused push keeps each blocking rule's `next:` command. The AGENTS.md block now states
+ the coverage itself.
+- **Smaller always-loaded text** (T6): the core skill descriptions 320 -> 290 words, the AGENTS.md block 115 -> 100.
+- **`using-steward`** (T7): the RTK paragraph of 1.2.0 is removed. The "read less, verify the same" guidance was
+ trialled and is **not shipped**: the token trial's pre-registered savings gate failed, so the agent-facing token
+ guidance and every savings claim were stripped. The tools above stay; they add nothing unless called. The language
+ lint still flags advice to condense evidence.
+- **Measured, not claimed:** in 144 pre-registered runs (6 per arm per task, every run verified, quality and
+ evidence gates passed) the 1.3 guidance used about as many tokens per verified task as 1.2.0: Claude Code O/C 0.998,
+ Antigravity 1.020, against a ship bar of 0.85. The stripped build was measured the same way (Claude Code O/C 1.045 on
+ a short run, judged noise). Record: `development/assessment/2026-12-07-token-decision-final.json`.
+
+### Added
+- **Undecided licence for internal projects:** `[licence] declared = "NOASSERTION"` with `distribution = "internal"`
+ makes R-79 report `NOT_APPLICABLE` without checking `LICENSE` or `CITATION.cff`; setting `distribution` to
+ `"network"` or `"public"`, or running `steward release audit` or the release licence gate, still fails until a
+ licence is chosen.
+
+### Removed
+- The optional RTK guidance added to `using-steward` in 1.2.0 (not listed in the 1.2.0 notes). Its job is now built in.
+
+### Publishing and CI
+- **`steward release preview [REF]`**: any commit's public export through the same scans as a release (changelog ID
+ redaction, term and local-path scans, the licence gate), with `--out DIR` to test it as a fresh clone would. `--push`
+ sends it, as one commit with no history and no tag, to a non-release branch of the public repository (default
+ `ci-preview`) for a CI run; a person confirms it at a terminal. Release branches, `main` and version-like names are
+ refused.
+- **The Marketplace by hand upload**: `publish-marketplace` runs only when the repository variable
+ `MARKETPLACE_AUTOMATED` is `true`; PyPI and Open VSX stay automated. A new **Verify listings** workflow (run by hand)
+ fails unless PyPI, Open VSX and the Marketplace all show the expected versions. Steps in
+ [Publish stable releases](docs/guides/publish.md#bio-steward-release-day-checklist).
+- The workflows' actions run on Node 24 (checkout 7, setup-python 7, setup-node 7, upload-artifact 7,
+ download-artifact 8, setup-uv 10, Azure login 3), each still pinned by commit.
+
+### Hooks: what the commit and push hooks see and decide (design: development/design/DESIGN_hooks_1.3.md)
+- **The pre-push check reads your private term lists**. A private list kept out of Git (such as
+ `.steward/private/denylist.txt`) was missing from the staged copy the hook checks, so R-07 was UNKNOWN and every
+ push was refused. The staged check now reads it from the checkout you push from (read-only; a list the commit
+ carries still wins; public lists are always the commit's own). A refused push lists where each finding is, with
+ list:line for a term, never the term.
+- **pre-commit refuses an edit to a frozen set**: a staged change or deletion of a file in a frozen
+ set's snapshot is refused, naming the set and the file (`git commit -a` and `git commit PATH` included). Propose an
+ amendment instead.
+- **pre-commit keeps the integration and release branches merge-only**: on a branch named as
+ `[branches] integration` or `release` and also protected, a commit that is not a merge is refused. Override
+ consciously with `--no-verify` or `STEWARD_ALLOW_DIRECT_COMMIT=1`.
+- **R-48 waits for the first run**: a frozen confirmatory contract whose comparison output does not
+ exist yet, and that has no recorded run, is NOT_APPLICABLE ("awaiting the first run") instead of INCOMPLETE, so the
+ design can be pushed between the freeze and the run. After a run, R-48 is as before. R-49 `unknown` still blocks.
+- **pre-commit checks an outgoing exchange item against its recipient's public term lists**. For an
+ item in `exchange/outbox/` or `responses/` addressed to a peer declared under `[exchange] peers`, the peer's
+ committed `steward.toml` and its lists marked `public = true` are read at its ref (read-only, as `exchange pull`
+ reads it). They are applied to the path the item will have in the peer's `inbox/`. A hit refuses the commit,
+ naming file:line and the peer's list:line, never the term. `exchange new` warns at once, and R-53 reports
+ `R-53.recipient_term` (FAIL) for an item not yet committed. A recipient that is not declared, or whose lists
+ cannot be read, or reachable only by URL (checks never fetch), gives the advisory `R-53.recipient_terms_unknown`
+ ("recipient terms not checked"; R-53's status is unchanged) and a notice at commit. The item
+ template now says: name projects by exchange code, give paths repository-relative.
+
+### Fixed
+- The `steward.tokens_profile/0.1` schema's description no longer depends on the Python version (3.13 dedents
+ docstrings when compiling, 3.11 does not), which made the schema check fail on Python 3.13 only.
+- Public CI: the installed-package check installs the `paper` and `talk` extras, which the worked example's PDF
+ checks need (v1.2.0's run reported R-28 UNKNOWN there); the digest timing test allows a 0.1 s floor on fast runners.
+- `steward authorize prepare spend` now validates `--budget`, `--scope` and `[spend.prices]` with the same parsers
+ `spend check` uses, refusing invalid values with the expected form before writing anything for signing.
+- `tokens profile`: a Codex script that opens with a bare `cd DIR` line is counted as the command on its next line,
+ not as `cd` ("other").
+
+### Fixed: known issues (sprint 6; RELEASE_v1.3.0_SPEC §1.8)
+- `release audit` and R-42 no longer echo an artifact or member name that a private term matches: the finding shows
+ `(member name withheld, sha256 …)` with a short hash of the name (AI4).
+- A scoped check (`steward check config`) no longer walks what git ignores, such as `node_modules`, for its tree
+ digest; `check --digest-only` follows the report's scope. The full check still lists every file (AI7).
+- `benchmark splits`, the other `benchmark` commands and `validation show` print a `steward.error/0.1` document with
+ `--format json` when they fail, as the upgrade guide says; exit codes unchanged (AI10).
+- The research-records guide's brief example writes and reads the same task file, and uses `--output` (AI11).
+- The bundled panel help lists Path and Review Rounds under Publication, beside Papers and Talks (AI13).
+- A scoped check names areas with nothing to check `not applicable in scope`, not `not configured`; R-28's contrast
+ detail reads `contrast ratio, minimum 4.5` (AI14).
+- The controlled-access pattern also matches EGA experiment, analysis and submission accessions (`EGAX`, `EGAZ`,
+ `EGAE`) (AI15).
+- An invalid `steward.toml` is one fix in the gate line (`fix R-01 first; 85 not evaluated until it passes`), not
+ "86 blocking"; a research or study ID error says IDs are lower case and offers the lower-case form (AI16).
+- `steward check` walks the tree once per run, shared by every rule and the tree digest, instead of about 3.5 times
+ (RA2).
+- **`steward storage prune-logs [--days N] [--apply]`**: lists the run and sprint logs under `.steward` older than N
+ days (default 30) and deletes them only with `--apply`; a newer log, a log git tracks, a link, a worktree and a lock
+ are never deleted (RA3).
+- `session close`: the "Where things stand" paragraph keeps underscores in names (`ci_local`) and cuts a long sentence
+ after a whole word, marked `…` (AJ7).
+- Test names are unique under `tests/` (the 0.19 review's AH1 – AH3 tests no longer share the R1 series' names);
+ a test fails on a duplicate (AH-dup).
+
+### Upgrade notes and candidate limitations
+- Existing exchange items retain the verification requirement. A planning note is optional and does not change their state.
+- Re-run a full check after upgrading to see the new document-quality rules. A time-limited check can return INCOMPLETE.
+- The optional figure checks depend on local Poppler tools. The extension can still read reports from older supported CLI releases.
+
 ## 1.2.0 (2026-12-04): safe to leave running, every row for a person
 - **Coworker blackouts** (S3 C3). `steward agents blackout AGENT --until TIME --reason TEXT` stops a worker from
  being launched until a set time; when the time is over it shows "Resume required" and stays blocked until

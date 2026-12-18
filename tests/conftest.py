@@ -99,15 +99,10 @@ def _no_machine_registry(monkeypatch):
 
 @pytest.fixture
 def confirm_release(monkeypatch):
-    """Use terminal confirmation in tests of local release transport."""
-    from steward import upgrade
+    """Stub clearance only in transport tests; signature and plan checks have separate tests."""
+    from steward import cli_research
 
-    def confirm(prompt):
-        assert "[y/N]" in prompt
-        return "y"
-
-    monkeypatch.setattr(upgrade, "_interactive_terminal", lambda: True)
-    monkeypatch.setattr("builtins.input", confirm)
+    monkeypatch.setattr(cli_research, "_confirm_release", lambda *args, **kwargs: None)
 
 
 @pytest.fixture(autouse=True)

@@ -11,8 +11,15 @@ merges, approves or signs for an agent.
 
 ```bash
 steward sprint list
+steward sprint list --summary
 steward sprint list --format json
 ```
+
+`--summary` (1.3) is the compact form for a project with a long history. It lists in full every sprint that is not
+closed and every closed sprint with a task that is `failed`, `refused`, `stopped by watchdog` or waits for `review`.
+The other closed sprints fold into one line with their count and the three newest IDs. The first line counts the
+open and closed sprints, and the last line points to the full list. The exit code is the full form's.
+`--summary` is a text form: with `--format json` it exits 64, because the JSON already holds every field.
 
 ![This repository's sprint history, newest first: five finished sprints, each a row with one cell per task (done in green, skipped in grey), the elapsed time, the agents and how many tasks each ran, and the counts accepted by the master and merged](../assets/sprint-history.svg)
 

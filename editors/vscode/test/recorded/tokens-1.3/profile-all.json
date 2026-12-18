@@ -1,0 +1,305 @@
+{
+  "agents": [
+    {
+      "agent": "claude",
+      "cache_write": 15,
+      "cached_input": 150,
+      "input": 465,
+      "not_recorded": [
+        "reasoning"
+      ],
+      "output": 30,
+      "reasoning": null,
+      "records": 3,
+      "tokens": 495,
+      "unknown_records": 13
+    }
+  ],
+  "by_category": [
+    {
+      "bytes": 36550,
+      "calls": 11,
+      "category": "reading",
+      "share": 84.5,
+      "words": 7765
+    },
+    {
+      "bytes": 5889,
+      "calls": 1,
+      "category": "searching",
+      "share": 13.6,
+      "words": 1250
+    },
+    {
+      "bytes": 679,
+      "calls": 1,
+      "category": "git",
+      "share": 1.6,
+      "words": 150
+    },
+    {
+      "bytes": 87,
+      "calls": 1,
+      "category": "listing",
+      "share": 0.2,
+      "words": 20
+    },
+    {
+      "bytes": 65,
+      "calls": 1,
+      "category": "tests_builds",
+      "share": 0.2,
+      "words": 15
+    },
+    {
+      "bytes": 2,
+      "calls": 1,
+      "category": "editing",
+      "share": 0.0,
+      "words": 1
+    }
+  ],
+  "by_command": [
+    {
+      "bytes": 679,
+      "calls": 1,
+      "category": "git",
+      "command": "git diff",
+      "share": 1.6,
+      "words": 150
+    },
+    {
+      "bytes": 87,
+      "calls": 1,
+      "category": "listing",
+      "command": "ls",
+      "share": 0.2,
+      "words": 20
+    },
+    {
+      "bytes": 65,
+      "calls": 1,
+      "category": "tests_builds",
+      "command": "uv run pytest",
+      "share": 0.2,
+      "words": 15
+    }
+  ],
+  "by_tool": [
+    {
+      "bytes": 36550,
+      "calls": 11,
+      "share": 84.5,
+      "tool": "Read",
+      "words": 7765
+    },
+    {
+      "bytes": 5889,
+      "calls": 1,
+      "share": 13.6,
+      "tool": "Grep",
+      "words": 1250
+    },
+    {
+      "bytes": 831,
+      "calls": 3,
+      "share": 1.9,
+      "tool": "Bash",
+      "words": 185
+    },
+    {
+      "bytes": 2,
+      "calls": 1,
+      "share": 0.0,
+      "tool": "Edit",
+      "words": 1
+    }
+  ],
+  "files": [
+    {
+      "bytes": 28467,
+      "path": "src/big.py",
+      "reads": 3
+    },
+    {
+      "bytes": 5538,
+      "path": "docs/guide.md",
+      "reads": 2
+    },
+    {
+      "bytes": 1369,
+      "path": "README.md",
+      "reads": 1
+    },
+    {
+      "bytes": 449,
+      "path": "src/small.py",
+      "reads": 1
+    },
+    {
+      "bytes": 334,
+      "path": "src/a.py",
+      "reads": 1
+    },
+    {
+      "bytes": 219,
+      "path": "src/b.py",
+      "reads": 1
+    },
+    {
+      "bytes": 109,
+      "path": "src/c.py",
+      "reads": 1
+    },
+    {
+      "bytes": 65,
+      "path": "(outside)/notes.txt",
+      "reads": 1
+    }
+  ],
+  "issues": [],
+  "largest": [
+    {
+      "bytes": 9489,
+      "category": "reading",
+      "command": null,
+      "lines": 400,
+      "tool": "Read"
+    },
+    {
+      "bytes": 9489,
+      "category": "reading",
+      "command": null,
+      "lines": 400,
+      "tool": "Read"
+    },
+    {
+      "bytes": 9489,
+      "category": "reading",
+      "command": null,
+      "lines": 400,
+      "tool": "Read"
+    },
+    {
+      "bytes": 5889,
+      "category": "searching",
+      "command": null,
+      "lines": 250,
+      "tool": "Grep"
+    },
+    {
+      "bytes": 2769,
+      "category": "reading",
+      "command": null,
+      "lines": 120,
+      "tool": "Read"
+    },
+    {
+      "bytes": 2769,
+      "category": "reading",
+      "command": null,
+      "lines": 120,
+      "tool": "Read"
+    },
+    {
+      "bytes": 1369,
+      "category": "reading",
+      "command": null,
+      "lines": 60,
+      "tool": "Read"
+    },
+    {
+      "bytes": 679,
+      "category": "git",
+      "command": "git diff",
+      "lines": 30,
+      "tool": "Bash"
+    },
+    {
+      "bytes": 449,
+      "category": "reading",
+      "command": null,
+      "lines": 20,
+      "tool": "Read"
+    },
+    {
+      "bytes": 334,
+      "category": "reading",
+      "command": null,
+      "lines": 15,
+      "tool": "Read"
+    }
+  ],
+  "project": "Demo",
+  "reason": null,
+  "rereads": [
+    {
+      "bytes": 18978,
+      "count": 3,
+      "path": "src/big.py",
+      "sessions": 1
+    },
+    {
+      "bytes": 2769,
+      "count": 2,
+      "path": "docs/guide.md",
+      "sessions": 1
+    }
+  ],
+  "schema": "steward.tokens_profile/0.1",
+  "scope": {
+    "since": null,
+    "task": null
+  },
+  "sources": {
+    "claude": {
+      "files": [
+        {
+          "issues": [
+            "usage records missing or incomplete"
+          ],
+          "path": "claude log 1",
+          "status": "partial"
+        }
+      ],
+      "status": "partial"
+    },
+    "codex": {
+      "files": [],
+      "status": "unavailable"
+    },
+    "gemini": {
+      "files": [],
+      "status": "unavailable"
+    }
+  },
+  "tool_results": {
+    "bytes": 43272,
+    "calls": 16,
+    "tool_not_recorded": 0,
+    "words": 9201
+  },
+  "totals": {
+    "cache_write": 15,
+    "cached_input": 150,
+    "input": 465,
+    "not_recorded": [
+      "reasoning"
+    ],
+    "output": 30,
+    "reasoning": null,
+    "records": 3,
+    "tokens": 495,
+    "unknown_records": 13
+  },
+  "wide_search_count": 1,
+  "wide_searches": [
+    {
+      "bytes": 5889,
+      "command": null,
+      "lines": 250,
+      "rule": "lines > 200",
+      "tool": "Grep"
+    }
+  ]
+}

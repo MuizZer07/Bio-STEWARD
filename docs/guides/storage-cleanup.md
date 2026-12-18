@@ -49,3 +49,13 @@ A folder another project uses needs you to type `shared`. Deletion never follows
 `development/storage-cleanup.jsonl`; the report ends with the space freed on each disk.
 
 An agent may run `scan` and `--plan` for you; only you run `--apply`.
+
+## Old run and sprint logs
+`steward run` writes a log per run to `.steward/runs/`, and each sprint task writes one to `.steward/sprints/<id>/`.
+Nothing removes them on its own. List the logs older than a retention period, then delete them:
+```bash
+steward storage prune-logs                # lists the logs older than 30 days; deletes nothing
+steward storage prune-logs --days 90 --apply
+```
+Only `*.log` files directly in those folders are candidates, never a worktree or a lock. A log newer than `--days`,
+a log git tracks, a link and a folder reached through a link are always kept.

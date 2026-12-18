@@ -13,7 +13,7 @@ The extension runs the Bio-STEWARD command-line tool you installed. The tool sup
 Use VS Code 1.100 or newer on desktop, with Remote SSH, WSL or a dev container if needed. On Windows, use WSL.
 The tool runs on the host where the files live. Browser-only workspaces such as vscode.dev and github.dev cannot run it.
 
-1. Install `bio-steward` 1.0.0 or newer. The extension is tested with 1.1.0.
+1. Install `bio-steward` 1.0.0 or newer. The 1.3 extension adds the RTC board, research story and debrief. Older supported CLIs show an unavailable view when they do not offer a command.
    Use 1.1 or newer for in-editor replies and recording responses as noted, and for approval cleanup.
 
    ```sh
@@ -329,3 +329,6 @@ repository's Python source tree.
 
 <!-- 2026-12-03 · 2026-12-03-s1 E3, edit-and-run · Codex (harness version and exact model ID unknown) · OpenAI · VS Code host verification pending. -->
 <!-- 2026-12-01 · UX-16 full reference · Codex (version unknown) · OpenAI · Model ID unknown · Fixture-based drawings and local verification. -->
+
+## Resource Traffic Control, story and debrief
+The **RTC Board** shows the CLI's slots, cleared permits, holding jobs with expected start when recorded, blackouts and ground stops. Refresh from its toolbar. Preflight shows GO/NO-GO with the fresh gate verdict. **Open Research Story** and **Open Researcher Debrief** are read-only commands from the Command Palette. Their content comes from the local CLI.

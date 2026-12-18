@@ -16,24 +16,24 @@ const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const settings: Record<string, Setting> = manifest.contributes.configuration.properties;
 
 describe('manifest', () => {
-  it('test_s3_keeps_the_supported_minimum_and_pins_the_1_2_fixtures', () => {
+  it('test_s3_keeps_the_supported_minimum_and_pins_the_1_3_fixtures', () => {
     assert.equal(manifest.name, 'bio-steward');
     assert.equal(manifest.publisher, 'MuizZer07');
     // The pinned CLI is the one the fixtures were generated from (scripts/fixtures.mjs checks it reports that version).
     const fixtures = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'manifest.json'), 'utf8'));
-    assert.deepEqual(manifest.bioSteward, { minimumCli: '1.0.0', testedWithCli: '1.2.0' });
+    assert.deepEqual(manifest.bioSteward, { minimumCli: '1.0.0', testedWithCli: '1.3.0' });
     assert.equal(fixtures.cli.version, manifest.bioSteward.testedWithCli);
   });
 
   // F5 numbered the builds before the first public release 0.0.x; the roadmap to v1.0 made 0.3.0 the MVP. Each
   // version is sideloaded, not published, until the Marketplace step after v1.0.
-  it('is version 1.2.0, with a CHANGELOG entry for it on top that names the CLI it requires (E03, R1 fix pass)', () => {
-    assert.equal(manifest.version, '1.2.0');
+  it('is version 1.3.0, with a CHANGELOG entry for it on top that names the CLI it requires (E03, R1 fix pass)', () => {
+    assert.equal(manifest.version, '1.3.0');
     const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
     const entries = [...changelog.matchAll(/^## (\d+\.\d+\.\d+) \(/gm)].map((m) => m[1]);
-    assert.deepEqual(entries.slice(0, 10), ['1.2.0', '1.1.0', '1.0.3', '1.0.2', '1.0.1', '1.0.0', '0.7.0', '0.6.0', '0.5.0', '0.4.0'], 'the newest entry comes first');
+    assert.deepEqual(entries.slice(0, 10), ['1.3.0', '1.2.0', '1.1.0', '1.0.3', '1.0.2', '1.0.1', '1.0.0', '0.7.0', '0.6.0', '0.5.0'], 'the newest entry comes first');
     assert.match(changelog, /^## 1\.0\.0 \(stable, /m);
-    const top = changelog.slice(changelog.indexOf('## 1.2.0 ('), changelog.indexOf('## 1.1.0 ('));
+    const top = changelog.slice(changelog.indexOf('## 1.3.0 ('), changelog.indexOf('## 1.2.0 ('));
     assert.ok(top.includes(`requires \`bio-steward\` ${manifest.bioSteward.minimumCli}`), 'the entry names the CLI it requires');
     const stable = changelog.slice(changelog.indexOf('## 1.0.0 ('), changelog.indexOf('## 0.7.0 ('));
     assert.ok(stable.includes('### What 1.0 promises'), 'the 1.0.0 entry says what 1.0 promises');
@@ -251,12 +251,12 @@ describe('manifest', () => {
     }
   });
 
-  it('contributes five sidebar views and one context gate and close action per panel tool', () => {
+  it('contributes six sidebar views and one context gate and close action per panel tool', () => {
     const { views, viewsContainers, menus } = manifest.contributes;
     assert.deepEqual(views.bioSteward.map((view: { name: string }) => view.name),
-      ['Today', 'Checks', 'Work', 'Approvals', 'Papers & Talks']);
+      ['Today', 'Preflight', 'Work', 'RTC Board', 'Clearances', 'Papers & Talks']);
     assert.deepEqual(views.bioSteward.map((view: { when?: string }) => view.when),
-      [undefined, 'bioSteward.shell.project', 'bioSteward.shell.work', 'bioSteward.shell.approvals', 'bioSteward.shell.publication']);
+      [undefined, 'bioSteward.shell.project', 'bioSteward.shell.work', 'bioSteward.shell.project', 'bioSteward.shell.approvals', 'bioSteward.shell.publication']);
     assert.equal(viewsContainers.panel[0].title, 'Bio-STEWARD Tools');
     const entries = Object.keys(TOOLS) as (keyof typeof TOOLS)[];
     assert.deepEqual(views.bioStewardTools.map((view: { id: string; name: string; when: string }) => [view.id, view.name, view.when]),

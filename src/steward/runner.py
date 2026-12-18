@@ -164,35 +164,70 @@ class Slot:
             self.dir, self.scope, self.spec = Path(configured).expanduser(), "shared", tilde(configured)  # review N11
         else:
             self.dir, self.scope, self.spec = root / ".steward" / "slots", "repository", ".steward/slots"
-        self.name, self.permits, self.fh = name, permits, None
+        self.name, self.permits, self.fh, self.permit = name, permits, None, -1
 
-    def acquire(self, wait: bool, timeout: float | None = None) -> bool:
-        """Take a permit. `wait` waits indefinitely; `timeout` waits at most that many seconds (SR-001)."""
+    def acquire(self, wait: bool, timeout: float | None = None, *, holder: dict[str, Any] | None = None,
+                on_holding=None) -> bool:
+        """Take a permit. `wait` waits indefinitely; `timeout` waits at most that many seconds (SR-001).
+        RTC (1.3): a waiting job holds a ticket and tries the permits only at the head of the line (first come, first
+        served); a job that does not wait never cuts in while others are holding. The holder writes its record."""
+        from . import rtc
+
         self.dir.mkdir(parents=True, exist_ok=True)
+        self.holder = holder or {}
+        if not wait and timeout is None:
+            return not rtc.live_tickets(self.dir, self.name) and self._try()
         deadline = None if timeout is None else time.monotonic() + timeout
-        while True:
-            for i in range(self.permits):
-                fh = open(self.dir / f"{self.name}.{i}.lock", "a+")
-                try:
-                    fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    self.fh = fh
+        ticket = rtc.Ticket(self.dir, self.name)
+        told = False
+        try:
+            while True:
+                position = ticket.position()
+                if position == 1 and self._try():
                     return True
-                except BlockingIOError:
-                    fh.close()
-            if deadline is not None:
-                left = deadline - time.monotonic()
-                if left <= 0:
-                    return False
-                time.sleep(min(0.2, left))  # review N11: the bound is honoured, not rounded up to the poll interval
+                if not told and on_holding is not None:
+                    on_holding(position)
+                    told = True
+                if deadline is not None:
+                    left = deadline - time.monotonic()
+                    if left <= 0:
+                        return False
+                    time.sleep(min(0.2, left))  # review N11: the bound is honoured, not rounded up to the poll interval
+                    continue
+                time.sleep(0.2)
+        finally:
+            ticket.remove()
+
+    def _try(self) -> bool:
+        from . import rtc
+
+        for i in range(self.permits):
+            fh = open(self.dir / f"{self.name}.{i}.lock", "a+")
+            try:
+                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                fh.close()
                 continue
-            if not wait:
-                return False
-            time.sleep(0.2)
+            self.fh, self.permit = fh, i
+            rtc.write_holder(self.dir, self.name, i, getattr(self, "holder", {}))
+            return True
+        return False
+
+    def note(self, **fields: Any) -> None:
+        """Add the run ID (known after the permit is taken) to the holder record."""
+        if self.fh:
+            from . import rtc
+
+            rtc.note_holder(self.dir, self.name, self.permit, **fields)
 
     def release(self) -> None:
         if self.fh:
+            from . import rtc
+
+            rtc.drop_holder(self.dir, self.name, self.permit)
             fcntl.flock(self.fh, fcntl.LOCK_UN)
             self.fh.close()
+            self.fh = None
 
 
 def _tree(proc: psutil.Process) -> list[psutil.Process]:

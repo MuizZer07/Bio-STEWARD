@@ -111,6 +111,11 @@ RULES: dict[str, tuple[str, int]] = {
     "R-89": ("delegation.installed", 1),
     "R-90": ("validation.records", 1),
     "R-91": ("review.rounds", 1),
+    "R-92": ("references.snapshots", 1),
+    "R-93": ("references.current", 1),
+    "R-94": ("story.current", 1),
+    "R-95": ("paper.figure_quality", 1),
+    "R-96": ("paper.research_draft", 1),
 }
 
 AREAS: dict[str, tuple[str, ...]] = {
@@ -118,7 +123,7 @@ AREAS: dict[str, tuple[str, ...]] = {
     "contract": ("R-02", "R-03", "R-04"),
     "prior-work": ("R-05", "R-06"),
     "privacy": ("R-07",),
-    "paper": ("R-08", "R-09", "R-10", "R-11", "R-12", "R-13", "R-14", "R-15", "R-77", "R-85"),
+    "paper": ("R-08", "R-09", "R-10", "R-11", "R-12", "R-13", "R-14", "R-15", "R-77", "R-85", "R-95", "R-96"),
     "talk": ("R-21", "R-22", "R-23", "R-24", "R-25", "R-26", "R-27", "R-28", "R-29"),
     "run": ("R-31", "R-32"),
     "policy": ("R-33",),
@@ -155,6 +160,8 @@ AREAS: dict[str, tuple[str, ...]] = {
     "tidy": ("R-88",),
     "validation": ("R-90",),
     "review": ("R-91",),
+    "story": ("R-94",),
+    "references": ("R-92", "R-93"),
 }
 
 
@@ -183,6 +190,22 @@ class Ctx:
     snapshot: dict[str, bytes] = field(default_factory=dict)  # rel path -> bytes, read once per check (I2)
     require_validated: bool | None = None  # gate override for R-90
     values_cache: dict[str, Any] = field(default_factory=dict)  # paper name -> (ValuesFile | None, Computed | None, errors)
+    dataset_file_hashes: dict[str, str | None] = field(default_factory=dict)
+    dataset_members: dict[tuple[str, ...], list[tuple[str, str | None]]] = field(default_factory=dict)
+
+    def dataset_fingerprints(self, dataset) -> list[tuple[str, str | None]]:
+        from . import integrity as ig
+
+        key = tuple(dataset.paths)
+        if key not in self.dataset_members:
+            members = []
+            for filename in ig.dataset_files(self.root, dataset):
+                if filename not in self.dataset_file_hashes:
+                    self.dataset_file_hashes[filename] = ig.file_sha(self.root, filename)
+                members.append((filename, self.dataset_file_hashes[filename]))
+            self.dataset_members[key] = members
+        return self.dataset_members[key]
+
 
     def read(self, rel: str) -> bytes:
         """The file's bytes, read once per check: every rule, and the verdict's input digest, see the same snapshot
@@ -1787,7 +1810,7 @@ def r28(ctx: Ctx) -> list[Result]:
             return result("R-28", tt.dir, Status.FAIL, f"talk '{name}': a preference layer is invalid", [{"code": "R-28.prefs", "message": str(e).splitlines()[0]}])
         ratio = tk.contrast(prefs["palette.text"][0], prefs["palette.background"][0])
         need = float(prefs["accessibility.min_contrast"][0])
-        details.append({"code": "R-28.contrast", "value": round(ratio, 2), "message": f"minimum {need}"})
+        details.append({"code": "R-28.contrast", "value": round(ratio, 2), "message": f"contrast ratio, minimum {need}"})
         if ratio < need:
             causes.append(Status.FAIL)
         pdf_rel = tt.rel(tt.resolved_pdf())
@@ -2187,7 +2210,7 @@ def r36(ctx: Ctx) -> list[Result]:
             causes.append(Status.FAIL)
             details.append({"code": "R-36.role_unrecorded", "value": name, "message": f"declared {d.role} but never sealed with steward seal"})
         if recorded and recorded[0] == "sealed":
-            now = ig.dataset_hash(ctx.root, d)
+            now = ig.dataset_hash(ctx.root, d, fingerprints=ctx.dataset_fingerprints(d))
             if now != recorded[1]["content"]:
                 causes.append(Status.FAIL)
                 details.append({"code": "R-36.sealed_changed", "value": name})
@@ -2221,11 +2244,20 @@ def r37(ctx: Ctx) -> list[Result]:
         return [result("R-37", ".", Status.NOT_APPLICABLE, "no sealed datasets recorded")]
     causes, details = [], []
 
+    dataset_hashes: dict[str, set[str | None]] = {}
+
     def owner(path: str, h: str | None) -> str | None:
         for n in windows:
             d = ds.datasets.get(n)
-            if d and (any(glob_match(path, p) for p in d.paths) or (h and h in {ig.file_sha(ctx.root, f) for f in ig.dataset_files(ctx.root, d)})):
+            if d is None:
+                continue
+            if any(glob_match(path, p) for p in d.paths):
                 return n
+            if h:
+                if n not in dataset_hashes:
+                    dataset_hashes[n] = {digest for _, digest in ctx.dataset_fingerprints(d)}
+                if h in dataset_hashes[n]:
+                    return n
         return None
 
     if ctx.config.run and (ctx.root / ctx.config.run.ledger).is_file():
@@ -2782,6 +2814,14 @@ def r42(ctx: Ctx) -> list[Result]:
         details.append({"code": "R-42.audited", "message": ", ".join(f"{k} ({v} members)" for k, v in aud["artifacts"].items())})
         if aud.get("unscanned"):  # review N7: say what the content scan did not read
             details.append({"code": "R-42.members_unscanned", "value": len(aud["unscanned"]), "message": "large or binary members: names checked, content not scanned"})
+    if not arts:
+        aud = rl.audit_for(ctx.root, ctx.config, dist, read=ctx.read)
+        for f in aud["findings"]:
+            if f["code"] != "reference_not_redistributable":
+                continue
+            causes.append(Status.FAIL)
+            details.append({"code": f"R-42.{f['code']}", "path": f"{f['artifact']}:{f['member']}",
+                            **{k: f[k] for k in ("term", "line", "value") if k in f}})
     if ctx.config.evidence is not None:  # red-team B5, D4: the claim map is checked with or without distributions
         if not (ctx.root / ctx.config.evidence.claims).is_file():
             causes.append(Status.INCOMPLETE)
@@ -3019,6 +3059,28 @@ def _wrote(run: dict[str, Any], path: str, current: str) -> bool:
     return before.get("sha256") is None or before.get("sha256") != current or before.get("mtime_ns") != after_mtime
 
 
+def _freeze_and_first_run(ctx: Ctx) -> tuple[dict[str, str], dict[str, str]]:
+    """{contract: first freeze time}, {contract: first run start time}, from the integrity and run ledgers (R-39's
+    reading; an unreadable ledger counts as nothing recorded)."""
+    from . import integrity as ig
+    from . import ledger as lg
+
+    freezes: dict[str, str] = {}
+    first_run: dict[str, str] = {}
+    try:
+        if ctx.config.integrity and (ctx.root / ctx.config.integrity.ledger).is_file():
+            for e in ig.state(ctx.root, ctx.config).entries:
+                if e.get("kind") == "freeze" and e.get("snapshot", {}).get("contract"):
+                    freezes.setdefault(e["snapshot"]["contract"], e["time"])
+        if ctx.config.run and (ctx.root / ctx.config.run.ledger).is_file():
+            for e in lg.verify(ctx.root / ctx.config.run.ledger).entries:
+                if e.get("kind") == "started" and e.get("contract"):
+                    first_run.setdefault(e["contract"], e["time"])
+    except (ig.IntegrityError, OSError, ValueError):
+        return {}, {}
+    return freezes, first_run
+
+
 def r48(ctx: Ctx) -> list[Result]:
     from . import evidence as ev
 
@@ -3033,6 +3095,14 @@ def r48(ctx: Ctx) -> list[Result]:
                               [{"code": "R-48.path_outside", "path": path}], ctx.evidence(rel)))
             continue
         if not (ctx.root / path).is_file():
+            frozen, started = _freeze_and_first_run(ctx)
+            if c.id in frozen and c.id not in started:
+                # C8 (1.3, DESIGN_hooks_1.3.md §3): frozen and never run, so the output cannot exist yet
+                out.append(result("R-48", rel, Status.NOT_APPLICABLE,
+                                  f"awaiting the first run (frozen {str(frozen[c.id])[:10]})",
+                                  [{"code": "R-48.awaiting_first_run", "path": path, "value": c.id}],
+                                  ctx.evidence(rel)))
+                continue
             out.append(result("R-48", rel, Status.INCOMPLETE, "the comparison output does not exist yet",
                               [{"code": "R-48.no_output", "path": path}], ctx.evidence(rel)))
             continue
@@ -3399,6 +3469,25 @@ def r53(ctx: Ctx) -> list[Result]:
                 bad("public_term", path=rel, value=", ".join(labels), message="reword before it is sent")
             if any(h["kind"] == "controlled_access" for h in hits):
                 bad("controlled_access", path=rel, message=pv.CONTROLLED_ACCESS_MESSAGE)
+    from . import exchange_terms as xt  # 1.3 C11: an item not yet committed passes its recipient's public lists
+
+    waiting = xt.pending(ctx.root)
+    checker = xt.Checker(ctx.root, xcfg) if waiting else None
+    for place, entries in xc.items(ctx.root).items() if checker else ():
+        if place not in xt.PLACES:
+            continue
+        for rel, text in entries:
+            if rel in skipped or rel not in waiting:
+                continue
+            rec, hs = checker.check(text)
+            if rec is None:
+                continue
+            if rec.state != "ok":
+                details.append({"code": "R-53.recipient_terms_unknown", "path": rel, "value": rec.code,
+                                "message": xt.unknown_message(rec.code, rec.reason)})  # advisory: 1.x verdicts kept
+            for h in hs:
+                bad("recipient_term", path=rel, value=f"{rec.code} {h['list']}",
+                    message=f"line {h['line']}: {rec.code} refuses this word on receipt; reword it before it is sent")
     today = _date.today()
     for iid, (place, it) in parsed.items():
         st = xc.current(history.get(iid, []))
@@ -3510,6 +3599,11 @@ RULE_FUNCS: dict[str, Callable[[Ctx], list[Result]]] = {
     "R-86": r86,
     "R-89": r89,
     "R-91": r91,
+    "R-94": lambda c: __import__("steward.story", fromlist=["r94"]).r94(c),
+    "R-95": lambda c: __import__("steward.paper_quality", fromlist=["r95"]).r95(c),
+    "R-96": lambda c: __import__("steward.paper_quality", fromlist=["r96"]).r96(c),
+    "R-92": lambda c: __import__("steward.references", fromlist=["r92"]).r92(c),
+    "R-93": lambda c: __import__("steward.references", fromlist=["r93"]).r93(c),
     "R-90": r90,
     "R-66": lambda c: _process("r66", c), "R-64": lambda c: _process("r64", c), "R-65": lambda c: _process("r65", c), "R-67": lambda c: _process("r67", c),
 }

@@ -1,4 +1,7 @@
 {
+  "R-94": {"name": "story.current", "default_severity": "advisory", "gates": []},
+  "R-93": {"name": "references.current", "default_severity": "advisory", "gates": []},
+  "R-92": {"name": "references.snapshots", "default_severity": "blocking", "gates": ["default"]},
   "R-91": {"name": "review.rounds", "default_severity": "advisory", "gates": []},
   "R-90": {"name": "validation.records", "default_severity": "advisory", "gates": []},
   "R-89": {"name": "delegation.installed", "default_severity": "advisory", "gates": []},

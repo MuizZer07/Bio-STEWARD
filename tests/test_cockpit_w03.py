@@ -338,7 +338,7 @@ def test_usage_errors(cli, example, argv):
 
 
 @pytest.mark.parametrize("command", ["next", "tidy", "notifications"])
-def test_not_configured(cli, tmp_path, monkeypatch, command):
+def test_cockpit_not_configured(cli, tmp_path, monkeypatch, command):
     monkeypatch.chdir(tmp_path)
     code, out, err = cli(command, "--format", "json")
     assert code == 78 and "not a steward repository" in err

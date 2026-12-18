@@ -278,7 +278,7 @@ describe('live sprint view (T13, S9)', () => {
         writeFileSync(join(repo.root, 'development', 'sprints', `${SID}.toml`), planText);
         writeFileSync(join(repo.root, 'development', 'sprints', `${SID}.jsonl`), ledgerText);
         const out = repo.steward(['sprint', 'status', SID]);
-        const cli = new Map(out.split('\n').filter(Boolean).map((l) => l.trim().split(/\s+/) as [string, string]));
+        const cli = new Map(out.split('\n').filter(l => l.trim() && !l.trim().startsWith('window:')).map((l) => l.trim().split(/\s+/) as [string, string]));
         const ours = foldStates(parsePlan(planText), parseLedger(ledgerText).entries);
         // E01: the view lists the tasks newest first, in the order the CLI prints them (latest change, then ID).
         const shown = tasksNewestFirst(snap());

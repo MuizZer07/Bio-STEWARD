@@ -249,6 +249,17 @@
           "title": "Attempts",
           "type": "array"
         },
+        "cache_share": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cache Share"
+        },
         "cost": {
           "anyOf": [
             {
@@ -434,6 +445,18 @@
   "additionalProperties": false,
   "description": "Order: tasks by task label (A to Z); per task, models by agent then model, agents by name, files most read first, tool outputs largest first, windows oldest first, attempts newest first; `issues` A to Z. The text view prints the newest entry first.",
   "properties": {
+    "cache_share": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cache Share"
+    },
     "currency": {
       "anyOf": [
         {

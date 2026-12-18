@@ -1,0 +1,85 @@
+name: Verify listings
+# 1.3 (PLAN_v1.3.0_sprints §4.2): after the Marketplace VSIX is uploaded by hand, run this by hand. It fails unless
+# PyPI, Open VSX and the VS Code Marketplace all list the expected versions. Read-only: no token, no write.
+on:
+  workflow_dispatch:
+    inputs:
+      cli-version:
+        description: CLI version expected on PyPI (for example 1.2.0)
+        required: true
+      extension-version:
+        description: Extension version expected on Open VSX and the Marketplace (for example 1.2.0)
+        required: true
+
+permissions: {}
+
+jobs:
+  verify:
+    if: github.repository == 'MuizZer07/Bio-STEWARD'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Compare the three listings with the expected versions
+        env:
+          CLI_VERSION: ${{ inputs.cli-version }}
+          EXTENSION_VERSION: ${{ inputs.extension-version }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from urllib.error import HTTPError
+          from urllib.parse import quote
+          from urllib.request import Request, urlopen
+
+          def checked(version):
+              if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+                  raise SystemExit(f"Not a version: {version!r}")
+              return version
+
+          cli = checked(os.environ["CLI_VERSION"])
+          extension = checked(os.environ["EXTENSION_VERSION"])
+          rows = []
+
+          try:
+              with urlopen(f"https://pypi.org/pypi/bio-steward/{quote(cli, safe='')}/json", timeout=30) as r:
+                  rows.append(("PyPI", cli, json.load(r)["info"]["version"]))
+          except HTTPError as error:
+              if error.code != 404:
+                  raise
+              rows.append(("PyPI", cli, "not found"))
+
+          try:
+              with urlopen(f"https://open-vsx.org/api/MuizZer07/bio-steward/{quote(extension, safe='')}",
+                           timeout=30) as r:
+                  rows.append(("Open VSX", extension, json.load(r).get("version", "not found")))
+          except HTTPError as error:
+              if error.code != 404:
+                  raise
+              rows.append(("Open VSX", extension, "not found"))
+
+          request = Request(
+              "https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery",
+              data=json.dumps({
+                  "filters": [{"pageNumber": 1, "pageSize": 1,
+                               "criteria": [{"filterType": 7, "value": "MuizZer07.bio-steward"}]}],
+                  "assetTypes": [],
+                  "flags": 1,  # Include versions
+              }).encode(),
+              headers={"Content-Type": "application/json", "Accept": "application/json;api-version=3.0-preview.1"},
+          )
+          with urlopen(request, timeout=30) as r:
+              listing = json.load(r)["results"][0]["extensions"]
+          versions = {v["version"] for v in listing[0]["versions"]} if len(listing) == 1 else set()
+          rows.append(("Marketplace", extension, extension if extension in versions else "not found"))
+
+          bad = [row for row in rows if row[1] != row[2]]
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print("| Listing | Expected | Found |\n|---|---|---|", file=summary)
+              for name, want, got in rows:
+                  print(f"| {name} | {want} | {got} |", file=summary)
+          for name, want, got in rows:
+              print(f"{name}: expected {want}, found {got}")
+          if bad:
+              raise SystemExit("Not every listing shows the expected version: " + ", ".join(r[0] for r in bad))
+          PY
