@@ -22,6 +22,11 @@ theme:
   icon:
     repo: fontawesome/brands/github
 extra_css: [assets/extra.css]
+extra:
+  social:
+    - icon: fontawesome/brands/youtube
+      link: https://www.youtube.com/@ArtificiallyScientific
+      name: Artificially Scientific on YouTube
 nav:
   - Start: index.md
   - Recipes: recipes.md

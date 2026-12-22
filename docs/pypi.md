@@ -4,7 +4,7 @@
 
 # Bio-STEWARD
 
-Release 1.4.0.
+Release 1.4.1.
 
 **Scientific Toolkit for Engineering, Workflow Assurance, Reproducibility, and Development:** the engineering and
 integrity layer for agentic computational biology. Your agents move fast; your science stays checkable.
@@ -18,6 +18,13 @@ plugin. It keeps a deterministic record of what was planned, run, frozen, found 
 controlled operations (runs, unsealing, spend, policy changes) that you did not approve.
 
 <p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/docs/assets/demo.svg" alt="steward check catching a leaked donor, a changed GEO input and contaminated LLM test cases" width="92%"></p>
+
+## Watch: can you spot the three mistakes?
+
+<p align="center"><a href="https://youtu.be/mqwIC_NfBwI"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/video.png" alt="Watch on YouTube: Your AI Agent Made 3 Mistakes. Can You Spot Them? (1 minute)" width="72%"></a></p>
+
+More videos and Shorts on AI and biology: [Artificially Scientific](https://www.youtube.com/@ArtificiallyScientific) on YouTube, a channel Muiz Khan makes
+for fun. Fact stays fact, and fiction is labelled as fiction.
 
 ## Sign from your phone
 
@@ -49,6 +56,7 @@ The watchdog, coworker blackouts, sprint worktree modes and Resource Traffic Con
 | **The CLI** (`steward`, this package) | `uv tool install bio-steward` or `pipx install bio-steward` |
 | **The VS Code extension** (the verdict, results and cockpit panels in the editor) | [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) · [Open VSX](https://open-vsx.org/extension/MuizZer07/bio-steward) |
 | **Source, releases, issues** | [GitHub: MuizZer07/Bio-STEWARD](https://github.com/MuizZer07/Bio-STEWARD) |
+| **Videos** | [YouTube: Artificially Scientific](https://www.youtube.com/@ArtificiallyScientific) |
 | **Cite it** | [doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977) |
 
 <p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/overview.png" alt="Bio-STEWARD for VS Code: the Overview panel with the gate verdict, counts and results, and the status bar" width="88%"></p>

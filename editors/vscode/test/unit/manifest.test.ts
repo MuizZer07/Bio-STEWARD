@@ -21,19 +21,19 @@ describe('manifest', () => {
     assert.equal(manifest.publisher, 'MuizZer07');
     // The pinned CLI is the one the fixtures were generated from (scripts/fixtures.mjs checks it reports that version).
     const fixtures = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'manifest.json'), 'utf8'));
-    assert.deepEqual(manifest.bioSteward, { minimumCli: '1.0.0', testedWithCli: '1.4.0' });
+    assert.deepEqual(manifest.bioSteward, { minimumCli: '1.0.0', testedWithCli: '1.4.1' });
     assert.equal(fixtures.cli.version, manifest.bioSteward.testedWithCli);
   });
 
   // F5 numbered the builds before the first public release 0.0.x; the roadmap to v1.0 made 0.3.0 the MVP. Each
   // version is sideloaded, not published, until the Marketplace step after v1.0.
-  it('is version 1.4.0, with a CHANGELOG entry that names the CLI it requires (E03, R1 fix pass)', () => {
-    assert.equal(manifest.version, '1.4.0');
+  it('is version 1.4.1, with a CHANGELOG entry that names the CLI it requires (E03, R1 fix pass)', () => {
+    assert.equal(manifest.version, '1.4.1');
     const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
     const entries = [...changelog.matchAll(/^## (\d+\.\d+\.\d+) \(/gm)].map((m) => m[1]);
-    assert.deepEqual(entries.slice(0, 11), ['1.4.0', '1.3.0', '1.2.0', '1.1.0', '1.0.3', '1.0.2', '1.0.1', '1.0.0', '0.7.0', '0.6.0', '0.5.0'], 'the newest entry comes first');
+    assert.deepEqual(entries.slice(0, 12), ['1.4.1', '1.4.0', '1.3.0', '1.2.0', '1.1.0', '1.0.3', '1.0.2', '1.0.1', '1.0.0', '0.7.0', '0.6.0', '0.5.0'], 'the newest entry comes first');
     assert.match(changelog, /^## 1\.0\.0 \(stable, /m);
-    const top = changelog.slice(changelog.indexOf('## 1.4.0 ('), changelog.indexOf('## 1.3.0 ('));
+    const top = changelog.slice(changelog.indexOf('## 1.4.1 ('), changelog.indexOf('## 1.4.0 ('));
     assert.ok(top.includes(`requires \`bio-steward\` ${manifest.bioSteward.minimumCli}`), 'the entry names the CLI it requires');
     const stable = changelog.slice(changelog.indexOf('## 1.0.0 ('), changelog.indexOf('## 0.7.0 ('));
     assert.ok(stable.includes('### What 1.0 promises'), 'the 1.0.0 entry says what 1.0 promises');

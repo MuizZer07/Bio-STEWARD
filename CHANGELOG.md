@@ -3,6 +3,17 @@
 Stable from 1.0.0: what 1.0 keeps fixed until 2.0 is on [the stability page](docs/stability.md). On PyPI from 1.0.1
 (`bio-steward`). Versions follow semantic versioning.
 
+## 1.4.1 (2026-12-22): a video on the front pages
+
+- The README, the user guide, the PyPI page and the extension's page show a 1-minute video,
+ [Your AI Agent Made 3 Mistakes. Can You Spot Them?](https://youtu.be/mqwIC_NfBwI), and link the YouTube channel
+ [Artificially Scientific](https://www.youtube.com/@ArtificiallyScientific).
+- No command, rule, schema or setting changed.
+
+### Upgrade notes (from 1.4.0)
+- Nothing to do, and upgrading is optional. To upgrade: `uv tool upgrade bio-steward` or `pipx upgrade bio-steward`.
+ From 1.3 or earlier, read the 1.4.0 upgrade notes below.
+
 ## 1.4.0 (2026-12-22): sign on your phone, overnight runs, checks that finish
 
 ### Sign on your phone (new)

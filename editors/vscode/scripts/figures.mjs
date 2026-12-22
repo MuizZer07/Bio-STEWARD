@@ -907,6 +907,32 @@ function icon() {
 `;
 }
 
+// The poster for the 1-minute video (YouTube, "Artificially Scientific"): GitHub, PyPI and the Marketplace show no
+// video player, so the pages link this image to the video. Not a view of the extension and not a frame of the video.
+function videoPoster() {
+  const mark = icon().replace(/^<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '').trim();
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" font-family="${esc(FONT)}">
+<rect width="1280" height="720" rx="28" fill="#f3f4fd"/>
+<rect x="2" y="2" width="1276" height="716" rx="26" fill="none" stroke="#c9cdf2" stroke-width="4"/>
+<rect x="80" y="92" width="226" height="54" rx="27" fill="#1d2330"/>
+<text x="193" y="128" font-size="25" font-weight="600" fill="#ffffff" text-anchor="middle">1-minute video</text>
+<g font-size="76" font-weight="700" fill="#1d2330">
+<text x="80" y="250">Your AI Agent</text>
+<text x="80" y="340">Made 3 Mistakes.</text>
+<text x="80" y="430" fill="#0b6f72">Can You Spot Them?</text>
+</g>
+<circle cx="136" cy="560" r="56" fill="#4b4fd8"/>
+<path d="M120 530 L168 560 L120 590 Z" fill="#ffffff" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/>
+<text x="220" y="552" font-size="34" font-weight="700" fill="#1d2330">Watch on YouTube</text>
+<text x="220" y="594" font-size="27" fill="#4a5163">Artificially Scientific</text>
+<g transform="translate(872 172) scale(2.5)">
+${mark}
+</g>
+<text x="1032" y="560" font-size="52" font-weight="700" fill="#0b6f72" text-anchor="middle">Bio-STEWARD</text>
+</svg>
+`;
+}
+
 // ── Write or verify ─────────────────────────────────────────────────────────────────────────────────────────
 
 // name → [draw, SVG path, PNG path, zoom], paths relative to the extension folder.
@@ -918,6 +944,7 @@ const FIGURES = {
   'research-map': [researchMapFigure], 'research-map-image': [researchMapImage], 'pdf-viewer': [pdfViewerFigure],
   agents: [agentsFigure], 'token-trend': [tokenTrendImage], 'release-readiness': [releaseReadinessFigure],
   'cli-1.0': [cli10Figure],
+  video: [videoPoster, 'media/readme/video.svg', 'media/readme/video.png', 1],
   icon: [icon, 'media/icon.svg', 'icon.png', 1],
 };
 

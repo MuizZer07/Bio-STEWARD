@@ -2,7 +2,7 @@
 
 # Bio-STEWARD for VS Code
 
-Release 1.4.0.
+Release 1.4.1.
 
 Keep research work checkable and monitor running work inside VS Code and jump straight to the files that need attention: a gene
 symbol a spreadsheet turned into a date, a data table missing a required column, a record a paper still needs.
@@ -10,6 +10,10 @@ Start with **Quick setup**; you add checks for your own project as you go.
 The same sidebar tells you what needs you today, what work is open and what waits for your approval.
 
 ![The Bio-STEWARD sidebar after a first check: Today says two check problems need attention, Checks names them, Work shows tasks in review or blocked, and the status bar says 2 problems](media/readme/sidebar.png)
+
+## Watch: can you spot the three mistakes?
+
+[![Watch on YouTube: Your AI Agent Made 3 Mistakes. Can You Spot Them? (1 minute)](media/readme/video.png)](https://youtu.be/mqwIC_NfBwI)
 
 ## Get started in three steps
 
@@ -97,6 +101,7 @@ The [full guide](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/
 - [Full VS Code guide](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/vscode.md)
 - [The command-line tool on PyPI](https://pypi.org/project/bio-steward/)
 - [Changelog](CHANGELOG.md)
+- [Videos on YouTube: Artificially Scientific](https://www.youtube.com/@ArtificiallyScientific), a channel on AI and biology that Muiz Khan makes for fun
 - [Cite Bio-STEWARD · DOI 10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977)
 - [MIT licence](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
 - [Source, releases and issues](https://github.com/MuizZer07/Bio-STEWARD)

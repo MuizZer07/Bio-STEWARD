@@ -4,6 +4,13 @@ The extension has its own version numbers and tags (`vscode-vX.Y.Z`). The builds
 numbered 0.0.x. Since then each extension version names the CLI it was tested with and is built as a `.vsix` that is
 sideloaded in the adopting projects; it goes to the Marketplace only after v1.0. Newest first.
 
+## 1.4.1 (2026-12-22): a video on the extension's page
+
+This extension requires `bio-steward` 1.0.0 or newer and is tested against CLI 1.4.1.
+
+- The page shows a 1-minute video and links the YouTube channel Artificially Scientific. The extension itself works as
+  in 1.4.0.
+
 ## 1.4.0 (2026-12-22): Tonight, refused pushes, fewer views
 
 This extension requires `bio-steward` 1.0.0 or newer and tests its new views against CLI 1.4.0.

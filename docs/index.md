@@ -29,10 +29,16 @@ is something your agent can do for you; the commands are shown so you can check 
 
 ![steward check catching a leaked donor, a changed input and contaminated LLM test cases](assets/demo.svg)
 
+## Watch: can you spot the three mistakes?
+[![Watch on YouTube: Your AI Agent Made 3 Mistakes. Can You Spot Them? (1 minute)](https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/video.png)](https://youtu.be/mqwIC_NfBwI)
+
+More videos and Shorts on AI and biology: [Artificially Scientific](https://www.youtube.com/@ArtificiallyScientific) on YouTube, a channel Muiz Khan makes
+for fun. Fact stays fact, and fiction is labelled as fiction.
+
 ## Install
 ```bash
 pipx install bio-steward                                                   # a development tool, from PyPI
-# or pinned to a release tag: pipx install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.4.0"
+# or pinned to a release tag: pipx install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.4.1"
 steward init --skills .agents/skills                                       # configuration, templates and skills
 steward check --summary
 ```
@@ -43,6 +49,7 @@ It is never a runtime dependency of your project.
 | The CLI | [PyPI: bio-steward](https://pypi.org/project/bio-steward/) |
 | The VS Code extension | [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) · [Open VSX](https://open-vsx.org/extension/MuizZer07/bio-steward) · [the guide](guides/vscode.md) |
 | Source, releases, issues | [GitHub: MuizZer07/Bio-STEWARD](https://github.com/MuizZer07/Bio-STEWARD) |
+| Videos | [YouTube: Artificially Scientific](https://www.youtube.com/@ArtificiallyScientific) |
 | Cite it | [doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977) |
 
 ## Who it is for
