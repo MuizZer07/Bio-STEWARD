@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-DyillBNk13uTAiZORXamCyVYhSiOwZ9yd9PBOWFL6Zc='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-9WJo975XGooYnEwH5pGybsQ9fSEI0IIrqDLgjFTyEl0='; base-uri 'none'; form-action 'none'">
 <title>Sign a Steward request</title>
 <style>
 :root { color-scheme: light dark; --bg: #fff; --ink: #1b1f24; --soft: #5b6470; --line: #d9dee4; --card: #f5f7f9; --go: #17713f; --warn: #8a3b00; --warnbg: #fff2e2; }
@@ -32,7 +32,7 @@ code { font-size: .9em; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
-<main id="app"><noscript>This page needs JavaScript to sign on your phone. It sends nothing anywhere.</noscript></main>
+<main id="app"><noscript>This page needs JavaScript to sign. It sends nothing anywhere.</noscript></main>
 <script>
 "use strict";
 // Sign a Steward request with a passkey. No network request, no library. What is shown is read from the bytes signed.
@@ -155,7 +155,7 @@ function review(req) {
   const f = req.fields, [verb, warning] = VERBS[f.action];
   const row = (name, value) => [el("dt", null, name), el("dd", null, visible(value))];
   const read = el("input", { type: "checkbox" }), mustRead = GRAVE.includes(f.action);
-  const go = el("button", { type: "button" }, "Sign with Face ID");
+  const go = el("button", { type: "button" }, "Sign with passkey");
   const failed = el("p", { className: "warn", hidden: true });
   const over = () => Date.parse(f.expires) <= Date.now();
   const ready = () => { if (over()) go.textContent = "This request has expired"; go.disabled = over() || (mustRead && !read.checked); };
@@ -169,7 +169,7 @@ function review(req) {
         el("p", null, "Copy this code and paste it into the chat. Your computer checks it before anything counts as approved."),
         el("p", { className: "soft" }, `${verb} · ${visible(f.repo_id)} · request ${f.nonce.slice(0, 8)}. The code works once, for this request only.`));
     } catch (e) {
-      failed.textContent = e.name === "NotAllowedError" ? "Not signed. Face ID was cancelled, or this phone has no signing key." : `Not signed: ${e.message}.`;
+      failed.textContent = e.name === "NotAllowedError" ? "Not signed. It was cancelled, or this device has no signing key." : `Not signed: ${e.message}.`;
       failed.hidden = false; ready();
     }
   };
@@ -194,7 +194,7 @@ function setup() {
         el("p", null, "Before you sign the change at your computer, check that it shows this fingerprint:"), el("p", { className: "card" }, made.fingerprint));
     } catch (e) { failed.textContent = `No key was created: ${e.message}`; failed.hidden = false; }
   };
-  show(el("h1", null, "Sign from this phone"), el("p", null, "This makes a passkey for signing Steward requests. The secret half stays in your phone's keychain, behind Face ID."),
+  show(el("h1", null, "Sign from this device"), el("p", null, "This makes a passkey for signing Steward requests. The secret half stays in your keychain, behind Face ID, your fingerprint or your passcode."),
     el("p", { className: "soft" }, "You do this once. The key counts only after you approve it at your computer."), go, failed);
 }
 
