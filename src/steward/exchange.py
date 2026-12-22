@@ -29,6 +29,7 @@ from typing import Any, Collection, Iterator, Literal, Sequence
 
 from pydantic import Field, ValidationError, model_validator
 
+from .fsutil import CONFIG_NAME
 from .models import ExchangePeer, ExchangeSection, Strict, Text
 
 FOLDER = "exchange"
@@ -915,7 +916,7 @@ def peer_outbox(path: Path, sha: str, sub: str = "outbox") -> list[tuple[str, by
     out = git_run(path, "ls-tree", "-z", f"{sha}:{FOLDER}/{sub}", timeout=30)
     if out.returncode != 0:
         raise PeerError(f"cannot list the peer's {sub}/")
-    found = []
+    wanted: list[tuple[str, bytes]] = []
     for rec in out.stdout.split(b"\0"):
         if not rec:
             continue
@@ -924,11 +925,24 @@ def peer_outbox(path: Path, sha: str, sub: str = "outbox") -> list[tuple[str, by
         fname = name.decode("utf-8", errors="replace")
         if kind != b"blob" or mode not in (b"100644", b"100755") or not fname.endswith(".md") or "/" in fname:
             continue
-        blob = git_run(path, "cat-file", "blob", obj.decode(), timeout=30)
-        if blob.returncode:
+        wanted.append((fname, obj))
+    if not wanted:
+        return []
+    # 1.4.0 (A6): one git process for the whole folder, not one per file
+    batch = git_run(path, "cat-file", "--batch", input=b"".join(o + b"\n" for _, o in wanted), timeout=60)
+    found, data, pos = [], batch.stdout, 0
+    for fname, obj in wanted:
+        end = data.find(b"\n", pos)
+        head = data[pos:end].split() if end >= 0 else []
+        if batch.returncode or len(head) != 3 or head[0] != obj or head[1] != b"blob":
             raise PeerError(f"cannot read a file in the peer's {sub}/")
-        if len(blob.stdout) <= 1 << 20:
-            found.append((fname, blob.stdout))
+        size = int(head[2])
+        body = data[end + 1:end + 1 + size]
+        pos = end + 1 + size + 1
+        if len(body) != size:
+            raise PeerError(f"cannot read a file in the peer's {sub}/")
+        if size <= 1 << 20:
+            found.append((fname, body))
     return sorted(found)
 
 
@@ -948,6 +962,23 @@ def _addressed_items(path: Path, sha: str, sender: str, receiver: str) -> Iterat
                 yield item, data
 
 
+def _common_git_dir(path: Path) -> Path | None:
+    """The repository a checkout belongs to, read from its `.git` without starting git; None when it is not one."""
+    dot = path / ".git"
+    if dot.is_dir():
+        return dot.resolve()
+    if not dot.is_file():
+        return None
+    text = dot.read_text(encoding="utf-8", errors="surrogateescape").strip()
+    if not text.startswith("gitdir:"):
+        return None
+    gitdir = (path / text[len("gitdir:"):].strip()).resolve()
+    common = gitdir / "commondir"
+    if common.is_file():
+        gitdir = (gitdir / common.read_text(encoding="utf-8", errors="surrogateescape").strip()).resolve()
+    return gitdir if gitdir.is_dir() else None
+
+
 def discover_peers(root: Path, config: ExchangeSection,
                    recipients: Collection[str] = ()) -> tuple[dict[str, str | ExchangePeer], set[str]]:
     """Add registered recipients and checkouts whose committed configuration or items address this project."""
@@ -956,25 +987,41 @@ def discover_peers(root: Path, config: ExchangeSection,
     peers = dict(config.peers)
     if os.environ.get("STEWARD_NO_REGISTRY"):
         return peers, set()
-    found: dict[str, set[Path]] = {}
+    # 1.4.0 (A6): the worktrees of one repository are one peer, read at its main worktree; a linked worktree speaks for
+    # it only when no worktree listed before it does. Only two repositories with one code are ambiguous.
+    repositories: dict[Path, list[Path]] = {}
     for entry in registered():
         try:
             path = entry.resolve()
-            if path == root.resolve():
-                continue
-            sha = _checkout_head(path, "HEAD")
-            exchange = _committed_exchange(path, sha)
-            name = exchange.code
-            if name == config.code or name in peers:
-                continue
-            if name in recipients or config.code in exchange.peers or next(_addressed_items(path, sha, name, config.code), None):
-                found.setdefault(name, set()).add(path)
-        except (PeerError, OSError, subprocess.TimeoutExpired, RuntimeError):
+            common = _common_git_dir(path)
+        except (OSError, RuntimeError, ValueError):
             continue
+        if common is not None:
+            repositories.setdefault(common, []).append(path)
+    own = _common_git_dir(root.resolve())
+    found: dict[str, list[Path]] = {}
+    for common, paths in repositories.items():
+        if common == own:
+            continue
+        main = common.parent if common.name == ".git" and common.parent.is_dir() else None
+        for path in ([main] if main else []) + sorted(p for p in set(paths) if p != main):
+            try:
+                if b"[exchange" not in (path / CONFIG_NAME).read_bytes():  # no exchange here: git is not started
+                    continue
+                sha = _checkout_head(path, "HEAD")
+                exchange = _committed_exchange(path, sha)
+                name = exchange.code
+                if name != config.code and name not in peers and (
+                        name in recipients or config.code in exchange.peers
+                        or next(_addressed_items(path, sha, name, config.code), None)):
+                    found.setdefault(name, []).append(path)
+                break
+            except (PeerError, OSError, subprocess.TimeoutExpired, RuntimeError):
+                continue
     ambiguous = {name for name, paths in found.items() if len(paths) > 1}
     for name, paths in found.items():
         if name not in ambiguous:
-            peers[name] = str(next(iter(paths)))
+            peers[name] = str(paths[0])
     return peers, ambiguous
 
 
@@ -991,6 +1038,7 @@ class DeliveryStatus:
     incoming: list[Delivery] = field(default_factory=list)
     outgoing: list[Delivery] = field(default_factory=list)
     unavailable: set[str] = field(default_factory=set)
+    reasons: dict[str, str] = field(default_factory=dict)  # 1.4.0 (A6): why a peer could not be checked
 
 
 def _delivery(item: Item, data: bytes, history: dict[str, list[dict[str, Any]]] | None) -> Delivery:
@@ -1032,6 +1080,8 @@ def delivery_status(root: Path, config: ExchangeSection, *, overdue_only: bool =
     if overdue_only and not outgoing:
         return status
     peers, status.unavailable = discover_peers(root, config, outgoing.keys())
+    status.reasons = {n: "two or more repositories on this machine use this code; name one under [exchange] peers"
+                      for n in status.unavailable}
     if not overdue_only:
         try:
             ledger_path = guard(root, "log.jsonl")
@@ -1042,6 +1092,7 @@ def delivery_status(root: Path, config: ExchangeSection, *, overdue_only: bool =
         history = None
         if name in peers and not network and _peer_source(peers[name])[2]:
             status.unavailable.add(name)
+            status.reasons[name] = "declared by URL; add --fetch to read it"
         elif name in peers:
             try:
                 with peer_revision(root, name, peers[name]) as (path, sha):
@@ -1050,8 +1101,9 @@ def delivery_status(root: Path, config: ExchangeSection, *, overdue_only: bool =
                                                for item, data in _addressed_items(path, sha, name, config.code))
                     if name in outgoing:
                         history = peer_history(path, sha)
-            except PeerError:
+            except PeerError as e:
                 status.unavailable.add(name)
+                status.reasons[name] = str(e).removeprefix(f"{name}: ")
         status.outgoing.extend(_delivery(item, data, history) for item, data in outgoing.get(name, []))
     return status
 
@@ -1238,8 +1290,9 @@ def target_mismatch(root: Path, text: str, item_id: str) -> bool:
     a = answered(text)
     if a is not None and a[0] != item_id:
         return True  # U8: the binding names another item
-    tp = folder(root) / "outbox" / f"{item_id}.md"
-    return bool(a and tp.is_file() and hashlib.sha256(tp.read_bytes()).hexdigest() != a[1])
+    own = [folder(root) / place / f"{item_id}.md" for place in ("outbox", "oneway")]  # 1.4.0: a one-way notice too
+    tp = next((p for p in own if p.is_file()), None)
+    return bool(a and tp is not None and hashlib.sha256(tp.read_bytes()).hexdigest() != a[1])
 
 
 NOT_DELIVERED = re.compile(r"known issues?|deferred|declined|not (?:in|shipped)|planned|later", re.I)

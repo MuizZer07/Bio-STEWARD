@@ -1,3 +1,5 @@
+import { driftNodes, milestonesSection } from '../model/drift';
+import { orderProjects } from '../model/today';
 import { toolView } from '../model/cockpit';
 // V01 Timeline and Schedule (RELEASE_v0.24.0_SPEC): the Timeline panel of the Direction group shows `steward timeline
 // --events --format json`, newest first, grouped by month, each event opening its source; with several projects open,
@@ -18,6 +20,7 @@ export const SHOW_SCHEDULE_COMMAND = 'bioSteward.timeline.showSchedule';
 
 export class TimelineView implements vscode.Disposable {
   readonly tree = new NodeTree();
+  readonly milestonesTree = new NodeTree();
   readonly #view: vscode.TreeView<ViewNode>;
   #generation = 0;
 
@@ -31,6 +34,7 @@ export class TimelineView implements vscode.Disposable {
     const emptyKey = !projects.length ? 'none' : trusted ? '' : 'untrusted';
     void vscode.commands.executeCommand('setContext', 'bioSteward.timelineEmpty', emptyKey);
     if (!trusted || !projects.length) {
+      this.milestonesTree.set([]);
       this.tree.set([]);
       return;
     }
@@ -40,12 +44,17 @@ export class TimelineView implements vscode.Disposable {
     }));
     const canonical = await canonicalFolders(inputs);
     if (generation !== this.#generation) return;
-    this.tree.set(timelineNodes(inputs, { canonical: (folder) => canonical.get(folder) ?? folder }));
+    const ordered = orderProjects(open, (project) => project.state.audit);
+    this.milestonesTree.set(driftNodes(ordered.map((project) => ({
+      root: project.root, name: project.name, timeline: project.state.timeline,
+    }))));
+    this.tree.set([...milestonesSection(this.milestonesTree.nodes), ...timelineNodes(inputs, { canonical: (folder) => canonical.get(folder) ?? folder })]);
   }
 
   dispose(): void {
     this.#view.dispose();
     this.tree.dispose();
+    this.milestonesTree.dispose();
   }
 }
 

@@ -57,6 +57,18 @@ def _set_released(root: Path, date: str) -> None:
     citation.write_text(re.sub(r"^(version: .+)$", rf"\1\ndate-released: {date}", text, count=1, flags=re.MULTILINE))
 
 
+def test_the_release_commit_may_name_its_version_before_it_is_published(tmp_path):
+    tool = _tool()
+    root = _copy(tmp_path)
+    identity = root / "release_identity.toml"
+    version = re.search(r'^version = "(.+)"$', identity.read_text(), re.MULTILINE).group(1)
+    identity.write_text(re.sub(r'^published_version = ".*"$', 'published_version = "0.9.0"', identity.read_text(), flags=re.MULTILINE))
+    assert tool.problems(root) == []
+    readme = root / "README.md"
+    readme.write_text(readme.read_text().replace(f"latest release `v{version}`", "latest release `v0.8.0`"))
+    assert tool.problems(root) == ["README.md: missing or inconsistent version/channel marker"]
+
+
 def test_final_needs_a_dated_release_matching_citation(tmp_path):
     tool = _tool()
     root = _copy(tmp_path)
@@ -70,3 +82,26 @@ def test_final_needs_a_dated_release_matching_citation(tmp_path):
     assert found == ["CITATION.cff: date-released 2026-12-21 differs from CHANGELOG.md's 2026-12-20"], found
     _set_released(root, "2026-12-20")
     assert tool.problems(root, final=True) == []
+
+
+def test_final_needs_the_readme_to_name_the_release(tmp_path):
+    """1.3.0 shipped a README naming 1.2.0 as the latest release; --final now refuses that."""
+    tool = _tool()
+    root = _copy(tmp_path)
+    identity = (root / "release_identity.toml").read_text()
+    version = re.search(r'^version = "(.+)"$', identity, re.MULTILINE).group(1)
+    _set_heading(root, version, "(2026-12-20)")
+    _set_released(root, "2026-12-20")
+    readme = root / "README.md"
+    text = readme.read_text()
+    readme.write_text(text.replace(f"version-{version}%20stable", "version-0.9.0%20stable")
+                      .replace(f"latest release `v{version}`.**", "latest release `v0.9.0`.** Candidate under review."))
+    (root / "release_identity.toml").write_text(re.sub(r'^published_version = ".*"$', 'published_version = "0.9.0"',
+                                                       identity, count=1, flags=re.MULTILINE))
+    found = tool.problems(root, final=True)
+    assert any("version badge" in f for f in found), found
+    assert any("status line" in f for f in found), found
+    assert any("candidate" in f for f in found), found
+    readme.write_text(text)
+    assert tool.problems(root, final=True) == []
+

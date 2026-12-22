@@ -1,5 +1,45 @@
 {
   "$defs": {
+    "ClosedSet": {
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "By"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "replaced",
+            "retired"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "time": {
+          "title": "Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "state",
+        "by",
+        "time"
+      ],
+      "title": "ClosedSet",
+      "type": "object"
+    },
     "DatasetStatus": {
       "additionalProperties": false,
       "properties": {
@@ -65,6 +105,13 @@
         "$ref": "#/$defs/FrozenStatus"
       },
       "title": "Frozen",
+      "type": "array"
+    },
+    "history": {
+      "items": {
+        "$ref": "#/$defs/ClosedSet"
+      },
+      "title": "History",
       "type": "array"
     },
     "schema": {

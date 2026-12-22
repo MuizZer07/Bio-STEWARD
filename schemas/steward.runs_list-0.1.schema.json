@@ -1,0 +1,269 @@
+{
+  "$defs": {
+    "QueuedRun": {
+      "additionalProperties": false,
+      "properties": {
+        "actual_min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Actual Min"
+        },
+        "added": {
+          "title": "Added",
+          "type": "string"
+        },
+        "after": {
+          "items": {
+            "type": "string"
+          },
+          "title": "After",
+          "type": "array"
+        },
+        "approved_until": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Approved Until"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Command"
+        },
+        "cost": {
+          "enum": [
+            "none",
+            "local",
+            "paid"
+          ],
+          "title": "Cost",
+          "type": "string"
+        },
+        "count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Count"
+        },
+        "cwd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cwd"
+        },
+        "estimate_min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Estimate Min"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Label"
+        },
+        "mem_mb": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mem Mb"
+        },
+        "needs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Needs",
+          "type": "array"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Note"
+        },
+        "run": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Run"
+        },
+        "runbook": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Runbook"
+        },
+        "slot": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Slot"
+        },
+        "state": {
+          "enum": [
+            "waiting",
+            "ready",
+            "approved",
+            "started",
+            "done",
+            "dropped"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "task": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Task"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "waits_for": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Waits For",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "task",
+        "command",
+        "runbook",
+        "count",
+        "estimate_min",
+        "mem_mb",
+        "slot",
+        "cost",
+        "label",
+        "cwd",
+        "state",
+        "needs",
+        "after",
+        "waits_for",
+        "added",
+        "run",
+        "actual_min",
+        "note",
+        "approved_until"
+      ],
+      "title": "QueuedRun",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The run queue (`steward runs list`, 1.4.0, B1): long runs kept for later, each with its state. `waiting` entries\nwait for something (`waits_for`); `approved` ones may start once until `approved_until`. Done and dropped entries\nare listed with `--all`. Order: as added.",
+  "properties": {
+    "ask_over_min": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Ask Over Min"
+    },
+    "runs": {
+      "items": {
+        "$ref": "#/$defs/QueuedRun"
+      },
+      "title": "Runs",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.runs_list/0.1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "runs",
+    "ask_over_min"
+  ],
+  "title": "RunsList",
+  "type": "object"
+}

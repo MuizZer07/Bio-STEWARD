@@ -10,6 +10,8 @@ import {
   closedLine, countLines, elapsed, handoffNodes, handoffShowCommand, handoffsNewestFirst, parseHandoffs, parseSprints,
   parseTokensTrend, sprintHistoryNodes, sprintSummary, trendLogsLine, trendNodes, type HandoffsDocument, type SprintsDocument, type TokensTrendDocument,
 } from '../../src/model/agentWorkspace';
+import { pastSprintRows, pastSprintsSection } from '../../src/model/tasks';
+import { trendSection, visibleTrendRows } from '../../src/model/agentWorkspace';
 import { PANELS } from '../../src/model/panels';
 import { chartHtml, parseChartImage } from '../../src/model/researchMap';
 import type { ViewNode } from '../../src/model/views';
@@ -70,7 +72,7 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
 
   it('puts the three panels in the Agents group, each with a refresh command', () => {
     for (const id of ['handoffs', 'sprintHistory', 'tokenTrends'] as const) {
-      assert.equal(PANELS[id].group, 'Agents');
+      assert.equal(PANELS[id].group, id === 'handoffs' ? 'Agents' : 'Work');
       assert.equal(PANELS[id].refresh, `bioSteward.${id}.refresh`);
     }
   });
@@ -322,4 +324,19 @@ describe('Agents group: Handoffs, Sprint History, Token Trends (B01)', () => {
     const nodes = sprintHistoryNodes(two);
     assert.deepEqual(nodes.map((n) => [n.kind, n.label]), [['agents-project', 'geo-agents'], ['agents-project', 'other']]);
   });
+});
+
+it('D3 hides empty history and trend sections, and keeps populated sections collapsed', () => {
+  assert.deepEqual(pastSprintsSection(pastSprintRows([{ ...one, read: { kind: 'ready', doc: { sprints: [] } } }])), []);
+  assert.deepEqual(pastSprintsSection(pastSprintRows([one])), []);
+  assert.deepEqual(trendSection(visibleTrendRows([{ ...one, by: 'sprint', read: { kind: 'ready', doc: trend('sprint', 'geo') } }])), []);
+  assert.deepEqual(trendSection(visibleTrendRows([{ ...one, by: 'sprint' }])), []);
+  const history = pastSprintsSection(pastSprintRows([{ ...one, read: { kind: 'ready', doc: sprints() } }]));
+  assert.equal(history[0].label, `Past sprints (${sprints().sprints.length})`);
+  assert.ok(!history[0].expanded);
+  const trendRows = visibleTrendRows([{ ...one, by: 'sprint', read: { kind: 'ready', doc: trend() } }]);
+  const section = trendSection(trendRows)[0];
+  assert.equal(section.label, 'Trend');
+  assert.ok(!section.expanded);
+  assert.equal(section.children, trendRows);
 });

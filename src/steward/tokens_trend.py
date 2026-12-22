@@ -42,7 +42,7 @@ def _collect(root: Path, cfg: StewardConfig, current: datetime, given: dict[str,
     windows, issues = tokens._windows(root, cfg)
     found, more = tokens._record_windows(root, cfg, {w.task for w in windows})
     windows, issues = [*windows, *found], issues | more
-    sources, logs = tokens._sources(tokens.log_paths(root, cfg, given), None, include_tools=True)
+    sources, logs = tokens._sources(root, tokens.log_paths(root, cfg, given), None, include_tools=True)
     everything = tokens.Window(task="all activity", start=datetime(1970, 1, 1, tzinfo=timezone.utc), end=None,
                                source="all activity")
     if not windows:

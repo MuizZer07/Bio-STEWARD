@@ -15,6 +15,14 @@ import { basename, delimiter, join, resolve } from 'node:path';
 import { defineConfig } from '@vscode/test-cli';
 import { downloadAndUnzipVSCode } from '@vscode/test-electron';
 import { buildSprintWorkspace } from './scripts/sprint-workspace.mjs';
+import { screenRefusal } from './scripts/screen-guard.mjs';
+
+// Before anything is prepared or downloaded: no window opens on a developer's Mac, whichever command was used.
+const refusal = screenRefusal();
+if (refusal) {
+  console.error(refusal);
+  process.exit(2);
+}
 
 // The VS Code release the host tests run in (stable on 2026-11-26, as in the feasibility record).
 const VSCODE_VERSION = '1.148.0';

@@ -86,6 +86,8 @@ type Capabilities = {
   readonly reviewImpact: boolean;
   readonly pendingJson: boolean;
   readonly authorizePrune: boolean;
+  // CLI 1.4.0+: `authorize phone link` and `authorize receive` (terminal commands, not in the JSON interface).
+  readonly passkeySigning: boolean;
   readonly decisionsJson: boolean;
   readonly timelineJson: boolean;
   readonly sprintStatusJson: boolean;
@@ -193,6 +195,7 @@ export class FeatureDetector {
             reviewImpact: offers('review', 'impact', 'ROUND', '--format', 'json'),
             // The published interface enumerates JSON commands. Prune is terminal-only.
             authorizePrune: offers('authorize', 'prune') || compareVersions(version, '1.1.0') >= 0,
+            passkeySigning: compareVersions(version, '1.4.0') >= 0,
             pendingJson: offers('authorize', 'pending', '--format', 'json'),
             decisionsJson: offers('decisions', '--format', 'json'),
             timelineJson: offers('timeline', '--format', 'json'),

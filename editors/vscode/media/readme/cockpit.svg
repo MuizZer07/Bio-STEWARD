@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="1276" viewBox="0 0 760 1276" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
-<rect width="760" height="1276" rx="10" fill="#1f1f1f"/>
-<rect width="760" height="1194" rx="10" fill="#181818"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="1332" viewBox="0 0 760 1332" font-family="-apple-system, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13">
+<rect width="760" height="1332" rx="10" fill="#1f1f1f"/>
+<rect width="760" height="1282" rx="10" fill="#181818"/>
 <rect x="0" y="0" width="760" height="144" fill="#181818"/>
 <text x="8" y="17" fill="#bbbbbb" font-size="11" font-weight="700">⌄  Work</text>
 <text x="748" y="17" fill="#9d9d9d" font-size="12" text-anchor="end">⟳  ?</text>
@@ -10,7 +10,7 @@
 <text x="23" y="107.5" fill="#9d9d9d" font-weight="700" font-size="12.5">☰</text><text x="40" y="107" fill="#cccccc">Methods<tspan dx="7" fill="#9d9d9d">GO recorded</tspan></text>
 <text x="23" y="129.5" fill="#9d9d9d" font-weight="700" font-size="12.5">☰</text><text x="40" y="129" fill="#cccccc">Load series<tspan dx="7" fill="#9d9d9d">in progress</tspan></text>
 <rect x="0" y="150" width="760" height="430" fill="#181818"/>
-<text x="8" y="167" fill="#bbbbbb" font-size="11" font-weight="700">⌄  WORK · TOKENS</text>
+<text x="8" y="167" fill="#bbbbbb" font-size="11" font-weight="700">⌄  Tokens</text>
 <text x="748" y="167" fill="#9d9d9d" font-size="12" text-anchor="end">▷  ■  ⟳  ?</text>
 <text x="23" y="191.5" fill="#75beff" font-weight="700" font-size="12.5">i</text><text x="40" y="191" fill="#cccccc">Per task</text>
 <text x="8" y="213" fill="#9d9d9d" font-size="12">›</text><text x="23" y="213.5" fill="#9d9d9d" font-weight="700" font-size="12.5">Σ</text><text x="40" y="213" fill="#cccccc">Total<tspan dx="7" fill="#9d9d9d">53,510 tokens · 8 tasks (5 without counts) · estimated cost 0.05055 USD (2 of 8 tasks priced)</tspan></text>
@@ -31,7 +31,7 @@
 <text x="22" y="543" fill="#9d9d9d" font-size="12">›</text><text x="37" y="543.5" fill="#9d9d9d" font-weight="700" font-size="12.5">◷</text><text x="54" y="543" fill="#cccccc">Windows (1)<tspan dx="7" fill="#9d9d9d">sprint ledger</tspan></text>
 <text x="8" y="565" fill="#9d9d9d" font-size="12">›</text><text x="23" y="565.5" fill="#9d9d9d" font-weight="700" font-size="12.5">▫</text><text x="40" y="565" fill="#cccccc">Sources<tspan dx="7" fill="#9d9d9d">claude available · codex unavailable · gemini unavailable</tspan></text>
 <rect x="0" y="586" width="760" height="210" fill="#181818"/>
-<text x="8" y="603" fill="#bbbbbb" font-size="11" font-weight="700">⌄  DIRECTION · DECISIONS</text>
+<text x="8" y="603" fill="#bbbbbb" font-size="11" font-weight="700">⌄  Decisions</text>
 <text x="748" y="603" fill="#9d9d9d" font-size="12" text-anchor="end">▤  ⟳  ?</text>
 <text x="23" y="627.5" fill="#75beff" font-weight="700" font-size="12.5">i</text><text x="40" y="627" fill="#cccccc">Decisions log<tspan dx="7" fill="#9d9d9d">Configured in this project</tspan></text>
 <text x="23" y="649.5" fill="#9d9d9d" font-weight="700" font-size="12.5">▤</text><text x="40" y="649" fill="#cccccc">development/DECISIONS.md<tspan dx="7" fill="#9d9d9d">Default decisions log</tspan></text>
@@ -41,27 +41,29 @@
 <text x="37" y="737.5" fill="#9d9d9d" font-weight="700" font-size="12.5">§</text><text x="54" y="737" fill="#cccccc">2000-03-01: Report effect sizes<tspan dx="7" fill="#9d9d9d">every table reports effect sizes with intervals.</tspan></text>
 <text x="37" y="759.5" fill="#9d9d9d" font-weight="700" font-size="12.5">§</text><text x="54" y="759" fill="#cccccc">2000-03-01: Kick-off approved<tspan dx="7" fill="#9d9d9d">start the reanalysis.</tspan></text>
 <text x="37" y="781.5" fill="#9d9d9d" font-weight="700" font-size="12.5">§</text><text x="54" y="781" fill="#cccccc">2000-02-01: Use the series as published<tspan dx="7" fill="#9d9d9d">analyse GSE7621 as deposited, without re-normalising.</tspan></text>
-<rect x="0" y="802" width="760" height="386" fill="#181818"/>
-<text x="8" y="819" fill="#bbbbbb" font-size="11" font-weight="700">⌄  DIRECTION · MILESTONES AND DRIFT</text>
-<text x="748" y="819" fill="#9d9d9d" font-size="12" text-anchor="end">⟳  ?</text>
-<text x="23" y="843.5" fill="#75beff" font-weight="700" font-size="12.5">i</text><text x="40" y="843" fill="#cccccc">Milestones and drift<tspan dx="7" fill="#9d9d9d">Latest due first</tspan></text>
-<text x="23" y="865.5" fill="#89d185" font-weight="700" font-size="12.5">✓</text><text x="40" y="865" fill="#cccccc">Data release<tspan dx="7" fill="#9d9d9d">ready · 26698.5 days left</tspan></text>
-<text x="23" y="887.5" fill="#75beff" font-weight="700" font-size="12.5">→</text><text x="40" y="887" fill="#cccccc">Internal review<tspan dx="7" fill="#9d9d9d">on track · 26514.0 days left</tspan></text>
-<text x="23" y="909.5" fill="#f48771" font-weight="700" font-size="12.5">✗</text><text x="40" y="909" fill="#cccccc">Preprint<tspan dx="7" fill="#9d9d9d">late · 9461.0 days ago</tspan></text>
-<text x="23" y="931.5" fill="#cca700" font-weight="700" font-size="12.5">!</text><text x="40" y="931" fill="#cccccc">Conference abstract<tspan dx="7" fill="#9d9d9d">due (record its outcome) · 9675.0 days ago</tspan></text>
-<text x="23" y="953.5" fill="#89d185" font-weight="700" font-size="12.5">✓</text><text x="40" y="953" fill="#cccccc">Kick-off<tspan dx="7" fill="#9d9d9d">met · 9767.0 days ago</tspan></text>
-<text x="8" y="975" fill="#9d9d9d" font-size="12">⌄</text><text x="23" y="975.5" fill="#cca700" font-weight="700" font-size="12.5">◐</text><text x="40" y="975" fill="#cccccc">Moved dates (1)</text>
-<text x="37" y="997.5" fill="#cca700" font-weight="700" font-size="12.5">▦</text><text x="54" y="997" fill="#cccccc">Internal review<tspan dx="7" fill="#9d9d9d">2099-06-01T00:00:00+00:00 → 2099-07-01T00:00:00+00:00 (+30 days) · no decision reco…</tspan></text>
-<text x="8" y="1019" fill="#9d9d9d" font-size="12">⌄</text><text x="23" y="1019.5" fill="#cca700" font-weight="700" font-size="12.5">◐</text><text x="40" y="1019" fill="#cccccc">Scope (1)</text>
-<text x="37" y="1041.5" fill="#9d9d9d" font-weight="700" font-size="12.5">≔</text><text x="54" y="1041" fill="#cccccc">GEO-006<tspan dx="7" fill="#9d9d9d">no milestone names it</tspan></text>
-<text x="8" y="1063" fill="#9d9d9d" font-size="12">⌄</text><text x="23" y="1063.5" fill="#cca700" font-weight="700" font-size="12.5">◐</text><text x="40" y="1063" fill="#cccccc">Order (3)</text>
-<text x="37" y="1085.5" fill="#9d9d9d" font-weight="700" font-size="12.5">⇄</text><text x="54" y="1085" fill="#cccccc">Data release started before Internal review finished<tspan dx="7" fill="#9d9d9d">started: GEO-002</tspan></text>
-<text x="37" y="1107.5" fill="#9d9d9d" font-weight="700" font-size="12.5">⇄</text><text x="54" y="1107" fill="#cccccc">Data release started before Preprint finished<tspan dx="7" fill="#9d9d9d">started: GEO-002</tspan></text>
-<text x="37" y="1129.5" fill="#9d9d9d" font-weight="700" font-size="12.5">⇄</text><text x="54" y="1129" fill="#cccccc">Internal review started before Preprint finished<tspan dx="7" fill="#9d9d9d">started: GEO-004</tspan></text>
-<text x="8" y="1151" fill="#9d9d9d" font-size="12">⌄</text><text x="23" y="1151.5" fill="#cca700" font-weight="700" font-size="12.5">◐</text><text x="40" y="1151" fill="#cccccc">Changes without a decision (1)</text>
-<text x="37" y="1173.5" fill="#cca700" font-weight="700" font-size="12.5">◉</text><text x="54" y="1173" fill="#cccccc">Internal review changed<tspan dx="7" fill="#9d9d9d">2099-06-01T00:00:00+00:00 → 2099-07-01T00:00:00+00:00 · 2000-01-01</tspan></text>
-<text x="16" y="1216" font-size="11.5" fill="#8b949e">Drawing of the Tasks, Tokens, Decisions, and Milestones and Drift panels in their full forms on CLI 0.24, rendered by</text>
-<text x="16" y="1232" font-size="11.5" fill="#8b949e">their view models from the fixture outputs of steward task board, steward tokens report (a recorded sprint with</text>
-<text x="16" y="1248" font-size="11.5" fill="#8b949e">stand-in agent logs: the tasks with counts show their tokens by model, the others say why they have none), steward</text>
-<text x="16" y="1264" font-size="11.5" fill="#8b949e">decisions and steward timeline (not a screenshot).</text>
+<rect x="0" y="802" width="760" height="474" fill="#181818"/>
+<text x="8" y="819" fill="#bbbbbb" font-size="11" font-weight="700">⌄  Timeline</text>
+<text x="748" y="819" fill="#9d9d9d" font-size="12" text-anchor="end">∿  ⟳  ?</text>
+<text x="8" y="843" fill="#9d9d9d" font-size="12">⌄</text><text x="22" y="843" fill="#cccccc">Milestones</text>
+<text x="37" y="865.5" fill="#cca700" font-weight="700" font-size="12.5">!</text><text x="54" y="865" fill="#cccccc">Conference abstract<tspan dx="7" fill="#9d9d9d">due (record its outcome) · 9675.0 days ago</tspan></text>
+<text x="37" y="887.5" fill="#f48771" font-weight="700" font-size="12.5">✗</text><text x="54" y="887" fill="#cccccc">Preprint<tspan dx="7" fill="#9d9d9d">late · 9461.0 days ago</tspan></text>
+<text x="22" y="909" fill="#9d9d9d" font-size="12">›</text><text x="37" y="909.5" fill="#75beff" font-weight="700" font-size="12.5">→</text><text x="54" y="909" fill="#cccccc">Internal review<tspan dx="7" fill="#9d9d9d">on track · 26514.0 days left · 3 drift</tspan></text>
+<text x="22" y="931" fill="#9d9d9d" font-size="12">›</text><text x="37" y="931.5" fill="#89d185" font-weight="700" font-size="12.5">✓</text><text x="54" y="931" fill="#cccccc">Data release<tspan dx="7" fill="#9d9d9d">ready · 26698.5 days left · 2 drift</tspan></text>
+<text x="37" y="953.5" fill="#89d185" font-weight="700" font-size="12.5">✓</text><text x="54" y="953" fill="#cccccc">Kick-off<tspan dx="7" fill="#9d9d9d">met · 9767.0 days ago</tspan></text>
+<text x="22" y="975" fill="#9d9d9d" font-size="12">›</text><text x="36" y="975" fill="#cccccc">Drift</text>
+<text x="23" y="997.5" fill="#75beff" font-weight="700" font-size="12.5">i</text><text x="40" y="997" fill="#cccccc">Research timeline<tspan dx="7" fill="#9d9d9d">Newest first</tspan></text>
+<text x="8" y="1019" fill="#9d9d9d" font-size="12">⌄</text><text x="23" y="1019.5" fill="#9d9d9d" font-weight="700" font-size="12.5">▦</text><text x="40" y="1019" fill="#cccccc">January 2100<tspan dx="7" fill="#9d9d9d">1 event</tspan></text>
+<text x="37" y="1041.5" fill="#89d185" font-weight="700" font-size="12.5">◆</text><text x="54" y="1041" fill="#cccccc">Data release<tspan dx="7" fill="#9d9d9d">2100-01-01 11:59 UTC · milestone · ready</tspan></text>
+<text x="8" y="1063" fill="#9d9d9d" font-size="12">⌄</text><text x="23" y="1063.5" fill="#9d9d9d" font-weight="700" font-size="12.5">▦</text><text x="40" y="1063" fill="#cccccc">July 2099<tspan dx="7" fill="#9d9d9d">1 event</tspan></text>
+<text x="37" y="1085.5" fill="#75beff" font-weight="700" font-size="12.5">◆</text><text x="54" y="1085" fill="#cccccc">Internal review<tspan dx="7" fill="#9d9d9d">2099-07-01 00:00 UTC · milestone · on track · first due 2099-06-01</tspan></text>
+<text x="8" y="1107" fill="#9d9d9d" font-size="12">⌄</text><text x="23" y="1107.5" fill="#9d9d9d" font-weight="700" font-size="12.5">▦</text><text x="40" y="1107" fill="#cccccc">January 2099<tspan dx="7" fill="#9d9d9d">1 event</tspan></text>
+<text x="37" y="1129.5" fill="#9d9d9d" font-weight="700" font-size="12.5">↗</text><text x="54" y="1129" fill="#cccccc">sprint fixture-sprint<tspan dx="7" fill="#9d9d9d">2099-01-05 09:00 UTC · sprint · not open · until 2099-01-05</tspan></text>
+<text x="8" y="1151" fill="#9d9d9d" font-size="12">›</text><text x="23" y="1151.5" fill="#9d9d9d" font-weight="700" font-size="12.5">▦</text><text x="40" y="1151" fill="#cccccc">November 2026<tspan dx="7" fill="#9d9d9d">1 event</tspan></text>
+<text x="8" y="1173" fill="#9d9d9d" font-size="12">›</text><text x="23" y="1173.5" fill="#9d9d9d" font-weight="700" font-size="12.5">▦</text><text x="40" y="1173" fill="#cccccc">January 2001<tspan dx="7" fill="#9d9d9d">1 event</tspan></text>
+<text x="8" y="1195" fill="#9d9d9d" font-size="12">›</text><text x="23" y="1195.5" fill="#9d9d9d" font-weight="700" font-size="12.5">▦</text><text x="40" y="1195" fill="#cccccc">June 2000<tspan dx="7" fill="#9d9d9d">1 event</tspan></text>
+<text x="8" y="1217" fill="#9d9d9d" font-size="12">›</text><text x="23" y="1217.5" fill="#9d9d9d" font-weight="700" font-size="12.5">▦</text><text x="40" y="1217" fill="#cccccc">March 2000<tspan dx="7" fill="#9d9d9d">4 events</tspan></text>
+<text x="8" y="1239" fill="#9d9d9d" font-size="12">›</text><text x="23" y="1239.5" fill="#9d9d9d" font-weight="700" font-size="12.5">▦</text><text x="40" y="1239" fill="#cccccc">February 2000<tspan dx="7" fill="#9d9d9d">1 event</tspan></text>
+<text x="8" y="1261" fill="#9d9d9d" font-size="12">›</text><text x="23" y="1261.5" fill="#9d9d9d" font-weight="700" font-size="12.5">▦</text><text x="40" y="1261" fill="#cccccc">January 2000<tspan dx="7" fill="#9d9d9d">1 event</tspan></text>
+<text x="16" y="1304" font-size="11.5" fill="#8b949e">Drawing of Work, Tokens, Decisions and Timeline from the CLI fixtures. Timeline shows milestones and drift before the</text>
+<text x="16" y="1320" font-size="11.5" fill="#8b949e">event history. Tokens shows each task’s usage by model.</text>
 </svg>

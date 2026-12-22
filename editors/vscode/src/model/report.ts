@@ -87,7 +87,13 @@ export interface Envelope {
   created: string;
   platform: Record<string, string>;
   git: Record<string, unknown> | 'unknown';
+  // Where a check's time went (`steward check --timings`, CLI 1.4.0 and later).
+  timings?: Timings | null;
 }
+
+export interface RuleSeconds { rule: string; seconds: number }
+export interface SharedSeconds { work: string; seconds: number }
+export interface Timings { total: number; rules: RuleSeconds[]; shared: SharedSeconds[] }
 
 export interface Report {
   schema: 'steward.report/0.1';

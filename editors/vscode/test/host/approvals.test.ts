@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as vscode from 'vscode';
 import type { TestApi } from '../../src/extension';
-import { APPROVAL_DETAILS_COMMAND, approvalTitle, pageLinks, SIGN_COMMAND, VIEW_PAYLOAD_COMMAND } from '../../src/model/approvals';
+import { APPROVAL_DETAILS_COMMAND, approvalTitle, pageLinks, PASSKEY_COMMAND, SIGN_COMMAND, VIEW_PAYLOAD_COMMAND } from '../../src/model/approvals';
 import { parsePending } from '../../src/model/full';
 import { orderProjects } from '../../src/model/today';
 
@@ -116,14 +116,14 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
       const own = pending.filter((item) => item.peer === null);
       const actions = pageLinks(page).filter((link) => !link.startsWith(`command:${APPROVAL_DETAILS_COMMAND}?`));
       assert.deepEqual(new Set(actions), new Set(own.flatMap(({ nonce, state }) => [link(VIEW_PAYLOAD_COMMAND, nonce, index(), generation),
-        ...(state === 'waiting' ? [link(SIGN_COMMAND, nonce, index(), generation)] : [])])));
+        ...(state === 'waiting' ? [link(SIGN_COMMAND, nonce, index(), generation), link(PASSKEY_COMMAND, nonce, index(), generation)] : [])])));
       for (const item of pending) assert.ok(page.includes(escape(item.summary ?? '')));
       const sha = createHash('sha256').update(readFileSync(payloadFile(WAITING))).digest('hex');
       assert.ok(page.includes(sha), 'the payload SHA-256, read from the file');
       assert.match(page, /This approval belongs to PEER\. Open that project to review and sign it\./);
       const options = api.approvals.view.webviewOptions;
       assert.equal(options.enableScripts, false);
-      assert.deepEqual(options.enableCommandUris, [VIEW_PAYLOAD_COMMAND, SIGN_COMMAND, APPROVAL_DETAILS_COMMAND, 'bioSteward.upgradeCli', 'workbench.trust.manage']);
+      assert.deepEqual(options.enableCommandUris, [VIEW_PAYLOAD_COMMAND, SIGN_COMMAND, PASSKEY_COMMAND, APPROVAL_DETAILS_COMMAND, 'bioSteward.upgradeCli', 'workbench.trust.manage']);
       assert.deepEqual(options.localResourceRoots, []);
       // The CLI's own count (its closing line), the peer's waiting payload included.
       assert.equal(api.approvals.view.badge?.value, 2);
@@ -147,7 +147,7 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
       assert.ok(page.includes(escape(hostile.slice(0, hostile.indexOf('‮')))), 'the summary is escaped');
       assert.doesNotMatch(page, /<img|<script/);
       assert.ok(pageLinks(page).every((l) => l.startsWith(`command:${VIEW_PAYLOAD_COMMAND}?`) || l.startsWith(`command:${SIGN_COMMAND}?`)
-        || l.startsWith(`command:${APPROVAL_DETAILS_COMMAND}?`)));
+        || l.startsWith(`command:${PASSKEY_COMMAND}?`) || l.startsWith(`command:${APPROVAL_DETAILS_COMMAND}?`)));
       const shown = await api.approvals.viewPayload(...viewArgs('abcdef012345'));
       assert.ok(shown);
       // The document is keyed by the canonical root, the full nonce and the SHA-256 (U09).
@@ -251,6 +251,42 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
       assert.equal(asked, 1);
       assert.deepEqual(opened, []);
       assert.equal(vscode.window.terminals.length, before);
+    });
+
+    it('Sign with passkey: declined does nothing; the link holds the card\'s request; the CLI refuses a code no passkey made', async () => {
+      assert.ok(api);
+      const args = () => cardArgs(api!.approvals.view.html, PASSKEY_COMMAND, WAITING);
+      const before = authorizationTags();
+      const told: [string, string][] = [];
+      const tell = (kind: string, text: string) => { told.push([kind, text]); };
+      const opened: string[] = [];
+      let asked = 0;
+      assert.equal(await api.approvals.signWithPasskey(...args(), { choose: async () => { asked++; return undefined; }, tell,
+        openPage: async (url) => { opened.push(url); return true; }, askCode: async () => { throw new Error('no code is asked for'); } }), undefined);
+      assert.deepEqual([asked, opened, told], [1, [], []]);
+      // The browser step, then no code: nothing runs. The link carries the bytes of the request file on disk.
+      let page = '';
+      assert.equal(await api.approvals.signWithPasskey(...args(), { choose: async (details) => { page = details.page; return 'open'; }, tell,
+        openPage: async (url) => { opened.push(url); return true; }, askCode: async () => undefined }), undefined);
+      assert.equal(opened.length, 1);
+      assert.ok(opened[0].startsWith(`${page}#s=`) && page.startsWith('https://'), opened[0].slice(0, 80));
+      const carried = Buffer.from(opened[0].slice(opened[0].indexOf('#s=') + 3), 'base64url').subarray(4);
+      const nonce = args()[0];
+      assert.ok(carried.equals(readFileSync(join(root(), '.steward', 'pending', `${nonce}.txt`))), 'the link holds the request file');
+      // A code that no passkey made: the CLI is asked, refuses, and nothing is signed.
+      const forged = `SP1.${Buffer.concat([Buffer.from(nonce, 'hex'), Buffer.alloc(100, 7)]).toString('base64url')}`;
+      const outcome = await api.approvals.signWithPasskey(...args(), { choose: async () => 'code', tell,
+        openPage: async () => { throw new Error('nothing is opened for a code'); }, askCode: async () => forged });
+      assert.ok(outcome && outcome.step === 'code' && outcome.url === undefined);
+      assert.ok(outcome.result.kind === 'completed' && outcome.result.exitCode !== 0, JSON.stringify(outcome.result));
+      assert.deepEqual(told.map(([kind]) => kind), ['refused']);
+      assert.match(told[0][1], /nothing was signed/);
+      // A code for another request never reaches the CLI.
+      const other = `SP1.${Buffer.alloc(116, 7).toString('base64url')}`;
+      assert.equal(await api.approvals.signWithPasskey(...args(), { choose: async () => 'code', tell, askCode: async () => other }), undefined);
+      assert.match(told[1][1], /another request/);
+      assert.deepEqual(authorizationTags(), before);
+      assert.equal(pendingJson(root())?.items.find((i) => i.nonce === nonce)?.state, 'waiting');
     });
 
     it('a high-stakes action needs its name typed: a wrong or no name runs nothing, the right one runs the line once', async () => {
@@ -520,7 +556,8 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
       assert.ok(peer);
       const peerNonce = readdirSync(join(peer.root, '.steward', 'pending')).find((name) => name.startsWith(PEER))!.slice(0, 32);
       assert.ok(pageLinks(page).includes(link(SIGN_COMMAND, peerNonce, projects.indexOf(peer), api.approvals.view.generation)));
-      assert.equal(pageLinks(page).filter((l) => l.includes(PEER)).length, 2);
+      assert.ok(pageLinks(page).includes(link(PASSKEY_COMMAND, peerNonce, projects.indexOf(peer), api.approvals.view.generation)));
+      assert.equal(pageLinks(page).filter((l) => l.includes(PEER)).length, 3);
       console.log(`    order: ${headings.join(' > ')}`);
     });
   });

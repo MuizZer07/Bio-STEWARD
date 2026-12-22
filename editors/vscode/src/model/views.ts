@@ -81,6 +81,9 @@ export interface ProjectState {
   // The CLI next steps and task board. File modification times order the board rows.
   readonly next?: FullRead<NextDocument>;
   readonly tidy?: FullRead<TidyDocument>;
+  // 1.4.0 (D1, D2): the runs that are ready tonight, and the last refused push.
+  readonly tonight?: FullRead<import('./tonight').TonightDocument>;
+  readonly lastPush?: import('./tonight').LastPush;
   readonly taskChanges?: ReadonlyMap<string, string>;
   readonly board?: FullRead<BoardDocument>;
   readonly plans?: FullRead<PlansDocument>;
@@ -205,6 +208,7 @@ export type NodeKind =
   | 'sprint' | 'sprint-task' | 'sprint-task-waiting' | 'sprint-detail' | 'sprint-check' | 'sprint-events' | 'sprint-event'
   | 'today-note' | 'today-project' | 'today-notifications' | 'notification-unread' | 'notification-read'
   | 'today-start' | 'today-tidy' | 'today-see-all' | 'today-resume' | 'today-milestone' | 'today-section' | 'today-item'
+  | 'today-run' | 'today-push'
   | 'task-note' | 'task-project' | 'task-group' | 'task-file'
   | 'tokens-note' | 'tokens-project' | 'tokens-setup' | 'tokens-total' | 'tokens-task' | 'tokens-model' | 'tokens-group'
   | 'tokens-item' | 'tokens-issue' | 'tokens-use-folder' | 'tokens-empty'
@@ -242,7 +246,8 @@ export interface ViewNode {
   readonly command?: 'runCheck' | 'showLog' | 'checkSkills' | 'installSkills' | 'resume' | 'showTimeline'
     | 'openFile' | 'openTokenSettings' | 'openTaskFile' | 'openDecisionLog' | 'useTokenFolder' | 'startTokenWindow'
     | 'openNotification' | 'upgradeCli' | 'runFirstCheck' | 'installCli' | 'setupProject'
-    | 'openFolder' | 'manageTrust' | 'redetectCli' | 'showChecks' | 'todayList' | 'pullMessages' | 'showWorkTask';
+    | 'openFolder' | 'manageTrust' | 'redetectCli' | 'showChecks' | 'todayList' | 'pullMessages' | 'showWorkTask'
+    | 'approveRuns' | 'startRun';
   // The project root a command acts on (the Today panel shows several projects at once).
   readonly root?: string;
   // The notification ID for `openNotification` and per-item read/unread actions.
@@ -256,6 +261,8 @@ export interface ViewNode {
   readonly code?: string;
   readonly nextKind?: string;
   readonly nextItemId?: string;
+  // The folder inside the project that a command of this row runs in.
+  readonly folder?: string;
   readonly sprintTarget?: import('./sprintSummary').SprintTarget;
   readonly next?: string;
   readonly source?: string;

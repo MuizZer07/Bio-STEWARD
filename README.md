@@ -9,13 +9,13 @@
 
 <p align="center">
   <a href="https://github.com/MuizZer07/Bio-STEWARD/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/MuizZer07/Bio-STEWARD/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="version" src="https://img.shields.io/badge/version-1.2.0%20stable-1d7a4e">
+  <img alt="version" src="https://img.shields.io/badge/version-1.4.0%20stable-1d7a4e">
   <a href="https://pypi.org/project/bio-steward/"><img alt="PyPI" src="https://img.shields.io/pypi/v/bio-steward?label=PyPI&color=1d7a4e"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward"><img alt="VS Code extension" src="https://img.shields.io/badge/VS%20Code-Marketplace-0b6f72"></a>
   <img alt="python" src="https://img.shields.io/badge/python-3.11%2B-0b6f72">
   <a href="https://doi.org/10.5281/zenodo.24548977"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.24548977.svg"></a>
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-1d7a4e">
-  <img alt="tests" src="https://img.shields.io/badge/tests-2000%2B-1d7a4e">
+  <img alt="tests" src="https://img.shields.io/badge/tests-3000%2B-1d7a4e">
   <img alt="agent skills" src="https://img.shields.io/badge/Agent%20Skills-26-a6550f">
   <img alt="rules" src="https://img.shields.io/badge/deterministic%20rules-90-1d2330">
 </p>
@@ -36,7 +36,7 @@
 > **Your agents move fast. Your science stays checkable.** Bio-STEWARD (Scientific Toolkit for Engineering, Workflow
 > Assurance, Reproducibility, and Development) is a small command-line tool (`steward`, on
 > [PyPI](https://pypi.org/project/bio-steward/)), a [VS Code extension](#-bio-steward-for-vs-code) that shows its
-> verdict in the editor, 24 portable [Agent Skills](https://agentskills.io/), a [GitHub Action](action.yml),
+> verdict in the editor, 26 portable [Agent Skills](https://agentskills.io/), a [GitHub Action](action.yml),
 > [pre-commit hooks](.pre-commit-hooks.yaml) and a [Claude Code plugin](plugin/). It keeps a deterministic record of
 > what was planned, run, frozen, found and claimed, and refuses the controlled operations (runs, unsealing, spend,
 > policy changes) that you did not approve. **Everything it offers** (the agents it works with, its 26 skills by kit,
@@ -56,7 +56,7 @@
 |---|---|---|
 | 🐍 **The CLI** (`steward`) | [PyPI: bio-steward](https://pypi.org/project/bio-steward/) | `uv tool install bio-steward` (or `pipx install bio-steward`) |
 | 🧩 **The VS Code extension** | [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) · [Open VSX](https://open-vsx.org/extension/MuizZer07/bio-steward) (VSCodium, Cursor) | search **Bio-STEWARD** in the Extensions view, or `code --install-extension MuizZer07.bio-steward` |
-| 🗂️ **Source, releases, issues** | [GitHub: MuizZer07/Bio-STEWARD](https://github.com/MuizZer07/Bio-STEWARD) · [releases](https://github.com/MuizZer07/Bio-STEWARD/releases) | `uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.3.0"` |
+| 🗂️ **Source, releases, issues** | [GitHub: MuizZer07/Bio-STEWARD](https://github.com/MuizZer07/Bio-STEWARD) · [releases](https://github.com/MuizZer07/Bio-STEWARD/releases) | `uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.4.0"` |
 | 📑 **Cite it** | [Zenodo: doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977) (every version) | [BibTeX below](#-cite) |
 
 The extension reads what the CLI writes and decides nothing itself, so install both: the CLI does the checking,
@@ -71,6 +71,18 @@ workspace it runs nothing. Get it from the
 [Bio-STEWARD in VS Code](docs/guides/vscode.md).
 
 <p align="center"><img src="editors/vscode/media/readme/overview.png" alt="Bio-STEWARD for VS Code: the Overview panel with the gate verdict, the counts and the results, and the status bar" width="88%"></p>
+
+## 📱 Sign from your phone
+An agent works on while you are out, and then it needs your approval. It sends you a link. You read exactly what you
+approve on your iPhone, use Face ID, and paste a code back. Steward checks the code against that one request. A "yes"
+in a chat never counts, and your key stays in your own keychain, behind Face ID. New in 1.4.0:
+[Sign on your phone](docs/guides/sign-on-your-phone.md).
+
+<p align="center"><img src="docs/assets/phone-signing.svg" alt="The agent sends a link, you read the request and use Face ID, the code goes back through the chat and Steward checks it" width="92%"></p>
+
+**Long runs wait for tonight.** `steward runs add` keeps a long run for later. In the evening, `steward runs tonight`
+shows what is ready, what fits side by side and how long it takes. Only what you approve can start, once
+([Overnight runs](docs/guides/overnight-runs.md)).
 
 ## 🔎 What it catches
 | | Failure | How Bio-STEWARD catches it |
@@ -98,8 +110,8 @@ steward check --summary
 ```
 Then just ask your coding agent: **"Run the using-steward skill."** It runs the checks, reads the result and tells you
 what is ready. It is a development tool, never a runtime dependency. Pinning in a requirements file:
-`bio-steward==1.3.0`, or a tag of the public repository: `bio-steward @
-git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.3.0`.
+`bio-steward==1.4.0`, or a tag of the public repository: `bio-steward @
+git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.4.0`.
 
 **Try it on real data** (0.20.0): a public GEO series, GSE7621 (Parkinson's disease substantia nigra, 25 samples),
 fetched with its checksum, its samples checked, a pre-written analysis run, its tables and paper numbers traced:
@@ -379,7 +391,7 @@ python tools/measure_footprint.py --check
 tools/ci_local.sh                        # the same checks in Linux containers, on a clean export of HEAD
 ```
 
-> **Status: stable, latest release `v1.2.0`.** Candidate under review: `v1.3.0`. Tested (2000+ tests on macOS, and on Linux with Python 3.11 and
+> **Status: stable, latest release `v1.4.0`.** Tested (3000+ tests on macOS, and on Linux with Python 3.11 and
 > 3.13). The CLI is on [PyPI](https://pypi.org/project/bio-steward/), the extension on the
 > [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward). Commands, JSON documents, exit codes, configuration keys and rule IDs
 > keep their meaning until 2.0 ([docs/stability.md](docs/stability.md)). See the [changelog](CHANGELOG.md).

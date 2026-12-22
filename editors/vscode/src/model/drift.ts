@@ -2,11 +2,10 @@
 //
 // `steward timeline --format json` gives each milestone's state: "on track", "at risk", "late", "due (record its outcome)",
 // "ready", or a recorded outcome ("met", "moved", "dropped"). Each row shows that state in the CLI's own words, never
-// a computed drift. Newest first (E01): the latest due date first, then the highest ID; the status-bar countdown
-// still names the nearest. Moved dates and the other drift fields of `timeline --format json` are task E04.
+// a computed drift. Open milestones are soonest due first, followed by milestones with an outcome, newest due first.
 // Pure: no `vscode` import.
 import type { TimelineDrift } from './full';
-import { highestFirst, newestFirst } from './order';
+import { highestFirst, newestFirst, whenMs } from './order';
 import { daysText, progressLines, type MilestoneRow, type TimelineState } from './timeline';
 import { projectRelativePath } from './todayActions';
 import type { Tone, ViewNode } from './views';
@@ -15,9 +14,15 @@ export const MILESTONES_FILE = 'development/milestones.toml';
 // The CLI's own line for an empty timeline (milestones.render).
 export const NO_MILESTONES = 'No milestones yet';
 
-// Newest first: the latest due date first, then the highest ID.
+// The milestone picker keeps its existing newest-first order.
 export function milestonesLatestFirst(rows: readonly MilestoneRow[]): MilestoneRow[] {
   return newestFirst(rows, (row) => row.due, (row) => row.id);
+}
+
+export function milestonesInPlanOrder(rows: readonly MilestoneRow[]): MilestoneRow[] {
+  const ordered = milestonesLatestFirst(rows);
+  return [...ordered.filter((row) => !row.outcome).sort((a, b) => (whenMs(a.due) ?? Infinity) - (whenMs(b.due) ?? Infinity)),
+    ...ordered.filter((row) => row.outcome)];
 }
 
 // How a state looks. The word is always the CLI's; an unknown state is still shown, with no tone.
@@ -71,22 +76,35 @@ function projectNodes(input: DriftInput, prefix: string): ViewNode[] {
   const state = input.timeline;
   if (!state || state.kind !== 'ready') {
     const kind = state?.kind ?? 'unread';
+    if (kind === 'none' || kind === 'unread' || kind === 'not-configured') return [];
     return [{
       id: `${prefix}/state`, kind: 'drift-note', label: PROBLEMS[kind],
-      tooltip: kind === 'none' ? `Add milestones to ${MILESTONES_FILE}. See the guide “Plan to a deadline”.`
-        : kind === 'invalid' ? `Check ${MILESTONES_FILE}. steward timeline exited 65. Open the log for details.` : undefined,
-      icon: kind === 'loading' ? { codicon: 'sync~spin' } : kind === 'none' ? { codicon: 'info' } : { codicon: 'warning', tone: 'warning' },
+      tooltip: kind === 'invalid' ? `Check ${MILESTONES_FILE}. steward timeline exited 65. Open the log for details.` : undefined,
+      icon: kind === 'loading' ? { codicon: 'sync~spin' } : { codicon: 'warning', tone: 'warning' },
       root: input.root,
     }];
   }
-  const rows = milestonesLatestFirst(state.rows).map((row, index) => milestoneNode(input.root, row, prefix, index));
-  return state.drift ? [...rows, ...driftGroups(input.root, state.drift, prefix, state.rows)] : rows;
+  const groups = state.drift ? driftGroups(input.root, state.drift, prefix, state.rows) : [];
+  const linked = new Set<ViewNode>();
+  const rows = milestonesInPlanOrder(state.rows).map((row, index) => {
+    const node = milestoneNode(input.root, row, prefix, index);
+    const children = groups.flatMap((group) => group.children ?? []).filter((item) => item.nextItemId === row.id);
+    children.forEach((item) => linked.add(item));
+    return children.length ? { ...node, description: `${node.description} · ${children.length} drift`, children } : node;
+  });
+  const remaining = groups.flatMap((group) => {
+    if (!group.children) return [group];
+    const children = group.children.filter((item) => !linked.has(item));
+    return children.length ? [{ ...group, label: group.label.replace(/\(\d+\)$/, `(${children.length})`), children }] : [];
+  });
+  return [...rows, ...(remaining.length ? [{ id: `${prefix}/remaining-drift`, kind: 'drift-group' as const, root: input.root,
+    label: 'Drift', children: remaining }] : [])];
 }
 
 // ── P7 full form: the drift fields of steward timeline --format json (E04) ────────────────────────────────────
 
 export const DRIFT_FULL_NOTE = 'Each milestone\'s state as `steward timeline --format json` gives it, in the CLI\'s ' +
-  'own words, the latest due date first; then its drift fields: moved dates, scope (tasks without a milestone, ' +
+  'own words, open milestones soonest due first; then its drift fields: moved dates, scope (tasks without a milestone, ' +
   'missing or dropped ones), order (a later milestone\'s work started before an earlier one), and plan changes without ' +
   'a recorded decision, newest first. Nothing is computed here.';
 
@@ -115,7 +133,7 @@ function driftGroups(root: string, drift: TimelineDrift, prefix: string, rows: r
   }));
   const scope = highestFirst(drift.scope, (row) => row.id).map((row, i): ViewNode => ({
     id: `${prefix}/drift/scope/${i}`, kind: 'drift-item', label: row.milestone ? `${title(row.milestone)} · ${row.id}` : row.id,
-    root, path: projectRelativePath(row.path) ? `${root}/${row.path}` : undefined, line: row.line ?? undefined,
+    root, nextItemId: row.milestone ?? undefined, path: projectRelativePath(row.path) ? `${root}/${row.path}` : undefined, line: row.line ?? undefined,
     description: `${SCOPE_WORDS[row.reason] ?? row.reason}${row.milestone ? ` · ${title(row.milestone)}` : ''}`,
     details: `The plan reports that ${row.id} ${SCOPE_WORDS[row.reason] ?? row.reason}.`,
     icon: { codicon: 'list-unordered' },
@@ -148,9 +166,9 @@ function driftGroups(root: string, drift: TimelineDrift, prefix: string, rows: r
     group('changes', 'Changes without a decision', 'Plan changes in the history with no recorded decision.', changes),
     ...(drift.history !== 'available' ? [{ id: `${prefix}/drift/history`, kind: 'drift-note' as const,
       label: `history ${drift.history}`, tooltip: 'The git history the drift is read from is not complete.',
-      icon: { codicon: 'info' } }] : []),
+      icon: { codicon: 'info' }, root }] : []),
     ...drift.notes.map((note, i): ViewNode => ({ id: `${prefix}/drift/note/${i}`, kind: 'drift-note', label: note,
-      tooltip: 'Source: steward timeline', icon: { codicon: 'info' } })),
+      tooltip: 'Source: steward timeline', icon: { codicon: 'info' }, root })),
   ];
 }
 
@@ -162,18 +180,27 @@ export function stateCounts(state: TimelineState | undefined): string {
   return [...counts].map(([word, count]) => `${count} ${word}`).join(' · ');
 }
 
-// One project: the note, then its milestones. Several: one block per project, in the order given (the Today order).
+// One block per project, omitting projects without milestones or drift.
 export function driftNodes(inputs: readonly DriftInput[]): ViewNode[] {
-  if (!inputs.length) return [];
-  const note: ViewNode = {
-    id: 'drift/source', kind: 'drift-note', label: 'Milestones and drift',
-    description: 'Latest due first', tooltip: DRIFT_FULL_NOTE,
-    icon: { codicon: 'info', tone: 'info' },
-  };
-  if (inputs.length === 1) return [note, ...projectNodes(inputs[0], `drift/${inputs[0].root}`)];
-  return [note, ...inputs.map((input): ViewNode => ({
-    id: `drift/${input.root}`, kind: 'drift-project', label: input.name, description: stateCounts(input.timeline),
-    tooltip: input.root, icon: { codicon: 'folder' }, expanded: true, root: input.root,
-    children: projectNodes(input, `drift/${input.root}`),
-  }))];
+  const milestones: ViewNode[] = [];
+  const remaining: ViewNode[] = [];
+  for (const input of inputs) {
+    const rows = projectNodes(input, `drift/${input.root}`);
+    const drift = rows.find((row) => row.id === `drift/${input.root}/remaining-drift`);
+    const children = rows.filter((row) => row !== drift);
+    const block = (id: string, items: readonly ViewNode[], description?: string): ViewNode => ({
+      id, kind: 'drift-project', label: input.name, description,
+      tooltip: input.root, icon: { codicon: 'folder' }, expanded: true, root: input.root, children: items,
+    });
+    if (children.length) milestones.push(...(inputs.length === 1 ? children
+      : [block(`drift/${input.root}`, children, stateCounts(input.timeline))]));
+    if (drift?.children?.length) remaining.push(...(inputs.length === 1 ? drift.children
+      : [block(`drift/${input.root}/remaining-drift`, drift.children)]));
+  }
+  return [...milestones, ...(remaining.length ? [{ id: 'timeline/drift', kind: 'drift-group' as const,
+    label: 'Drift', children: remaining }] : [])];
+}
+
+export function milestonesSection(rows: readonly ViewNode[]): ViewNode[] {
+  return rows.length ? [{ id: 'timeline/milestones', kind: 'shell-section', label: 'Milestones', children: rows, expanded: true, tooltip: DRIFT_FULL_NOTE }] : [];
 }

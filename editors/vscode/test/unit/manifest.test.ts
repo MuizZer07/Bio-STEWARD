@@ -1,4 +1,4 @@
-import { TOOLS, toolCommand, toolContext, toolView } from '../../src/model/cockpit';
+import { legacyFocusCommands, MERGED_VIEWS, TOOLS, toolCommand, toolContext, toolView } from '../../src/model/cockpit';
 // Unit suite (plain Node, mocha). T01 holds the manifest's safety-relevant declarations; T02 onwards add the model,
 // the builders, the allow-list and freshness here.
 import { strict as assert } from 'node:assert';
@@ -16,24 +16,24 @@ const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const settings: Record<string, Setting> = manifest.contributes.configuration.properties;
 
 describe('manifest', () => {
-  it('test_s3_keeps_the_supported_minimum_and_pins_the_1_3_fixtures', () => {
+  it('test_s3_keeps_the_supported_minimum_and_pins_the_1_4_fixtures', () => {
     assert.equal(manifest.name, 'bio-steward');
     assert.equal(manifest.publisher, 'MuizZer07');
     // The pinned CLI is the one the fixtures were generated from (scripts/fixtures.mjs checks it reports that version).
     const fixtures = JSON.parse(readFileSync(join(root, 'test', 'fixtures', 'manifest.json'), 'utf8'));
-    assert.deepEqual(manifest.bioSteward, { minimumCli: '1.0.0', testedWithCli: '1.3.0' });
+    assert.deepEqual(manifest.bioSteward, { minimumCli: '1.0.0', testedWithCli: '1.4.0' });
     assert.equal(fixtures.cli.version, manifest.bioSteward.testedWithCli);
   });
 
   // F5 numbered the builds before the first public release 0.0.x; the roadmap to v1.0 made 0.3.0 the MVP. Each
   // version is sideloaded, not published, until the Marketplace step after v1.0.
-  it('is version 1.3.0, with a CHANGELOG entry for it on top that names the CLI it requires (E03, R1 fix pass)', () => {
-    assert.equal(manifest.version, '1.3.0');
+  it('is version 1.4.0, with a CHANGELOG entry that names the CLI it requires (E03, R1 fix pass)', () => {
+    assert.equal(manifest.version, '1.4.0');
     const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
     const entries = [...changelog.matchAll(/^## (\d+\.\d+\.\d+) \(/gm)].map((m) => m[1]);
-    assert.deepEqual(entries.slice(0, 10), ['1.3.0', '1.2.0', '1.1.0', '1.0.3', '1.0.2', '1.0.1', '1.0.0', '0.7.0', '0.6.0', '0.5.0'], 'the newest entry comes first');
+    assert.deepEqual(entries.slice(0, 11), ['1.4.0', '1.3.0', '1.2.0', '1.1.0', '1.0.3', '1.0.2', '1.0.1', '1.0.0', '0.7.0', '0.6.0', '0.5.0'], 'the newest entry comes first');
     assert.match(changelog, /^## 1\.0\.0 \(stable, /m);
-    const top = changelog.slice(changelog.indexOf('## 1.3.0 ('), changelog.indexOf('## 1.2.0 ('));
+    const top = changelog.slice(changelog.indexOf('## 1.4.0 ('), changelog.indexOf('## 1.3.0 ('));
     assert.ok(top.includes(`requires \`bio-steward\` ${manifest.bioSteward.minimumCli}`), 'the entry names the CLI it requires');
     const stable = changelog.slice(changelog.indexOf('## 1.0.0 ('), changelog.indexOf('## 0.7.0 ('));
     assert.ok(stable.includes('### What 1.0 promises'), 'the 1.0.0 entry says what 1.0 promises');
@@ -65,6 +65,8 @@ describe('manifest', () => {
   it('has the settings of design v0.1 §5.8 with their defaults and scopes', () => {
     const expected: Record<string, [unknown, string]> = {
       'bioSteward.cliPath': ['', 'machine'],
+      // 1.4.0 (D4): the read-only MCP server for agents; off, and only the person's own settings turn it on.
+      'bioSteward.agents.mcpServer': [false, 'machine'],
       'bioSteward.gate': ['default', 'resource'],
       'bioSteward.check.onSave': [false, 'resource'],
       'bioSteward.report.location': ['auto', 'resource'],
@@ -182,27 +184,27 @@ describe('manifest', () => {
     const view = manifest.contributes.views.bioSteward.find((item: { id: string }) => item.id === 'bioSteward.approvals');
     assert.deepEqual([view.id, view.type], ['bioSteward.approvals', 'webview']);
     const commands: { command: string; title: string; enablement?: string }[] = manifest.contributes.commands;
-    for (const command of ['bioSteward.approvals.refresh', 'bioSteward.approvals.viewPayload', 'bioSteward.approvals.sign']) {
+    for (const command of ['bioSteward.approvals.refresh', 'bioSteward.approvals.viewPayload', 'bioSteward.approvals.sign', 'bioSteward.approvals.signWithPasskey']) {
       assert.equal(commands.find((c) => c.command === command)?.enablement, 'isWorkspaceTrusted', command);
     }
     assert.equal(commands.some((c) => c.command === 'bioSteward.approvals.reviewAndSign'), false, 'the old typing path is gone');
     const palette: { command: string; when: string }[] = manifest.contributes.menus.commandPalette;
-    for (const command of ['bioSteward.approvals.viewPayload', 'bioSteward.approvals.sign']) {
+    for (const command of ['bioSteward.approvals.viewPayload', 'bioSteward.approvals.sign', 'bioSteward.approvals.signWithPasskey']) {
       assert.ok(palette.some((m) => m.command === command && m.when === 'false'), `${command} is a card link, not a palette command`);
     }
     const menus: { command: string }[] = Object.values(manifest.contributes.menus).flat() as { command: string }[];
     assert.equal(menus.filter((m) => m.command === 'bioSteward.approvals.sign' || m.command === 'bioSteward.approvals.viewPayload').length, 2);
     const help = readFileSync(join(root, 'media', 'help', 'panels.md'), 'utf8');
     const approvals = help.slice(help.indexOf('### Approvals'), help.indexOf('## Quality')).replace(/\s+/g, ' ');
-    for (const words of ['`steward authorize pending --all-projects --format json`', '**See exactly what you approve**', '**Sign in terminal**',
+    for (const words of ['`steward authorize pending --all-projects --format json`', '**See exactly what you approve**', '**Sign in terminal**', '**Sign with passkey**', '`steward authorize receive CODE\n--repo ROOT`'.replace('\n', ' '),
       'SHA-256', 'type the action\'s name', '`steward authorize sign NONCE --expect-sha256 HASH --repo ROOT`']) {
       assert.ok(approvals.includes(words), words);
     }
   });
 
-  it('has the Decisions and Drift panels, with their commands only in trusted workspaces (U05)', () => {
+  it('has the Decisions and Timeline panels, with their commands only in trusted workspaces (U05)', () => {
     const views: { id: string }[] = [...manifest.contributes.views.bioSteward, ...manifest.contributes.views.bioStewardTools];
-    for (const id of ['bioSteward.tool.decisions', 'bioSteward.tool.drift']) assert.ok(views.some((v) => v.id === id), id);
+    for (const id of ['bioSteward.tool.decisions', 'bioSteward.tool.timeline']) assert.ok(views.some((v) => v.id === id), id);
     const commands: { command: string; title: string; enablement?: string }[] = manifest.contributes.commands;
     for (const command of ['bioSteward.decisions.open', 'bioSteward.decisions.refresh', 'bioSteward.drift.refresh']) {
       assert.equal(commands.find((c) => c.command === command)?.enablement, 'isWorkspaceTrusted', command);
@@ -211,7 +213,7 @@ describe('manifest', () => {
     const menus: { command: string; when: string }[] = [...manifest.contributes.menus['view/title'], ...manifest.contributes.menus['view/item/context']];
     for (const menu of menus.filter((m) => /^bioSteward\.(decisions|drift)\./.test(m.command))) assert.match(menu.when, /isWorkspaceTrusted/, menu.command);
     const welcome: { view: string; when: string }[] = manifest.contributes.viewsWelcome;
-    for (const [view, key] of [['bioSteward.tool.decisions', 'decisionsEmpty'], ['bioSteward.tool.drift', 'driftEmpty']]) {
+    for (const [view, key] of [['bioSteward.tool.decisions', 'decisionsEmpty'], ['bioSteward.tool.timeline', 'timelineEmpty']]) {
       assert.ok(welcome.some((w) => w.view === view && w.when === `bioSteward.${key} == 'untrusted'`), view);
     }
     const help = readFileSync(join(root, 'media', 'help', 'panels.md'), 'utf8');
@@ -220,7 +222,7 @@ describe('manifest', () => {
       assert.ok(decisions.includes(words), words);
     }
     const drift = help.slice(help.indexOf('### Milestones and Drift'), help.indexOf('### Decisions')).replace(/\s+/g, ' ');
-    for (const words of ['**Newest first:** the latest due date comes first', "**in the CLI's own words**", '*on track*', '*at risk*', '*late*', '*due (record its outcome)*']) {
+    for (const words of ['**Open milestones:** soonest due first', "**in the CLI's own words**", '*on track*', '*at risk*', '*late*', '*due (record its outcome)*']) {
       assert.ok(drift.includes(words), words);
     }
   });
@@ -364,5 +366,21 @@ it('offers the trust action on each sidebar or tool welcome that is available in
   for (const id of ['bioSteward.overview', ...(Object.keys(TOOLS) as (keyof typeof TOOLS)[]).map(toolView)]) {
     const entry = welcome.find((item) => item.view === id && item.when.includes("'untrusted'"));
     assert.ok(entry?.contents.split('\n').includes('[Manage Workspace Trust](command:workbench.trust.manage)'), id);
+  }
+});
+
+it('D3 contributes 18 views and retains legacy commands', () => {
+  const views = Object.values(manifest.contributes.views).flat() as { id: string }[];
+  assert.equal(views.length, 18);
+  assert.deepEqual(MERGED_VIEWS, { drift: 'timeline', sprintHistory: 'tasks', tokenTrends: 'tokens' });
+  const commands = manifest.contributes.commands.map((c: { command: string }) => c.command);
+  for (const old of ['drift', 'sprintHistory', 'tokenTrends']) {
+    assert.ok(!views.some(({ id }) => id === `bioSteward.tool.${old}`));
+    for (const action of ['focus', 'refresh']) assert.ok(commands.includes(`bioSteward.${old}.${action}`));
+  }
+  assert.ok(commands.includes('bioSteward.tokenTrends.groupBy'));
+  for (const [old, destination] of Object.entries(MERGED_VIEWS)) {
+    assert.deepEqual(legacyFocusCommands.filter((entry) => entry.destination === destination).map(({ id }) => id),
+      [`bioSteward.${old}.focus`, `bioSteward.tool.${old}.focus`]);
   }
 });

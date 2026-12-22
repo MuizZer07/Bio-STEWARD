@@ -4,6 +4,13 @@ From `editors/vscode`, install the test dependencies with `npm ci --ignore-scrip
 `npm run cli:install`. Run `npm run check` for lint, the build and unit tests. Run `npm run fixtures -- --verify`
 to compare generated fixtures and the report schema with CLI 1.2.0. The supported minimum CLI is 1.0.0.
 
+## Host tests never use your screen
+
+The host tests open real VS Code windows. On macOS `npm run test:host` and `npm run test:host:direct` refuse to start.
+Run `tools/host_tests_docker.sh [CHECKOUT [LABEL...]]` from the repository root: it uses a virtual display in a
+container. A person whose screen is free can override this from a terminal with
+`BIO_STEWARD_HOST_TESTS_ON_MY_SCREEN=yes`. Agents and workers never set it.
+
 ## Walk the rows
 
 - `trusted-walk-real` opens scratch copies of opted-in projects. The profile is off unless

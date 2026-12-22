@@ -3,6 +3,7 @@
 // **Copy as Agent Brief** copies the same page with the handoff cut short. Read-only: the CLI calls are
 // `next --format json`, `audit progress --format json` and `timeline --format json`.
 import { createHash, randomUUID } from 'node:crypto';
+import { join } from 'node:path';
 import * as vscode from 'vscode';
 import { installCliArgs, INSTALL_TOOLS, pullPeerArgs, upgradeCliArgs } from '../cli/commands';
 import {
@@ -18,6 +19,7 @@ import { copyText } from './clipboard';
 import { type InboxEntry } from '../model/inbox';
 import { newestFirst } from '../model/order';
 import { handoffRows, inboxRow, tidyRows, todaySections, unreadRows, type TodayList } from '../model/todaySections';
+import { refusedPushRows, startArgs, tonightSection } from '../model/tonight';
 import { scriptFreeStyle } from '../model/webviewStyle';
 import { escapeHtml } from './explain';
 import { NodeTree } from './tree';
@@ -75,6 +77,15 @@ export function stagePull(project: Project, peer: string): vscode.Terminal {
   return terminal;
 }
 
+// A start is typed, never run, in the person's own shell and the run's own folder: the run needs their environment.
+export function stageRunStart(project: Project, id: string, folder?: string): vscode.Terminal {
+  const args = startArgs(id);
+  const terminal = vscode.window.createTerminal({ name: 'Start a run', cwd: folder ? join(project.root, folder) : project.root });
+  terminal.show();
+  terminal.sendText(['steward', ...args].join(' '), false);
+  return terminal;
+}
+
 const LIST_TITLES: Record<TodayList, string> = { handoffs: 'Where you left off', inbox: 'Needs you', tidy: 'Tidy up' };
 
 export class TodayView implements vscode.Disposable {
@@ -86,7 +97,7 @@ export class TodayView implements vscode.Disposable {
   #inboxVersion?: string;
   #inboxKeys?: ReadonlySet<string>;
 
-  constructor(private readonly firstUse: () => ViewNode | undefined) {}
+  constructor(private readonly firstUse: () => ViewNode | undefined, private readonly gate: (root: string) => string = () => 'default') {}
 
   update(projects: readonly Project[], trusted: boolean, inbox: readonly InboxEntry[],
     watchdog: readonly { row: ViewNode; time?: string }[] = []): void {
@@ -109,7 +120,8 @@ export class TodayView implements vscode.Disposable {
     const inboxRows = trusted ? includeWatchdog(inbox.map((entry) => inboxRow(entry, available.length > 1, now))) : [];
     this.#lists = { handoffs, tidy, inbox: inboxRows };
     this.tree.set(todaySections(this.firstUse(), handoffs, trusted ? includeWatchdog(unreadRows(inbox, available.length > 1, now)) : [],
-      trusted && inbox.some((entry) => entry.read), tidy, tidy.length));
+      trusted && inbox.some((entry) => entry.read), tidy, tidy.length,
+      { push: refusedPushRows(available, this.gate, now), tonight: tonightSection(available) }));
     for (const [list, panel] of this.#panels) this.#render(list, panel);
   }
 

@@ -18,7 +18,9 @@ Hook files are written only inside the hooks directory and never through a symbo
 
 from __future__ import annotations
 
+import datetime as dt
 import errno
+import json
 import os
 import posixpath
 import re
@@ -494,7 +496,7 @@ def _quiet(report_text: str, gate: str) -> str:
     return "\n".join(keep)
 
 
-def _check(root: Path, gate: str, details: bool = False) -> tuple[int, str]:
+def _check(root: Path, gate: str, details: bool = False, blocking: list[dict[str, Any]] | None = None) -> tuple[int, str]:
     from .engine import UnknownGate, run_check
     from .report import render_summary
     from .status import gate_exit_code
@@ -505,6 +507,13 @@ def _check(root: Path, gate: str, details: bool = False) -> tuple[int, str]:
         return 64, f"steward: unknown gate {gate!r}"
     g = next(x for x in rep["verdict"]["gates"] if x["name"] == rep["_gate"])
     text = render_summary(rep)
+    if blocking is not None:  # the results that hold the gate back, for .steward/last-push.json (never a private term)
+        held = {(b["rule"], b["subject"]) for b in g["blocking"]}
+        for r in rep["verdict"]["results"]:
+            if (r["rule"], r["subject"]) in held:
+                where = next((d["path"] for d in r["details"] if isinstance(d.get("path"), str)), r["subject"])
+                blocking.append({"text": r["reason"], "path": where if where != "." and (root / where).is_file() else None,
+                                 "check": True})
     if details:
         text += "".join("\n" + line for line in _detail_lines(rep))
     return gate_exit_code(g), text
@@ -518,7 +527,7 @@ def _detail_lines(rep: dict, limit: int = 10) -> list[str]:
         if r.get("status") not in ("FAIL", "UNKNOWN"):
             continue
         for d in r.get("details") or []:
-            where = d.get("path") or r.get("subject") or ""
+            where = d.get("path") or d.get("field") or r.get("subject") or ""
             if d.get("line"):
                 where += f":{d['line']}"
             what = d.get("term") or d.get("message") or ""
@@ -804,7 +813,75 @@ def _authorization_push(root: Path, local_ref: str, remote_ref: str, local_sha: 
     return None
 
 
+LAST_PUSH = ".steward/last-push.json"
+LAST_PUSH_SCHEMA = "steward.last_push/0.1"
+
+
+class _Tee:
+    """stderr, kept as well as printed: what the hook says is what the record holds."""
+
+    def __init__(self, out: Any):
+        self.out, self.text = out, ""
+
+    def write(self, text: str) -> int:
+        self.text += text
+        return self.out.write(text)
+
+    def flush(self) -> None:
+        self.out.flush()
+
+
+def _remember_push(root: Path, lines: list[str], status: int, said: str, blocking: list[dict[str, Any]]) -> None:
+    """1.4.0 D2: a refused push leaves its causes in .steward/last-push.json, for the editor; a push of the same ref that
+    passes removes them. Nothing here can change the answer of the hook."""
+    from .fsutil import canonical_json, entry_identity, remove_if_same, safe_write
+    from .records import RecordRefused, read_rel
+
+    refs = sorted({p[2].removeprefix("refs/heads/").removeprefix("refs/tags/") for p in map(str.split, lines) if len(p) == 4})
+    try:
+        if not (root / "steward.toml").is_file() or not refs:
+            return
+        if status == 0:
+            ident = entry_identity(root, LAST_PUSH)  # never through a link: another checkout's record is not ours
+            if ident and set(json.loads(read_rel(root, LAST_PUSH)).get("refs", [])) & set(refs):
+                remove_if_same(root, LAST_PUSH, ident)
+            return
+        said_no = [l.split("push refused: ", 1)[1].strip() for l in said.splitlines() if "push refused: " in l]
+        said_no = [_no_local_path(root, t) for t in said_no]
+        causes = [{"text": t, "path": None, "check": False} for t in said_no if not (blocking and t.startswith("gate "))] + blocking
+        safe_write(root, LAST_PUSH, canonical_json({
+            "schema": LAST_PUSH_SCHEMA, "time": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "refs": refs,
+            "causes": causes or [{"text": "the push was refused", "path": None, "check": False}]}).encode("utf-8"))
+    except (OSError, ValueError, AttributeError, TypeError, RecordRefused):
+        pass
+
+
+def _no_local_path(root: Path, text: str) -> str:
+    """A refusal without this machine's folders: the repository's own are relative, any other is not repeated."""
+    for top in {str(root), str(root.resolve())}:
+        text = text.replace(top + os.sep, "")
+    for tmp in {tempfile.gettempdir(), os.path.realpath(tempfile.gettempdir())}:
+        text = re.sub(re.escape(tmp) + r"[^\s'\"]*", "(a temporary folder)", text)
+    return re.sub(r"(?<![\w.~:/])(?:/(?=[^\s/])|[A-Za-z]:[\\/])[^\s'\"]*", "(a folder on this machine)", text)
+
+
 def run_pre_push(cwd: Path, gate: str, protected: list[str], unconfigured: str, lines: list[str]) -> int:
+    import contextlib
+    import sys as _sys
+
+    from .fsutil import git_run
+
+    top = git_run(cwd, "rev-parse", "--show-toplevel", text=True)
+    root = Path(top.stdout.strip()) if top.returncode == 0 else cwd
+    tee, blocking = _Tee(_sys.stderr), []
+    with contextlib.redirect_stderr(tee):
+        status = _pre_push(cwd, gate, protected, unconfigured, lines, blocking)
+    _remember_push(root, lines, status, tee.text, blocking)
+    return status
+
+
+def _pre_push(cwd: Path, gate: str, protected: list[str], unconfigured: str, lines: list[str],
+              blocking: list[dict[str, Any]]) -> int:
     from .fsutil import git_run
 
     top = git_run(cwd, "rev-parse", "--show-toplevel", text=True)
@@ -872,7 +949,7 @@ def run_pre_push(cwd: Path, gate: str, protected: list[str], unconfigured: str, 
                 from .authorize import checkout_hint
 
                 with checkout_hint(root):  # review O4: the staged copy is judged against this checkout's pin
-                    code, text = _check(wt, gate, details=True)
+                    code, text = _check(wt, gate, details=True, blocking=blocking)
             except (RuntimeError, OSError) as e:
                 print(f"steward: push refused: {local_ref}: {e}", file=sys.stderr)
                 status = 1

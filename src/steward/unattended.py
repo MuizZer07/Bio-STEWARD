@@ -52,7 +52,7 @@ def prohibited_words() -> set[str]:
     words = set(_DESIGN_WORDS)
     for action in (*authorize.ACTIONS, *sprint.SIGNATURES):
         words.update(_words(action))
-    words -= {"go", "public", "change", "supersede", "confirmatory", "retire", "pin", "spend", "anchor"}
+    words -= {"go", "public", "change", "supersede", "confirmatory", "retire", "pin", "spend", "anchor", "run"}
     words.update({"waive", "amend", "release", "publish", "policy", "unseal"})
     return words
 

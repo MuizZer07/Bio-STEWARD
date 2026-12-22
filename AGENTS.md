@@ -49,6 +49,9 @@ applications of it; where they differ, the constitution wins.
     start with their release specifications. Marketplace accounts, tokens and publishing are Muiz's alone (Muiz,
     2026-11-26: "i like the initial timeline.. lets jump on it"; "we can start right now").
 
+  - v1.4.0 (CLI and extension), per [RELEASE_v1.4.0_SPEC](development/design/RELEASE_v1.4.0_SPEC.md), sprints 0 to 5
+    (Muiz, 2026-12-21: "go on for the sprints 0-5 finish everything").
+
   Granted by Muiz, 2026-11-23 (v0.6.3 and v0.7: "You go ahead with next release with the fixes and our roadmap";
   v0.8: "yes, go ahead with v0.8 after the release"; 0.9.0: "Can we go for 0.9.0 with the deferred ones althogethar
   after 0.8.1 … lets release this and keep working towards our 0.9.0 goals").
@@ -73,6 +76,9 @@ applications of it; where they differ, the constitution wins.
 - **Preserve history.**
   - New versions are new files (`DESIGN_v0.2.md`, …); earlier plans stay unchanged.
   - Decisions are appended, never rewritten.
+- **Never take the owner's screen** (Muiz, 2026-12-21). Extension host tests run only through
+  `tools/host_tests_docker.sh`. No agent or worker opens VS Code, a browser, Docker Desktop or another app, or sets
+  `BIO_STEWARD_HOST_TESTS_ON_MY_SCREEN`. If Docker is not running, ask.
 - **Commits.** Author MuizZer07, with no co-author or AI attribution lines. Never force-push.
 - **Private data.** No personal details, credentials, local paths or unpublished findings in documents that could
   become public.

@@ -88,7 +88,7 @@ describe('Human-first cockpit surfaces', () => {
 
   it('offers terminal cleanup on CLI 1.1.0 even though its JSON interface only lists read commands', async () => {
     const detector = new FeatureDetector({ minimumCli: '1.0.0', testedWithCli: '1.0.0' });
-    for (const [version, supported] of [['1.0.0', false], ['1.1.0', true]] as const) {
+    for (const [version, supported] of [['1.0.0', false], ['1.1.0', true], ['1.4.0', true]] as const) {
       const detected = await detector.detect({
         cliPath: '/steward',
         async run({ args }) {
@@ -99,6 +99,7 @@ describe('Human-first cockpit surfaces', () => {
       });
       assert.ok('capabilities' in detected);
       assert.equal(detected.capabilities.authorizePrune, supported);
+      assert.equal(detected.capabilities.passkeySigning, version === '1.4.0', 'a passkey needs CLI 1.4.0');
     }
   });
 

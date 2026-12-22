@@ -182,6 +182,7 @@ class Log:
     include_tools: bool = True
     events: list[Event] = field(default_factory=list)
     issues: set[str] = field(default_factory=set)
+    folders: dict[str | None, str] = field(default_factory=dict)  # AL25: session -> the folder it worked in
 
     def add(self, when, session, model, key, **metrics) -> None:
         time = timestamp(when)
@@ -321,6 +322,8 @@ def _codex(rows: Iterable[dict], log: Log) -> None:
         kind, item, when = row.get("type"), payload.get("type"), row.get("timestamp")
         if kind == "session_meta":
             session = identifier(payload.get("id"))
+            if isinstance(payload.get("cwd"), str):
+                log.folders[session] = payload["cwd"]
         elif kind == "turn_context":
             model = identifier(payload.get("model"))
         elif kind == "event_msg" and item == "token_count":

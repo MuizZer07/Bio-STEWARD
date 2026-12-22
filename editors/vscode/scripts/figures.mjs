@@ -424,7 +424,7 @@ function panelsFigure() {
   const height = 365;
   return svg(width, height, `<rect width="${width}" height="${height}" rx="10" fill="${C.side}"/>
 ${columns.join('\n')}`,
-    'The sidebar, tools available in the bottom Panel, and editor tabs. The sidebar shows up to five views. The Panel opens one tool at a time.');
+    'The 18 views in the sidebar and bottom Panel, plus editor tabs. The Panel opens one tool at a time.');
 }
 
 function cockpitFigure() {
@@ -439,12 +439,13 @@ function cockpitFigure() {
     tokens: { kind: 'ready', report: tokens.parseTokensReport(cockpit('full/tokens-report/geo-sprint.json')) } }]);
   const panels = [
     ['Work', tasks.tasksNodes([{ root: ROOT, name: 'geo-cockpit', board: { kind: 'ready', doc: full.parseBoard(cockpit('full/task-board/geo-cockpit.json')) } }]), '⟳  ?'],
-    ['WORK · TOKENS', tokenNodes, '▷  ■  ⟳  ?'],
-    ['DIRECTION · DECISIONS', decisions.decisionsNodes([{ root: ROOT, name: 'geo-cockpit',
+    ['Tokens', tokenNodes, '▷  ■  ⟳  ?'],
+    ['Decisions', decisions.decisionsNodes([{ root: ROOT, name: 'geo-cockpit',
       decisions: { kind: 'ready', settings: decisionSettings, logs: [{ path: 'development/DECISIONS.md', exists: true }], unmatched: [], more: 0 },
       doc: { kind: 'ready', doc: full.parseDecisions(cockpit('full/decisions/geo-cockpit.json')) } }]), '▤  ⟳  ?'],
-    ['DIRECTION · MILESTONES AND DRIFT', drift.driftNodes([{ root: ROOT, name: 'geo-cockpit',
-      timeline: { kind: 'ready', rows: timeline.parseTimeline(timelineText).milestones, drift: full.parseDrift(timelineText) } }]), '⟳  ?'],
+    ['Timeline', [...drift.milestonesSection(drift.driftNodes([{ root: ROOT, name: 'geo-cockpit',
+      timeline: { kind: 'ready', rows: timeline.parseTimeline(timelineText).milestones, drift: full.parseDrift(timelineText) } }])),
+      ...events.timelineNodes([{ root: ROOT, name: 'geo-cockpit', read: { kind: 'ready', doc: events.parseTimelineEvents(cockpit('full/timeline-events/geo-cockpit.json')) } }])], '∿  ⟳  ?'],
   ];
   let y = 0;
   const bodies = [];
@@ -454,7 +455,7 @@ function cockpitFigure() {
     y += p.height + 6;
   }
   return svg(width, y, `<rect width="${width}" height="${y}" rx="10" fill="${C.side}"/>\n${bodies.join('\n')}`,
-    'Drawing of the Tasks, Tokens, Decisions, and Milestones and Drift panels in their full forms on CLI 0.24, rendered by their view models from the fixture outputs of steward task board, steward tokens report (a recorded sprint with stand-in agent logs: the tasks with counts show their tokens by model, the others say why they have none), steward decisions and steward timeline (not a screenshot).');
+    'Drawing of Work, Tokens, Decisions and Timeline from the CLI fixtures. Timeline shows milestones and drift before the event history. Tokens shows each task’s usage by model.');
 }
 
 // V01: the Timeline panel with two projects open (geo-cockpit and its peer, each read with --all-projects), drawn by
@@ -471,8 +472,13 @@ function timelineFigure() {
   // projects sit side by side in the home folder.
   ], { canonical: (folder) => folder.replace(/^.*<workspaces>/, HOME) });
   const expand = (node) => node.kind === 'timeline-month' && /\/(2099-07|2026-11|2000-03)$/.test(node.id);
-  const shown = nodes.map((node) => (node.kind === 'timeline-month' ? { ...node, expanded: false } : node));
-  const p = panel({ x: 0, y: 0, width, title: 'DIRECTION · TIMELINE', nodes: shown, expand, actions: '∿  ⟳  ?' });
+  const milestoneInputs = [{ root: ROOT, name: 'geo-cockpit' }].map((input) => {
+    const text = cockpit('full/timeline/geo-cockpit.json');
+    return { ...input, timeline: { kind: 'ready', rows: timeline.parseTimeline(text).milestones, drift: full.parseDrift(text) } };
+  });
+  const shown = [...drift.milestonesSection(drift.driftNodes(milestoneInputs)),
+    ...nodes.map((node) => (node.kind === 'timeline-month' ? { ...node, expanded: false } : node))];
+  const p = panel({ x: 0, y: 0, width, title: 'Timeline', nodes: shown, expand, actions: '∿  ⟳  ?' });
   return svg(width, p.height, `<rect width="${width}" height="${p.height}" rx="10" fill="${C.side}"/>\n${p.body}`,
     'Drawing of the Timeline panel with two projects open, rendered by its view model from the fixture outputs of steward timeline --events --all-projects in each (not a screenshot): one timeline across them, newest first, grouped by month (three months open). Each names the other in its exchange, so each reads the other\'s events too; an event read twice is shown once, and each row names its project. A project the exchange names that is not on disk gets its own row.');
 }
@@ -564,9 +570,9 @@ function agentsFigure() {
     read: { kind: 'ready', doc: agentWorkspace.parseTokensTrend(cockpit('full/tokens-trend/geo-agents-sprint.json')) },
     image: { kind: 'ready', doc: researchMap.parseChartImage(cockpit('full/tokens-trend-svg/geo-agents-sprint.svg')) } }]);
   const panels = [
-    ['AGENTS · HANDOFFS', handoffs, '⟳  ?', (node) => node.kind === 'agents-group' && node.label === 'Since then'],
-    ['AGENTS · SPRINT HISTORY', sprints, '⟳  ?', (node) => node.kind === 'sprint-history'],
-    ['AGENTS · TOKEN TRENDS', trends, '≔  ⟳  ?', (node) => node.kind === 'trend-group'],
+    ['Handoffs', handoffs, '⟳  ?', (node) => node.kind === 'agents-group' && node.label === 'Since then'],
+    ['Work', tasks.pastSprintsSection(sprints), '⟳  ?', (node) => node.id === 'work/past-sprints' || node.kind === 'sprint-history'],
+    ['Tokens', agentWorkspace.trendSection(trends), '≔  ⟳  ?', (node) => node.id === 'tokens/trend' || node.kind === 'trend-group'],
   ];
   let y = 0;
   const bodies = [];
@@ -577,7 +583,7 @@ function agentsFigure() {
   }
   const height = y - 8;
   return svg(width, height, `<rect width="${width}" height="${height}" rx="10" fill="${C.side}"/>\n${bodies.join('\n')}`,
-    'Drawing of the Agents group\'s history panels on CLI 0.27, rendered by their view models (not a screenshot) from a copy of the GEO example with three committed handoffs, a recorded sprint and a stand-in Claude Code log named in [tokens]. Handoffs: newest first, the current one with its next steps and open decisions, each with what was added since the one before. Sprint History: each sprint with its task states, agents, outcome and time, opening its report or its sprint file. Token Trends: grouped by sprint (the list-tree button picks sprint, agent or day), the total, each group\'s counts with the unavailable ones named and the CLI\'s reason, the tasks with no usage, and Open Token Trend Chart on top.');
+    'Drawing of Handoffs and the expanded Past sprints section in Work and Trend section in Tokens. The two sections start collapsed. Each sprint opens its report or plan. Trend shows measured usage by sprint, with Group By in the Tokens title bar.');
 }
 
 // B03: the Quality group's Release Readiness panel (B02), drawn by its view model from the fixture output of

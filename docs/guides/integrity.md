@@ -3,6 +3,8 @@
 | Need | Command | Rule |
 |---|---|---|
 | Replace the file list of a non-confirmatory frozen set | `steward freeze release-snapshot --supersede --files results.json` | R-35, R-38 |
+| Put a new version in the place of an old set | `steward integrity replace design-v1 --by design-v2` | R-35, R-38 |
+| Stop checking a design that has ended | `steward integrity retire design --authorization TAG --decision HEADING` | R-35, R-38, R-40 |
 | Fix a confirmatory design before results | `steward freeze design --files … --contract …` | R-35, R-39 |
 | Keep held-out data unused | `steward seal DATASET`; unsealing needs a signed approval | R-36, R-37 |
 | Know who may use a dataset for what | `steward integrity access DATASET --consumer STUDY --use develop\|confirm\|metadata` | R-36 |
@@ -44,6 +46,44 @@ A cited set requires both `--decision` and `--authorization`. Run the replacemen
 `--dry-run` to get the `freeze.supersede` authorization object. It binds the previous ledger record
 and the new snapshot. Provide the recorded decision and the human's signed authorization tag when
 applying the replacement. The tag is single-use, and R-38 checks it at the time recorded in the ledger.
+
+## Close a frozen set
+
+```mermaid
+flowchart LR
+  F[frozen: checked by R-35] -->|new version frozen| R["integrity replace OLD --by NEW"]
+  F -->|design ended| T["integrity retire NAME"]
+  R --> H[history: listed, not checked]
+  T --> H
+  H -->|freeze again| F
+```
+
+| | `replace OLD --by NEW` | `retire NAME` |
+|---|---|---|
+| Confirmatory set | refused | allowed |
+| Signature | only if a paper or claim cites OLD (`freeze.supersede`) | always (`freeze.retire`) |
+| Afterwards | R-35 lists it as "replaced by NEW" | R-35 lists it as "retired" |
+
+`--dry-run` prints the object to sign. Both work when the files have already changed. The records stay in the ledger,
+and a ledger line added by hand has no effect: without a valid signature the set is still checked.
+
+A claim on a contract is judged by when its runs started. Runs from before the set was closed keep their claims; R-40
+refuses a run that started afterwards, until the contract is frozen again.
+
+## Frozen files that git does not carry
+
+A frozen set may name a file that is ignored by git, or that lies under a symbolic link to another disk. A push check
+and a linked worktree see only the commit, so Steward reads such a file where it is:
+
+| The file is absent from the commit because | Result |
+|---|---|
+| it is ignored or under a link, and was never committed | compared in the pushing checkout, then in the main worktree |
+| it was committed earlier and then deleted | FAIL: restore it, or amend the set |
+| it was forgotten: not committed, not ignored | FAIL: "not in the commit; add it or ignore it" |
+| no checkout has it, or the clone is too shallow to tell | UNKNOWN, which also blocks |
+
+`steward freeze` and `steward frozen record` warn when a file will not travel with commits. A fresh clone can never check
+such a file. Only the repository's own ignore rules count, not a personal ignore file.
 
 ## Who may use a dataset
 

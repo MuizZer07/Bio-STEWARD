@@ -16,7 +16,7 @@
 <rect x="329.6" y="20" width="146" height="96" rx="8" fill="#252526" stroke="#cca700" stroke-width="1.5"/>
 <text x="339.6" y="42" fill="#ffffff" font-weight="700" font-size="12.5">3  You confirm</text>
 <text x="339.6" y="62" fill="#9d9d9d" font-size="11">a modal dialog (below);</text>
-<text x="339.6" y="78" fill="#9d9d9d" font-size="11">for 6 high-stakes</text>
+<text x="339.6" y="78" fill="#9d9d9d" font-size="11">for 8 high-stakes</text>
 <text x="339.6" y="94" fill="#9d9d9d" font-size="11">actions, type the name</text>
 <line x1="477.6" y1="68" x2="482.40000000000003" y2="68" stroke="#75beff" stroke-width="1.6" marker-end="url(#a)"/>
 <rect x="484.40000000000003" y="20" width="146" height="96" rx="8" fill="#252526" stroke="#3c3c3c" stroke-width="1.5"/>
@@ -69,7 +69,7 @@
 <text x="646" y="266" fill="#9d9d9d" font-size="11.5">unseal is a high-stakes action. Type its</text>
 <text x="646" y="282" fill="#9d9d9d" font-size="11.5">name to continue.</text>
 <text x="646" y="320" fill="#9d9d9d" font-size="11">only for: unseal, freeze.confirmatory, policy.change,</text>
-<text x="646" y="336" fill="#9d9d9d" font-size="11">waive, pin.retire, amend</text>
+<text x="646" y="336" fill="#9d9d9d" font-size="11">waive, pin.retire, amend, freeze.supersede, freeze.retire</text>
 <text x="16" y="584" font-size="11.5" fill="#8b949e">How ✍ Sign works: the steps, the modal dialog as the view model words it for the fixture's waiting payload (d3e83e998137), bound to its item of</text>
 <text x="16" y="600" font-size="11.5" fill="#8b949e">authorize pending --format json (the fixture normalises the payload SHA-256 to zeros), and the box a high-stakes action adds (drawn, not a</text>
 <text x="16" y="616" font-size="11.5" fill="#8b949e">screenshot). The extension never signs and never reads a key.</text>

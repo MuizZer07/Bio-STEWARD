@@ -81,9 +81,10 @@ describe('B01 the Agents group in VS Code', function () {
 
   it('test_s111_e1_history_opens_a_summary_when_no_report_was_written', async () => {
     await vscode.commands.executeCommand('bioSteward.sprintHistory.refresh');
-    const tree = api.agentWorkspace.sprintHistoryTree;
+    const tree = api.tasks.historyTree;
     await until(() => tree.nodes[0]?.kind === 'sprint-history', 'the sprint row');
     const [sprint] = tree.nodes;
+    assert.equal(api.work.tree.nodes.at(-1)?.label, 'Past sprints (1)');
     assert.equal(sprint.kind, 'sprint-history');
     assert.equal(sprint.label, '2026-11-27-vscode-0.1');
     const read = api.project.state.sprintHistory;
@@ -100,7 +101,7 @@ describe('B01 the Agents group in VS Code', function () {
     const ledger = join(root, 'development', 'sprints', `${id}.jsonl`);
     const report = join(root, 'development', 'sprints', `${id}-report.md`);
     const before = readFileSync(ledger);
-    const tree = api.agentWorkspace.sprintHistoryTree;
+    const tree = api.tasks.historyTree;
     try {
       // The test closes the sprint with the pinned CLI (the extension offers no sprint action), then reads it back.
       const closed = spawnSync(api.project.cliPath ?? '', ['sprint', 'close', '--repo', root, id], { encoding: 'utf8' });
@@ -136,9 +137,11 @@ describe('B01 the Agents group in VS Code', function () {
     const log = realpathSync(join(project.root, 'logs', 'claude-sprint.jsonl'));
     const key = 'bioSteward.tokens.claudeLogs';
     const config = () => vscode.workspace.getConfiguration();
-    const tree = api.agentWorkspace.trendsTree;
+    const tree = api.tokens.view.trendsTree;
     const logsRow = () => tree.nodes.find((node) => node.id.endsWith('/token-trends/logs'));
-    assert.equal(logsRow()?.label, 'Agent logs: from project configuration');
+    // The trend is read with Tokens, so it is there after a refresh, not before.
+    await vscode.commands.executeCommand('bioSteward.tokenTrends.refresh');
+    await until(() => logsRow()?.label === 'Agent logs: from project configuration', 'the logs row');
     const start = project.recentRuns.length;
     try {
       await config().update(key, [log], vscode.ConfigurationTarget.Global);
@@ -172,13 +175,14 @@ describe('B01 the Agents group in VS Code', function () {
     assert.equal(project.state.tokensTrendBy, 'agent');
     assert.deepEqual(project.recentRuns.slice(start).map((run) => run.args),
       ['tokens trend --by agent --format json', 'tokens trend --by agent --format svg']);
-    const tree = api.agentWorkspace.trendsTree;
+    const tree = api.tokens.view.trendsTree;
     await until(() => tree.nodes.some((node) => node.label === 'claude'), 'the agent group');
     assert.deepEqual(tree.nodes.filter((node) => node.kind === 'trend-group').map((node) => node.label), ['claude']);
     const reasoning = tree.nodes.find((node) => node.kind === 'trend-total')?.children?.find((node) => node.label.startsWith('Reasoning'));
     assert.match(reasoning?.label ?? '', /^Reasoning: unavailable \(/);
 
     await new Promise((done) => setTimeout(done, 300)); // the panel's redraw after the reads
+    assert.equal(api.tokens.view.tree.nodes[0].label, 'Trend');
     const imageRow = tree.nodes.find((node) => node.kind === 'trend-image');
     assert.ok(imageRow);
     const page = await click(tree, imageRow) as vscode.WebviewPanel | undefined;

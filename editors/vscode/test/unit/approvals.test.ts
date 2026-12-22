@@ -184,6 +184,7 @@ describe('Approvals (U04b, cards)', () => {
       assert.deepEqual(staged('ui/today.ts'), [
         "terminal.sendText((update ? upgradeCliArgs : installCliArgs)(installer.tool, process.platform).join(' '), false);",
         "terminal.sendText(['steward', ...pullPeerArgs(peer)].join(' '), false);",
+        "terminal.sendText(['steward', ...args].join(' '), false);", // 1.4.0 (D1): runs approve, or run --queue
       ]);
       assert.deepEqual(holding(/createTerminal\(/), ['/src/extension.ts', '/src/ui/approvals.ts', '/src/ui/today.ts', '/src/ui/upgrade.ts']);
       assert.deepEqual(holding(/boundSigningCommand\(/), ['/src/cli/signing.ts', '/src/ui/approvals.ts']);

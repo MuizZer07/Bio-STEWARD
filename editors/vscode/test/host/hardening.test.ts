@@ -70,7 +70,7 @@ if (example === 'restricted') {
       assert.equal(api.approvals.view.webviewOptions.enableScripts, false);
       // U05: Decisions and Drift show nothing, read nothing and open no file in Restricted Mode.
       assert.deepEqual(api.decisions.view.tree.nodes, []);
-      assert.deepEqual(api.drift.tree.nodes, []);
+      assert.deepEqual(api.timeline.view.milestonesTree.nodes, []);
       assert.deepEqual(api.plans.tree.nodes, []);
       assert.deepEqual(api.validation.view.tree.nodes, []);
       assert.equal(api.project.state.plans, undefined);
@@ -91,8 +91,8 @@ if (example === 'restricted') {
       assert.equal(api.project.state.charts, undefined);
       // B01: the Agents group's history panels show and read nothing in Restricted Mode.
       assert.deepEqual(api.agentWorkspace.handoffsTree.nodes, []);
-      assert.deepEqual(api.agentWorkspace.sprintHistoryTree.nodes, []);
-      assert.deepEqual(api.agentWorkspace.trendsTree.nodes, []);
+      assert.deepEqual(api.tasks.historyTree.nodes, []);
+      assert.deepEqual(api.tokens.view.trendsTree.nodes, []);
       assert.equal(api.project.state.handoffs, undefined);
       assert.equal(api.project.state.sprintHistory, undefined);
       assert.equal(api.project.state.tokensTrend, undefined);

@@ -16,7 +16,7 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
-from .fsutil import git_run, glob_match, iter_repo_files
+from .fsutil import committed_files, git_run, glob_match, iter_repo_files
 from .rules import Ctx, result
 from .status import Result, Status, combine
 
@@ -735,11 +735,12 @@ def conflict_lines(text: str) -> list[int]:
 
 
 def r61(ctx: Ctx) -> list[Result]:
-    """Every text file is scanned, streamed (no size limit; review Q21); a file is exempt only with the marker in its
-    first five lines; an unreadable file is listed as not evaluated."""
+    """Every text file git tracks or has staged is scanned, streamed (no size limit; review Q21); outside git, every
+    text file (1.4.0 A4: ignored and untracked files are not what this rule is about). A file is exempt only with the
+    marker in its first five lines; an unreadable file is listed as not evaluated."""
     details: list[dict[str, Any]] = []
     scanned, unreadable = 0, []
-    for rel in iter_repo_files(ctx.root):
+    for rel in committed_files(ctx.root):
         if rel.startswith(".steward/"):
             continue
         try:
@@ -750,6 +751,8 @@ def r61(ctx: Ctx) -> list[Result]:
                 f.seek(0)
                 found, start, middle, exempt = [], None, False, False
                 for n, raw in enumerate(f, start=1):
+                    if n > 5 and raw[:1] not in b"<=>":  # no marker starts otherwise
+                        continue
                     line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
                     if n <= 5 and CONFLICT_ALLOW in line:
                         exempt = True
@@ -977,10 +980,13 @@ def r63(ctx: Ctx) -> list[Result]:
                               [{"code": "R-63.invalid"}]))
             continue
         now = frozen_hashes(ctx.root, fs)
-        if not now:
+        from . import carry
+        from . import integrity as ig
+
+        # 1.4.0 A1: a set whose every file is one that git does not carry matches nothing in a commit; that is no change
+        if not now and all(a.state == "deleted" for a in carry.absent(ctx.root, rec).values()):
             out.append(result("R-63", rel, Status.FAIL, f"{fs.name}: no file matches the set", [{"code": "R-63.no_files"}]))
             continue
-        from . import integrity as ig
 
         recorded_again = False
         head = _head_state(ctx.root)
@@ -1002,11 +1008,29 @@ def r63(ctx: Ctx) -> list[Result]:
                               [{"code": "R-63.no_decision"}]))
             continue
         differ = sorted(k for k in set(rec) | set(now) if rec.get(k) != now.get(k))
-        if differ:
+        notes, listed = [], []
+        gone = carry.absent(ctx.root, [k for k in differ if k not in now])
+        for d in differ:  # 1.4.0 A1: a file the commit cannot carry is compared in the checkout that has it
+            a = gone.get(d)
+            if a is not None and a.state == "elsewhere" and ig.file_sha(a.source, d) == rec[d]:
+                notes.append({"code": "R-63.read_elsewhere", "path": d, "message": f"not in this commit; read in {a.where}"})
+            elif a is None or a.state in ("elsewhere", "deleted"):
+                listed.append({"code": "R-63.changed", "path": d,
+                               **({"message": f"differs in {a.where}"} if a is not None and a.where else {})})
+            else:
+                listed.append({"code": "R-63.absent", "path": d,
+                               "message": ig.ABSENT[a.state][1].format(link=a.note, where=a.where)})
+        differ = [d["path"] for d in listed]
+        if listed and all(d["code"] == "R-63.absent" for d in listed):
+            out.append(result("R-63", rel, Status.UNKNOWN if all(gone[d].state == "unavailable" for d in differ)
+                              else Status.FAIL, f"{fs.name}: {len(listed)} frozen file(s) cannot be checked here",
+                              listed[:LIST_MAX] + notes[:LIST_MAX]))
+        elif differ:
             out.append(result("R-63", rel, Status.FAIL, f"{fs.name}: {len(differ)} frozen file(s) changed, added or removed",
-                              [{"code": "R-63.changed", "path": d} for d in differ[:LIST_MAX]]))
+                              listed[:LIST_MAX] + notes[:LIST_MAX]))
         else:
-            out.append(result("R-63", rel, Status.PASS, f"{fs.name}: {len(now)} file(s) match the frozen record"))
+            out.append(result("R-63", rel, Status.PASS, f"{fs.name}: {len(now) + len(notes)} file(s) match the frozen record",
+                              notes[:LIST_MAX]))
     return out
 
 

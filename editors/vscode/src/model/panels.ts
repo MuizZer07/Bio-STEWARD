@@ -51,7 +51,7 @@ export const PANELS = Object.freeze({
   },
   drift: {
     view: 'bioSteward.drift', group: 'Direction', name: 'Milestones and Drift', refresh: 'bioSteward.drift.refresh',
-    helps: 'Milestones and Drift shows whether the work your agents do keeps to the plan, the latest target first.',
+    helps: 'Milestones in Timeline show open targets soonest due first, followed by completed targets.',
   },
   decisions: {
     view: 'bioSteward.decisions', group: 'Direction', name: 'Decisions', refresh: 'bioSteward.decisions.refresh',
@@ -111,11 +111,11 @@ export const PANELS = Object.freeze({
     helps: 'Worker Availability shows which workers are blocked by a blackout and which are active in this project.',
   },
   sprintHistory: {
-    view: 'bioSteward.sprintHistory', group: 'Agents', name: 'Sprint History', refresh: 'bioSteward.sprintHistory.refresh',
+    view: 'bioSteward.sprintHistory', group: 'Work', name: 'Sprint History', refresh: 'bioSteward.sprintHistory.refresh',
     helps: 'Sprint History shows how each past sprint of your agents went: its task states, agents, outcome and time.',
   },
   tokenTrends: {
-    view: 'bioSteward.tokenTrends', group: 'Agents', name: 'Token Trends', refresh: 'bioSteward.tokenTrends.refresh',
+    view: 'bioSteward.tokenTrends', group: 'Work', name: 'Token Trends', refresh: 'bioSteward.tokenTrends.refresh',
     helps: 'Token Trends shows how many tokens your agents used over time, and per task accepted after review, counted from their own logs.',
   },
 } satisfies Record<string, Panel>);

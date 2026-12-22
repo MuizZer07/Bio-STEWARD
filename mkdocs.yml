@@ -39,6 +39,7 @@ nav:
       - Answer a review round: guides/review-rounds.md
       - Record how a claim was validated: guides/validation-records.md
       - Freeze, seal and approve: guides/integrity.md
+      - Sign on your phone: guides/sign-on-your-phone.md
       - Sign ahead, or sign later: guides/signing-ahead.md
       - Clean up a project's storage: guides/storage-cleanup.md
       - Retire a pinned dependency: guides/pins.md
@@ -67,6 +68,7 @@ nav:
       - Share the machine's slots (RTC): guides/rtc.md
       - Tell the project's story: guides/storyteller.md
       - Leave a sprint running (unattended sprints): guides/unattended-sprints.md
+      - Keep a long run for tonight (the run queue): guides/overnight-runs.md
       - Share reference snapshots: guides/reference-snapshots.md
       - Check performance, figure quality and adoption: guides/sprint8-checks.md
       - Adopt or remove integration: guides/adopt-existing.md

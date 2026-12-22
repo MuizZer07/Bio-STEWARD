@@ -60,11 +60,15 @@ describe('E02 row clicks and actions', function () {
     await vscode.commands.executeCommand('bioSteward.refreshSkills');
     await vscode.commands.executeCommand('bioSteward.results.groupBy', 'status');
     const trees = [api.overview.tree, api.results.tree, api.tasks.tree, api.tokens.view.tree,
-      api.decisions.view.tree, api.drift.tree, api.timeline.view.tree, api.skills.tree];
+      api.decisions.view.tree, api.timeline.view.tree, api.skills.tree];
     for (const tree of trees) {
       assert.ok(tree.nodes.length);
       const kinds = new Map(flatten(tree.nodes).map((node) => [node.kind === 'today-item' ? `${node.kind}/${node.nextKind ?? node.code}` : node.kind, node.id]));
       kinds.delete('task-project');
+      kinds.delete('shell-section');
+      // Chart actions open a webview and are checked in agentWorkspace.test.ts.
+      kinds.delete('trend-image');
+      kinds.delete('trend-headline');
       for (const id of kinds.values()) {
         const node = flatten(tree.nodes).find((current) => current.id === id);
         assert.ok(node);
@@ -101,7 +105,7 @@ describe('E02 row clicks and actions', function () {
     assert.match((await vscode.workspace.openTextDocument(approval)).getText(), /request expires/);
     // The row as the panel holds it now (a project's state change redraws the panel with new rows).
     const milestone = () => {
-      const node = api.drift.tree.nodes.find((current) => current.kind === 'drift-milestone');
+      const node = api.timeline.view.milestonesTree.nodes.find((current) => current.kind === 'drift-milestone');
       assert.ok(node);
       return node;
     };
@@ -144,7 +148,7 @@ describe('E02 row clicks and actions', function () {
     });
     assert.match(api.clipboard.text, /--to antigravity$/);
     assert.ok(!api.project.recentRuns.some(({ args }) => args.startsWith('task dispatch')));
-    const milestone = api.drift.tree.nodes.find((node) => node.kind === 'drift-milestone');
+    const milestone = api.timeline.view.milestonesTree.nodes.find((node) => node.kind === 'drift-milestone');
     assert.ok(milestone);
     const brief = await vscode.commands.executeCommand<string>('bioSteward.row.milestoneBrief', milestone);
     assert.ok(brief);

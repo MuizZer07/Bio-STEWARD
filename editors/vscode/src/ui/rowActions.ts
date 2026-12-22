@@ -92,8 +92,8 @@ const SOURCES: Record<TreePanel, string> = {
 
 type Row = { node: ViewNode; panel: TreePanel; project?: Project };
 
-const rowSource = ({ panel, node }: Row): string =>
-  `${SOURCES[panel]}\n${node.source ?? TECHNICAL_SOURCES[panel]}`;
+const rowSource = ({ panel, node, project }: Row): string =>
+  `${SOURCES[panel]}\n${node.source ?? (panel === 'tokenTrends' ? trendSource(project?.state.tokensTrendBy ?? 'sprint') : TECHNICAL_SOURCES[panel])}`;
 export type TaskAgentPicker = (options: ReturnType<typeof taskAgentOptions>, title: string) =>
   Thenable<ReturnType<typeof taskAgentOptions>[number] | undefined>;
 const showTaskAgentPicker: TaskAgentPicker = (options, title) => vscode.window.showQuickPick(options, { title });
@@ -113,7 +113,7 @@ function nextStep({ node, panel }: Row): string {
   if (node.kind === 'sprint-task') return 'Open the recorded run log to review the task.';
   if (node.children?.length) return 'Expand this row to inspect its entries.';
   if (node.command) return COMMANDS[node.command].title + '.';
-  return `Refresh the ${panel === 'drift' ? 'Milestones and Drift' : panel} panel to check for updates.`;
+  return `Refresh the ${panel === 'drift' ? 'Timeline' : panel === 'tokenTrends' ? 'Tokens' : panel === 'sprintHistory' ? 'Work' : panel} panel to check for updates.`;
 }
 
 export class RowActions {

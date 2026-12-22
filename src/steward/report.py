@@ -114,12 +114,29 @@ class Verdict(_M):
     coverage: Coverage
 
 
+class RuleSeconds(_M):
+    rule: str
+    seconds: float
+
+
+class SharedSeconds(_M):
+    work: str
+    seconds: float
+
+
+class Timings(_M):
+    total: float
+    rules: list[RuleSeconds]
+    shared: list[SharedSeconds]
+
+
 class Envelope(_M):
     tool: str
     tool_version: str
     created: str
     platform: dict[str, str]
     git: Union[dict[str, Any], Literal["unknown"]]
+    timings: Timings | None = None  # 1.4.0 A5: only with `check --timings`
 
 
 class Report(_M):
@@ -129,6 +146,18 @@ class Report(_M):
 
 
 # ---------------------------------------------------------------- rendering
+def render_timings(timings: dict[str, Any], limit: int = 10) -> str:
+    """`check --timings`: the slowest rules first, then the work rules share (1.4.0 A5)."""
+    rows = [r for r in timings["rules"] if r["seconds"] >= 0.05]
+    shown = rows[:limit]
+    lines = [f"Timings: {timings['total']:.1f} s"]
+    lines += [f"  {r['seconds']:7.1f} s  {r['rule']}" for r in shown]
+    left = sum(r["seconds"] for r in timings["rules"]) - sum(r["seconds"] for r in shown)
+    lines.append(f"  {left:7.1f} s  the other {len(timings['rules']) - len(shown)} rule(s)")
+    lines += [f"  {s['seconds']:7.1f} s  shared: {s['work']}" for s in timings["shared"]]
+    return "\n".join(lines) + "\n"
+
+
 # Red-team A6: say which kits a verdict covers, and what to do next for each blocking result.
 NEXT = {
     "R-01": "fix steward.toml (see the detail lines); `steward check config`",
@@ -159,7 +188,7 @@ NEXT = {
     "R-32": "`steward run --recover` for interrupted runs",
     "R-33": "pin the trust root (`steward authorize pin`) or authorize the policy change",
     "R-34": "authorize the spend, or stay within the cap",
-    "R-35": "revert the frozen files, or propose and sign an amendment",
+    "R-35": "revert or restore the frozen files, or propose and sign an amendment",
     "R-36": "make datasets.toml roles match `steward integrity status`",
     "R-37": "investigate the use of sealed data before its unseal",
     "R-38": "record the decision in DECISIONS.md and use a verified authorization; never rewrite the log",

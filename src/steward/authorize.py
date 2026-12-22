@@ -20,8 +20,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-ACTIONS = ("freeze.supersede", "release.go-public", "release.publish", "spend", "amend", "unseal", "freeze.confirmatory", "waive", "policy.change", "anchor", "pin.retire")
-SINGLE_USE = ("freeze.supersede", "release.go-public", "release.publish", "amend", "unseal", "freeze.confirmatory", "waive", "policy.change", "pin.retire")
+from . import fsutil
+
+ACTIONS = ("freeze.supersede", "release.go-public", "release.publish", "spend", "amend", "unseal", "freeze.confirmatory", "waive", "policy.change", "anchor", "pin.retire", "freeze.retire", "run.approve")
+SINGLE_USE = ("freeze.supersede", "release.go-public", "release.publish", "amend", "unseal", "freeze.confirmatory", "waive", "policy.change", "pin.retire", "freeze.retire", "run.approve")
 HEADER = "steward-authorization/1"
 PENDING_MAX_BYTES = 1 << 20
 PENDING_ACTION_STATES = ("waiting", "unverified")
@@ -209,20 +211,44 @@ def pin(root: Path, cfg: Any, baseline: str | None) -> tuple[Path, str, bytes]:
     return tf, ref, signers
 
 
-def fingerprints(signers: bytes) -> list[str]:
+def signer_lines(signers: bytes) -> list[dict[str, Any]]:
+    """Each active line of an allowed-signers text, read as ssh-keygen reads it: principals (maybe quoted), options
+    (maybe holding quoted spaces), key type, key. `blob` is None for a line that does not read this way: it is shown, never
+    skipped, so no key can hide from the person who compares fingerprints (1.4.0 review)."""
+    import base64
+    import binascii
+
     out = []
-    for line in signers.decode("utf-8", errors="replace").splitlines():
-        toks = line.split()
-        key = next((i for i, t in enumerate(toks) if t.startswith(("ssh-", "sk-", "ecdsa-"))), None)
-        if key is None or key + 1 >= len(toks):
+    for n, line in enumerate(signers.decode("utf-8", errors="replace").split("\n"), 1):
+        line = line.strip(" \t\r")
+        if not line or line.startswith("#"):
             continue
-        import base64
-        try:
-            blob = base64.b64decode(toks[key + 1])
-        except ValueError:
+        toks = re.findall(r'(?:[^ \t"]|"[^"]*")+', line)  # only these two separate words for ssh-keygen
+        at = next((i for i in (1, 2) if i + 1 < len(toks) and re.match(r"(?:ssh-|sk-|ecdsa-|webauthn-|rsa-)", toks[i])), None)
+        blob = None
+        if at is not None:
+            try:
+                blob = base64.b64decode(toks[at + 1], validate=True)
+                if blob[4:4 + int.from_bytes(blob[:4], "big")] != toks[at].encode():
+                    blob = None
+            except (binascii.Error, ValueError):
+                blob = None
+        out.append({"line": n, "principal": (toks or [line])[0].strip('"'), "type": toks[at] if blob else "unreadable", "blob": blob,
+                    "options": toks[1] if at == 2 else ""})
+    return out
+
+
+def fingerprints(signers: bytes) -> list[str]:
+    import base64
+
+    out = []
+    for k in signer_lines(signers):
+        if k["blob"] is None:
+            out.append(f"line {k['line']} is not a readable signer line")
             continue
-        fp = base64.b64encode(hashlib.sha256(blob).digest()).decode().rstrip("=")
-        out.append(f"{toks[0]} {toks[key]} SHA256:{fp}")
+        fp = base64.b64encode(hashlib.sha256(k["blob"]).digest()).decode().rstrip("=")
+        out.append(f"{k['principal']} {k['type']} SHA256:{fp}"
+                   + (" (cert-authority: may name further keys)" if "cert-authority" in k["options"].lower() else ""))
     return out
 
 
@@ -273,6 +299,16 @@ def render(fields: dict[str, str], summary: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def canonical(data: bytes) -> dict[str, str]:
+    """A payload's fields, only when every reader sees the same ones: the bytes are exactly what `render` writes, with no
+    signature marker, other line separator or outer space inside a value (1.4.0 review; the phone page asks the same)."""
+    text = decode(data)
+    fields = parse(text)
+    if render(fields, fields.get("summary", "")) != text or "-----BEGIN" in text or re.search("[\r\v\f\x1c-\x1f\x85\u2028\u2029\ufeff]", text):
+        raise AuthError("payload", "the request is not in the standard form; prepare it again")
+    return fields
+
+
 def parse(text: str) -> dict[str, str]:
     text = text.split("-----BEGIN SSH SIGNATURE-----")[0].split("-----BEGIN PGP SIGNATURE-----")[0]
     lines = text.splitlines()
@@ -306,8 +342,16 @@ def resolve_baseline(root: Path, ref: str) -> str:
 
 
 def baseline_file(root: Path, commit: str, rel: str) -> bytes | None:
-    out = _git(root, "cat-file", "blob", f"{commit}:{rel}")  # no textconv or filters, unlike `show` (L1)
-    return out.stdout if out.returncode == 0 else None
+    from .fsutil import memo
+
+    def read() -> bytes | None:
+        out = _git(root, "cat-file", "blob", f"{commit}:{rel}")  # no textconv or filters, unlike `show` (L1)
+        return out.stdout if out.returncode == 0 else None
+    # a full commit ID names its content for good; any other name is asked again (1.4.0 A4)
+    return memo(("blob", str(root), commit, rel), read) if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit) else read()
+
+
+ADDS_KEY = "adds-signing-key=SHA256:"
 
 
 def prepare(root: Path, cfg: Any, action: str, obj: str | None, scope: str, budget: str, expires: str,
@@ -322,6 +366,8 @@ def prepare(root: Path, cfg: Any, action: str, obj: str | None, scope: str, budg
         baseline, target = current_policy_change(root, cfg)
         if obj is not None and obj != target:
             raise AuthError("object", f"supplied {obj!r}; R-33 expects {target}")
+        if keys := [f.rsplit(" SHA256:", 1)[1].split()[0] for f in added_keys(root, cfg, target)]:
+            scope = " ".join([*([scope] if scope and scope != "-" else []), *(f"{ADDS_KEY}{k}" for k in keys)])
     else:
         if obj is None:
             raise AuthError("object", f"--object is required for {action}")
@@ -668,7 +714,8 @@ def verify(root: Path, cfg: Any, tag: str, *, action: str | None = None, expecte
     now = now or datetime.now(timezone.utc)
     if datetime.strptime(payload["expires"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc) < now:
         raise AuthError("expires", f"expired at {payload['expires']}")
-    if _git(root, "merge-base", "--is-ancestor", payload["baseline"], base).returncode != 0:
+    if fsutil.memo(("ancestor", str(root), payload["baseline"], base), lambda: _git(
+            root, "merge-base", "--is-ancestor", payload["baseline"], base).returncode) != 0:
         raise AuthError("baseline", "approved against a policy baseline that is not an ancestor of the current one")
     if payload["nonce"] in revoked_nonces(root, cfg, trust, base):
         raise AuthError("revoked", "authorization revoked")
@@ -709,6 +756,17 @@ def _verify_ssh_tag_bytes(root: Path, tag: str, signers: bytes) -> tuple[str, by
     header = signed.split(b"\n\n", 1)[0].decode("utf-8", errors="replace")
     if f"\ntag {name}\n" not in "\n" + header + "\n":
         raise AuthError("tag", "the tag object names a different tag")
+    # 1.4.0 A4: the same bytes against the same signers give the same answer, so one check asks once. A refusal is
+    # never kept, and expiry, revocation and use are judged by the caller each time.
+    if b"valid-" in signers.lower():  # a key's own validity window can end while a check runs
+        return _check_signature(signed, sig, signers), signed
+    return fsutil.memo(("signature", raw, signers), lambda: _check_signature(signed, sig, signers)), signed
+
+
+def _check_signature(signed: bytes, sig: bytes, signers: bytes) -> str:
+    from . import phone
+
+    phone.check(sig)  # 1.4.0: a passkey signature needs Face ID and its own page; ssh-keygen checks neither
     keygen = ssh_keygen()
     env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C"}
     with tempfile.TemporaryDirectory() as d:
@@ -721,7 +779,7 @@ def _verify_ssh_tag_bytes(root: Path, tag: str, signers: bytes) -> tuple[str, by
             ok = subprocess.run([keygen, "-Y", "verify", "-f", str(fp), "-I", principal, "-n", "git", "-s", str(sp)],
                                 input=signed, capture_output=True, timeout=60, env=env)
             if ok.returncode == 0:
-                return principal, signed
+                return principal
     raise AuthError("signature", "missing, invalid, or not from a pinned signer")
 
 
@@ -923,17 +981,30 @@ def current_policy_change(root: Path, cfg: Any) -> tuple[str, str]:
     return baseline, target
 
 
+def added_keys(root: Path, cfg: Any, obj: str) -> list[str]:
+    """1.4.0: the fingerprints of the signing keys that policy change `obj` adds to the trusted list, from the same bytes
+    that `obj` covers. A signer line that cannot be read is refused: a person cannot compare what they cannot see."""
+    path = root / cfg.policy.allowed_signers
+    found = path.read_bytes() if path.is_file() else None
+    data = found or b""
+    bundle, parts = policy_bundle(root, cfg)
+    if bundle != obj or parts.get(cfg.policy.allowed_signers) != (None if found is None else hashlib.sha256(found).hexdigest()):
+        raise AuthError("object", "the policy files changed while they were read; nothing signed")
+    bad = [str(k["line"]) for k in signer_lines(data) if k["blob"] is None]
+    if bad:
+        raise AuthError("allowed_signers", f"line {', '.join(bad)} of {cfg.policy.allowed_signers} is not a readable signer "
+                                           "line; correct it before you sign")
+    try:
+        old = set(fingerprints(_verification_signers(root, cfg)[2]))
+    except AuthError:
+        old = set()
+    return [f for f in fingerprints(data) if f not in old]
+
+
 def signer_keys(text: str) -> list[dict[str, str]]:
-    keys = []
-    for line in text.splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        toks = line.split()
-        ktype = next((t for t in toks[1:] if t.startswith(("ssh-", "sk-", "ecdsa-"))), "unknown")
-        keys.append({"principal": toks[0], "type": ktype,
-                     "hardware": "yes" if ktype.startswith("sk-") else "unknown (software or agent key)"})
-    return keys
+    return [{"principal": k["principal"], "type": k["type"],
+             "hardware": "yes" if k["type"].startswith("sk-") else "unknown (software or agent key)"}
+            for k in signer_lines(text.encode())]
 
 
 def _pending_identity(st: os.stat_result) -> tuple[int, int, int, int, int]:

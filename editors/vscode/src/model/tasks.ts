@@ -1,3 +1,4 @@
+import { sprintHistoryNodes, type SprintsDocument } from './agentWorkspace';
 import { escapesRoot, globRegExp } from './globs';
 import { parseToml, type TomlTable } from './toml';
 import type { BoardDocument, BoardTask, FullRead } from './full';
@@ -74,6 +75,15 @@ export function tasksNodes(inputs: readonly TasksInput[]): ViewNode[] {
       icon: { codicon: 'folder' }, expanded: true, children,
     }];
   });
+}
+
+export function pastSprintRows(inputs: readonly { root: string; name: string; read?: FullRead<SprintsDocument> }[]): ViewNode[] {
+  return sprintHistoryNodes(inputs.filter(({ read }) => read?.kind === 'ready' && read.doc.sprints.length > 0));
+}
+
+export function pastSprintsSection(rows: readonly ViewNode[]): ViewNode[] {
+  const count = rows.reduce((total, row) => total + (row.kind === 'sprint-history' ? 1 : row.children?.length ?? 0), 0);
+  return count ? [{ id: 'work/past-sprints', kind: 'shell-section', label: `Past sprints (${count})`, children: rows }] : [];
 }
 
 export function windowCandidates(board: TasksInput['board'], changed?: ReadonlyMap<string, string>): BoardTask[] {

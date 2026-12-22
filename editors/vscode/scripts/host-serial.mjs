@@ -15,6 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { screenRefusal } from './screen-guard.mjs';
 
 const extensionRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const windows = process.platform === 'win32';
@@ -63,6 +64,11 @@ const chosen = plan();
 if (dryRun) {
   console.log(JSON.stringify(chosen));
   process.exit(0);
+}
+const refusal = screenRefusal();
+if (refusal) {
+  console.error(refusal);
+  process.exit(2);
 }
 console.log(chosen.serial
   ? 'test:host: running through steward sprint serial (one VS Code at a time)'

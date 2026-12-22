@@ -118,7 +118,7 @@ def test_AH3_shared_public_screens_include_controlled_access(xproj, tmp_path, ac
     assert publish.scan_export(xproj, cfg, {rel: b"plain"}, cfg.publish) == [
         "(a file whose path holds a controlled-access accession)"
     ]
-    assert publish._screen([], cfg, cfg.publish, [f"licence: {rel}"]) == [
+    assert publish._screen(xproj, [], cfg, cfg.publish, [f"licence: {rel}"]) == [
         "licence: a finding that names a controlled-access accession (withheld)"
     ]
     gsh(xproj, "git", "commit", "--allow-empty", "-qm", f"Synthetic reference {accession}")

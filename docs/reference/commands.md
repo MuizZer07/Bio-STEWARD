@@ -52,6 +52,7 @@ Every `steward` command with its one-line purpose. `steward COMMAND --help` list
 | `steward review` | review rounds: comments answered one file each, changes since submission, the letter |
 | `steward rtc` | Resource Traffic Control: who holds the run slots, who is queued, ground stop |
 | `steward run` | run a command under resource limits and record it |
+| `steward runs` | the run queue: long runs kept for later, planned and approved |
 | `steward seal` | seal a dataset declared in datasets.toml |
 | `steward session` | session sign-off and resumption (constitution Article VIII.2) |
 | `steward shards` | balanced parallel shards from a cost file |

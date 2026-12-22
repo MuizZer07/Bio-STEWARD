@@ -49,7 +49,8 @@ export function seeAll(list: TodayList): ViewNode {
 }
 
 export function todaySections(start: ViewNode | undefined, handoffs: readonly ViewNode[],
-  unread: readonly ViewNode[], hasRead: boolean, tidy: readonly ViewNode[], tidyTotal: number): ViewNode[] {
+  unread: readonly ViewNode[], hasRead: boolean, tidy: readonly ViewNode[], tidyTotal: number,
+  extra: { readonly push?: readonly ViewNode[]; readonly tonight?: ViewNode } = {}): ViewNode[] {
   const section = (id: string, label: string, children: readonly ViewNode[]): ViewNode => ({
     id: `today/${id}`, kind: 'today-section', label, children, expanded: true,
   });
@@ -58,11 +59,15 @@ export function todaySections(start: ViewNode | undefined, handoffs: readonly Vi
   ];
   const pull = tidy.find((row) => row.command === 'pullMessages');
   const tidyPreview = pull && tidy.indexOf(pull) >= limit ? [...tidy.slice(0, limit - 1), pull, ...tidy.slice(limit - 1).filter((row) => row !== pull)] : tidy;
+  const push = extra.push ?? [];
   return [
     // "Getting started" until the first check has run; after that the same row is the project's status (round 8).
-    ...(start ? [section('getting-started', start.command === 'showChecks' || start.command === 'runCheck' ? 'Project status' : 'Getting started', [start])] : []),
+    // A refused push comes first, so that "All caught up" never stands above it.
+    ...(start || push.length ? [section('getting-started', !start || push.length || start.command === 'showChecks' || start.command === 'runCheck'
+      ? 'Project status' : 'Getting started', [...push, ...(start ? [start] : [])])] : []),
     ...(handoffs.length ? [section('handoffs', LIST_LABELS.handoffs, rows('handoffs', handoffs))] : []),
     ...(unread.length || hasRead ? [{ ...section('inbox', LIST_LABELS.inbox, rows('inbox', unread, true)), kind: 'today-notifications' as const }] : []),
+    ...(extra.tonight ? [extra.tonight] : []),
     ...(tidy.length ? [{
       ...section('tidy', LIST_LABELS.tidy, [{
         id: 'today/tidy/items', kind: 'today-tidy' as const, label: `${tidyTotal} ${tidyTotal === 1 ? 'thing' : 'things'} to tidy`,

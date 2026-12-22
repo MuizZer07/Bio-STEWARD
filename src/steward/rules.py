@@ -1897,6 +1897,7 @@ def configured_ledgers(cfg: m.StewardConfig) -> list[tuple[str, str]]:
     out = []
     if cfg.run is not None:
         out.append(("runs", cfg.run.ledger))
+        out.append(("run-queue", cfg.run.queue))
     for attr, name in (("policy", "authorizations"), ("spend", "spend"), ("integrity", "integrity")):
         sec = getattr(cfg, attr, None)
         if sec is not None and getattr(sec, "ledger", None):
@@ -1917,6 +1918,8 @@ def r31(ctx: Ctx) -> list[Result]:
             out.append(result("R-31", rel, Status.FAIL, f"{name} ledger path is outside the repository"))
             continue
         path = ctx.root / rel
+        if name == "run-queue" and not path.exists() and not path.is_symlink():
+            continue  # 1.4.0 B1: a project without a queue has nothing to say about it
         if not path.is_file():
             out.append(result("R-31", rel, Status.NOT_APPLICABLE, f"{name} ledger does not exist yet"))
             continue
@@ -2057,6 +2060,9 @@ def r33(ctx: Ctx) -> list[Result]:
     for tag in az.list_tags(ctx.root):
         try:
             v = az.verify(ctx.root, ctx.config, tag, action="policy.change", expected_object=wt)
+            from . import phone
+
+            phone.names_added_keys(ctx.root, ctx.config, v, wt)  # 1.4.0: on the phone the person sees only the request
         except az.AuthError as err:
             unavailable = unavailable or err.step == "unavailable"
             continue
@@ -2144,6 +2150,40 @@ def _integrity(ctx: Ctx, rule: str) -> Any:
     return None
 
 
+def _gated_action(e: dict[str, Any], ig: Any) -> tuple[str, str | None]:
+    """The signed action an integrity entry needed, and the object its signature must name."""
+    action = {"supersede": "freeze.supersede", "amend": "amend", "unseal": "unseal", "freeze": "freeze.confirmatory",
+              "replace": "freeze.supersede", "retire": "freeze.retire"}[e["kind"]]
+    return action, (ig.supersede_object(e["supersedes"], e["snapshot"]["hash"]) if e["kind"] == "supersede"
+                    else e.get("object"))
+
+
+def _closing_refused(ctx: Ctx, e: dict[str, Any]) -> tuple[Status, str] | None:
+    """Why a retirement or a signed replacement cannot be relied on, or None. Only a verified one stops the check of
+    the set, so a line added to the ledger by hand never does (1.4.0 A3)."""
+    from . import authorize as az
+    from . import integrity as ig
+    from . import spend as sp
+
+    if e["kind"] == "replace" and not (e.get("cited") or e.get("authorization")):
+        try:  # "cited: false" is the ledger's word: looked up again, as of the commit that recorded it
+            cited = ig.cited_when_replaced(ctx.root, ctx.config, ig.state(ctx.root, ctx.config), e)
+        except ig.IntegrityError as err:
+            return Status.UNKNOWN, str(err)
+        return (Status.FAIL, "a paper or claim cited the set, so its replacement needs one") if cited else None
+    if not az.policy_active(ctx.config, ctx.root):
+        return Status.UNKNOWN, "signatures cannot be verified without [policy]"
+    action, obj = _gated_action(e, ig)
+    try:
+        az.verify(ctx.root, ctx.config, e.get("authorization") or "", action=action, expected_object=obj,
+                  now=sp.entry_time(e), consumed=set(), require_pinned=True)
+    except az.AuthError as err:
+        return (Status.UNKNOWN if err.step in ("trust_root", "unavailable") else Status.FAIL), f"{err.step}: {err.message}"
+    except (KeyError, ValueError):
+        return Status.FAIL, "the entry is malformed"
+    return None
+
+
 def r35(ctx: Ctx) -> list[Result]:
     from . import integrity as ig
     from . import ledger as lg
@@ -2158,23 +2198,45 @@ def r35(ctx: Ctx) -> list[Result]:
         return [result("R-35", rel, Status.UNKNOWN, "integrity ledger is not intact (see R-31)")]
     st = ig.state(ctx.root, ctx.config)
     out = []
-    for name, e in sorted(st.frozen.items()):
+    checked: dict[str, tuple[dict[str, Any], tuple[Status, str] | None]] = {n: (e, None) for n, e in st.frozen.items()}
+    for h in st.closed:  # 1.4.0 A2, A3: history is listed, neither checked nor passed
+        name = h["entry"]["name"]
+        refused = _closing_refused(ctx, h["entry"])
+        if refused:  # also when the name was frozen again since: the first set is still checked
+            checked[name if name not in checked else f"{name} (ledger entry {h['set']['seq']})"] = (h["set"], refused)
+            continue
+        if st.history.get(name) is not h:
+            continue
+        when = str(h["entry"].get("time", ""))[:10]
+        what, code = ((f"replaced by '{h['entry']['by']}'", "R-35.replaced") if h["state"] == "replaced"
+                      else ("retired", "R-35.retired"))
+        out.append(result("R-35", name, Status.NOT_APPLICABLE, f"frozen set '{name}': {what} on {when}; no longer checked",
+                          [{"code": code, "value": h["entry"]["seq"], "message": what}]))
+    for name, (e, refused) in sorted(checked.items()):
         snap = e["snapshot"]
         try:
-            diffs = ig.differences(snap, ig.recompute(ctx.root, snap))
+            diffs, unread, notes = ig.compare(ctx.root, e)
         except (ig.IntegrityError, ValueError, ValueError, RecursionError) as err:
             out.append(result("R-35", name, Status.FAIL, f"frozen set '{name}': cannot recompute ({err})"))
             continue
-        causes = [Status.FAIL] * len(diffs)
-        details = list(diffs)
+        causes = [Status.FAIL] * len(diffs) + [Status.UNKNOWN if d["code"] == "R-35.file_unavailable" else Status.FAIL
+                                               for d in unread]
+        details = [*diffs, *unread, *notes]
+        if refused:
+            causes.append(refused[0])
+            details.append({"code": "R-35.closing_unverified", "value": name,
+                            "message": f"recorded as retired or replaced without a valid signature ({refused[1]}); still checked"})
         if name in st.proposals:
             causes.append(Status.INCOMPLETE)
             details.append({"code": "R-35.proposal_pending", "value": st.proposals[name]["proposal"],
                             "message": "proposed, not authorised: steward amend apply NAME --authorization TAG"})
         status = combine(causes)
-        out.append(result("R-35", name, status, {Status.FAIL: f"frozen set '{name}' changed since it was frozen",
-                          Status.INCOMPLETE: f"frozen set '{name}': an amendment is proposed, not authorised"}.get(
-                          status, f"frozen set '{name}' unchanged ({len(snap['files'])} file(s), {len(snap['cohorts'])} cohort(s))"),
+        absent = f"frozen set '{name}': {len(unread)} file(s) cannot be checked here ({unread[0]['path']}: {unread[0]['message']})" if unread else (
+            f"frozen set '{name}' is recorded as closed without a valid signature; still checked")
+        out.append(result("R-35", name, status, {Status.FAIL: f"frozen set '{name}' changed since it was frozen" if diffs else absent,
+                          Status.UNKNOWN: absent, Status.INCOMPLETE: f"frozen set '{name}': an amendment is proposed, not authorised"}.get(
+                          status, f"frozen set '{name}' unchanged ({len(snap['files'])} file(s), {len(snap['cohorts'])} cohort(s)"
+                          + (f"; {len(notes)} read in {notes[0]['message'].rsplit('read in ', 1)[1]}" if notes else "") + ")"),
                           details))
     return out or [result("R-35", rel, Status.NOT_APPLICABLE, "nothing frozen yet")]
 
@@ -2437,12 +2499,27 @@ def r38(ctx: Ctx) -> list[Result]:
         st = ig.state(ctx.root, cfg)
         gated = [e for e in st.entries if e.get("kind") in ("amend", "unseal")
                  or (e.get("kind") == "freeze" and e.get("confirmatory"))
-                 or (e.get("kind") == "supersede" and (e.get("cited") or e.get("authorization")))]
+                 or (e.get("kind") == "retire" and e not in st.ignored)
+                 or (e.get("kind") in ("supersede", "replace") and (e.get("cited") or e.get("authorization"))
+                     and e not in st.ignored)]
+        for e in st.ignored:
+            causes.append(Status.FAIL)
+            details.append({"code": "R-38.entry_ignored", "value": e.get("seq"), "message": f"this {e['kind']} entry does "
+                            "not match the frozen set it names; it has no effect"})
+        for e in st.entries:  # 1.4.0 review: "cited: false" on an unsigned supersede is looked up again too
+            if e.get("kind") == "supersede" and not (e.get("cited") or e.get("authorization")) and e not in st.ignored:
+                try:
+                    if ig.cited_when_replaced(ctx.root, cfg, st, e):
+                        gated.append(e)
+                except ig.IntegrityError as err:
+                    causes.append(Status.UNKNOWN)
+                    details.append({"code": "R-38.verification_unavailable", "value": e["seq"], "message": str(err)})
     for e in gated:
-        action = {"supersede": "freeze.supersede", "amend": "amend", "unseal": "unseal",
-                  "freeze": "freeze.confirmatory"}[e["kind"]]
-        obj = (ig.supersede_object(e["supersedes"], e["snapshot"]["hash"])
-               if e["kind"] == "supersede" else e.get("object"))
+        action, obj = _gated_action(e, ig)
+        if e["kind"] in ("amend", "freeze", "supersede") and not ig.snapshot_sound(e):
+            causes.append(Status.FAIL)
+            details.append({"code": "R-38.snapshot_mismatch", "value": e.get("seq"),
+                            "message": "the recorded snapshot is not the one the signature names"})
         if not pol_on:
             causes.append(Status.UNKNOWN)
             details.append({"code": "R-38.no_policy", "value": e["seq"]})
@@ -2490,16 +2567,22 @@ def r39(ctx: Ctx) -> list[Result]:
     if not confirmatory:
         return [result("R-39", ".", Status.NOT_APPLICABLE, "no confirmatory contract")]
     freezes: dict[str, str] = {}
+    st = None
     if (ctx.root / ctx.config.integrity.ledger).is_file():
-        for e in ig.state(ctx.root, ctx.config).entries:
+        st = ig.state(ctx.root, ctx.config)
+        for e in st.entries:
             if e.get("kind") == "freeze" and e.get("snapshot", {}).get("contract"):
                 freezes.setdefault(e["snapshot"]["contract"], e["time"])
     first_run: dict[str, str] = {}
+    late: list[dict[str, Any]] = []
     if ctx.config.run and (ctx.root / ctx.config.run.ledger).is_file():
         for e in lg.verify(ctx.root / ctx.config.run.ledger).entries:
             if e.get("kind") == "started" and e.get("contract"):
                 first_run.setdefault(e["contract"], e["time"])
-    causes, details = [], []
+                if st and e["contract"] in confirmatory and ig.claimable(st, e["contract"], e["time"]) == "after_retirement":
+                    late.append({"code": "R-39.run_after_retirement", "value": e.get("run"), "message":
+                                 f"started after {e['contract']} was retired: no result of it can be claimed under that contract"})
+    causes, details = [], late
     for cid in confirmatory:
         if cid not in freezes:
             causes.append(Status.INCOMPLETE)
@@ -2561,9 +2644,9 @@ def r40(ctx: Ctx) -> list[Result]:
     if cf is None:
         return [result("R-40", rel, Status.FAIL, "claim map is invalid", errors, ctx.evidence(rel))]
     recs = ev.runs(ctx.root, ctx.config)
-    frozen_contracts = set()
+    frozen = ig.State({}, {}, {}, [])
     if ctx.config.integrity and (ctx.root / ctx.config.integrity.ledger).is_file():
-        frozen_contracts = {e["snapshot"]["contract"] for e in ig.state(ctx.root, ctx.config).frozen.values() if e["snapshot"].get("contract")}
+        frozen = ig.state(ctx.root, ctx.config)
     causes, details = _sentinel_status(m.find_sentinels(cf))
     snapshot = ctx.snapshot  # each source is read once per check, shared with every rule (H2, I2)
 
@@ -2653,8 +2736,12 @@ def r40(ctx: Ctx) -> list[Result]:
                 bad("out_of_range", Status.UNKNOWN, message=f"stated {_plain(stated)}, evidence {_plain(actual)}: beyond the exactly comparable range")
             elif state not in ("equal", "within"):  # exact (red-team D3, F1)
                 bad("value_mismatch", message=f"stated {_plain(stated)}, evidence {_plain(actual)}, tolerance {_plain(tol)}")
-        if c.contract and c.contract not in frozen_contracts:
-            bad("contract_not_frozen", Status.INCOMPLETE, message=c.contract)
+        if c.contract:  # 1.4.0 A3: judged by when each listed run started
+            when = {ig.claimable(frozen, c.contract, r["time"]) for r in listed}
+            if "after_retirement" in when:
+                bad("contract_retired", message=f"{c.contract}: a listed run started after its frozen set was retired")
+            elif "not_frozen" in when:
+                bad("contract_not_frozen", Status.INCOMPLETE, message=c.contract)
     from .validation import contradicted_claims
 
     for row in contradicted_claims(ctx):  # 0.25.0 (C16): a contradicted claim is named in the claim map's result
@@ -3396,10 +3483,10 @@ def r53(ctx: Ctx) -> list[Result]:
                 bad("response_target_mismatch", value=iid,
                     message=f"answers {it.responds_to}, removed; its Answers binding does not name the bytes received")
             continue
-        if it.kind == "response" and (target is None or target[1].kind == "response" or target[0] not in ("inbox", "outbox")
-                                      or (target[0] == "outbox") != (place == "inbox")):
+        if it.kind == "response" and (target is None or target[1].kind == "response" or target[0] not in ("inbox", "outbox", "oneway")
+                                      or (target[0] != "inbox") != (place == "inbox")):  # 1.4.0: a notice sent one way too
             bad("orphan_response", value=iid, message=f"responds to {it.responds_to}, which is not an eligible inbox/ or outbox/ item")
-        elif it.kind == "response" and target[0] == "outbox" and target[1].to != it.from_:  # Q11
+        elif it.kind == "response" and target[0] != "inbox" and target[1].to != it.from_:  # Q11
             bad("wrong_counterparty", value=iid, message=f"answers {it.responds_to}, addressed to {target[1].to}")
         elif it.kind == "response" and place == "inbox" and \
                 xc.target_mismatch(ctx.root, (ctx.root / f"{xc.FOLDER}/inbox/{iid}.md").read_text("utf-8", "replace"),

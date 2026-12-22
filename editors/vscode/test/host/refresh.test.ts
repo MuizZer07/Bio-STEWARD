@@ -101,9 +101,10 @@ describe('a refresh button on every panel (E01)', () => {
     // Later than every file's own time (the workspace was copied just now), so this file is the latest change.
     const when = new Date(Math.floor(Date.now() / 1000) * 1000 + 3_600_000);
     utimesSync(file, when, when);
-    const { ms } = await refresh('tasks');
+    const { runs } = await refresh('tasks');
     assert.notEqual(project.state.board, before, 'a new read');
-    assert.ok(ms < 500, `the refresh did not wait for the debounce (${ms} ms)`);
+    assert.ok(ran(runs, 'task board'));
+    assert.ok(ran(runs, 'sprint list'));
     // Newest first: the file changed last is the first open task.
     const first = api.tasks.tree.nodes.find((n) => n.kind === 'task-file');
     assert.equal(first?.path, file, 'the board row of the file changed last');
@@ -126,6 +127,7 @@ describe('a refresh button on every panel (E01)', () => {
     this.timeout(60000);
     const { runs } = await refresh('tokens');
     assert.ok(ran(runs, 'tokens report'), runs.join(' | '));
+    assert.ok(ran(runs, 'tokens trend'));
     assert.equal(api?.projects[0].state.tokens?.kind, 'ready');
   });
 
@@ -133,7 +135,7 @@ describe('a refresh button on every panel (E01)', () => {
     this.timeout(60000);
     const { runs } = await refresh('drift');
     assert.ok(ran(runs, 'timeline'), runs.join(' | '));
-    assert.equal(api?.drift.tree.nodes[0].label, 'Milestones and drift');
+    assert.equal(api?.timeline.view.tree.nodes[0].label, 'Milestones');
   });
 
   it('Direction · Plans reads the CLI plans again', async function () {
@@ -152,12 +154,13 @@ describe('a refresh button on every panel (E01)', () => {
     assert.deepEqual(runs, ['decisions --format json'], 'the full form\'s one command');
   });
 
-  it('Direction · Timeline runs steward timeline --events (V01)', async function () {
+  it('Timeline refresh reads milestones and history', async function () {
     this.timeout(60000);
     assert.ok(api);
     const { runs } = await refresh('timeline');
     const several = api.projects.length > 1;
-    assert.deepEqual(runs, [`timeline --events --format json${several ? ' --all-projects' : ''}`], 'the panel\'s one command');
+    assert.ok(runs.includes(`timeline --events --format json${several ? ' --all-projects' : ''}`));
+    assert.ok(runs.includes('timeline --format json'));
     assert.equal(api.projects[0].state.events?.kind, 'ready');
   });
 

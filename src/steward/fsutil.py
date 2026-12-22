@@ -6,11 +6,12 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path, PurePosixPath
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 
 CONFIG_NAME = "steward.toml"
 
@@ -75,16 +76,54 @@ _WALKS: ContextVar[dict[tuple[str, frozenset[str]], tuple[list[str], list[str]]]
     "steward_walks", default=None)
 
 
+# 1.4.0 A4: answers that cannot change (a blob of a named commit, a signature over given bytes), asked once per check
+_MEMO: ContextVar[dict[Any, Any] | None] = ContextVar("steward_memo", default=None)
+# 1.4.0 A5: seconds spent on work several rules share; its time belongs to no single rule
+_SHARED: ContextVar[dict[str, float] | None] = ContextVar("steward_shared", default=None)
+
+
 @contextmanager
 def one_walk() -> Iterator[None]:
-    """Within the block, the tree under a root is walked once and its listing reused (RA2). Nested blocks share
-    the outer cache; the cache ends with the outermost block, so a later run sees a fresh tree."""
-    token = _WALKS.set({}) if _WALKS.get() is None else None
+    """Within the block, the tree under a root is walked once and its listing reused (RA2), and `memo` keeps its
+    answers. Nested blocks share the outer cache; it ends with the outermost block, so a later run sees a fresh tree."""
+    if _WALKS.get() is not None:
+        yield
+        return
+    tokens = _WALKS.set({}), _MEMO.set({}), _SHARED.set({})
     try:
         yield
     finally:
-        if token is not None:
-            _WALKS.reset(token)
+        _WALKS.reset(tokens[0])
+        _MEMO.reset(tokens[1])
+        _SHARED.reset(tokens[2])
+
+
+def memo(key: Any, ask: Callable[[], Any]) -> Any:
+    """`ask()`, or its earlier answer within `one_walk()`. Only for answers that cannot change during a check: the key
+    names the content (a commit, the signed bytes), never a movable name. An exception is not kept."""
+    kept = _MEMO.get()
+    if kept is None:
+        return ask()
+    if key not in kept:
+        kept[key] = ask()
+    return kept[key]
+
+
+@contextmanager
+def shared_work(name: str) -> Iterator[None]:
+    """Time spent here is reported under `name`, not under the rule that happened to need it first (A5)."""
+    import time
+
+    spent, began = _SHARED.get(), time.perf_counter()
+    try:
+        yield
+    finally:
+        if spent is not None:
+            spent[name] = spent.get(name, 0.0) + time.perf_counter() - began
+
+
+def shared_seconds() -> dict[str, float]:
+    return dict(_SHARED.get() or {})
 
 
 def walk_tree(root: Path, ignored: frozenset[str] = frozenset()) -> tuple[list[str], list[str]]:
@@ -95,6 +134,14 @@ def walk_tree(root: Path, ignored: frozenset[str] = frozenset()) -> tuple[list[s
     key = (os.path.abspath(root), ignored)
     if cache is not None and key in cache:
         return cache[key]
+    with shared_work("listing the files"):
+        out = _walk(root, ignored)
+    if cache is not None:
+        cache[key] = out
+    return out
+
+
+def _walk(root: Path, ignored: frozenset[str]) -> tuple[list[str], list[str]]:
     files: list[str] = []
     names: list[str] = []
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
@@ -114,10 +161,19 @@ def walk_tree(root: Path, ignored: frozenset[str] = frozenset()) -> tuple[list[s
             if p.is_symlink() or not p.is_file():
                 continue
             files.append(r)
-    out = (sorted(files), names)
-    if cache is not None:
-        cache[key] = out
-    return out
+    return sorted(files), names
+
+
+def committed_files(root: Path) -> list[str]:
+    """The regular files here that git tracks or has staged; every regular file when git lists none (no repository, or
+    a project that another repository does not track)."""
+    files = walk_tree(root)[0]
+    try:
+        out = git_run(root, "ls-files", "-z")
+    except (OSError, subprocess.SubprocessError):
+        return files
+    tracked = {os.fsdecode(n) for n in out.stdout.split(b"\0") if n} if out.returncode == 0 else set()
+    return [f for f in files if f in tracked] if tracked else files
 
 
 def iter_repo_files(root: Path) -> Iterator[str]:

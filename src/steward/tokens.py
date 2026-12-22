@@ -313,7 +313,25 @@ def _summarize_log(log: Log) -> tuple[str, list[str]]:
     return ("partial" if problems else "available"), sorted(problems)
 
 
-def _sources(paths: dict[str, list[Path]], session: str | None, *, include_tools: bool):
+def _another_project(root: Path, folder: str) -> bool:
+    """AL25: the session worked in a folder of another project. A folder that is gone (a removed worktree) cannot be
+    told, so its session is kept, as before."""
+    from .exchange import _common_git_dir
+
+    try:
+        there = Path(folder).resolve(strict=True)
+        if there.is_relative_to(root.resolve()):
+            return False
+        mine = _common_git_dir(root)
+        for parent in (there, *there.parents):
+            if (parent / ".git").exists():
+                return mine is None or _common_git_dir(parent) != mine
+    except (OSError, ValueError, RuntimeError):
+        return False
+    return True
+
+
+def _sources(root: Path, paths: dict[str, list[Path]], session: str | None, *, include_tools: bool):
     sources = {}
     logs = {}
     for agent, files in paths.items():
@@ -322,6 +340,11 @@ def _sources(paths: dict[str, list[Path]], session: str | None, *, include_tools
         descriptions = []
         for path in dict.fromkeys(files):
             log = token_logs.read(agent, path, include_tools=include_tools)
+            other = {s for s, folder in log.folders.items() if _another_project(root, folder)}
+            if other:
+                log.events = [e for e in log.events if e.session not in other]
+                if not log.events:
+                    continue
             if session is not None:
                 log.events = [e for e in log.events if e.session == session]
             status, issues = _summarize_log(log)
@@ -668,7 +691,7 @@ def _token_command(root: Path, cfg: StewardConfig, args) -> int:
     if args.task and args.task not in {w.task for w in windows}:
         print("steward: no window recorded for this task", file=sys.stderr)
         return EXIT_USAGE
-    sources, logs = _sources(paths, session, include_tools=not checking)
+    sources, logs = _sources(root, paths, session, include_tools=not checking)
     everything = Window(task="all activity", start=since or datetime(1970, 1, 1, tzinfo=timezone.utc), end=None,
                         source="all activity")
     if not checking and not args.task and not windows:  # no task recorded yet: all activity in the period, so the

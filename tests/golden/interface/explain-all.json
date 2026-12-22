@@ -1204,8 +1204,44 @@
       "checks": "Frozen protocol files, cohorts and parameters have not changed since they were frozen.",
       "codes": [
         {
+          "code": "R-35.closing_unverified",
+          "fix": "a set is recorded as retired or replaced without a valid signature, so it is still checked"
+        },
+        {
+          "code": "R-35.file_deleted",
+          "fix": "a frozen file was committed earlier and is now deleted"
+        },
+        {
+          "code": "R-35.file_missing",
+          "fix": "a frozen file is not in this checkout and git does not carry it"
+        },
+        {
+          "code": "R-35.file_unavailable",
+          "fix": "a frozen file git does not carry was found in no checkout of this repository"
+        },
+        {
+          "code": "R-35.link_differs",
+          "fix": "a frozen file lies under a symbolic link that differs between the commit and the checkout"
+        },
+        {
+          "code": "R-35.not_in_commit",
+          "fix": "a frozen file is neither committed nor ignored, so a push would leave it behind"
+        },
+        {
           "code": "R-35.proposal_pending",
           "fix": "an amendment proposal is open and awaiting a signed approval"
+        },
+        {
+          "code": "R-35.read_elsewhere",
+          "fix": "a note: git does not carry this frozen file, so it was compared in another checkout"
+        },
+        {
+          "code": "R-35.replaced",
+          "fix": "a note: the set was replaced by another one and is no longer checked"
+        },
+        {
+          "code": "R-35.retired",
+          "fix": "a note: the set was retired by a signed decision and is no longer checked"
         },
         {
           "code": "cohort.changed",
@@ -1220,7 +1256,7 @@
           "fix": "a frozen protocol file changed after the freeze"
         }
       ],
-      "fix": "revert the frozen files, or propose and sign an amendment",
+      "fix": "revert or restore the frozen files, or propose and sign an amendment",
       "governance": "project",
       "name": "integrity.frozen",
       "pass_does_not_mean": "The frozen design was a good one.",
@@ -1319,6 +1355,10 @@
           "fix": "earlier entries changed; the log is append-only"
         },
         {
+          "code": "R-38.entry_ignored",
+          "fix": "a retire or replace entry does not match the frozen set it names, so it has no effect"
+        },
+        {
           "code": "R-38.entry_malformed",
           "fix": "the log has text but no `## YYYY-MM-DD: title` entries"
         },
@@ -1341,6 +1381,10 @@
         {
           "code": "R-38.no_policy",
           "fix": "a gated integrity action cannot be verified because [policy] is not configured"
+        },
+        {
+          "code": "R-38.snapshot_mismatch",
+          "fix": "an entry's snapshot is not the one its signed object names"
         },
         {
           "code": "R-38.trust_unpinned",
@@ -1378,6 +1422,10 @@
         {
           "code": "R-39.not_frozen",
           "fix": "freeze it before the first run"
+        },
+        {
+          "code": "R-39.run_after_retirement",
+          "fix": "a note: a run started after the contract's frozen set was retired"
         }
       ],
       "fix": "freeze the confirmatory contract before its first run",
@@ -1399,6 +1447,10 @@
         {
           "code": "R-40.contract_not_frozen",
           "fix": "a claim references a contract that has not been frozen"
+        },
+        {
+          "code": "R-40.contract_retired",
+          "fix": "a claimed run started after the contract's frozen set was retired"
         },
         {
           "code": "R-40.contradicted",
@@ -2748,6 +2800,10 @@
       "checks": "Frozen file sets (agent prompts, tools, configuration, golden fixtures) are unchanged, or re-recorded with a decision.",
       "codes": [
         {
+          "code": "R-63.absent",
+          "fix": "a file in a frozen set is not in this checkout; the message says why"
+        },
+        {
           "code": "R-63.changed",
           "fix": "a file in a frozen set changed relative to its recorded fingerprint"
         },
@@ -2770,6 +2826,10 @@
         {
           "code": "R-63.not_recorded",
           "fix": "a declared frozen set has not been recorded yet with steward frozen record"
+        },
+        {
+          "code": "R-63.read_elsewhere",
+          "fix": "a note: git does not carry this file, so it was compared in another checkout"
         }
       ],
       "fix": "restore the frozen files, or record the new version with `steward frozen record NAME --decision ...`",

@@ -967,12 +967,12 @@ def test_AK2_semantic_versions_are_ordered_and_other_tags_refuse(cli, xproj, tmp
     assert code == 65 and "not a semantic version" in err
 
 
-def test_AK3_an_unusable_term_list_withholds_every_licence_finding():
+def test_AK3_an_unusable_term_list_withholds_every_licence_finding(tmp_path):
     from steward import publish as pb
     from steward.models import PublishSection as PublicSection
     broken = [SimpleNamespace(state="unreadable", errors=[], terms=[], name="list")]
     pub = PublicSection.model_validate({})
-    out = pb._screen(broken, SimpleNamespace(exchange=None), pub, ["licence: R-80: a private-name/notices.md"])
+    out = pb._screen(tmp_path, broken, SimpleNamespace(exchange=None), pub, ["licence: R-80: a private-name/notices.md"])
     assert out == ["licence: findings withheld: a term list cannot be used to screen them"]
 
 
@@ -1085,3 +1085,17 @@ def test_AF7_a_compact_include_is_not_an_empty_lock():
         with pytest.raises(ValueError):
             li.lock_packages(f"{line}\n", "requirements.txt")
     assert li.lock_packages("# nothing pinned\n", "requirements.txt") == []
+
+
+def test_140_an_item_id_of_any_sender_is_private_even_when_it_is_not_a_consumer(cli, xproj, tmp_path):
+    """1.3.0 published an item ID of a project that files items here but is neither a consumer nor a peer."""
+    _dev(xproj, tmp_path)
+    (xproj / "exchange/inbox").mkdir(parents=True, exist_ok=True)
+    (xproj / "exchange/inbox/SSS-REQ-001.md").write_text("+++\n+++\n")
+    (xproj / "src/notes.py").write_text("# fixed for SSS-REQ-001\n# our own AAA-REQ-001 and an example XYZ-REQ-001\n")
+    gsh(xproj, "git", "add", "-A")
+    gsh(xproj, "git", "commit", "-qm", "x")
+    gsh(xproj, "git", "tag", "-a", "v1.3.0", "-m", "v1.3.0")
+    code, out, _ = cli("release", "publish", "v1.3.0", "--dry-run")
+    assert code == 65 and "src/notes.py:1: a private item ID" in out and "SSS-REQ-001" not in out
+    assert "src/notes.py:2" not in out

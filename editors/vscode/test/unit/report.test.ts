@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resultCode } from '../../src/model/findings';
 import {
-  reportValidator, STATUSES, type Counts, type Coverage, type Envelope, type EvidenceItem, type Gate, type GateRef,
+  reportValidator, STATUSES, type Counts, type Coverage, type Envelope, RuleSeconds, SharedSeconds, Timings, type EvidenceItem, type Gate, type GateRef,
   type Report, type ResultItem, type Scope, type Verdict, type WaivedGateRef,
 } from '../../src/model/report';
 
@@ -25,7 +25,7 @@ type Summary = Verdict['summary'];
 
 const shapes: Record<string, { keys: string[]; required: string[] }> = {
   Report: shape<Report>()(['schema', 'envelope', 'verdict'], ['schema', 'envelope', 'verdict']),
-  Envelope: shape<Envelope>()(['tool', 'tool_version', 'created', 'platform', 'git'],
+  Envelope: shape<Envelope>()(['tool', 'tool_version', 'created', 'platform', 'git', 'timings'],
     ['tool', 'tool_version', 'created', 'platform', 'git']),
   Verdict: shape<Verdict>()(
     ['repo_id', 'project', 'config_profile', 'inputs_digest', 'inputs', 'tree_digest', 'scope', 'results', 'summary',
@@ -49,6 +49,9 @@ const shapes: Record<string, { keys: string[]; required: string[] }> = {
   Coverage: shape<Coverage>()(['areas', 'not_evaluated', 'statement'], ['not_evaluated', 'statement']),
   Areas: shape<Areas>()(['configured', 'not_configured', 'nothing_recorded'], []),
   NotEvaluated: shape<NotEvaluated>()(['path', 'reason'], ['path', 'reason']),
+  Timings: shape<Timings>()(['total', 'rules', 'shared'], ['total', 'rules', 'shared']),
+  RuleSeconds: shape<RuleSeconds>()(['rule', 'seconds'], ['rule', 'seconds']),
+  SharedSeconds: shape<SharedSeconds>()(['work', 'seconds'], ['work', 'seconds']),
 };
 
 interface SchemaObject {
@@ -104,11 +107,11 @@ it('test_AH9_accepts_gate_evidence_and_other_optional_fields', () => {
   assert.equal(reportValidator()(report), false);
 });
 
-it('reads both the released 1.2 report and the 1.3 candidate report', () => {
+it('reads both the released 1.2 report and the report of the pinned CLI', () => {
   const root = join(__dirname, '..', '..', '..', 'test');
   for (const [version, path] of [
     ['1.2.0', join(root, 'recorded', 'v1.2', 'geo-report.json')],
-    ['1.3.0', join(root, 'fixtures', 'reports', 'geo.json')],
+    ['1.4.0', join(root, 'fixtures', 'reports', 'geo.json')],
   ]) {
     const report = JSON.parse(readFileSync(path, 'utf8')) as Report;
     assert.equal(report.envelope.tool_version, version);

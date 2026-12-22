@@ -231,7 +231,16 @@ CODE_DOCS: dict[str, str] = {
     "R-34.verification_unavailable": "spend authorization signature cannot be checked in this environment",
 
     # R-35 integrity.frozen
+    "R-35.closing_unverified": "a set is recorded as retired or replaced without a valid signature, so it is still checked",
+    "R-35.replaced": "a note: the set was replaced by another one and is no longer checked",
+    "R-35.retired": "a note: the set was retired by a signed decision and is no longer checked",
+    "R-35.file_deleted": "a frozen file was committed earlier and is now deleted",
+    "R-35.file_missing": "a frozen file is not in this checkout and git does not carry it",
+    "R-35.file_unavailable": "a frozen file git does not carry was found in no checkout of this repository",
+    "R-35.link_differs": "a frozen file lies under a symbolic link that differs between the commit and the checkout",
+    "R-35.not_in_commit": "a frozen file is neither committed nor ignored, so a push would leave it behind",
     "R-35.proposal_pending": "an amendment proposal is open and awaiting a signed approval",
+    "R-35.read_elsewhere": "a note: git does not carry this frozen file, so it was compared in another checkout",
     "cohort.changed": "a frozen cohort file changed after the freeze",
     "params.changed": "a frozen parameter value changed after the freeze",
     "protocol.drift": "a frozen protocol file changed after the freeze",
@@ -247,6 +256,8 @@ CODE_DOCS: dict[str, str] = {
     "R-37.run_read_sealed": "a recorded run read a sealed dataset before a signed unseal",
 
     # R-38 integrity.decisions
+    "R-38.entry_ignored": "a retire or replace entry does not match the frozen set it names, so it has no effect",
+    "R-38.snapshot_mismatch": "an entry's snapshot is not the one its signed object names",
     "R-38.append_only_history": "number of git commits inspected to check that decisions logs are append-only",
     "R-38.append_only_weak": "decisions log history was checked without a pinned policy baseline",
     "R-38.decisions_base_unknown": "the git base ref for checking decisions-log history could not be resolved",
@@ -257,8 +268,14 @@ CODE_DOCS: dict[str, str] = {
     "R-38.unauthorized": "a gated integrity action lacks a verified signed authorization",
     "R-38.verification_unavailable": "authorization signatures cannot be verified in this environment",
 
+    # R-39 integrity.frozen_before_run
+    "R-39.frozen_after_run": "a confirmatory contract was frozen after its first recorded run",
+    "R-39.not_frozen": "a confirmatory contract has not been frozen yet",
+    "R-39.run_after_retirement": "a note: a run started after the contract's frozen set was retired",
+
     # R-40 evidence.claims
     "R-40.contract_not_frozen": "a claim references a contract that has not been frozen",
+    "R-40.contract_retired": "a claimed run started after the contract's frozen set was retired",
     "R-40.contradicted": "a current validation record has a contradicting outcome for this claim",
     "R-40.derived_binary64": "a derived value is computed in binary floating point",
     "R-40.invalid_tolerance": "a claim's numeric tolerance is negative or not finite",
@@ -514,11 +531,13 @@ CODE_DOCS: dict[str, str] = {
     "R-62.unknown_attempt": "a score references a task and attempt number not present in the ledger",
 
     # R-63 frozen.intact
+    "R-63.absent": "a file in a frozen set is not in this checkout; the message says why",
     "R-63.changed": "a file in a frozen set changed relative to its recorded fingerprint",
     "R-63.history_unavailable": "git history could not be read to inspect frozen-set changes",
     "R-63.invalid": "the frozen-set record file could not be parsed or failed validation",
     "R-63.no_decision": "a re-recorded frozen set lacks its required decision reference",
     "R-63.no_files": "a frozen set's glob patterns matched no files in the repository",
+    "R-63.read_elsewhere": "a note: git does not carry this file, so it was compared in another checkout",
     "R-63.not_recorded": "a declared frozen set has not been recorded yet with steward frozen record",
 
     # R-64 containers.context

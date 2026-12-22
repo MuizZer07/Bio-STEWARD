@@ -37,6 +37,12 @@ Run estimate: <what> on <N items>
 Ask the human before starting when the duration is long, a resource limit is close, or anything is paid. Running paid
 work needs their explicit go-ahead for that run and budget.
 
+## Now, or later?
+`steward runs estimate --estimate-min M --label L` shows what earlier runs like it took and says when the run is over
+the project's limit. Then ask the human: now, or later? For later, `steward runs add --title "..." --estimate-min M
+-- COMMAND` keeps it and starts nothing. In the evening show `steward runs tonight`. The human approves entries; start
+one with `steward run --queue ID` and close it with `steward runs done ID`.
+
 ## Run it under `steward run`
 ```bash
 steward run --wall 3600 --mem 12000 --hang 600 --estimate-min 45 --slot heavy \

@@ -6,7 +6,7 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { decisionsNodes, type DecisionsState } from '../../src/model/decisions';
-import { driftNodes, milestonesLatestFirst } from '../../src/model/drift';
+import { driftNodes, milestonesInPlanOrder } from '../../src/model/drift';
 import { compareIds, highestFirst, newestFirst, whenMs } from '../../src/model/order';
 import { snapshotOf, sprintNodes, sprintsNewestFirst, tasksNewestFirst } from '../../src/model/sprint';
 import { countdownView, parseTimeline, type MilestoneRow } from '../../src/model/timeline';
@@ -96,13 +96,13 @@ describe('newest first (E01)', () => {
   });
 
   describe('Direction · Milestones and Drift', () => {
-    it('lists the latest due first, while the countdown still names the nearest milestone', () => {
+    it('lists open milestones soonest first and keeps the countdown on the nearest milestone', () => {
       const parsed = parseTimeline(cockpit('timeline/geo-cockpit.json'));
       assert.ok(parsed);
       const rows: readonly MilestoneRow[] = parsed.milestones;
-      assert.deepEqual(milestonesLatestFirst(rows).map((r) => r.id), ['release', 'review', 'preprint', 'abstract', 'kickoff']);
+      assert.deepEqual(milestonesInPlanOrder(rows).map((r) => r.id), ['abstract', 'preprint', 'review', 'release', 'kickoff']);
       const nodes = driftNodes([{ root: '/p', name: 'p', timeline: { kind: 'ready', rows } }]);
-      assert.deepEqual(nodes.slice(1).map((n) => n.code), ['release', 'review', 'preprint', 'abstract', 'kickoff']);
+      assert.deepEqual(nodes.map((n) => n.code), ['abstract', 'preprint', 'review', 'release', 'kickoff']);
       const countdown = countdownView({ kind: 'ready', rows });
       assert.ok(countdown.visible);
       assert.match(countdown.text, /abstract/, 'the nearest milestone without an outcome');

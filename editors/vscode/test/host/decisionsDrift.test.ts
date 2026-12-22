@@ -11,7 +11,7 @@ import * as vscode from 'vscode';
 import type { TestApi } from '../../src/extension';
 import { decisionsNewestFirst, DEFAULT_DECISIONS } from '../../src/model/decisions';
 import { parseDecisions, type DecisionsDocument } from '../../src/model/full';
-import { MILESTONES_FILE, milestonesLatestFirst } from '../../src/model/drift';
+import { MILESTONES_FILE, milestonesInPlanOrder } from '../../src/model/drift';
 import { daysText, parseTimeline, type TimelineDocument } from '../../src/model/timeline';
 import { orderProjects } from '../../src/model/today';
 import type { ViewNode } from '../../src/model/views';
@@ -95,24 +95,21 @@ describe('Decisions and Drift (U05)', () => {
       assert.equal(sha(file), before, 'the decisions log is not changed');
     });
 
-    it('Drift shows each milestone of steward timeline --format json with the CLI\'s state, the latest due first (parity, E01)', () => {
+    it('Drift shows each milestone of steward timeline --format json with the CLI\'s state, open milestones soonest first (parity, E01)', () => {
       assert.ok(api);
       const expected = timeline(root()).milestones;
-      const nodes = api.drift.tree.nodes;
-      assert.deepEqual([nodes[0].label, nodes[0].description], ['Milestones and drift', 'Latest due first']);
+      const nodes = api.timeline.view.milestonesTree.nodes;
+      assert.equal(api.timeline.view.tree.nodes[0].label, 'Milestones');
       const rows = nodes.filter((n) => n.kind === 'drift-milestone');
-      // E04: the drift fields follow the milestones, one group each.
-      assert.deepEqual(nodes.filter((n) => n.kind === 'drift-group').map((n) => n.label.replace(/ \(\d+\)$/, '')),
-        ['Moved dates', 'Scope', 'Order', 'Changes without a decision']);
-      const latest = [...expected].sort((a, b) => Date.parse(b.due) - Date.parse(a.due));
+      const latest = milestonesInPlanOrder(expected);
       assert.deepEqual(rows.map((n) => n.label), latest.map((m) => m.title));
       // days_left moves with the clock; the state words and the days the extension shows come from the same output.
       const shown = api.projects[0].state.timeline;
       assert.equal(shown?.kind, 'ready');
       assert.deepEqual(shown?.kind === 'ready' && shown.rows.map((m) => m.state), expected.map((m) => m.state));
       if (shown?.kind === 'ready') {
-        const ordered = milestonesLatestFirst(shown.rows);
-        rows.forEach((n, index) => assert.equal(n.description, `${ordered[index].state} · ${daysText(ordered[index].days_left)}`));
+        const ordered = milestonesInPlanOrder(shown.rows);
+        rows.forEach((n, index) => assert.ok(n.description?.startsWith(`${ordered[index].state} · ${daysText(ordered[index].days_left)}`)));
       }
       for (const row of rows) assert.equal(row.path, join(root(), MILESTONES_FILE));
       console.log(`    drift: ${rows.map((n) => `${n.label} [${n.description ?? ''}]`).join(' | ')}`);
@@ -138,9 +135,10 @@ describe('Decisions and Drift (U05)', () => {
       this.timeout(60000);
       assert.ok(api);
       const order = orderProjects(api.projects, (p) => p.state.audit, (p) => p.state.next);
-      for (const tree of [api.decisions.view.tree, api.drift.tree]) {
-        const blocks = tree.nodes.slice(1);
-        assert.deepEqual(blocks.map((n) => n.label), order.map((p) => p.name));
+      for (const tree of [api.decisions.view.tree, api.timeline.view.milestonesTree]) {
+        const decisions: boolean = tree === api.decisions.view.tree;
+        const blocks: readonly ViewNode[] = decisions ? tree.nodes.slice(1) : tree.nodes.filter((node) => node.kind === 'drift-project');
+        assert.deepEqual(blocks.map((n) => n.label), order.filter((p) => decisions || timeline(p.root).milestones.length > 0).map((p) => p.name));
         for (const block of blocks) {
           assert.equal(block.root, order.find((p) => p.name === block.label)?.root);
           for (const node of walk(block).slice(1)) {
@@ -150,10 +148,10 @@ describe('Decisions and Drift (U05)', () => {
         }
       }
       for (const project of order) {
-        const block: ViewNode | undefined = api.drift.tree.nodes.find((n) => n.label === project.name);
+        const block: ViewNode | undefined = api.timeline.view.milestonesTree.nodes.find((n) => n.label === project.name);
         const expected = timeline(project.root).milestones;
         const rows: ViewNode[] = (block?.children ?? []).filter((n) => n.kind === 'drift-milestone');
-        const latest = [...expected].sort((x, y) => Date.parse(y.due) - Date.parse(x.due));
+        const latest = milestonesInPlanOrder(expected);
         assert.deepEqual(rows.map((n) => n.label), latest.map((m) => m.title), project.name);
       }
       // Open DECISIONS.md with a project's root opens that project's log, not another's.
@@ -162,7 +160,7 @@ describe('Decisions and Drift (U05)', () => {
       const opened = await api.decisions.open(cockpit.root);
       assert.equal(opened?.fsPath, join(cockpit.root, DEFAULT_DECISIONS));
       await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
-      console.log(`    order: ${order.map((p) => `${p.name} (${api?.drift.tree.nodes.find((n) => n.label === p.name)?.description ?? ''})`).join(' > ')}`);
+      console.log(`    order: ${order.map((p) => `${p.name} (${api?.timeline.view.milestonesTree.nodes.find((n) => n.label === p.name)?.description ?? ''})`).join(' > ')}`);
     });
   });
 });

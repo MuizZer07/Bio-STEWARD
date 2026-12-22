@@ -1,0 +1,374 @@
+{
+  "$defs": {
+    "RunCalibration": {
+      "additionalProperties": false,
+      "properties": {
+        "adjusted_min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Adjusted Min"
+        },
+        "ratio": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Ratio"
+        },
+        "runs": {
+          "title": "Runs",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "runs",
+        "ratio",
+        "adjusted_min"
+      ],
+      "title": "RunCalibration",
+      "type": "object"
+    },
+    "TonightRun": {
+      "additionalProperties": false,
+      "properties": {
+        "actual_min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Actual Min"
+        },
+        "added": {
+          "title": "Added",
+          "type": "string"
+        },
+        "after": {
+          "items": {
+            "type": "string"
+          },
+          "title": "After",
+          "type": "array"
+        },
+        "approved_until": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Approved Until"
+        },
+        "calibration": {
+          "$ref": "#/$defs/RunCalibration"
+        },
+        "command": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Command"
+        },
+        "cost": {
+          "enum": [
+            "none",
+            "local",
+            "paid"
+          ],
+          "title": "Cost",
+          "type": "string"
+        },
+        "count": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Count"
+        },
+        "cwd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Cwd"
+        },
+        "estimate_min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Estimate Min"
+        },
+        "fits": {
+          "title": "Fits",
+          "type": "boolean"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Label"
+        },
+        "mem_mb": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Mem Mb"
+        },
+        "needs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Needs",
+          "type": "array"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Note"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reasons",
+          "type": "array"
+        },
+        "run": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Run"
+        },
+        "runbook": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Runbook"
+        },
+        "slot": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Slot"
+        },
+        "start_min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Start Min"
+        },
+        "state": {
+          "enum": [
+            "waiting",
+            "ready",
+            "approved",
+            "started",
+            "done",
+            "dropped"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "task": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Task"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "waits_for": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Waits For",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "task",
+        "command",
+        "runbook",
+        "count",
+        "estimate_min",
+        "mem_mb",
+        "slot",
+        "cost",
+        "label",
+        "cwd",
+        "state",
+        "needs",
+        "after",
+        "waits_for",
+        "added",
+        "run",
+        "actual_min",
+        "note",
+        "approved_until",
+        "reasons",
+        "calibration",
+        "start_min",
+        "fits"
+      ],
+      "title": "TonightRun",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "What can run now (`steward runs tonight`, 1.4.0, B1, B2): ready and approved entries only, each with the reasons\nfor its place, its possible start in minutes from now (null after a run of unknown length) and what earlier runs like\nit took against their estimates. A run that does not `fits` needs more than `memory_cap_mb` and is not in the plan\nor the totals. `queue`: the ledger's path. `together`: pairs that overlap in the plan. `total_min` is by the estimates and\n`adjusted_total_min` by earlier runs; null when not known. Order: the suggested order.",
+  "properties": {
+    "adjusted_total_min": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Adjusted Total Min"
+    },
+    "memory_cap_mb": {
+      "title": "Memory Cap Mb",
+      "type": "integer"
+    },
+    "queue": {
+      "title": "Queue",
+      "type": "string"
+    },
+    "runs": {
+      "items": {
+        "$ref": "#/$defs/TonightRun"
+      },
+      "title": "Runs",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.runs_tonight/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "together": {
+      "items": {
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "title": "Together",
+      "type": "array"
+    },
+    "total_min": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Total Min"
+    },
+    "waiting": {
+      "title": "Waiting",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "schema",
+    "runs",
+    "together",
+    "total_min",
+    "adjusted_total_min",
+    "memory_cap_mb",
+    "queue",
+    "waiting"
+  ],
+  "title": "RunsTonight",
+  "type": "object"
+}

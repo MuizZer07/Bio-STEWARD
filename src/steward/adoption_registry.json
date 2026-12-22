@@ -28,12 +28,12 @@
       ]
     }
   ],
-  "digest": "4818f4b70ba094f922de5404e79d4ef29ed087c361903478e93a33c99ecf7c33",
+  "digest": "8706934633e7e86254e7043db2fb6c4e8b4b04fdc62b516446238de740ba0c12",
   "inventory": {
     "command_groups": [
       "  Start            init · example · check · explain · report · interface · skills · next",
       "  Plan             plans · benchmark · study · research · timeline · charts · sprint",
-      "  Run              run · diff · compare · shards · stage · tokens",
+      "  Run              run · runs · diff · compare · shards · stage · tokens",
       "  Data and records data · freeze · amend · seal · unseal · integrity · frozen · storage · pins · licence · decisions",
       "  Papers and talks path · paper · review · validation · talk · docs",
       "  Approvals        authorize · spend",
@@ -386,5 +386,5 @@
     }
   },
   "schema": "steward.capability_registry/0.1",
-  "tool_version": "1.3.0"
+  "tool_version": "1.4.0"
 }

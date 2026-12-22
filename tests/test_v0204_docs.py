@@ -23,7 +23,9 @@ def test_the_readme_badges_state_the_current_facts():
     from steward.rules import RULES
     text = (REPO / "README.md").read_text()
     skills = len(list((REPO / "skills").glob("*/SKILL.md")))
-    published = __import__("tomllib").loads((REPO / "release_identity.toml").read_text())["published_version"]
+    identity = __import__("tomllib").loads((REPO / "release_identity.toml").read_text())
+    # between releases the README names the last public release; a finalized release commit names its own version
+    published = next(v for v in (identity["published_version"], identity["version"]) if f"version-{v}%20stable" in text)
     assert f"badge/version-{published}%20stable" in text and f"Agent%20Skills-{skills}-" in text
     assert f"deterministic%20rules-{len(RULES)}-" in text and f"latest release `v{published}`" in text
 

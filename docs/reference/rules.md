@@ -476,6 +476,7 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
 - **Fix:** tie the claim to finished runs whose output matches the stated value
 - **Result codes:**
   - `R-40.contract_not_frozen`: a claim references a contract that has not been frozen
+  - `R-40.contract_retired`: a claimed run started after the contract's frozen set was retired
   - `R-40.contradicted`: a current validation record has a contradicting outcome for this claim
   - `R-40.derived_binary64`: a derived value is computed in binary floating point
   - `R-40.invalid_tolerance`: a claim's numeric tolerance is negative or not finite
@@ -532,12 +533,14 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
 - **A PASS does not mean:** The frozen version behaves well.
 - **Fix:** restore the frozen files, or record the new version with `steward frozen record NAME --decision ...`
 - **Result codes:**
+  - `R-63.absent`: a file in a frozen set is not in this checkout; the message says why
   - `R-63.changed`: a file in a frozen set changed relative to its recorded fingerprint
   - `R-63.history_unavailable`: git history could not be read to inspect frozen-set changes
   - `R-63.invalid`: the frozen-set record file could not be parsed or failed validation
   - `R-63.no_decision`: a re-recorded frozen set lacks its required decision reference
   - `R-63.no_files`: a frozen set's glob patterns matched no files in the repository
   - `R-63.not_recorded`: a declared frozen set has not been recorded yet with steward frozen record
+  - `R-63.read_elsewhere`: a note: git does not carry this file, so it was compared in another checkout
 
 
 ## governance
@@ -623,9 +626,18 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
 - **Checks:** Frozen protocol files, cohorts and parameters have not changed since they were frozen.
 - **Why:** Confirmatory work must not change its design after seeing results.
 - **A PASS does not mean:** The frozen design was a good one.
-- **Fix:** revert the frozen files, or propose and sign an amendment
+- **Fix:** revert or restore the frozen files, or propose and sign an amendment
 - **Result codes:**
+  - `R-35.closing_unverified`: a set is recorded as retired or replaced without a valid signature, so it is still checked
+  - `R-35.file_deleted`: a frozen file was committed earlier and is now deleted
+  - `R-35.file_missing`: a frozen file is not in this checkout and git does not carry it
+  - `R-35.file_unavailable`: a frozen file git does not carry was found in no checkout of this repository
+  - `R-35.link_differs`: a frozen file lies under a symbolic link that differs between the commit and the checkout
+  - `R-35.not_in_commit`: a frozen file is neither committed nor ignored, so a push would leave it behind
   - `R-35.proposal_pending`: an amendment proposal is open and awaiting a signed approval
+  - `R-35.read_elsewhere`: a note: git does not carry this frozen file, so it was compared in another checkout
+  - `R-35.replaced`: a note: the set was replaced by another one and is no longer checked
+  - `R-35.retired`: a note: the set was retired by a signed decision and is no longer checked
   - `cohort.changed`: a frozen cohort file changed after the freeze
   - `params.changed`: a frozen parameter value changed after the freeze
   - `protocol.drift`: a frozen protocol file changed after the freeze
@@ -674,12 +686,14 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
   - `R-38.append_only_weak`: decisions log history was checked without a pinned policy baseline
   - `R-38.decisions_base_unknown`: the git base ref for checking decisions-log history could not be resolved
   - `R-38.decisions_rewritten`: earlier entries changed; the log is append-only
+  - `R-38.entry_ignored`: a retire or replace entry does not match the frozen set it names, so it has no effect
   - `R-38.entry_malformed`: the log has text but no `## YYYY-MM-DD: title` entries
   - `R-38.history_partial`: only a bounded prefix of git history was inspected for the decisions log
   - `R-38.history_unavailable`: git could not list the decisions logs in history
   - `R-38.log_removed`: the committed log is missing from the working tree
   - `R-38.no_decision`: a gated integrity action lacks a matching entry in DECISIONS.md
   - `R-38.no_policy`: a gated integrity action cannot be verified because [policy] is not configured
+  - `R-38.snapshot_mismatch`: an entry's snapshot is not the one its signed object names
   - `R-38.trust_unpinned`: a gated action's authorization cannot be checked because the trust root is unpinned
   - `R-38.unauthorized`: a gated integrity action lacks a verified signed authorization
   - `R-38.verification_unavailable`: authorization signatures cannot be verified in this environment
@@ -696,6 +710,7 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
 - **Result codes:**
   - `R-39.frozen_after_run`: frozen after outcomes may have been seen
   - `R-39.not_frozen`: freeze it before the first run
+  - `R-39.run_after_retirement`: a note: a run started after the contract's frozen set was retired
 
 
 ## licence

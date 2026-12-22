@@ -137,8 +137,7 @@ export function moreTools(hasVersion: boolean): ToolPick[] {
     pick('Update handoff', 'Open a terminal to record where you left off.', UPDATE_HANDOFF),
     group('Plan and track'),
     tool('plans', 'See the progress and source of each plan.'),
-    tool('timeline', 'See what happened and when.'),
-    tool('drift', 'See which milestones are coming up or behind schedule.', 'Milestones and Drift'),
+    tool('timeline', 'See upcoming milestones, drift and past events.'),
     tool('decisions', 'Open the record of decisions.'),
     tool('validation', 'See how research claims were checked.'),
     group('Research'),
@@ -150,9 +149,7 @@ export function moreTools(hasVersion: boolean): ToolPick[] {
     tool('workerAvailability', 'See which workers have blackouts and which are active in this project.'),
     tool('skills', 'See the working rules installed for your agents.'),
     tool('handoffs', 'Read what agents left for the next session.'),
-    tool('sprintHistory', 'Review the outcomes of earlier sprints.'),
-    tool('tokens', 'Review token use for each task.'),
-    tool('tokenTrends', 'Compare token use over time.'),
+    tool('tokens', 'Review token use over time and for each task.'),
     ...(hasVersion ? [group('Release'), pick('Prepare release', 'Open the release checklist.', RELEASE_TAB)] : []),
   ];
 }

@@ -58,6 +58,19 @@ def _runs(root: Path, cfg: Any) -> dict[str, dict[str, Any]]:
     return {e["run"]: e for e in v.entries if e.get("kind") == "outcome" and isinstance(e.get("run"), str)}
 
 
+def _log_tokens(root: Path, cfg: Any, sid: str, now: dt.datetime) -> dict[str, int]:
+    """AK4: task -> input and output tokens in the local agent logs steward.toml names, for this sprint's task windows.
+    A task with a usage record that lacks its counts is left out: a part is never shown as the whole."""
+    from . import tokens, tokens_trend
+
+    if not any(tokens.log_paths(root, cfg, None).values()):
+        return {}
+    windows, by_task, _, _, _ = tokens_trend._collect(root, cfg, now)
+    mine = {w.task for w in windows if w.sprint == sid}
+    return {t: sum(e.usage.input + e.usage.output for _, _, e in by_task[t] if e.usage is not None) for t in mine
+            if any(e.usage is not None for _, _, e in by_task[t]) and not any(e.missing_usage for _, _, e in by_task[t])}
+
+
 def _line_of(evs: list[dict[str, Any]], e: dict[str, Any]) -> int:
     return evs.index(e) + 1  # the ledger has one event per line, genesis first
 
@@ -143,6 +156,15 @@ def build(root: Path, cfg: Any, sid: str, now: dt.datetime | None = None) -> dic
                      "tokens": sum(tokens) if tokens else None,
                      "report": f"{report}#sprint-{sid}" if report else None})
 
+    from_logs = {}
+    if not any(r["tokens"] is not None for r in rows):
+        try:
+            from_logs = _log_tokens(root, cfg, sid, now)
+        except Exception:  # noqa: BLE001 - logs that cannot be read leave the figure unknown, never the debrief
+            from_logs = {}
+        for r in rows:
+            r["tokens"] = from_logs.get(r["task"])
+
     # the decisions that wait, critical first
     try:
         waiting = sd.open_decisions(root, sf, evs)
@@ -199,8 +221,9 @@ def build(root: Path, cfg: Any, sid: str, now: dt.datetime | None = None) -> dic
     doc = {"schema": SCHEMA, "sprint": sid, "sentence": sentence, "ran": ran,
            "availability": {"state": avail["state"], "line": availability.describe(avail)},
            "decisions": decisions, "tasks": rows, "resources": resources,
-           "tokens": {"recorded": bool(token_total), "total": sum(token_total) if token_total else None,
-                      "note": None if token_total else
+           "tokens": {"recorded": bool(token_total) and not from_logs, "total": sum(token_total) if token_total else None,
+                      "note": f"from the local agent logs, for {len(token_total)} of {len(rows)} tasks" if from_logs else
+                      None if token_total else
                       "not in the sprint's records; `steward tokens trend --by sprint` reads them from the local "
                       "agent logs on request"},
            "risks": risks, "story": story,
@@ -236,7 +259,8 @@ def render(doc: dict[str, Any]) -> str:
         out.append(f"  {(e['time'] or '')[:16].replace('T', ' ')} {e['task'] or 'sprint'}: {e['action']}"
                    + (f" ({mem})" if mem else "") + f"  [{e['source']}]")
     t = doc["tokens"]
-    out += ["", f"Tokens: {t['total']:,} recorded" if t["recorded"] else f"Tokens: {t['note']}"]
+    out += ["", f"Tokens: {t['total']:,} recorded" if t["recorded"] else
+            f"Tokens: {t['total']:,} ({t['note']})" if t["total"] is not None else f"Tokens: {t['note']}"]
     out += ["", f"Risks ({len(doc['risks'])})" + ("" if doc["risks"] else ": none recorded")]
     out += [f"  {r}" for r in doc["risks"]]
     out += ["", "The night's story (each fact with its source)"]

@@ -9,6 +9,8 @@ leave.
 | **Sign ahead** | spend, runs and unsealing a named dataset: approvals that do not bind exact file contents | before you leave, with a budget and an expiry |
 | **Sign later** | policy changes, which bind the exact new policy files | when you are back, all at once |
 
+To sign while you are away, use [your phone](sign-on-your-phone.md).
+
 ## Sign ahead: a budget and an expiry
 An authorization carries a scope, a budget and an expiry. Sign one in the morning that ends with the working day:
 

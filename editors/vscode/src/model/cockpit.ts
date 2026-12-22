@@ -6,7 +6,6 @@ import type { GateRef, ResultItem } from './report';
 export const TOOLS = {
   plans: 'Plans',
   timeline: 'Timeline',
-  drift: 'Milestones and Drift',
   decisions: 'Decisions',
   validation: 'Validation',
   researchMap: 'Map',
@@ -15,13 +14,18 @@ export const TOOLS = {
   studies: 'Studies',
   skills: 'Agent Skills',
   handoffs: 'Handoffs',
-  sprintHistory: 'Sprint History',
   workerAvailability: 'Worker Availability',
   tokens: 'Tokens',
-  tokenTrends: 'Token Trends',
 } as const;
 
 export type Tool = keyof typeof TOOLS;
+
+export const MERGED_VIEWS = {
+  drift: 'timeline', sprintHistory: 'tasks', tokenTrends: 'tokens',
+} as const;
+
+export const legacyFocusCommands = Object.entries(MERGED_VIEWS).flatMap(([old, destination]) =>
+  [`bioSteward.${old}.focus`, `bioSteward.tool.${old}.focus`].map((id) => ({ id, destination })));
 
 export const toolView = (tool: Tool) => `bioSteward.tool.${tool}`;
 export const toolContext = (tool: Tool) => `bioSteward.toolOpen.${tool}`;

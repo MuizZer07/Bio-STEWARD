@@ -71,7 +71,8 @@ describe('Timeline and Schedule (V01)', () => {
       assert.ok(api);
       const doc = events(root(), false);
       const nodes = api.timeline.view.tree.nodes;
-      assert.equal(nodes[0].label, 'Research timeline');
+      assert.equal(nodes[0].label, 'Milestones');
+      assert.equal(nodes[1].label, 'Research timeline');
       assert.equal(rows(nodes).length, doc.events.length);
       assert.ok(rows(nodes).every((row, i) => row.description?.startsWith(eventWhen(doc.events[i]))));
       const months = nodes.filter((node) => node.kind === 'timeline-month').map((node) => node.id.split('/').pop());
@@ -123,7 +124,8 @@ describe('Timeline and Schedule (V01)', () => {
     it('gives one timeline across them: each event once, each row naming its open project and opening there', () => {
       assert.ok(api);
       const nodes = api.timeline.view.tree.nodes;
-      assert.equal(nodes[0].label, 'Research timeline across the open projects');
+      assert.equal(nodes[0].label, 'Milestones');
+      assert.equal(nodes[1].label, 'Research timeline across the open projects');
       const shown = rows(nodes);
       const byRoot = new Map(api.projects.map((project) => [project.root, project]));
       // Every event the projects date about themselves, once: each project's own events, read by itself.

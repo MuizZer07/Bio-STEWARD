@@ -4,6 +4,21 @@ The extension has its own version numbers and tags (`vscode-vX.Y.Z`). The builds
 numbered 0.0.x. Since then each extension version names the CLI it was tested with and is built as a `.vsix` that is
 sideloaded in the adopting projects; it goes to the Marketplace only after v1.0. Newest first.
 
+## 1.4.0 (2026-12-22): Tonight, refused pushes, fewer views
+
+This extension requires `bio-steward` 1.0.0 or newer and tests its new views against CLI 1.4.0.
+
+- **Tonight** in Today lists the long runs that are ready, in order, with the total time (CLI 1.4.0). Click a run to
+  read and approve it in a terminal. An approved run is typed in your own terminal, and you press Enter.
+- **Sign with passkey** is on every approval card next to **Sign in terminal** (CLI 1.4.0). It opens the signing page
+  in your browser, or copies the link for another device; you sign with Face ID, your fingerprint or a security key
+  and paste the code back. The command-line tool checks the code and stores the signature, or says why it refuses.
+- **Push refused** is one row in Today with the cause. It opens the file to fix and clears after a push that passes.
+- `bioSteward.agents.mcpServer` offers the read-only record server (`steward mcp`) to the AI agents in VS Code. It is
+  off by default, and never offered in an untrusted workspace.
+- The extension has 18 views. Tokens includes Trend. Timeline includes Milestones and Drift. Work includes Past sprints.
+- Open milestones appear soonest due first. Empty sections are hidden. The old commands still work.
+
 ## 1.3.0 (2026-12-18): Preflight, the RTC board, clearances, story and debrief
 
 This extension requires `bio-steward` 1.0.0 or newer and tests its new views against CLI 1.3.0. The cockpit adds Preflight GO/NO-GO, clearances, the Resource Traffic Control board, research story and debrief. The PDF viewer reuses page placeholders and its observer across layout changes. Older CLIs show an unavailable view for features their interface does not offer.

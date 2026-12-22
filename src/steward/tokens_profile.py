@@ -156,7 +156,7 @@ def document(root: Path, cfg: StewardConfig, *, task: str | None = None, since: 
              given: dict[str, list[Path]] | None = None, current: datetime | None = None) -> dict[str, Any]:
     current = current or tokens.now()
     issues: set[str] = set()
-    sources, logs = tokens._sources(tokens.log_paths(root, cfg, given), None, include_tools=True)
+    sources, logs = tokens._sources(root, tokens.log_paths(root, cfg, given), None, include_tools=True)
     if task is not None:  # the task's windows, attributed exactly as `tokens report --task` attributes them
         windows, issues = tokens._windows(root, cfg)
         found, more = tokens._record_windows(root, cfg, {w.task for w in windows})

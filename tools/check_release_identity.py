@@ -6,7 +6,10 @@
 The PyPI page (docs/pypi.md) and the Marketplace page (editors/vscode/README.md) become the published descriptions,
 so their version line is release-neutral ("Release 1.3.0.") and passes both before and after publication. --final
 adds what only a release being published has: the 1.3.0 headings in CHANGELOG.md and editors/vscode/CHANGELOG.md
-carry no "release candidate" wording, and CITATION.cff's date-released matches the date in CHANGELOG.md's heading.
+carry no "release candidate" wording, CITATION.cff's date-released matches the date in CHANGELOG.md's heading, and
+README.md (the public repository's front page) names the release itself: the version badge and the status line say
+`version`, never the previous release or a candidate (1.3.0 shipped a README naming 1.2.0; Muiz, 2026-12-18).
+Between releases the README names `published_version`, the last public release.
 """
 from __future__ import annotations
 
@@ -42,6 +45,13 @@ def final_problems(root: Path, version: str) -> list[str]:
             dates[name] = date.group(1)
         elif name == "CHANGELOG.md":
             found.append(f"{name}: the {version} heading has no release date (## {version} (YYYY-MM-DD))")
+    readme = (root / "README.md").read_text()
+    if f"badge/version-{version}%20stable" not in readme:
+        found.append(f"README.md: the version badge does not name {version} (the public front page of this release)")
+    if f"latest release `v{version}`" not in readme:
+        found.append(f"README.md: the status line does not say latest release `v{version}`")
+    if re.search(r"candidate under review|release candidate", readme, re.IGNORECASE):
+        found.append("README.md: still calls a release a candidate")
     released = re.search(r"^date-released:\s*['\"]?(\d{4}-\d{2}-\d{2})['\"]?\s*$",
                          (root / "CITATION.cff").read_text(), re.MULTILINE)
     if not released:
@@ -67,11 +77,15 @@ def problems(root: Path = ROOT, final: bool = False) -> list[str]:
         if observed != version:
             found.append(f"{name}: expected {version}, found {observed}")
     for name, marker in {"src/steward/__init__.py": f'__version__ = "{version}"',
-                         "CITATION.cff": f"\nversion: {version}\n", "README.md": f"latest release `v{published}`",
+                         "CITATION.cff": f"\nversion: {version}\n",
                          "docs/pypi.md": f"\nRelease {version}.\n", "editors/vscode/README.md": f"\nRelease {version}.\n",
                          "SECURITY.md": channels["github"] + "/security"}.items():
         if marker not in (root / name).read_text():
             found.append(f"{name}: missing or inconsistent version/channel marker")
+    readme = (root / "README.md").read_text()
+    # the release commit names the new version before it is published; between releases the last public one
+    if not any(f"latest release `v{v}`" in readme for v in ({version} if final else {version, published})):
+        found.append("README.md: missing or inconsistent version/channel marker")
     for name in ("docs/pypi.md", "editors/vscode/README.md"):
         if re.search(rf"release candidate|Release {re.escape(version)} candidate", (root / name).read_text(), re.IGNORECASE):
             found.append(f"{name}: becomes a published page; it must not call the release a candidate")

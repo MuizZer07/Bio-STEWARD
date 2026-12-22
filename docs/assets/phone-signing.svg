@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 250" role="img" aria-labelledby="t"><title id="t">Phone signing in four steps: the agent sends a link, you read and use Face ID, the code goes through the chat, Steward checks it</title>
+<rect width="1060" height="250" rx="16" fill="#f7f9fb"/>
+<g font-family="Poppins, Helvetica, Arial, sans-serif" text-anchor="middle">
+<rect x="40" y="50" width="200" height="120" rx="14" fill="#ffffff" stroke="#c3cbd5" stroke-width="2"/>
+<text x="140" y="88" font-size="20" font-weight="600" fill="#1d2330">Agent</text><text x="140" y="118" font-size="15" fill="#46505c">prepares the request</text><text x="140" y="142" font-size="15" fill="#46505c">sends a link</text>
+<path d="M246 110h42m-9-7l9 7l-9 7" fill="none" stroke="#2f9e66" stroke-width="2.5"/>
+<rect x="300" y="50" width="200" height="120" rx="14" fill="#e8f3ec" stroke="#2f9e66" stroke-width="2"/>
+<text x="400" y="88" font-size="20" font-weight="600" fill="#1d2330">You</text><text x="400" y="118" font-size="15" fill="#46505c">read what it covers</text><text x="400" y="142" font-size="15" fill="#46505c">Face ID</text>
+<path d="M506 110h42m-9-7l9 7l-9 7" fill="none" stroke="#2f9e66" stroke-width="2.5"/>
+<rect x="560" y="50" width="200" height="120" rx="14" fill="#ffffff" stroke="#c3cbd5" stroke-width="2"/>
+<text x="660" y="88" font-size="20" font-weight="600" fill="#1d2330">Chat</text><text x="660" y="118" font-size="15" fill="#46505c">paste the code</text><text x="660" y="142" font-size="15" fill="#46505c">SP1.…</text>
+<path d="M766 110h42m-9-7l9 7l-9 7" fill="none" stroke="#2f9e66" stroke-width="2.5"/>
+<rect x="820" y="50" width="200" height="120" rx="14" fill="#e8f3ec" stroke="#2f9e66" stroke-width="2"/>
+<text x="920" y="88" font-size="20" font-weight="600" fill="#1d2330">Steward</text><text x="920" y="118" font-size="15" fill="#46505c">checks key, page,</text><text x="920" y="142" font-size="15" fill="#46505c">Face ID, bytes</text>
+<text x="530" y="212" font-size="15" fill="#46505c">A changed request, another key, another page or no Face ID: refused. A “yes” in the chat never counts.</text></g></svg>

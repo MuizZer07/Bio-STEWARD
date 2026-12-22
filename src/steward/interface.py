@@ -94,6 +94,9 @@ OTHER_SCHEMAS = {
     "researcher status": "steward.researcher_status/0.1",
     "researcher decisions": "steward.researcher_decisions/0.1",
     "researcher debrief": "steward.researcher_debrief/0.1",
+    # 1.4.0 (B1, B2): the run queue
+    "runs list": "steward.runs_list/0.1",
+    "runs tonight": "steward.runs_tonight/0.1",
 }
 # Read commands without a legacy --json option (W05, STW-050).
 READ_COMMANDS = {
@@ -219,6 +222,8 @@ def describe() -> dict[str, Any]:
         "researcher status": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["researcher status"]},
         "researcher decisions": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["researcher decisions"]},
         "researcher debrief": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["researcher debrief"]},
+        "runs list": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["runs list"]},
+        "runs tonight": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["runs tonight"]},
         "interface": {"argv": ["--format", "json"], "schema": INTERFACE_SCHEMA},
         "licence notices": {"argv": ["--format", "cyclonedx"], "schema": "CycloneDX/1.5"},
         "paper manifest": {"argv": [], "schema": "steward.submission_manifest/0.1"},

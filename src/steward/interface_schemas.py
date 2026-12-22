@@ -1160,6 +1160,13 @@ class FrozenStatus(TypedDict):
     amendment_proposed: bool
 
 
+class ClosedSet(TypedDict):
+    name: str
+    state: Literal["replaced", "retired"]
+    by: str | None
+    time: str
+
+
 class DatasetStatus(TypedDict):
     name: str
     role: str
@@ -1256,7 +1263,8 @@ _add_tag(READ_COMMANDS["sprint status"], "SprintStatus", id=str, path=str, windo
          closed=(SprintClosed | None, Field(None, description="S7 (C04): present only for a closed sprint.")))
 _add_tag(READ_COMMANDS["session start"], "SessionStart", constitution=str | None, handoff=Handoff)
 _add_tag(READ_COMMANDS["study show"], "StudyShow", path=str, check=str | None, study=StudyRecord)
-_add_tag(READ_COMMANDS["integrity status"], "IntegrityStatus", frozen=list[FrozenStatus], datasets=list[DatasetStatus])
+_add_tag(READ_COMMANDS["integrity status"], "IntegrityStatus", frozen=list[FrozenStatus],
+         history=(list[ClosedSet], Field(default_factory=list)), datasets=list[DatasetStatus])
 _add_tag(READ_COMMANDS["spend status"], "SpendStatus", calls=int, committed=float, actual=float, unknown_cost_calls=int,
          cap=float, currency=str)
 _add_tag(READ_COMMANDS["release status"], "ReleaseStatus", mode=Literal["mirror", "open"], remote=str | None,
@@ -2243,8 +2251,76 @@ class ResearcherDebrief(BaseModel):
     sources: list[str]
 
 
+class QueuedRun(TypedDict):
+    id: str
+    title: str
+    task: str | None
+    command: list[str] | None
+    runbook: str | None
+    count: int | None
+    estimate_min: float | None
+    mem_mb: float | None
+    slot: str | None
+    cost: Literal["none", "local", "paid"]
+    label: str | None
+    cwd: str | None
+    state: Literal["waiting", "ready", "approved", "started", "done", "dropped"]
+    needs: list[str]
+    after: list[str]
+    waits_for: list[str]
+    added: str
+    run: str | None
+    actual_min: float | None
+    note: str | None
+    approved_until: str | None
+
+
+class RunCalibration(TypedDict):
+    runs: int
+    ratio: float | None
+    adjusted_min: float | None
+
+
+class TonightRun(QueuedRun):
+    reasons: list[str]
+    calibration: RunCalibration
+    start_min: float | None
+    fits: bool
+
+
+class RunsList(BaseModel):
+    """The run queue (`steward runs list`, 1.4.0, B1): long runs kept for later, each with its state. `waiting` entries
+    wait for something (`waits_for`); `approved` ones may start once until `approved_until`. Done and dropped entries
+    are listed with `--all`. Order: as added."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_: Literal["steward.runs_list/0.1"] = Field(alias="schema")
+    runs: list[QueuedRun]
+    ask_over_min: float | None
+
+
+class RunsTonight(BaseModel):
+    """What can run now (`steward runs tonight`, 1.4.0, B1, B2): ready and approved entries only, each with the reasons
+    for its place, its possible start in minutes from now (null after a run of unknown length) and what earlier runs like
+    it took against their estimates. A run that does not `fits` needs more than `memory_cap_mb` and is not in the plan
+    or the totals. `queue`: the ledger's path. `together`: pairs that overlap in the plan. `total_min` is by the estimates and
+    `adjusted_total_min` by earlier runs; null when not known. Order: the suggested order."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_: Literal["steward.runs_tonight/0.1"] = Field(alias="schema")
+    runs: list[TonightRun]
+    together: list[list[str]]
+    total_min: float | None
+    adjusted_total_min: float | None
+    memory_cap_mb: int
+    queue: str
+    waiting: int
+
+
 for _name, _model in (("researcher status", ResearcherStatus), ("researcher decisions", ResearcherDecisions),
-                      ("researcher debrief", ResearcherDebrief)):
+                      ("researcher debrief", ResearcherDebrief), ("runs list", RunsList), ("runs tonight", RunsTonight)):
     SCHEMAS[OTHER_SCHEMAS[_name].replace("/", "-") + ".schema.json"] = _model
 
 for name, fields in {

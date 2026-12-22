@@ -422,6 +422,20 @@
       ],
       "schema": "steward.rtc_status/0.1"
     },
+    "runs list": {
+      "argv": [
+        "--format",
+        "json"
+      ],
+      "schema": "steward.runs_list/0.1"
+    },
+    "runs tonight": {
+      "argv": [
+        "--format",
+        "json"
+      ],
+      "schema": "steward.runs_tonight/0.1"
+    },
     "session history": {
       "argv": [
         "--format",
@@ -739,6 +753,8 @@
     "steward.review_round/0.1": "steward.review_round-0.1.schema.json",
     "steward.review_round_file/0.1": "steward.review_round_file-0.1.schema.json",
     "steward.rtc_status/0.1": "steward.rtc_status-0.1.schema.json",
+    "steward.runs_list/0.1": "steward.runs_list-0.1.schema.json",
+    "steward.runs_tonight/0.1": "steward.runs_tonight-0.1.schema.json",
     "steward.session_start/0.1": "steward.session_start-0.1.schema.json",
     "steward.shards/0.1": "steward.shards-0.1.schema.json",
     "steward.skills/0.1": "steward.skills-0.1.schema.json",
@@ -773,5 +789,5 @@
     "steward.values/0.1": "steward.values-0.1.schema.json",
     "steward.venue/0.1": "steward.venue-0.1.schema.json"
   },
-  "tool_version": "1.3.0"
+  "tool_version": "1.4.0"
 }

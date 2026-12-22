@@ -187,3 +187,69 @@ def test_unchecked_deliveries_are_one_line_per_peer(cli, tmp_path, monkeypatch):
     monkeypatch.setattr(c, "_exchange_name", lambda root, cfg, x: x)
     c._print_exchange_delivery(tmp_path, cfg, st)
     assert [l for l in lines if "BBB" in l] == ["Exchange: 5 item(s) with BBB: delivery not checked (declare BBB under [exchange] peers to check it)."]
+
+
+# ---------------------------------------------------------------- 1.4.0 A6: worktrees are one peer
+def _add_worktree(repo, where, branch):
+    sh(repo, "git", "worktree", "add", "-q", "-b", branch, str(where))
+
+
+def _register(cli, repo):
+    cli("check", "--summary", "--repo", repo)
+
+
+def test_A6_worktrees_of_one_repository_are_one_peer_read_at_the_main_worktree(cli, tmp_path):
+    from steward.cleanup import registered
+
+    peer = _repo(cli, tmp_path / "peer", "DEF")
+    receiver = _repo(cli, tmp_path / "receiver", "ABC", 'consumers = ["DEF"]\n')
+    for n in (1, 2):
+        _add_worktree(peer, tmp_path / f"peer-wt{n}", f"task-{n}")
+        _register(cli, tmp_path / f"peer-wt{n}")
+    iid, _ = _file(cli, peer, "ABC")
+    _commit(peer)  # only the main worktree's branch has it
+    assert sum(p.name.startswith("peer") for p in registered()) == 3
+    _, out, _ = cli("exchange", "status", "--repo", receiver)
+    assert f"{iid} from DEF: waiting to be received" in out and "could not check peer" not in out
+    rc, _, err = cli("exchange", "pull", "--repo", receiver)
+    assert rc == 0, err
+    assert (receiver / f"exchange/inbox/{iid}.md").is_file()
+
+
+def test_A6_a_registered_linked_worktree_alone_still_finds_the_repository(cli, tmp_path, monkeypatch):
+    from steward import cleanup
+
+    peer = _repo(cli, tmp_path / "peer", "DEF")
+    receiver = _repo(cli, tmp_path / "receiver", "ABC")
+    iid, _ = _file(cli, peer, "ABC")
+    _commit(peer)
+    _add_worktree(peer, tmp_path / "wt", "task")
+    monkeypatch.setattr(cleanup, "registered", lambda: [tmp_path / "wt"])
+    _, out, _ = cli("exchange", "status", "--repo", receiver)
+    assert f"{iid} from DEF: waiting to be received" in out
+
+
+def test_A6_two_repositories_with_one_code_stay_ambiguous_and_say_so(cli, tmp_path):
+    receiver = _repo(cli, tmp_path / "receiver", "ABC")
+    for name in ("one", "two"):
+        peer = _repo(cli, tmp_path / name, "DEF")
+        _file(cli, peer, "ABC")
+        _commit(peer)
+        _register(cli, peer)
+    _file(cli, receiver, "DEF")
+    _, out, _ = cli("exchange", "status", "--repo", receiver)
+    assert "DEF: could not check peer; two or more repositories on this machine use this code" in out
+
+
+def test_A6_an_outbox_is_read_with_one_git_process(cli, tmp_path, monkeypatch):
+    from steward import exchange, fsutil
+
+    peer = _repo(cli, tmp_path / "peer", "DEF")
+    for _ in range(4):
+        _file(cli, peer, "ABC")
+    _commit(peer)
+    sha, calls, real = sh(peer, "git", "rev-parse", "HEAD"), [], fsutil.git_run
+    monkeypatch.setattr(fsutil, "git_run", lambda *a, **kw: calls.append(a[1]) or real(*a, **kw))
+    got = exchange.peer_outbox(peer, sha)
+    assert [(n, d) for n, d in got] == sorted((p.name, p.read_bytes()) for p in (peer / "exchange/outbox").glob("*.md"))
+    assert len(got) == 4 and len(calls) == 3

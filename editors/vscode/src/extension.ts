@@ -1,3 +1,4 @@
+import { pastSprintsSection } from './model/tasks';
 import { SprintSummaryView, SPRINT_PAGE_ACTION } from './ui/sprintSummary';
 import { sprintTarget, type SprintTarget } from './model/sprintSummary';
 import * as vscode from 'vscode';
@@ -28,15 +29,15 @@ import {
   copyOrderCommand, LiveSprint, SPRINT_COPY_ORDER_COMMAND, SPRINT_REFRESH_COMMAND, SPRINT_SHOW_COMMAND,
   SPRINT_VIEW, SprintView,
 } from './ui/sprint';
+import { registerMcpServer } from './ui/mcpServer';
 import { VerdictStatusBar } from './ui/statusbar';
 import {
-  chooseProject, COPY_BRIEF_COMMAND, copyBrief, LastSeen, offerCliInstall, TODAY_REFRESH_COMMAND,
+  chooseProject, COPY_BRIEF_COMMAND, copyBrief, LastSeen, offerCliInstall, stageRunStart, TODAY_REFRESH_COMMAND,
   OPEN_TODAY_LIST_COMMAND, OPEN_TODAY_LIST_ROW_COMMAND, TodayView, WHERE_AM_I_COMMAND, WhereAmIView,
 } from './ui/today';
 import { messagePrompts, pullMessages, recordMessages, replyToMessage, type MessagePrompts } from './ui/messageWrites';
 import { OPEN_TASK_FILE_COMMAND, TASKS_REFRESH_COMMAND, TasksView } from './ui/tasks';
 import { DECISIONS_REFRESH_COMMAND, DecisionsView, OPEN_DECISIONS_COMMAND } from './ui/decisions';
-import { DRIFT_REFRESH_COMMAND, DriftView } from './ui/drift';
 import { SchedulePages, SHOW_SCHEDULE_COMMAND, TIMELINE_REFRESH_COMMAND, TimelineView, type ScheduleShown } from './ui/timeline';
 import { PublicationView } from './ui/pathReview';
 import { PlansView } from './ui/plans';
@@ -57,7 +58,8 @@ import {
 import { selectLogs } from './tokenLogs';
 import {
   APPROVAL_DETAILS_COMMAND, APPROVALS_HISTORY_COMMAND, APPROVALS_PRUNE_COMMAND, APPROVALS_REFRESH_COMMAND,
-  approvalUnavailable, showApprovalSummary, ApprovalsView, openApprovalCleanup, PayloadDocuments, SIGN_COMMAND, signCard, VIEW_PAYLOAD_COMMAND, viewPayload,
+  approvalUnavailable, showApprovalSummary, ApprovalsView, openApprovalCleanup, openRunApproval, PayloadDocuments, SIGN_COMMAND, signCard, VIEW_PAYLOAD_COMMAND, viewPayload,
+  PASSKEY_COMMAND, signCardWithPasskey, type PasskeyHooks, type PasskeyOutcome,
   type SigningHooks, type SigningOutcome,
 } from './ui/approvals';
 import {
@@ -70,7 +72,7 @@ import {
 import { asUserRequest, type RunResult } from './cli/runner';
 import { PANELS, panelTitle, Refreshes, type RefreshRecord } from './ui/refresh';
 import { PANEL_KIT_AREAS, type PanelId } from './model/panels';
-import { checksNodes, hasActionableApprovals, TOOLS, toolCommand, toolView, type Tool } from './model/cockpit';
+import { checksNodes, hasActionableApprovals, legacyFocusCommands, MERGED_VIEWS, TOOLS, toolCommand, toolView, type Tool } from './model/cockpit';
 import { daysText, nextMilestone } from './model/timeline';
 import type { ViewNode } from './model/views';
 import {
@@ -83,6 +85,7 @@ import { DetailsView, openFile } from './ui/preview';
 import { RowActions, type ConfirmDispatch, type TaskAgentPicker } from './ui/rowActions';
 import { PdfViewer } from './ui/pdfViewer';
 import { COMMANDS, OPEN_ROW_COMMAND } from './ui/tree';
+import { isRunId } from './model/tonight';
 import { watchdogRows, type Notice } from './model/sprint';
 import type { ContractCheckResult } from './model/upgrade';
 
@@ -136,13 +139,13 @@ export interface TestApi {
     readonly view: ApprovalsView;
     viewPayload(nonce: unknown, index: unknown, generation: unknown): Promise<{ uri: vscode.Uri; text: string } | undefined>;
     sign(nonce: unknown, index: unknown, generation: unknown, hooks: SigningHooks): Promise<SigningOutcome | undefined>;
+    signWithPasskey(nonce: unknown, index: unknown, generation: unknown, hooks: PasskeyHooks): Promise<PasskeyOutcome | undefined>;
   };
   // 0.2.0 P6, P7: the Decisions panel and Open DECISIONS.md, and the Drift panel (timeline states only).
   readonly decisions: {
     readonly view: DecisionsView;
     open(root?: string): Promise<vscode.Uri | undefined>;
   };
-  readonly drift: DriftView;
   // V01: the Timeline panel and the Schedule page (the last one shown).
   readonly timeline: {
     readonly view: TimelineView;
@@ -229,7 +232,10 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   const explain = new ExplainView(() => session?.selection.active);
   const resume = new ResumeView();
   const notificationsReadStore = new NotificationsReadStore(context.globalState);
-  const today = new TodayView(() => firstUse());
+  const today = new TodayView(() => firstUse(), (root) => {
+    const project = session?.projects.find((item) => item.root === root);
+    return project ? selectedGate(project) : 'default';
+  });
   let todayMessagePrompts = messagePrompts;
   const details = new DetailsView();
   const sprintPage = new SprintSummaryView(details);
@@ -268,7 +274,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   const approvals = new ApprovalsView();
   const payloadDocuments = new PayloadDocuments();
   const decisions = new DecisionsView();
-  const drift = new DriftView();
   const timeline = new TimelineView();
   const schedules = new SchedulePages();
   const plans = new PlansView();
@@ -346,11 +351,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     }
   }, 60_000);
   context.subscriptions.push({ dispose: () => clearInterval(checkClock) });
-  const work = new CombinedView(PANELS.tasks.view, [sprintView.tree, tasks.tree, milestoneTree], () => [
+  const work = new CombinedView(PANELS.tasks.view, [sprintView.tree, tasks.tree, milestoneTree, tasks.historyTree], () => [
     ...sprintView.tree.nodes.filter((node) => node.contexts?.includes('running')),
     ...tasks.tree.nodes,
     ...milestoneTree.nodes,
     ...sprintView.tree.nodes.filter((node) => !node.contexts?.includes('running')),
+    ...pastSprintsSection(tasks.historyTree.nodes),
   ]);
   const publication = new CombinedView(PANELS.papers.view, [papers.tree, path.tree, reviews.tree, talks.tree], () => {
     const rows = (tree: NodeTree, kind: ViewNode['kind']): ViewNode[] => tree.nodes.flatMap((node) => {
@@ -376,7 +382,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   });
   context.subscriptions.push(overview, results, statusBar, checks, work, publication, checkHeading, milestoneTree, explain, resume, init, skills, skillsInstall,
     sprintView, onSave, today, whereAmI, lastSeen, tasks, tokens, approvals,
-    payloadDocuments, decisions, drift, timeline, schedules, plans, releaseReadiness, researchMap, agentWorkspace, workerAvailability, validation, researchRecords, studies,
+    payloadDocuments, decisions, timeline, schedules, plans, releaseReadiness, researchMap, agentWorkspace, workerAvailability, validation, researchRecords, studies,
     paperPins, papers, talks, path, reviews, notificationsReadStore, notificationsBell, details);
 
   let session: Session | undefined;
@@ -484,6 +490,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     panelVisible: (panel) => panelVisibility(panel),
     onDetected: (project) => {
       detectedProjects.add(project);
+      mcpServer.changed();
       if (!session?.projects.includes(project)) return;
       void readPendingApprovals(project);
       if (project === session.selection.active && workerAvailability.view.visible) void project.refreshWorkerAvailability();
@@ -519,6 +526,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     studies.update(session?.projects ?? [], isTrusted());
   };
 
+  const mcpServer = registerMcpServer(() => session?.projects ?? [], isTrusted);
+  context.subscriptions.push(mcpServer);
+
   // Today shows every project, so any project's change redraws it (debounced: a check changes the state often).
   let todayTimer: ReturnType<typeof setTimeout> | undefined;
   const renderToday = () => {
@@ -531,7 +541,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       void approvals.update(session?.projects ?? [], isTrusted());
       // P6 and P7 show every project too.
       decisions.update(session?.projects ?? [], isTrusted());
-      drift.update(session?.projects ?? [], isTrusted());
       void timeline.update(session?.projects ?? [], isTrusted());
       plans.update(session?.projects ?? [], isTrusted());
       releaseReadiness.update(session?.projects ?? [], isTrusted());
@@ -582,6 +591,18 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     }
     return outcome;
   };
+  const signWithPasskey = async (nonce: unknown, index: unknown, generation: unknown, hooks?: PasskeyHooks): Promise<PasskeyOutcome | undefined> => {
+    if (!isTrusted() || !session) return undefined;
+    const outcome = await signCardWithPasskey(session.projects, approvals, nonce, index, generation, hooks, logInfo);
+    if (outcome) {
+      log.info(`[${outcome.project.name}] Sign with passkey: ${outcome.step}; steward authorize receive · ${outcome.result.kind === 'completed' ? `exit ${outcome.result.exitCode}` : outcome.result.kind}`);
+      if (isTrusted() && session?.projects.includes(outcome.project)) {
+        void readPendingApprovals(outcome.project, true);
+        void outcome.project.refreshNotifications();
+      }
+    }
+    return outcome;
+  };
   const showPayload = (nonce: unknown, index: unknown, generation: unknown) => isTrusted() && session
     ? viewPayload(session.projects, approvals, payloadDocuments, nonce, index, generation, logInfo) : Promise.resolve(undefined);
   const projectAt = (root: unknown) => session?.projects.find((project) => project.root === root);
@@ -593,19 +614,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   };
 
   const trees = {
+    drift: timeline.milestonesTree, sprintHistory: tasks.historyTree, tokenTrends: tokens.trendsTree,
     overview: overview.tree, results: results.tree, checkHeading, milestoneTree, today: today.tree, tasks: tasks.tree, tokens: tokens.tree,
-    decisions: decisions.tree, drift: drift.tree, timeline: timeline.tree, plans: plans.tree, validation: validation.tree, path: path.tree, reviews: reviews.tree, skills: skills.tree, sprint: sprintView.tree,
+    decisions: decisions.tree, timeline: timeline.tree, plans: plans.tree, validation: validation.tree, path: path.tree, reviews: reviews.tree, skills: skills.tree, sprint: sprintView.tree,
     papers: papers.tree, talks: talks.tree,
     releaseReadiness: releaseReadiness.tree, researchMap: researchMap.mapTree, charts: researchMap.chartsTree,
     workerAvailability: workerAvailability.tree,
-    handoffs: agentWorkspace.handoffsTree, sprintHistory: agentWorkspace.sprintHistoryTree, tokenTrends: agentWorkspace.trendsTree,
+    handoffs: agentWorkspace.handoffsTree,
     researchRecords: researchRecords.tree, studies: studies.tree,
   };
   // Shared panes reveal and refresh their original data sources together.
   const detectedProjects = new WeakSet<Project>();
   const panelVisibility = (panel: PanelId): boolean => {
     if (panel === 'releaseReadiness') return releaseReadiness.visible;
-    if (panel === 'tasks' || panel === 'sprint') return work.view.visible;
+    if (panel === 'drift') return trees.timeline.view?.visible === true;
+    if (panel === 'tokenTrends') return trees.tokens.view?.visible === true;
+    if (panel === 'tasks' || panel === 'sprint' || panel === 'sprintHistory') return work.view.visible;
     if (panel === 'overview' || panel === 'results') return checks.view.visible;
     if (panel === 'papers' || panel === 'reviews' || panel === 'path' || panel === 'talks') return publication.view.visible;
     if (panel === 'approvals') return approvals.visible;
@@ -613,20 +637,17 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   };
   const panelReads = [
     { view: trees.today.view, read: (p: Project, detecting?: boolean) => Promise.all([
-      p.refreshAudit(), p.refreshNext(), p.refreshTidy(), ...(detecting ? [] : [p.refreshTimeline(), p.refreshNotifications()]),
+      p.refreshAudit(), p.refreshNext(), p.refreshTidy(), p.refreshTonight(), p.refreshLastPush(), ...(detecting ? [] : [p.refreshTimeline(), p.refreshNotifications()]),
     ]) },
-    { view: work.view, read: (p: Project) => p.refreshTasks() },
-    { view: trees.drift.view, read: (p: Project, detecting?: boolean) => detecting ? undefined : p.refreshTimeline() },
+    { view: work.view, read: (p: Project) => Promise.all([p.refreshTasks(), p.refreshSprintHistory()]) },
     { view: trees.decisions.view, read: (p: Project) => p.refreshDecisions() },
-    { view: trees.timeline.view, read: (p: Project) => p.refreshEvents() },
+    { view: trees.timeline.view, read: (p: Project, detecting?: boolean) => Promise.all([p.refreshEvents(), ...(detecting ? [] : [p.refreshTimeline()])]) },
     { view: trees.plans.view, read: (p: Project) => p.refreshPlans() },
     { view: trees.researchMap.view, read: (p: Project) => p.refreshResearchMap(true) },
     { view: trees.charts.view, read: (p: Project) => p.refreshCharts() },
     { view: trees.researchRecords.view, read: (p: Project) => p.refreshRecords('researchRecords', true) },
     { view: trees.studies.view, read: (p: Project) => p.refreshRecords('studies', true) },
     { view: trees.handoffs.view, read: (p: Project) => p.refreshHandoffs() },
-    { view: trees.sprintHistory.view, read: (p: Project) => p.refreshSprintHistory() },
-    { view: trees.tokenTrends.view, read: (p: Project) => p.refreshTokensTrend() },
     { view: trees.validation.view, read: (p: Project) => p.refreshValidation() },
     { view: publication.view, read: (p: Project) => {
       const configured = files.get(p.root);
@@ -740,6 +761,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       case 'showWorkTask': return project && node.sprintTarget && revealWorkTask(project, node.sprintTarget);
       case 'openNotification': return notificationsBell.openDetails(session?.projects ?? [], isTrusted(), node);
       case 'openFile': return project && node.path && rows.projectFile(project, node.path);
+      case 'approveRuns': case 'startRun': {
+        const ids = node.messageKeys ?? [];
+        if (!project || !isTrusted() || !project.state.trusted || !ids.length || !ids.every(isRunId)) return;
+        return node.command === 'startRun' ? stageRunStart(project, ids[0], node.folder) : openRunApproval(project, ids);
+      }
       case 'pullMessages': {
         const peer = node.code;
         if (!project || !peer) return;
@@ -876,6 +902,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     uninitialized = new Set(unconfigured.filter((root) => root !== undefined));
     session?.dispose();
     session = undefined;
+    mcpServer.changed(); // a removed project's server is offered no longer
     if (!folders.length) {
       await updateSidebar([]);
       render();
@@ -1055,6 +1082,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     { dispose: () => { clearTimeout(sidebarTimer); session?.dispose(); initProject?.dispose(); } },
     ...Object.keys(TOOLS).map((id) => vscode.commands.registerCommand(toolCommand(id as Tool), () =>
       [...files.values()].some((state) => state.project) ? toolsPanel.show(id as Tool) : openToday())),
+    ...legacyFocusCommands.map(({ id, destination }) =>
+      vscode.commands.registerCommand(id, () => destination === 'tasks' ? showWork() : vscode.commands.executeCommand(toolCommand(destination)))),
     vscode.commands.registerCommand(CLOSE_TOOL, () => toolsPanel.show()),
     vscode.commands.registerCommand(RESULTS_VIEW + '.focus', showChecks),
     vscode.commands.registerCommand(SPRINT_VIEW + '.focus', showWork),
@@ -1122,7 +1151,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     ...(Object.keys(HELP_SECTIONS) as (keyof typeof HELP_SECTIONS)[]).map((panel) =>
       vscode.commands.registerCommand(`bioSteward.help.${panel}`, () => showPanelHelp(context, panel))),
     vscode.commands.registerCommand('bioSteward.openPanelHelp', async () => {
-      const options = Object.entries(PANELS).map(([panel, info]) => ({ label: panelTitle(info), panel: panel as PanelId }));
+      const options = Object.entries(PANELS).filter(([panel]) => !Object.hasOwn(MERGED_VIEWS, panel)).map(([panel, info]) => ({ label: panelTitle(info), panel: panel as PanelId }));
       const pick = await vscode.window.showQuickPick(options, { title: 'Bio-STEWARD: Open Panel Help' });
       if (pick) await showPanelHelp(context, pick.panel);
     }),
@@ -1136,7 +1165,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
         ...(Object.keys(PANELS) as PanelId[]).filter((panel) => {
           const area = PANEL_KIT_AREAS[panel];
           if (panel === 'approvals') return configured.some((state) => state.pending);
-          return panel !== 'overview' && panel !== 'results' && panel !== 'releaseReadiness' &&
+          return !Object.hasOwn(MERGED_VIEWS, panel) && panel !== 'overview' && panel !== 'results' && panel !== 'releaseReadiness' &&
             (!area || configured.some((state) => state[area]));
         }).map((panel) => vscode.commands.executeCommand(PANELS[panel].refresh)),
       ]);
@@ -1204,6 +1233,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     vscode.commands.registerCommand(TODAY_REFRESH_COMMAND, () => refreshes.run('today', isTrusted(), async () => {
       await Promise.all((session?.projects ?? []).flatMap((project) => [
         project.refreshNotifications(), project.refreshAudit(), project.refreshTimeline(), project.refreshNext(), project.refreshTidy(),
+        project.refreshTonight(), project.refreshLastPush(),
       ]));
       renderInbox();
     })),
@@ -1247,7 +1277,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       return copyBrief(project, whereAmI);
     }),
     vscode.commands.registerCommand(TASKS_REFRESH_COMMAND, () => refreshes.run('tasks', isTrusted(), async () => {
-      await Promise.all((session?.projects ?? []).map((project) => project.refreshTasks()));
+      await Promise.all((session?.projects ?? []).map((project) => Promise.all([project.refreshTasks(), project.refreshSprintHistory()])));
       tasks.update(session?.projects ?? [], isTrusted());
     })),
     // A Tasks row's file, checked again when it is clicked (U09).
@@ -1301,6 +1331,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     vscode.commands.registerCommand(SIGN_COMMAND, async (nonce?: unknown, index?: unknown, generation?: unknown) => {
       await sign(nonce, index, generation);
     }),
+    vscode.commands.registerCommand(PASSKEY_COMMAND, async (nonce?: unknown, index?: unknown, generation?: unknown) => {
+      await signWithPasskey(nonce, index, generation);
+    }),
     vscode.commands.registerCommand(DECISIONS_REFRESH_COMMAND, () => refreshes.run('decisions', isTrusted(), async () => {
       await Promise.all((session?.projects ?? []).map((project) => project.refreshDecisions()));
       decisions.update(session?.projects ?? [], isTrusted());
@@ -1345,10 +1378,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     })),
     vscode.commands.registerCommand(PANELS.sprintHistory.refresh, () => refreshes.run('sprintHistory', isTrusted(), async () => {
       await Promise.all((session?.projects ?? []).map((project) => project.refreshSprintHistory()));
-      agentWorkspace.update(session?.projects ?? [], isTrusted());
+      tasks.update(session?.projects ?? [], isTrusted());
     })),
     vscode.commands.registerCommand(PANELS.tokenTrends.refresh, () => refreshes.run('tokenTrends', isTrusted(), async () => {
       await Promise.all((session?.projects ?? []).map((project) => project.refreshTokensTrend()));
+      tokens.update();
       agentWorkspace.update(session?.projects ?? [], isTrusted());
     })),
     // B01: the Token Trends grouping (sprint, agent or day; T8: week, month, model, session with CLI 1.3); `by` skips
@@ -1362,6 +1396,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       if (!grouping || !isTrusted()) return;
       await refreshes.run('tokenTrends', isTrusted(), async () => {
         await Promise.all(projects.map((project) => project.refreshTokensTrend(grouping)));
+        tokens.update();
         agentWorkspace.update(session?.projects ?? [], isTrusted());
       });
     }),
@@ -1393,13 +1428,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       await Promise.all((session?.projects ?? []).map((project) => project.refreshTalks()));
       talks.update(session?.projects ?? [], isTrusted());
     })),
-    vscode.commands.registerCommand(DRIFT_REFRESH_COMMAND, () => refreshes.run('drift', isTrusted(), async () => {
+    vscode.commands.registerCommand(PANELS.drift.refresh, () => refreshes.run('drift', isTrusted(), async () => {
       await Promise.all((session?.projects ?? []).map((project) => project.refreshTimeline()));
-      drift.update(session?.projects ?? [], isTrusted());
+      await timeline.update(session?.projects ?? [], isTrusted());
     })),
     // V01: Timeline reads every project's events again; Show Schedule opens the CLI's drawing of one project.
     vscode.commands.registerCommand(TIMELINE_REFRESH_COMMAND, () => refreshes.run('timeline', isTrusted(), async () => {
-      await Promise.all((session?.projects ?? []).map((project) => project.refreshEvents()));
+      await Promise.all((session?.projects ?? []).map((project) => Promise.all([project.refreshEvents(), project.refreshTimeline()])));
       await timeline.update(session?.projects ?? [], isTrusted());
     })),
     vscode.commands.registerCommand(SHOW_SCHEDULE_COMMAND, (input?: unknown) =>
@@ -1453,6 +1488,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     vscode.commands.registerCommand(TIMELINE_COMMAND, async (root?: unknown) => {
       const project = projectAt(root) ?? session?.selection.active;
       if (!isTrusted() || !project) return;
+      await toolsPanel.show('timeline');
       const timeline = await project.refreshTimeline();
       const id = await pickMilestone(timeline);
       if (id) return rows.milestone(project, id, 'Milestone');
@@ -1518,10 +1554,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       }
       if (event.affectsConfiguration('bioSteward.tokens') && isTrusted()) {
         if (trees.tokens.view?.visible) void tokens.refresh();
-        // E02: Token Trends passes the same settings, so it reads again too.
-        if (trees.tokenTrends.view?.visible) {
-          void Promise.all((session?.projects ?? []).map((project) => project.refreshTokensTrend()));
-        }
       }
       if (event.affectsConfiguration('bioSteward.notifications.toasts')) {
         renderInbox();
@@ -1561,9 +1593,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       pickSkillFolders = hooks?.pickSkills ?? pickSkillsInstall;
     },
     tasks,
-    approvals: { view: approvals, viewPayload: showPayload, sign: (nonce, index, generation, hooks) => sign(nonce, index, generation, hooks) },
+    approvals: { view: approvals, viewPayload: showPayload, sign: (nonce, index, generation, hooks) => sign(nonce, index, generation, hooks),
+      signWithPasskey: (nonce, index, generation, hooks) => signWithPasskey(nonce, index, generation, hooks) },
     decisions: { view: decisions, open: async (root) => isTrusted() ? rows.openDecisions(current().projects, root) : undefined },
-    drift,
     timeline: { view: timeline, showSchedule: async (root) => isTrusted() ? schedules.show(current().projects, root) : undefined },
     plans, path, reviews, releaseReadiness, researchMap, agentWorkspace, workerAvailability,
     researchRecords, studies,

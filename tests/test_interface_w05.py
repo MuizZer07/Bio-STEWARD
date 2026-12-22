@@ -122,7 +122,9 @@ paper = "main"
     assert not (root / ".git").exists()
     # Pin read-only git results for example folders without their own history.
     monkeypatch.setattr(authorize, "resolve_baseline", lambda *_: fields["baseline"])
-    monkeypatch.setattr(authorize, "baseline_file", lambda *_: b"demo sk-ssh-ed25519@openssh.com fixture-key\n")
+    monkeypatch.setattr(authorize, "baseline_file", lambda *_: (
+        b"demo sk-ssh-ed25519@openssh.com "
+        b"AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fAAAABHNzaDo=\n"))
     monkeypatch.setattr(authorize, "list_tags", lambda *_: [])
     from steward import publish
     from subprocess import CompletedProcess

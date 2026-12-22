@@ -16,7 +16,7 @@ import stat
 import tomllib
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from subprocess import TimeoutExpired
 from typing import Annotated, Any, Literal, Union
@@ -187,6 +187,60 @@ def recompute(root: Path, snap: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def compare(root: Path, entry: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """What a check of this checkout says about a frozen snapshot: (changes, files it could not find, notes).
+
+    A frozen file that the commit cannot carry is read in the checkout that has it (carry.py, 1.4.0 A1). A file that is
+    only absent is never reported as changed: it gets its own cause. `recompute` stays the plain reading of one
+    checkout, because amendments hash it."""
+    from . import carry
+
+    snap = entry["snapshot"]
+    pfile = snap["params"]["file"]
+    paths = [*snap["files"], *snap["cohorts"], *([pfile] if pfile else [])]
+    gone = carry.absent(root, paths, entry.get("outside") or ())
+    now = recompute(root, snap)
+    unread, notes, skip = [], [], set()
+    for path, a in gone.items():
+        if a.state == "elsewhere":
+            if path in snap["files"]:
+                now["files"][path] = file_sha(a.source, path)
+            if path in snap["cohorts"]:
+                now["cohorts"][path] = cohort(a.source, path)
+            if path == pfile:
+                now["params"]["values"] = params(a.source, path, allow_missing=True)
+            notes.append({"code": "R-35.read_elsewhere", "path": path, "message": f"not in this commit; read in {a.where}"})
+            continue
+        skip.add(path)
+        code, message = ABSENT[a.state]
+        if a.state == "link_differs":
+            message = message.format(link=a.note, where=a.where)
+        elif a.state == "unavailable" and a.note:
+            message += f" ({a.note})"
+        unread.append({"code": code, "path": path, "message": message})
+    found = {**snap, "files": {f: h for f, h in snap["files"].items() if f not in skip},
+             "cohorts": {c: v for c, v in snap["cohorts"].items() if c not in skip}}
+    if pfile in skip:
+        found["params"] = now["params"] = {"file": pfile, "values": {}}
+    changes = differences(found, now)
+    for d in changes:
+        a = gone.get(d.get("path") or pfile)
+        if a is not None:
+            d["message"] = "; ".join(x for x in (d.get("message"), f"differs in {a.where}") if x)
+    return changes, unread, notes
+
+
+# why a frozen file is absent (carry.Absent.state) -> (detail code, what to say)
+ABSENT = {
+    "deleted": ("R-35.file_deleted", "committed earlier, now deleted: restore it, or amend the set"),
+    "not_in_commit": ("R-35.not_in_commit", "not in the commit; add it or ignore it (git add -f, if only your personal "
+                                            "git settings hide it)"),
+    "link_differs": ("R-35.link_differs", "{link} is not the same link or submodule in the commit and in {where}"),
+    "missing": ("R-35.file_missing", "not in this checkout, and git does not carry it"),
+    "unavailable": ("R-35.file_unavailable", "not in the commit, and not found in any checkout of this repository"),
+}
+
+
 def differences(frozen: dict[str, Any], now: dict[str, Any]) -> list[dict[str, Any]]:
     out = []
     for f, h in frozen["files"].items():
@@ -213,6 +267,84 @@ class State:
     roles: dict[str, tuple[str, dict[str, Any]]]  # dataset -> (role, entry)
     entries: list[dict[str, Any]]
     intact: bool = True  # R21: the read these roles came from had no error and no torn tail
+    # 1.4.0 A2, A3: name -> {"state": "replaced" | "retired", "entry": the closing entry, "set": the set it closed}
+    history: dict[str, dict[str, Any]] = field(default_factory=dict)
+    closed: list[dict[str, Any]] = field(default_factory=list)  # every closing in order, also of a name frozen again
+    ignored: list[dict[str, Any]] = field(default_factory=list)  # closing entries that do not fit the set: no effect
+    windows: dict[str, list[list[Any]]] = field(default_factory=dict)  # contract -> [set name, frozen at, closed at]
+
+
+CLOSING = ("replace", "retire")
+
+
+def replace_object(name: str, entry: dict[str, Any], by: str, new: dict[str, Any]) -> str:
+    """What a signature for `integrity replace` names. Its own marker keeps a `freeze --supersede` signature out."""
+    return _canon_hash({"operation": "integrity.replace", "name": name, "replaces": entry["hash"], "by": by,
+                        "by_entry": new["hash"], "by_snapshot": new["snapshot"]["hash"]})
+
+
+def retire_object(name: str, entry: dict[str, Any]) -> str:
+    """What a signature for `integrity retire` names: this freeze, by its ledger entry. The snapshot alone would let a
+    used signature close the same files frozen again."""
+    return _canon_hash({"operation": "integrity.retire", "name": name, "retires": entry["hash"],
+                        "snapshot": entry["snapshot"]["hash"]})
+
+
+def snapshot_sound(entry: dict[str, Any]) -> bool:
+    """The snapshot an entry carries is the one its signed object names (a line written by hand may differ)."""
+    snap = entry.get("snapshot")
+    if not isinstance(snap, dict) or _canon_hash({k: v for k, v in snap.items() if k != "hash"}) != snap.get("hash"):
+        return False
+    return entry.get("kind") == "supersede" or entry.get("object") == snap["hash"]
+
+
+_TIME = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+
+
+def _closes(st: State, e: dict[str, Any]) -> bool:
+    """A closing entry works only on the exact set it was made for; any other leaves the set checked."""
+    if not all(isinstance(e.get(k), str) for k in ("name", "closes", "object", "time")) or not _TIME.match(e["time"]):
+        return False
+    old = st.frozen.get(e["name"])
+    if old is None or e["closes"] != old["hash"]:
+        return False
+    if e["kind"] == "retire":
+        return e["object"] == retire_object(e["name"], old)
+    if not isinstance(e.get("by"), str):
+        return False
+    new = st.frozen.get(e.get("by"))
+    return (new is not None and e.get("by") != e["name"] and not old.get("confirmatory")
+            and e.get("object") == replace_object(e["name"], old, e["by"], new))
+
+
+def _window(st: State, name: str, contract: str | None, at: str | None, closed: str | None = None) -> None:
+    """Keep the times a contract was frozen under this set. A retired or replaced set keeps its past time; a set that
+    moved to another contract does not (as before 1.4.0)."""
+    for cid, rows in list(st.windows.items()):
+        for row in [r for r in rows if r[0] == name and r[2] is None]:
+            if closed is not None:
+                row[2] = closed
+            elif cid == contract:
+                return
+            else:
+                rows.remove(row)
+        if not rows:
+            del st.windows[cid]
+    if closed is None and contract:
+        st.windows.setdefault(contract, []).append([name, at, None])
+
+
+def claimable(st: State, contract: str, started: str) -> str:
+    """May a run that started then be claimed under this contract? "yes", "not_frozen", or "after_retirement": the
+    run started when every set that froze the contract had been retired or replaced."""
+    rows = st.windows.get(contract, [])
+    if any(o <= started and (c is None or started < c) for _, o, c in rows):
+        return "yes"
+    if not rows:
+        return "not_frozen"
+    if started < min(o for _, o, _ in rows):  # before the first freeze: R-39 judges it, and a retirement changes nothing
+        return "yes"
+    return "after_retirement"
 
 
 def state(root: Path, cfg: Any, *, read=None) -> State:
@@ -223,9 +355,28 @@ def state(root: Path, cfg: Any, *, read=None) -> State:
         k = e.get("kind")
         if k in ("freeze", "amend", "supersede"):
             frozen = st.frozen.get(e["name"])
+            if k == "amend" and frozen is None:  # there is nothing to amend: it must not bring a closed set back
+                st.ignored.append(e)
+                continue
+            if (k == "freeze" and frozen is not None) or (k == "supersede" and (
+                    frozen is None or frozen.get("confirmatory") or e.get("confirmatory")
+                    or e.get("supersedes") not in (frozen["hash"], frozen["snapshot"].get("hash")))):
+                st.ignored.append(e)  # 1.4.0 review: the commands refuse these, so a line added by hand changes nothing
+                continue
             st.frozen[e["name"]] = ({**e, "confirmatory": bool(frozen.get("confirmatory"))}
                                       if k == "amend" and frozen is not None and "confirmatory" not in e else e)
             st.proposals.pop(e["name"], None)
+            st.history.pop(e["name"], None)
+            _window(st, e["name"], e["snapshot"].get("contract"), e.get("time"))
+        elif k in CLOSING:
+            if not _closes(st, e):
+                st.ignored.append(e)
+                continue
+            st.history[e["name"]] = {"state": "replaced" if k == "replace" else "retired", "entry": e,
+                                     "set": st.frozen.pop(e["name"])}
+            st.closed.append(st.history[e["name"]])
+            st.proposals.pop(e["name"], None)
+            _window(st, e["name"], None, None, closed=e.get("time"))
         elif k == "proposal":
             st.proposals[e["name"]] = e
         elif k == "seal":
@@ -287,9 +438,9 @@ def _citation_git(root: Path, *args: str) -> bytes:
     return cmd.stdout
 
 
-def _citation_versions(root: Path, rel: str, head: str) -> Iterator[dict[str, Any]]:
+def _citation_versions(root: Path, rel: str, head: str, here: bool = True) -> Iterator[dict[str, Any]]:
     p = root / rel
-    if p.is_file():
+    if here and p.is_file():
         yield tomllib.loads(p.read_text(encoding="utf-8"))
     if not head:
         return
@@ -308,12 +459,39 @@ def _citation_versions(root: Path, rel: str, head: str) -> Iterator[dict[str, An
                 yield tomllib.loads(_citation_git(root, "cat-file", "blob", blob.decode()).decode("utf-8"))
 
 
-def ever_cited(root: Path, cfg: Any, st: State, name: str) -> bool:
+def cited_when_replaced(root: Path, cfg: Any, st: State, entry: dict[str, Any]) -> bool:
+    """Was the replaced set cited before the commit that records this entry? The entry's own word is not evidence. A
+    citation made later, or first made in that same commit, does not count: which came first there cannot be known, and
+    a valid replacement never turns bad on its own. IntegrityError when git cannot say."""
+    from .fsutil import memo
+
+    if git_run(root, "rev-parse", "--verify", "--quiet", "HEAD").returncode != 0:
+        return ever_cited(root, cfg, st, entry["name"], before=entry["seq"])
+    if _citation_git(root, "rev-parse", "--is-shallow-repository").strip() == b"true":
+        raise IntegrityError("the clone is shallow, so citations cannot be looked up")
+    head = _citation_git(root, "rev-parse", "HEAD").decode().strip()
+    ledger = os.path.normpath(cfg.integrity.ledger)
+    added = _citation_git(root, "log", "--format=%H", "--full-history", f"-S{entry['hash']}", head, "--",
+                          f":(literal){ledger}").decode().split()
+    at = added[-1] if added else None  # None: not committed yet, so today's files count too
+    parents = _citation_git(root, "rev-list", "--parents", "-n", "1", at).decode().split()[1:] if at else []
+    def look() -> bool:
+        if at:
+            return any(ever_cited(root, cfg, st, entry["name"], before=entry["seq"], at=p) for p in parents)
+        return ever_cited(root, cfg, st, entry["name"], before=entry["seq"], at=None)
+    return memo(("cited", str(root), at, entry["hash"]), look) if at else look()  # today's files may still change
+
+
+def ever_cited(root: Path, cfg: Any, st: State, name: str, *, before: int | None = None, at: str | None = None) -> bool:
+    """`before`: only the set's entries before this ledger position. `at`: judged at this commit and its history, not
+    from the working tree."""
     from .models import PaperSection
 
     files, contracts = set(), set()
     for entry in reversed(st.entries):
         if entry.get("name") != name or entry.get("kind") not in ("freeze", "amend", "supersede"):
+            continue
+        if before is not None and entry["seq"] >= before:
             continue
         if entry.get("cited"):
             return True
@@ -332,7 +510,7 @@ def ever_cited(root: Path, cfg: Any, st: State, name: str) -> bool:
                 _citation_git(root, "symbolic-ref", "HEAD")
                 if _citation_git(root, "rev-list", "--all", "-1").strip():
                     raise IntegrityError("cannot inspect Git history for frozen set citations")
-        head = rev.stdout.decode().strip() if rev.returncode == 0 else ""
+        head = at or (rev.stdout.decode().strip() if rev.returncode == 0 else "")
         registries: dict[tuple[str, str], None] = {}
 
         def add_registries(papers, evidence):
@@ -343,12 +521,12 @@ def ever_cited(root: Path, cfg: Any, st: State, name: str) -> bool:
                 registries[(evidence, "claims")] = None
 
         add_registries(cfg.paper, cfg.evidence.claims if cfg.evidence else None)
-        for config in _citation_versions(root, "steward.toml", head):
+        for config in _citation_versions(root, "steward.toml", head, at is None):
             papers = {key: PaperSection.model_validate(value) for key, value in config.get("paper", {}).items()}
             evidence = config.get("evidence")
             add_registries(papers, evidence.get("claims", "development/claims.toml") if evidence is not None else None)
         for rel, kind in registries:
-            for data in _citation_versions(root, rel, head):
+            for data in _citation_versions(root, rel, head, at is None):
                 for path, contract in _citation_sources(data, kind):
                     if contract in contracts or (path and os.path.abspath(root / path) in files):
                         return True

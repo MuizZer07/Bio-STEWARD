@@ -13,7 +13,7 @@ import { FeatureDetector } from './cli/features';
 import { reportIgnored } from './cli/git';
 import { locateCli } from './cli/locator';
 import { readJson } from './cli/output';
-import { confinedPath, unlinkedFile } from './cli/paths';
+import { confinedPath, unlinkedFile, unlinkedFolder } from './cli/paths';
 import { profileInProject } from './projectFiles';
 import { CliRunner, type RunResult } from './cli/runner';
 import { downgrade, freshnessOfRun, isWatchedInput, withInputChanged } from './model/freshness';
@@ -33,6 +33,7 @@ import { parseSchedule, parseTimelineEvents, type Schedule } from './model/event
 import { parseReleaseReadiness, RELEASE_READINESS_EXITS } from './model/releaseReadiness';
 import { parseChartImage, parseCharts, parseResearchMap, RESEARCH_MAP_SVG, type ChartImage } from './model/researchMap';
 import { offeredGrouping, parseHandoffs, parseSprints, parseTokensTrend, type TrendGrouping } from './model/agentWorkspace';
+import { LAST_PUSH_FILE, offersTonight, parseLastPush, parseTonight } from './model/tonight';
 import { parseAuditProgress, type AuditState } from './model/today';
 import {
   ALL_ACTIVITY, NO_LOGS, parseTokensProfile, parseTokensReport, profileTask, tokenSprintTask, type LogSelection, type MeteredTask,
@@ -144,6 +145,7 @@ export class Project implements vscode.Disposable {
   readonly #runs: { args: string; at: number }[] = [];
   #lastLocation: ReportLocation | undefined;
   #authorizePrune = false;
+  #passkeySigning = false;
   readonly #fullOrder = new PublishOrder();
   readonly #scopedOrder = new PublishOrder();
   readonly #lifetime = new AbortController();
@@ -225,6 +227,8 @@ export class Project implements vscode.Disposable {
     path = path.replaceAll('\\', '/');
     const input = isWatchedInput(path);
     this.#watchEvents.push({ path, input });
+    if (path === LAST_PUSH_FILE) void this.refreshLastPush();
+    if (path === (this.#state.tonight?.kind === 'ready' ? this.#state.tonight.doc.queue : 'development/run-queue.jsonl') && this.options.panelVisible?.('today') !== false) void this.refreshTonight();
     if (this.#watchEvents.length > 200) this.#watchEvents.splice(0, this.#watchEvents.length - 200);
     if (!input) return;
     this.#mapInputs++;
@@ -315,7 +319,7 @@ export class Project implements vscode.Disposable {
       releaseReadiness: undefined, publicationPath: undefined, reviews: undefined, reviewImpacts: undefined, researchMap: undefined,
       researchMapImage: undefined, charts: undefined, researchRecords: undefined, studies: undefined, recordPaths: undefined,
       handoffs: undefined, workerAvailability: undefined, sprintHistory: undefined, tokensTrend: undefined, tokensTrendImage: undefined,
-      tokensProfile: undefined,
+      tokensProfile: undefined, tonight: undefined,
       cli: { kind: 'detecting' } });
     const { log } = this.options;
     const config = vscode.workspace.getConfiguration('bioSteward', vscode.Uri.file(this.root));
@@ -369,6 +373,7 @@ export class Project implements vscode.Disposable {
       const changedCli = this.#cliVersion !== undefined && this.#cliVersion !== detected.version;
       this.#cliVersion = detected.version;
       this.#authorizePrune = detected.capabilities.authorizePrune;
+      this.#passkeySigning = detected.capabilities.passkeySigning;
       this.#offersWorkerAvailability = detected.capabilities.workerAvailability;
       this.#offersTokensProfile = detected.capabilities.tokensProfile;
       this.#offersTrendPeriods = detected.capabilities.tokensTrendPeriods;
@@ -664,6 +669,24 @@ export class Project implements vscode.Disposable {
     return this.#state.tidy;
   }
 
+  // 1.4.0 (D1): the runs ready tonight, when the CLI has a run queue.
+  async refreshTonight(): Promise<ProjectState['tonight']> {
+    if (!offersTonight(this.#state)) return this.#state.tonight;
+    const tonight = await this.#readDocument('tonight', commands.runsTonight(), parseTonight);
+    if (tonight) this.#set({ ...this.#state, tonight });
+    return this.#state.tonight;
+  }
+
+  // 1.4.0 (D2): the pre-push hook writes this file when it refuses a push and removes it when one passes.
+  async refreshLastPush(): Promise<ProjectState['lastPush']> {
+    if (!this.#trusted()) return undefined;
+    const folder = await unlinkedFolder(this.root, '.steward');
+    const read = folder ? await readBounded(folder, 'last-push.json', 64 * 1024) : undefined;
+    const lastPush = read && 'text' in read && read.text !== undefined ? parseLastPush(read.text) : undefined;
+    if (this.#trusted() && JSON.stringify(lastPush) !== JSON.stringify(this.#state.lastPush)) this.#set({ ...this.#state, lastPush });
+    return this.#state.lastPush;
+  }
+
   async messageStatus(): Promise<readonly MessageStatus[] | undefined> {
     const result = await this.#readDocument('message-status', commands.exchangeStatus(), parseMessageStatus);
     return result?.kind === 'ready' ? result.doc : undefined;
@@ -768,7 +791,9 @@ export class Project implements vscode.Disposable {
       const parsed = parseTimeline(result.stdout);
       const drift = parseDrift(result.stdout);
       if (!parsed || !drift) timeline = { kind: 'unreadable' };
-      else timeline = parsed.milestones.length ? { kind: 'ready', rows: parsed.milestones, drift } : { kind: 'none' };
+      else timeline = parsed.milestones.length || drift.date.length || drift.scope.length || drift.order.length ||
+        drift.changes.some((change) => change.decision === null) || drift.notes.length || drift.history !== 'available'
+        ? { kind: 'ready', rows: parsed.milestones, drift } : { kind: 'none' };
     }
     if (timeline.kind !== 'ready' && timeline.kind !== 'none' && timeline.kind !== 'not-configured') {
       this.options.log.warn(`[${this.name}] steward timeline: ${timeline.kind}${result.kind === 'completed' ? ` (exit ${result.exitCode})` : ''}`);
@@ -1251,6 +1276,33 @@ export class Project implements vscode.Disposable {
   // The steward program the extension found (an absolute path), once the CLI is ready; for the signing line.
   get canPruneApprovals(): boolean {
     return Boolean(this.cliPath && this.#authorizePrune && this.#trusted());
+  }
+
+  get canSignWithPasskey(): boolean {
+    return Boolean(this.cliPath && this.#passkeySigning && this.#trusted());
+  }
+
+  // CLI 1.4.0+: `steward authorize phone link NONCE`. Read-only; what the tool printed is returned as it is.
+  async passkeyLink(nonce: string): Promise<RunResult> {
+    const runner = this.#runner;
+    if (!runner || !this.canSignWithPasskey) return { kind: 'cancelled' };
+    return this.#runnerFor(runner.cliPath, 'passkey-link').run(commands.authorizePhoneLink(nonce), { signal: this.#lifetime.signal });
+  }
+
+  // CLI 1.4.0+: `steward authorize receive CODE`, after `confirm`. The CLI checks the code against the request file
+  // and the trusted passkeys, and stores the signed tag or refuses; its own words are returned. The code is kept out of
+  // the list of recent runs.
+  async receivePasskeyCode(code: string, confirm: () => Promise<boolean>): Promise<RunResult> {
+    const runner = this.#runner;
+    if (!runner || !this.canSignWithPasskey) return { kind: 'cancelled' };
+    const result = await this.#runnerFor(runner.cliPath, 'passkey-receive', false).run(commands.authorizeReceive(code), {
+      signal: this.#lifetime.signal,
+      confirm: async () => await confirm() && runner === this.#runner,
+    });
+    if (result.kind !== 'unconfirmed') {
+      this.options.log.info(`[${this.name}] steward authorize receive · ${result.kind === 'completed' ? `exit ${result.exitCode}` : result.kind}`);
+    }
+    return result;
   }
 
   get cliPath(): string | undefined {

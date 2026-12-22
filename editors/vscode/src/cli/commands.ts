@@ -1,3 +1,4 @@
+import { signingCode } from './passkey';
 export const CHECK_AREAS = Object.freeze([
   'agents', 'benchmark', 'boundary', 'branches', 'changelog', 'compare', 'config', 'containers',
   'contract', 'data', 'dependencies', 'docs', 'evidence', 'files', 'frozen', 'governance',
@@ -62,6 +63,11 @@ function argument(value: string): string {
   if (typeof value !== 'string' || !value.trim() || value.startsWith('-') || /[\0\r\n]/.test(value)) {
     throw new Error('Invalid CLI argument');
   }
+  return value;
+}
+
+function requestNonce(value: string): string {
+  if (typeof value !== 'string' || !/^[0-9a-f]{32}$/.test(value)) throw new Error('Invalid request nonce');
   return value;
 }
 
@@ -291,6 +297,7 @@ export const commands = Object.freeze({
   skillsList: () => jsonCommand(['skills', 'list']),
   auditProgress: () => jsonCommand(['audit', 'progress']),
   tidy: () => jsonCommand(['tidy']),
+  runsTonight: () => jsonCommand(['runs', 'tonight']),
   exchangeStatus: () => jsonCommand(['exchange', 'status']),
   exchangeRespond(id: string, state: string, note: string): Invocation {
     if (!isMessageId(id) || !isReplyState(state) || /[\0\r\n]/.test(note)) throw new Error('Invalid reply');
@@ -413,6 +420,21 @@ export const commands = Object.freeze({
     const spec = command(['authorize', 'pending']);
     spec.args.push('--all-projects', '--format', 'json');
     return spec.finish();
+  },
+  // CLI 1.4.0+: the link that carries one waiting request to the signing page. Read-only.
+  authorizePhoneLink(nonce: string): Invocation {
+    const spec = command(['authorize', 'phone', 'link']);
+    spec.args.push(requestNonce(nonce));
+    return spec.finish();
+  },
+  // CLI 1.4.0+: check a code from the signing page and store the signed tag. A write, so it needs confirmation; the
+  // CLI refuses a code that no trusted passkey made for this request.
+  authorizeReceive(code: string): Invocation {
+    const spec = command(['authorize', 'receive']);
+    const whole = signingCode(code);
+    if (!whole) throw new Error('Invalid signing code');
+    spec.args.push(whole);
+    return spec.finish(true);
   },
   sprintStatus(id: string): Invocation {
     const spec = command(['sprint', 'status']);

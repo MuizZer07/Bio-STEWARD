@@ -2,7 +2,7 @@
 
 # Bio-STEWARD for VS Code
 
-Release 1.3.0.
+Release 1.4.0.
 
 Keep research work checkable and monitor running work inside VS Code and jump straight to the files that need attention: a gene
 symbol a spreadsheet turned into a date, a data table missing a required column, a record a paper still needs.
@@ -59,9 +59,13 @@ The cockpit uses these views:
 
 ![Papers & Talks: the paper with its built PDF, readiness and submission manifest, and the talk with its exported slides](media/readme/publication.png)
 
-**More tools…** opens plans, the timeline, milestones, decisions, research records and more, one at a time in the
+**More tools…** opens plans, Timeline, decisions, research records and more, one at a time in the
 bottom panel. **Where am I?** and **Prepare release** (a checklist of what still blocks a release) open as editor tabs.
-**Open Research Story** and **Open Researcher Debrief** open local record-based views. Worker Availability lists coworker availability and blackouts. Token Trends groups measured task usage by week, month, model or session. The [full guide](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/vscode.md) shows every view and tool.
+**Open Research Story** and **Open Researcher Debrief** open local record-based views. Worker Availability lists coworker availability and blackouts.
+
+There are 18 views. Tokens has a collapsed Trend section for measured usage over time. Group By is in the Tokens title bar. Timeline shows milestones and drift above the history. Work has a collapsed Past sprints section. Empty sections are hidden.
+
+The [full guide](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/vscode.md) shows every view and tool.
 
 ## Safe by design
 
@@ -70,7 +74,8 @@ bottom panel. **Where am I?** and **Prepare release** (a checklist of what still
 - **You decide every change.** Setup, replies and skill installs ask before they write. Checks save their reports
   automatically.
 - **Signing stays with you.** **Sign in terminal** shows the exact request first, then opens a visible terminal where
-  you sign that one request with your own key.
+  you sign that one request with your own key. **Sign with passkey** (CLI 1.4.0) opens the signing page in your browser
+  instead: you sign there with Face ID, your fingerprint or a security key and paste the code back.
 - **The command-line tool decides every result**; the extension only shows it.
 
 ## Settings you may want

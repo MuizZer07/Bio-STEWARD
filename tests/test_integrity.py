@@ -29,7 +29,7 @@ def irepo(repo):
     with open(repo / "development/DECISIONS.md", "a") as f:
         f.write(f"\n## {DECISION}\n- Quote: \"yes\"\n")
     sh(repo, "git", "add", "-A")
-    sh(repo, "git", "add", "-f", "development/DECISIONS.md")  # a global *.md ignore must not hide the log
+    sh(repo, "git", "add", "-f", "development/DECISIONS.md", "proto/protocol.md")  # a global *.md ignore must not hide them
     sh(repo, "git", "commit", "-qm", "integrity setup")
     # the baseline is a pinned commit (0.8.1): the reviewed setup commit is adopted by re-pinning
     from steward.cli import main

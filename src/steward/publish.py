@@ -141,10 +141,24 @@ def private_paths(cfg: Any) -> list[str]:
     return out
 
 
-def private_id_re(cfg: Any, pub: PublicSection) -> re.Pattern[str] | None:
-    """Item IDs of the projects this one exchanges with (consumers, peers) and any declared private codes."""
+def _seen_codes(root: Path) -> set[str]:
+    """1.4.0: codes of every project whose items are, or were, in exchange/: a sender that is neither a consumer nor
+    a peer is as private as one that is (an item ID of one reached a public changelog in 1.3.0)."""
+    text = "\n".join(p.name for p in (root / "exchange").glob("*/*.md"))
+    try:
+        text += "\n" + (root / "exchange" / "log.jsonl").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        pass
+    return {m.group(1) for m in re.finditer(ANY_ID.format(codes="[A-Z]{2,6}"), text)}
+
+
+def private_id_re(cfg: Any, pub: PublicSection, root: Path | None = None) -> re.Pattern[str] | None:
+    """Item IDs of the projects this one exchanges with (consumers, peers, and with `root` every sender its exchange
+    records name) and any declared private codes. This project's own IDs are not private by this rule."""
     ex = getattr(cfg, "exchange", None)
     codes = set(pub.private_codes) | (set(ex.consumers) | set(ex.peers) if ex else set())
+    if ex and root is not None:
+        codes |= _seen_codes(root) - {ex.code}
     return re.compile(ANY_ID.format(codes="|".join(sorted(map(re.escape, codes))))) if codes else None
 
 
@@ -212,7 +226,7 @@ def scan_export(root: Path, cfg: Any, files: dict[str, bytes], pub: PublicSectio
     if broken:
         return [f"term list(s) {', '.join(broken)} cannot be used, so the export cannot be scanned"]
     terms = [t for s in lists for t in s.terms]
-    ids = private_id_re(cfg, pub)
+    ids = private_id_re(cfg, pub, root)
     out = []
     for rel, data in sorted(files.items()):
         hits, _ = pv.scan_text(rel, terms, False, honour_marker=False, controlled_access=True)
@@ -296,7 +310,7 @@ def _build(root: Path, cfg: Any, tag: str) -> tuple[Export, int, list[str]]:
     files = export(root, tag, pub, private_paths(cfg))
     removed = 0
     if pub.redact_ids and pub.changelog in files:
-        t, removed = redact(files[pub.changelog].decode("utf-8", errors="replace"), private_id_re(cfg, pub) or PRIVATE_ID)
+        t, removed = redact(files[pub.changelog].decode("utf-8", errors="replace"), private_id_re(cfg, pub, root) or PRIVATE_ID)
         files[pub.changelog] = t.encode("utf-8")
     from . import privacy as pv
     from .records import read_rel
@@ -328,11 +342,11 @@ def _build(root: Path, cfg: Any, tag: str) -> tuple[Export, int, list[str]]:
         from .licence import release_findings
 
         found = [f"licence: {f}" for f in release_findings(root, lcfg, files)]  # AF5: the export itself
-        findings += _screen(lists, cfg, pub, found)  # AJ2: a path from the tag's configuration is screened too
+        findings += _screen(root, lists, cfg, pub, found)  # AJ2: a path from the tag's configuration is screened too
     return files, removed, findings
 
 
-def _screen(lists: Any, cfg: Any, pub: PublicSection, lines: list[str]) -> list[str]:
+def _screen(root: Path, lists: Any, cfg: Any, pub: PublicSection, lines: list[str]) -> list[str]:
     """Findings with every line that names a private term, a local path or a private item ID withheld (AJ2), by the
     term lists the export scan used (AK3)."""
     from . import privacy as pv
@@ -340,7 +354,7 @@ def _screen(lists: Any, cfg: Any, pub: PublicSection, lines: list[str]) -> list[
     if any(s.state in ("missing", "unreadable") or s.errors for s in lists):
         return ["licence: findings withheld: a term list cannot be used to screen them"] if lines else []
     terms = [t for s in lists for t in s.terms]
-    ids = private_id_re(cfg, pub)
+    ids = private_id_re(cfg, pub, root)
     out = []
     for ln in lines:
         hits, _ = pv.scan_text(ln, terms, True, honour_marker=False, controlled_access=True)

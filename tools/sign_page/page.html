@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'SCRIPT_HASH'; base-uri 'none'; form-action 'none'">
+<title>Sign a Steward request</title>
+<style>
+:root { color-scheme: light dark; --bg: #fff; --ink: #1b1f24; --soft: #5b6470; --line: #d9dee4; --card: #f5f7f9; --go: #17713f; --warn: #8a3b00; --warnbg: #fff2e2; }
+@media (prefers-color-scheme: dark) { :root { --bg: #14181c; --ink: #eef1f4; --soft: #a5afba; --line: #333b44; --card: #1d2329; --go: #2a9a5b; --warn: #ffc48a; --warnbg: #3a2714; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.45 -apple-system, system-ui, sans-serif; }
+main { max-width: 34rem; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0 0 4px; overflow-wrap: anywhere; }
+h2 { font-size: 1rem; margin: 20px 0 6px; }
+p { margin: 8px 0; }
+.soft { color: var(--soft); font-size: .92rem; }
+.warn { background: var(--warnbg); color: var(--warn); border-radius: 10px; padding: 10px 12px; font-weight: 600; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.note { border-left: 3px solid var(--line); padding: 2px 0 2px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.check { display: flex; gap: 10px; align-items: flex-start; margin-top: 18px; } .check input { width: 24px; height: 24px; flex: none; margin: 0; }
+dl.card { white-space: normal; } dl.card dd { white-space: pre-wrap; }
+dl.card { padding-top: 2px; }
+dl { margin: 0; } dt { color: var(--soft); font-size: .85rem; margin-top: 10px; } dd { margin: 0; overflow-wrap: anywhere; }
+button { width: 100%; min-height: 52px; margin-top: 16px; border: 0; border-radius: 12px; background: var(--go); color: #fff; font: 600 1.05rem/1.2 inherit; font-family: inherit; }
+button[disabled] { opacity: .5; }
+textarea { width: 100%; font: 14px/1.4 ui-monospace, monospace; margin-top: 10px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+summary { padding: 12px 0; }
+code { font-size: .9em; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<main id="app"><noscript>This page needs JavaScript to sign. It sends nothing anywhere.</noscript></main>
+<script>SCRIPT_BODY</script>
+</body>
+</html>

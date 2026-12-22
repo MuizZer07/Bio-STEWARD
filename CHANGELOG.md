@@ -3,6 +3,77 @@
 Stable from 1.0.0: what 1.0 keeps fixed until 2.0 is on [the stability page](docs/stability.md). On PyPI from 1.0.1
 (`bio-steward`). Versions follow semantic versioning.
 
+## 1.4.0 (2026-12-22): sign on your phone, overnight runs, checks that finish
+
+### Sign on your phone (new)
+- **A signature no longer needs the computer.** `steward authorize phone add` adds a passkey from an iPhone to the
+ project's signers. `steward authorize phone link` prints a link for a waiting request. The page shows exactly what
+ you sign, Face ID signs it, and `steward authorize receive CODE` checks the code and stores an ordinary signed tag.
+- It works for every signed action. Nothing goes to a server: the request is in the part of the link that browsers do
+ not send, and the page is one static file that you can compare with `steward authorize phone check`.
+- A phone signature counts only with Face ID (or the passcode), from the page named in the key. A policy change signed
+ on the phone must name each signing key it adds (R-33). Tested on an iPhone and a Mac; a passkey
+ that syncs to your other devices signs there too.
+- In VS Code, each approval card has **Sign with passkey** next to **Sign in terminal**: it opens the signing page in
+ your browser, or copies the link for another device, and takes the code back.
+ Guide: [Sign on your phone](docs/guides/sign-on-your-phone.md).
+
+### Overnight runs (new)
+- `steward runs add | list | tonight | approve | ready | done | drop`: keep a long run for later, see what is ready and
+ what fits side by side, approve what you want. `steward run --queue ID` starts only what a person approved, once,
+ within 24 hours. The approval covers the command, the folder and the content of
+ every file the command names; for a runbook, only a command written in it can start. Signed action:
+ `run.approve`.
+- `steward runs estimate` compares an estimate with what earlier runs like it took.
+- `steward run` lists the files a command names and that you did not declare. `--infer-inputs` records them, marked as
+ inferred.
+- The debrief shows token figures from the agents' logs.
+ Guide: [Overnight runs](docs/guides/overnight-runs.md).
+
+### Frozen files and signed closings
+- **Frozen files that a commit cannot carry** (git-ignored or outside git) are compared where they are: in the push
+ check, in linked worktrees and in declared sets. A file that was deleted from the commit still fails.
+- `steward integrity replace` records a new version of an uncited set. `steward integrity retire` closes a confirmatory
+ set with a signature (`freeze.retire`). Claims are judged by the freeze that was live when their runs started.
+- A hand-written freeze, replacement or closing in the ledger is checked against its signature and the citations of
+ that time (R-38).
+
+### Checks that finish
+- One read of the tree serves every pin, and a signature is verified once per check. `steward check --timings` shows
+ where the time goes.
+- R-61 also finds conflict markers in tracked and staged files.
+- `steward exchange pull` treats the worktrees of one repository as one peer and reads each outbox in one batch.
+- Token reports leave out Codex sessions that belong to other projects.
+
+### Extension
+- **Tonight**: ready runs with their total time, and a click to approve them in a terminal. **Why was my push refused?**: one row in Today with the cause; it
+ leaves after a push that passes.
+- 18 views instead of 21: Trend is in Tokens, milestones and drift are in Timeline, past sprints are in Work. The old
+ commands still work.
+- `bioSteward.agents.mcpServer` (off by default) offers the read-only record server to the editor's agents.
+
+### Security review
+- Three independent reviews of the new code. Signer lines, signing requests and queue approvals are read strictly, and
+ expiry and revocation are checked again when a run starts.
+
+### Upgrade notes (from 1.3.x)
+- **Update the command-line tool from PyPI** (`bio-steward`): `uv tool upgrade bio-steward` or
+ `pipx upgrade bio-steward`. Then `steward --version` prints `steward 1.4.0`. Update the VS Code extension from the
+ Marketplace. Tonight and the refused-push row need `bio-steward` 1.4.0.
+- **Run a full check after upgrading.** R-61 now also reads staged files, and R-38 looks again at replaced and closed
+ frozen sets, so a hand-edited integrity ledger can fail where it passed.
+- **Before you add a phone key, upgrade every machine that verifies your signatures.** Older versions accept a phone
+ key without checking that Face ID was used.
+- Nothing changes for a project that uses neither the run queue nor a phone key. The queue file appears with the
+ first `steward runs add`.
+
+### Known limits in 1.4.0
+- An approval given at a terminal is a record, not a signature: a program that writes the queue file by hand can
+ imitate one. Use a signature where that matters.
+- Sealed datasets (R-36) with files that git ignores are not yet compared where they are in the push check.
+- An approval does not cover files that a program finds by itself (imports, `python -m`).
+- File names that are not UTF-8 cannot be frozen.
+
 ## 1.3.0 (2026-12-18): unattended sprints, Resource Traffic Control, signed release clearance
 
 ### Onboarding, cockpit and planning notes

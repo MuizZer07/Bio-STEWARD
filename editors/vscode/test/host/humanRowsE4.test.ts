@@ -325,7 +325,7 @@ describe('Publication and Tools row destinations', function () {
     });
 
     it('test_s3_u_8_opens_later_milestone_progress_and_preserves_other_drift_destinations', async () => {
-      const tree = api.drift.tree;
+      const tree = api.timeline.view.milestonesTree;
       const row = { id: 'release', title: 'Release the report', due: '2026-12-03', internal: '2026-12-02',
         kind: 'deadline', days_left: 0, state: 'ready', open_work: 0, progress: {} };
       const timeline: ProjectState['timeline'] = { kind: 'ready', rows: [row, { ...row, id: 'review', title: 'Review the report' }],
@@ -337,7 +337,7 @@ describe('Publication and Tools row destinations', function () {
             fields: ['due'], due: { before: '2026-12-01', after: row.due }, decision: null }],
         } };
       await withState({ timeline }, async () => {
-        api.drift.update(api.projects, true);
+        await api.timeline.view.update(api.projects, true);
         for (const [kind, match] of [
           ['date', /moved from 2026-12-01 to 2026-12-03/],
           ['scope', /write-report.*no file/s], ['order', /Review the report.*publish-report/s],
@@ -652,7 +652,7 @@ describe('Publication and Tools row destinations', function () {
         }
         await vscode.commands.executeCommand('bioSteward.tokenTrends.refresh');
         for (const id of ids) {
-          const row = find(api.agentWorkspace.trendsTree, (node) => node.kind === 'agents-item'
+          const row = find(api.tokens.view.trendsTree, (node) => node.kind === 'agents-item'
             && node.description?.split(' · ')[0] === id);
           assert.equal(row.label, 'Task window');
         }

@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import * as vscode from 'vscode';
 import type { TestApi } from '../../src/extension';
-import { TOOLS, toolCommand, type Tool } from '../../src/model/cockpit';
+import { MERGED_VIEWS, TOOLS, toolCommand, type Tool } from '../../src/model/cockpit';
 import { PANELS } from '../../src/model/panels';
 
 const scenario = process.env.BIO_STEWARD_TEST_EXAMPLE;
@@ -38,9 +38,17 @@ describe('Cockpit shell', function () {
     assert.deepEqual(titles, ['Today', 'Preflight', 'Work', 'RTC Board', 'Clearances', 'Papers & Talks']);
     const allViews = Object.values(extension().packageJSON.contributes.views).flat() as { name: string }[];
     assert.ok(allViews.every(({ name }) => !name.includes('·')));
+    assert.equal(allViews.length, 18);
+    const registered = await vscode.commands.getCommands(true);
+    for (const old of Object.keys(MERGED_VIEWS)) {
+      assert.ok(registered.includes(`bioSteward.${old}.refresh`));
+      assert.ok(registered.includes(`bioSteward.${old}.focus`));
+    }
+    assert.ok(registered.includes('bioSteward.tokenTrends.groupBy'));
     for (const panel of Object.values(PANELS)) {
       await vscode.commands.executeCommand(`${panel.view}.focus`);
-      const id = panel.view.split('.').at(-1)!;
+      const old = panel.view.split('.').at(-1)!;
+      const id: string = Object.hasOwn(MERGED_VIEWS, old) ? MERGED_VIEWS[old as keyof typeof MERGED_VIEWS] : old;
       if (Object.hasOwn(TOOLS, id)) {
         await until(() => api.toolViews[id as Tool]?.visible, panel.name);
       } else if (id === 'releaseReadiness') {
@@ -64,11 +72,11 @@ describe('Cockpit shell', function () {
     this.timeout(60_000);
     const api = await extension().activate();
     const visible = () => Object.entries(api.toolViews).filter(([, view]) => view?.visible).map(([name]) => name);
-    for (const tool of ['skills', 'researchMap', 'drift', 'plans'] as const) {
+    for (const tool of ['skills', 'researchMap', 'timeline', 'plans'] as const) {
       await api.chooseTool(async (items) => {
         assert.equal(items[0].label, 'Session');
         assert.ok(items.some(({ label }) => label === 'Timeline'));
-        assert.ok(items.some(({ label }) => label === 'Milestones and Drift'));
+        assert.ok(!items.some(({ label }) => ['Milestones and Drift', 'Sprint History', 'Token Trends'].includes(label)));
         assert.ok(items.filter(({ command }) => command).every(({ description }) => description?.endsWith('.')));
         return items.find(({ command }) => command === toolCommand(tool));
       });

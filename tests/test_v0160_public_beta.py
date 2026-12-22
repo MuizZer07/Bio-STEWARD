@@ -50,7 +50,7 @@ def test_the_plugin_payload_is_curated_current_and_versioned():
     assert plugin["version"] == __version__.split(".dev")[0] and plugin["name"] == "bio-steward"
     market = json.loads((REPO / ".claude-plugin/marketplace.json").read_text())
     assert market["plugins"][0]["source"] == "./plugin"  # Y7: never the repository root
-    tops = {p.name for p in (REPO / "plugin").iterdir()}
+    tops = {p.name for p in (REPO / "plugin").iterdir() if p.name != ".DS_Store"}
     assert tops == {".claude-plugin", "skills", "LICENSE"}, tops
     r = subprocess.run([sys.executable, str(REPO / "tools/build_plugin.py"), "--check"], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout

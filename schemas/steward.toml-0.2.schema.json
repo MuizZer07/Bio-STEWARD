@@ -1861,6 +1861,18 @@
           "title": "Revoked",
           "type": "string"
         },
+        "signing_page": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Signing Page"
+        },
         "state": {
           "default": "active",
           "enum": [
@@ -2365,6 +2377,19 @@
       "additionalProperties": false,
       "description": "`steward run` defaults (RELEASE_v0.4_SPEC §2). Command-line limits may only tighten these.",
       "properties": {
+        "ask_over_min": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ask Over Min"
+        },
         "disk_free_mb": {
           "anyOf": [
             {
@@ -2426,6 +2451,24 @@
           ],
           "default": null,
           "title": "Mem Mb"
+        },
+        "queue": {
+          "default": "development/run-queue.jsonl",
+          "title": "Queue",
+          "type": "string"
+        },
+        "queue_mem_mb": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Queue Mem Mb"
         },
         "slots": {
           "additionalProperties": {

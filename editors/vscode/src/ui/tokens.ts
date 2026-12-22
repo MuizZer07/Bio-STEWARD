@@ -1,3 +1,4 @@
+import { trendSection, visibleTrendRows } from '../model/agentWorkspace';
 import { toolView } from '../model/cockpit';
 // P4 Tokens (RELEASE_vscode_0.2.0_SPEC §3; design v0.6 §3): `steward tokens report --format json` per task window and
 // model, with totals, for every open project; **Start Task Window…** and **Done Task Window…** run `steward task
@@ -43,6 +44,7 @@ export function emptySettings(settings = logSettings()): TokenAgent[] {
 
 export class TokensView implements vscode.Disposable {
   readonly tree = new NodeTree();
+  readonly trendsTree = new NodeTree();
   readonly #view: vscode.TreeView<ViewNode>;
   #logs: LogSelection | undefined;
   // Remember the CLI state used to read each report while the panel is visible.
@@ -76,7 +78,7 @@ export class TokensView implements vscode.Disposable {
     for (const project of projects) if (project.state.cli.kind === 'ready') this.#read.set(project, project.state.cli);
     this.#logs = await selectLogs(logSettings());
     const logs = this.#logs;
-    await Promise.all(projects.map((project) => project.refreshTokens(logs)));
+    await Promise.all(projects.map((project) => Promise.all([project.refreshTokens(logs), project.refreshTokensTrend()])));
     this.update();
   }
 
@@ -86,6 +88,7 @@ export class TokensView implements vscode.Disposable {
     const emptyKey = !projects.length ? 'none' : trusted ? '' : 'untrusted';
     void vscode.commands.executeCommand('setContext', 'bioSteward.tokensEmpty', emptyKey);
     if (!trusted || !projects.length) {
+      this.trendsTree.set([]);
       this.tree.set([]);
       return;
     }
@@ -95,16 +98,21 @@ export class TokensView implements vscode.Disposable {
       (project) => project.state.next);
     const empty = emptySettings();
     const home = homedir();
-    this.tree.set(tokensNodes(ordered.map((project) => ({
+    this.trendsTree.set(visibleTrendRows(ordered.map((p) => ({
+      root: p.root, name: p.name, read: p.state.tokensTrend,
+      image: p.state.tokensTrendImage, names: p.state.tokenTrendTaskTitles, by: p.state.tokensTrendBy ?? 'sprint', logs: p.state.tokensTrendLogs,
+    }))));
+    this.tree.set([...trendSection(this.trendsTree.nodes), ...tokensNodes(ordered.map((project) => ({
       root: project.root, name: project.name, tokens: project.state.tokens, names: project.state.tokenTaskTitles, logs, empty, hints: logFolderHints(project.root, home),
       profile: project.state.tokensProfile,
-    }))));
+    })))]);
   }
 
   dispose(): void {
     this.#visibility.dispose();
     this.#view.dispose();
     this.tree.dispose();
+    this.trendsTree.dispose();
   }
 }
 

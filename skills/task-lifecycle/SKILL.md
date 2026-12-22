@@ -66,7 +66,8 @@ Some operations need a **verified** human approval, not a quote: spending past a
 unsealing held-out data, changing policy files. The flow:
 1. You (agent or human) prepare the exact payload: `steward authorize prepare ACTION --object FILE --expires ...`.
 2. Show it to the human. **They** run `steward authorize sign <nonce>` in their own terminal; their key prompt
-   (PIN and touch, or confirmation) is the approval.
+   (PIN and touch, or confirmation) is the approval. Away from the computer: `steward authorize phone link`, and
+   `steward authorize receive CODE` with the code they paste back.
 3. Anyone verifies: `steward authorize verify <tag> --object FILE`.
 
 Never sign on the human's behalf, never ask for their key or passphrase, and never treat an unsigned approval as

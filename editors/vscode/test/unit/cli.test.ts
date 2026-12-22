@@ -223,15 +223,16 @@ describe('CLI layer', () => {
       'freeze', 'amend apply', 'release publish', 'release go-public', 'release ack', 'sprint start', 'sprint go',
       'sprint hold', 'sprint skip', 'task dispatch', 'run', 'stage run', 'data fetch', 'storage clean', 'channel use',
       'hooks install', 'exchange respond', 'exchange announce', 'upgrade --to 0.23.0', 'exchange pull',
+      'runs approve', 'runs add', 'authorize receive', 'authorize phone',
     ];
     const cli = await stub('throw new Error("must not execute");');
     const runner = new CliRunner({ cli, root, isTrusted: () => true });
     const builders = Object.keys(commands);
     assert.deepEqual(builders.sort(), [
-      'agentsStatus', 'auditProgress', 'authorizePendingJson', 'charts', 'check', 'debrief', 'decisions', 'exchangeNoted',
+      'agentsStatus', 'auditProgress', 'authorizePendingJson', 'authorizePhoneLink', 'authorizeReceive', 'charts', 'check', 'debrief', 'decisions', 'exchangeNoted',
       'exchangePull', 'exchangeRespond', 'exchangeStatus', 'explain', 'explainCatalog',
       'init', 'interface', 'next', 'nextBrief', 'notifications', 'paperStatus', 'path', 'plans', 'recordPaths', 'releaseReadiness', 'report', 'researchList', 'researchMap', 'reviewImpact',
-      'reviewLetter', 'reviewStatus', 'rtcStatus', 'sessionHistory', 'sessionHistoryShow', 'skillsList', 'sprintList', 'sprintStatus', 'story', 'storyJson', 'studyList', 'talkStatus', 'taskBoard',
+      'reviewLetter', 'reviewStatus', 'rtcStatus', 'runsTonight', 'sessionHistory', 'sessionHistoryShow', 'skillsList', 'sprintList', 'sprintStatus', 'story', 'storyJson', 'studyList', 'talkStatus', 'taskBoard',
       'taskBrief', 'taskDone', 'taskStart', 'tidy', 'timeline', 'timelineEvents', 'tokensProfile', 'tokensReport', 'tokensTrend', 'upgradeCheck',
       'validationList', 'validationNew', 'version', 'workerAvailability',
     ]);
@@ -455,7 +456,7 @@ describe('CLI layer', () => {
     answer = completed('{"schema":"steward.interface/1","commands":null}');
     assert.equal((await detector.detect({ ...runner, cliPath: '/another/steward' })).mode, 'unreadable');
     assert.deepEqual(published.capabilities, { checkReport: true, explainJson: true, digest: true,
-      initPreviewJson: true, skillsInventory: true, next: true, taskBoard: false, plans: false, pendingJson: false, authorizePrune: true, decisionsJson: false,
+      initPreviewJson: true, skillsInventory: true, next: true, taskBoard: false, plans: false, pendingJson: false, authorizePrune: true, passkeySigning: true, decisionsJson: false,
       timelineJson: false, sprintStatusJson: false, tokensJson: false,
       publicationPath: false, reviewImpact: false, reviewStatus: false, researchRecords: false, studies: false, recordPaths: true,
       notifications: true, upgradeCheck: true, nextBrief: true, timelineEvents: false, paperStatus: false,

@@ -28,6 +28,7 @@ import shlex
 import shutil
 import stat
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -221,57 +222,100 @@ def _entry(root: Path, rel: str) -> tuple[str, bytes]:
         os.close(fd)
 
 
-def _scanned(root: Path, skip: list[str], suffix: str | None = None) -> list[tuple[str, bytes]] | None:
-    """(path, bytes) of every tracked file outside `skip` whose working-tree entry holds text. A gitlink (a submodule)
-    is left out by its index mode. A tracked symbolic link is left out while it is still a link, and scanned when a
-    regular file has replaced it (AC1). A tracked regular file must still be one: missing, a folder, a link or
-    anything else makes the evidence unavailable (None), never "no callers"."""
-    rows = _tracked(root)
-    if rows is None:
-        return None
-    out = []
-    try:
-        for mode, f in rows:
+def _module_patterns(module: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    mod = re.escape(module)
+    return (re.compile(rf"^\s*from\s+{mod}(?:\.\S+)?\s+import\b", re.M),
+            re.compile(rf"import_module\(\s*['\"]{mod}(?:\.[\w.]+)?['\"]"))
+
+
+_IMPORT = re.compile(r"^\s*import\s+([^\n#]+)", re.M)
+
+
+@dataclass
+class _Seen:
+    """What one tracked file holds, for every pin asked about."""
+    mode: str
+    state: str  # "file", "link", "missing", or "unavailable"
+    text: bool = True  # a Python file that decodes as UTF-8
+    modules: frozenset[str] = frozenset()
+    references: frozenset[bytes] = frozenset()
+
+
+class Scan:
+    """One read of the tracked files for all the pins (1.4.0 A4), each file opened once. Each pin still judges only
+    the files its own rule covers, so a file one pin skips never makes its evidence unavailable."""
+
+    def __init__(self, root: Path, specs: list[Any]):
+        self.root = root
+        self.modules = {s.module: _module_patterns(s.module) for s in specs
+                        if s.module and s.caller_rule in ("module", "both")}
+        self.needles = {r.encode("utf-8") for s in specs if s.caller_rule in ("references", "both") for r in s.references}
+        self._files: dict[str, _Seen] | None = None
+        self._read = False
+
+    def files(self) -> dict[str, _Seen] | None:
+        """Every tracked entry, or None when git cannot list them."""
+        if not self._read:
+            self._read = True
+            rows = _tracked(self.root)
+            if rows is not None:
+                self._files = {f: self._look(mode, f) for mode, f in rows}
+        return self._files
+
+    def _look(self, mode: str, f: str) -> _Seen:
+        if mode == "160000" or not (self.needles or f.endswith(".py")):  # a submodule, or a file no pin asks about
+            return _Seen(mode, "file")
+        try:
+            kind, data = _entry(self.root, f)
+        except _Unavailable:
+            return _Seen(mode, "unavailable")
+        if kind != "file":
+            return _Seen(mode, kind)
+        found = frozenset(n for n in self.needles if n in data)
+        if not self.modules or not f.endswith(".py"):
+            return _Seen(mode, kind, references=found)
+        try:  # AC1: universal newlines, as a text read gives (CRLF and CR files import the same)
+            text = data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        except UnicodeDecodeError:
+            return _Seen(mode, kind, text=False, references=found)
+        names = [n.strip().split(" as ")[0].strip() for m in _IMPORT.finditer(text) for n in m.group(1).split(",")]
+        return _Seen(mode, kind, references=found, modules=frozenset(
+            m for m, (rx_from, rx_dyn) in self.modules.items()
+            if rx_from.search(text) or rx_dyn.search(text) or any(n == m or n.startswith(m + ".") for n in names)))
+
+    def covered(self, skip: list[str], suffix: str | None = None) -> dict[str, _Seen] | None:
+        """The text entries outside `skip`. A gitlink (a submodule) is left out by its index mode. A tracked symbolic
+        link is left out while it is still a link, and read when a regular file has replaced it (AC1). A tracked
+        regular file must still be one: missing, a folder, a link or anything else makes the evidence unavailable
+        (None), never "no callers"."""
+        files = self.files()
+        if files is None:
+            return None
+        out = {}
+        for f, seen in files.items():
             if suffix is not None and not f.endswith(suffix):
                 continue
-            if mode == "160000" or any(f == o or f.startswith(o + "/") for o in skip):
+            if seen.mode == "160000" or any(f == o or f.startswith(o + "/") for o in skip):
                 continue
-            kind, data = _entry(root, f)
-            if kind == "file":
-                out.append((f, data))
-            elif mode != "120000":  # a regular file in the index that is now a link or gone
-                raise _Unavailable(f)
-    except _Unavailable:
-        return None
-    return out
+            if seen.state == "file":
+                out[f] = seen
+            elif seen.state == "unavailable" or seen.mode != "120000":  # a file in the index that is now a link or gone
+                return None
+        return out
 
 
-def _module_callers(root: Path, spec: Any) -> list[str] | None:
+def _module_callers(scan: Scan, spec: Any) -> list[str] | None:
     """Tracked Python files (outside the pin's own install paths) that import the pin's module; None when the
     evidence is unavailable (no `module`, git failed, a file unreadable): never "no callers" then (Z7)."""
     if not spec.module:
         return None
-    files = _scanned(root, [p.rstrip("/") for p in spec.install], ".py")
-    if files is None:
+    files = scan.covered([p.rstrip("/") for p in spec.install], ".py")
+    if files is None or not all(s.text for s in files.values()):
         return None
-    mod = re.escape(spec.module)
-    rx_from = re.compile(rf"^\s*from\s+{mod}(?:\.\S+)?\s+import\b", re.M)
-    rx_import = re.compile(r"^\s*import\s+([^\n#]+)", re.M)
-    rx_dyn = re.compile(rf"import_module\(\s*['\"]{mod}(?:\.[\w.]+)?['\"]")
-    found = []
-    for f, data in files:
-        try:  # AC1: universal newlines, as a text read gives (CRLF and CR files import the same)
-            text = data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
-        except UnicodeDecodeError:
-            return None
-        names = [n.strip().split(" as ")[0].strip() for m in rx_import.finditer(text) for n in m.group(1).split(",")]
-        if rx_from.search(text) or rx_dyn.search(text) or any(n == spec.module or n.startswith(spec.module + ".")
-                                                               for n in names):
-            found.append(f)
-    return sorted(found)
+    return sorted(f for f, s in files.items() if spec.module in s.modules)
 
 
-def _reference_callers(root: Path, cfg: Any, spec: Any) -> list[str] | None:
+def _reference_callers(scan: Scan, cfg: Any, spec: Any) -> list[str] | None:
     """Tracked files that mention one of the pin's `references` (REQ-020): a byte scan, so any text encoding and
     any language counts. Outside the scan: the pin's own install paths and artifact, the records it protects (the
     `protects` condition covers them), and the toolkit's own records (steward.toml, the pins ledger, the keep folder),
@@ -280,28 +324,29 @@ def _reference_callers(root: Path, cfg: Any, spec: Any) -> list[str] | None:
     s = settings(cfg)
     skip = [p.rstrip("/") for p in [*spec.install, spec.artifact, *spec.protects, s.ledger, s.keep_dir,
                                      "steward.toml", "steward.local.toml"]]
-    files = _scanned(root, skip)
+    files = scan.covered(skip)
     if files is None:
         return None
-    needles = [r.encode("utf-8") for r in spec.references]
-    return sorted(f for f, data in files if any(n in data for n in needles))
+    needles = {r.encode("utf-8") for r in spec.references}
+    return sorted(f for f, seen in files.items() if seen.references & needles)
 
 
-def caller_detail(root: Path, cfg: Any, spec: Any) -> list[dict[str, Any]] | None:
+def caller_detail(root: Path, cfg: Any, spec: Any, scan: Scan | None = None) -> list[dict[str, Any]] | None:
     """Every caller with the rule that found it (`module`, `reference`) and whether an `ignore_callers` glob makes it
     a listed but not blocking caller (`ignored`). None when any scan the pin's rule needs is unavailable: an ignored
     file must still be readable, so unavailable evidence is never hidden by a glob (REQ-020)."""
     from .fsutil import glob_match
 
+    scan = scan or Scan(root, [spec])
     rule = spec.caller_rule
     via: dict[str, str] = {}
     if rule in ("module", "both"):
-        mod = _module_callers(root, spec)
+        mod = _module_callers(scan, spec)
         if mod is None:
             return None
         via.update({f: "module" for f in mod})
     if rule in ("references", "both"):
-        ref = _reference_callers(root, cfg, spec)
+        ref = _reference_callers(scan, cfg, spec)
         if ref is None:
             return None
         for f in ref:
@@ -310,18 +355,20 @@ def caller_detail(root: Path, cfg: Any, spec: Any) -> list[dict[str, Any]] | Non
             for f, v in sorted(via.items())]
 
 
-def callers(root: Path, cfg: Any, spec: Any) -> list[str] | None:
+def callers(root: Path, cfg: Any, spec: Any, scan: Scan | None = None) -> list[str] | None:
     """The callers that block retirement: every caller not matched by `ignore_callers`; None when the evidence is
     unavailable (Z7)."""
-    detail = caller_detail(root, cfg, spec)
+    detail = caller_detail(root, cfg, spec, scan)
     return None if detail is None else [d["path"] for d in detail if not d.get("ignored")]
 
 
-def conditions(root: Path, cfg: Any, spec: Any, entries: list[dict[str, Any]]) -> list[tuple[str, bool, str]]:
+def conditions(root: Path, cfg: Any, spec: Any, entries: list[dict[str, Any]],
+               scan: Scan | None = None) -> list[tuple[str, bool, str]]:
     """(condition, holds, why): the declared `retire_when` conditions, and the ones that always apply (Z6)."""
     out = []
     pins = {p.name: p for p in cfg.pin}
-    who = callers(root, cfg, spec)
+    scan = scan or Scan(root, cfg.pin)
+    who = callers(root, cfg, spec, scan)
     if who is None:  # Z6, Z7: callers always count, and unavailable evidence blocks
         out.append(("callers", False, "who uses it cannot be told (declare `module` or `references`; git and every "
                     "file readable)"))
@@ -337,7 +384,7 @@ def conditions(root: Path, cfg: Any, spec: Any, entries: list[dict[str, Any]]) -
         elif c.startswith("superseded_by:"):
             v = c.split(":", 1)[1]
             newer = [p for p in pins.values() if p.package == spec.package and p.version == v and p.name != spec.name
-                     and state(root, cfg, p, entries)[0] in ("active", "deprecated", "retire-eligible")
+                     and state(root, cfg, p, entries, scan)[0] in ("active", "deprecated", "retire-eligible")
                      and (root / p.artifact).is_file()]  # Z6: installed, with its artifact present
             out.append((c, bool(newer), f"{spec.package} {v} is pinned with its artifact present" if newer else
                         f"no pin of {spec.package} {v} with its artifact present"))
@@ -359,7 +406,8 @@ def conditions(root: Path, cfg: Any, spec: Any, entries: list[dict[str, Any]]) -
     return out
 
 
-def state(root: Path, cfg: Any, spec: Any, entries: list[dict[str, Any]]) -> tuple[str, list[str]]:
+def state(root: Path, cfg: Any, spec: Any, entries: list[dict[str, Any]],
+          scan: Scan | None = None) -> tuple[str, list[str]]:
     last = last_event(entries, spec.name)
     if last and last["kind"] == "retiring":
         return "retiring", ["a retirement was interrupted: finish it with steward pins retire NAME --resume"]
@@ -367,7 +415,7 @@ def state(root: Path, cfg: Any, spec: Any, entries: list[dict[str, Any]]) -> tup
         return "retired", [f"retired; artifact kept at {last.get('kept')}"]
     if spec.deprecated is None:
         return "active", ["not deprecated: declare deprecated = { reason = … } first"]
-    conds = conditions(root, cfg, spec, entries)
+    conds = conditions(root, cfg, spec, entries, scan)
     if conds and all(ok for _, ok, _ in conds):
         return "retire-eligible", [why for _, _, why in conds]
     return "deprecated", [f"waiting: {why}" for _, ok, why in conds if not ok]
@@ -376,12 +424,13 @@ def state(root: Path, cfg: Any, spec: Any, entries: list[dict[str, Any]]) -> tup
 def status(root: Path, cfg: Any) -> list[dict[str, Any]]:
     entries = ledger_entries(root, cfg)
     rows = []
+    scan = Scan(root, cfg.pin)
     for spec in cfg.pin:
-        st, why = state(root, cfg, spec, entries)
+        st, why = state(root, cfg, spec, entries, scan)
         row = {"name": spec.name, "package": spec.package, "version": spec.version, "state": st, "reasons": why,
                "protects": list(spec.protects)}
         if st not in ("retired", "retiring"):
-            detail = caller_detail(root, cfg, spec)  # REQ-020: which rule found each caller
+            detail = caller_detail(root, cfg, spec, scan)  # REQ-020: which rule found each caller
             row["callers"] = None if detail is None else [d["path"] for d in detail if not d.get("ignored")]
             row["caller_rule"] = spec.caller_rule
             row["caller_detail"] = detail

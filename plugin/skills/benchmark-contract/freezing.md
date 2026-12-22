@@ -25,6 +25,11 @@ steward run --contract x --input ... -- python evaluate.py      # refuses sealed
   stays blocking: resolve it, or keep the contract exploratory.
 - **Amendments:** after freezing, changes are amendments. `steward amend propose design --reason ...` records the
   diff, and only the human's signed `amend` authorization applies it.
+- **Do not freeze live product files.** Freeze a copy, or name a pinned commit in the design; otherwise every product
+  change needs an amendment.
+- **A new version, or a design that ended:** `steward integrity replace OLD --by NEW` (not for confirmatory sets), or
+  `steward integrity retire NAME`, which the human signs (`freeze.retire`). Runs started after a retirement cannot be
+  claimed under that contract.
 - **Unsealing:** held-out data is unsealed only with a signed `unseal`, after which it is `spent`.
 - **What sealing covers:** sealing checks the inputs declared to `steward run`. Truly confidential holdouts also need
   a separate execution identity or access-controlled storage.

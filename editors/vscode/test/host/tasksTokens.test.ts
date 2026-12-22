@@ -236,7 +236,7 @@ describe('Tasks and Tokens (U03)', () => {
       }
 
       await vscode.commands.executeCommand('bioSteward.tokens.refresh');
-      assert.deepEqual(api.tokens.view.tree.nodes.slice(1).map(({ label }) => label), ordered.map(({ name }) => name));
+      assert.deepEqual(api.tokens.view.tree.nodes.filter((node) => node.id !== 'tokens/trend').slice(1).map(({ label }) => label), ordered.map(({ name }) => name));
     });
   });
 });

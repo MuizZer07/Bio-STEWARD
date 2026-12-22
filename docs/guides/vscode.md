@@ -39,7 +39,7 @@ you supply `bioSteward.cliPath` in user settings. It skips repository-local virt
 
 | View | When it appears | What it shows |
 |---|---|---|
-| **Today** | Always | A next step, your last handoff, unread items under **Needs you**, and **Tidy up**. |
+| **Today** | Always | A next step, a refused push, your last handoff, unread items under **Needs you**, **Tonight** and **Tidy up**. |
 | **Checks** | After setup | The full check verdict and its age, blockers first, then folded **Other findings** and **Passed checks** when present. |
 | **Work** | Tasks, a sprint or milestones are present | A running sprint, blocked or review-ready tasks before other open tasks, and the next milestone if available. |
 | **Approvals** | An approval waits or a signature could not be verified | Requests to review, with actions for signing, history and cleanup. |
@@ -58,7 +58,14 @@ shows its options and links to the handoff. When an older option cannot be match
 to review the decision. Needs you also shows current watchdog pauses and stops with their recorded readings.
 Select one to open its task in Work.
 
-Today reads `steward next`, `steward notifications` and `steward tidy`. Expand the count under **Tidy up** to see
+**Push refused** appears after the pre-push hook stops a push. The row names the cause and opens the file to fix. It
+clears after a push that passes.
+
+**Tonight** lists the long runs that are ready in the [run queue](overnight-runs.md), in the suggested order, with
+their total time. Click a run to read it in a terminal and answer y or n. Click an approved run to have its start
+command typed for you, then press Enter. Tonight is hidden when nothing is ready.
+
+Today reads `steward next`, `steward notifications`, `steward tidy` and `steward runs tonight`. Expand the count under **Tidy up** to see
 the files or messages that need attention. **Reply…** lets you pick an allowed response and enter a note.
 **Record as noted** can record a group of responses together. **Pull messages** brings in messages from a local peer
 after confirming. For a peer configured with a URL, the extension puts the pull command in a visible terminal for
@@ -107,6 +114,8 @@ The summary identifies a merge when the saved closure report records it. **Open 
 logs first, then the task logs. **Copy Diff Command** and **Copy Start Command** copy commands for you to run in your terminal.
 **Open raw ledger** is under **Technical details**. Work shows when the watchdog paused or stopped a task,
 along with the readings recorded at that event.
+
+**Past sprints** holds earlier sprints with their task states, agents, outcomes and time (`steward sprint list`).
 
 **Start Task Window…** and **Close Task Window…** record task timing after confirmation. Find **Plans**,
 **Timeline** and **Decisions** in **More tools…**.
@@ -180,8 +189,7 @@ to see the source.
 | Tool | What it shows | Source |
 |---|---|---|
 | **Plans** | Roadmaps, release specifications, sprints and milestones with state, progress and drift. Open the source at its line or view the plan's tasks. | `steward plans --format json` |
-| **Timeline** | Dated records grouped by month, newest first. Select a milestone or sprint event for its title, dates and recorded outcome. **Show Schedule** opens the schedule image. | `steward timeline --events --format json` or `--format svg` |
-| **Milestones and Drift** | Milestones with due dates, and changes to dates, scope and order. Select a milestone for progress and blockers. **Edit milestone** opens its definition. | `steward timeline --format json` |
+| **Timeline** | **Milestones**, soonest due first, with changes to dates, scope and order. Select one for progress and blockers; **Edit milestone** opens its definition. Below them, dated records grouped by month, newest first. Select a milestone or sprint event for its title, dates and recorded outcome. **Show Schedule** opens the schedule image. | `steward timeline --format json`, with `--events`, or `--format svg` |
 | **Decisions** | Open questions with all their options and dated decisions with a link to the selected entry. | `steward decisions --format json` and the configured log |
 | **Validation** | Claim outcomes and contradictions, with links to the records. **New validation…** creates a planned record after you confirm. | `steward validation list --format json` |
 | **Map** | Research records and their connections. Select a run for its state, inputs and outputs. **Open Research Map** opens the map image. | `steward research map --format json` or `--format svg` |
@@ -190,9 +198,13 @@ to see the source.
 | **Studies** | Recorded inputs and each study's fingerprint verdict. | `steward study list --format json` |
 | **Agent Skills** | Preview a skill, check folder sync or preview an installation plan. | Skill folders and the result of the skills check |
 | **Handoffs** | Committed handoffs and changes between them. Older entries open read-only as committed. | `steward session history --format json` |
-| **Sprint History** | Earlier sprints with task states, agents, outcomes and elapsed time. | `steward sprint list --format json` |
-| **Tokens** | Task titles where available, with usage and per-model counts. Setup rows open the relevant settings or task window picker. | `steward tokens report --format json` and user-selected logs |
-| **Token Trends** | Usage by sprint, agent or day, with missing counts identified and a chart available. | `steward tokens trend --format json` or `--format svg` |
+| **Tokens** | Task titles where available, with usage and per-model counts. Setup rows open the relevant settings or task window picker. **Trend** shows usage over time, with missing counts identified and a chart. **Group By** is in the title bar. | `steward tokens report --format json`, `steward tokens trend --format json` or `--format svg`, and user-selected logs |
+
+### Your records for the editor's agents
+
+Turn on `bioSteward.agents.mcpServer` in your user settings to offer the read-only record server (`steward mcp`) to the
+AI agents in VS Code. They can then look up decisions, tasks and check results, and change nothing. It is off by
+default, and never offered in an untrusted workspace.
 
 ### Release Readiness
 

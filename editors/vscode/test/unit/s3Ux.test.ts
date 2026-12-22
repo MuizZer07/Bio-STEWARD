@@ -111,7 +111,7 @@ describe('S3-U extension UX', () => {
         moves: 0, recorded_move: false }], scope: [], order: [{ earlier: 'earlier', later: 'later', started_tasks: [] }],
       changes: [],
     } } }]);
-    const rows = groups.flatMap(({ children }) => children ?? []);
+    const rows = groups.flatMap(({ children }) => children ?? []).flatMap(({ children }) => children ?? []);
     assert.equal(rows[1].nextItemId, 'later');
     assert.deepEqual(rows[1].contexts, ['order-drift']);
     assert.match(rows[1].details ?? '', /while earlier was still open/);

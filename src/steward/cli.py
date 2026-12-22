@@ -98,7 +98,7 @@ QUIET_BREAKERS = {"R-75.sample_imbalance", "R-53.undelivered", "R-53.upgrade_ava
 HELP_GROUPS = """Commands by what you do:
   Start            init · example · check · explain · report · interface · skills · next
   Plan             plans · benchmark · study · research · timeline · charts · sprint
-  Run              run · diff · compare · shards · stage · tokens
+  Run              run · runs · diff · compare · shards · stage · tokens
   Data and records data · freeze · amend · seal · unseal · integrity · frozen · storage · pins · licence · decisions
   Papers and talks path · paper · review · validation · talk · docs
   Approvals        authorize · spend
@@ -191,6 +191,7 @@ def build_parser() -> argparse.ArgumentParser:
     pc.add_argument("--summary", action="store_true",
                     help="compact text: counts, gates and every non-PASS result; the full evidence stays in --output")
     pc.add_argument("--rule", metavar="R-xx", help="check this rule and its configuration dependency")
+    pc.add_argument("--timings", action="store_true", help="seconds per rule, slowest first (text, and in the JSON envelope)")
     pc.add_argument("--max-seconds", type=float, help="stop an incomplete check after this time budget")
     pc.add_argument("--all", action="store_true", dest="all_lines",
                     help="with --summary: one line per not-applicable rule (default: one folded line naming them)")
@@ -340,6 +341,10 @@ def build_parser() -> argparse.ArgumentParser:
     pu.add_argument("--contract", metavar="ID", help="the benchmark contract this run serves (R-39 timing check)")
     pu.add_argument("--metrics", metavar="FILE", help="small JSON metrics file recorded by value (<= 64 KiB) for steward diff run")
     pu.add_argument("--recover", action="store_true", help="mark started runs whose supervisor is gone as interrupted")
+    pu.add_argument("--queue", metavar="ID", help="start an approved entry of the run queue (steward runs)")
+    pu.add_argument("--authorization", metavar="TAG", help="with --queue: the signed spend of a paid entry")
+    pu.add_argument("--infer-inputs", action="store_true",
+                    help="also record the repository files the command names, marked as inferred, not declared")
     pu.add_argument("cmd", nargs=argparse.REMAINDER, help="-- COMMAND ...")
 
     pdf_ = sub.add_parser("diff", parents=[common], help="compare runs; change impact")
@@ -809,6 +814,9 @@ def build_parser() -> argparse.ArgumentParser:
     from . import researcher_cli  # 1.3 H5 – H8: availability, the envelope approval, decisions, the debrief
 
     researcher_cli.add_parser(sub, common, _Parser)
+    from . import run_queue  # 1.4.0 B1, B2: long runs kept for later
+
+    run_queue.add_parser(sub, common, _Parser)
     pst = sub.add_parser("story", parents=[common],
                          help="the facts the records hold for the project's plain-language story, each with its source")
     pst.add_argument("--for", dest="audience", choices=["newcomer", "paper", "talk", "report"], default="newcomer",
@@ -1011,6 +1019,16 @@ def build_parser() -> argparse.ArgumentParser:
     asg.add_argument("--expect-sha256", metavar="HASH",
                      help="sign only if the payload's bytes still have this SHA-256 (the payload_sha256 that "
                           "`authorize pending --format json` reports); otherwise refuse and sign nothing")
+    aph = asub.add_parser("phone", parents=[common], help="sign on your phone: add its key, make a link, check the page")
+    phsub = aph.add_subparsers(dest="phone_command", required=True, parser_class=_Parser)
+    pha = phsub.add_parser("add", parents=[common], help="the page that makes a key; with its CODE, add the key to the signers")
+    pha.add_argument("code", nargs="*", metavar="CODE")
+    pha.add_argument("--principal", help="the signer's name (default: the only one there is)")
+    phl = phsub.add_parser("link", parents=[common], help="the link for a waiting request, to open on the phone")
+    phl.add_argument("nonce", nargs="?", metavar="NONCE")
+    phsub.add_parser("check", parents=[common], help="compare the live signing page with the one this version ships")
+    arc = asub.add_parser("receive", parents=[common], help="check a code from the phone and store the signed tag")
+    arc.add_argument("code", nargs="+", metavar="CODE")
     av = asub.add_parser("verify", parents=[common], help="verify a signed authorization tag")
     av.add_argument("tag")
     av.add_argument("--action")
@@ -1082,6 +1100,16 @@ def build_parser() -> argparse.ArgumentParser:
     pun.add_argument("--decision", required=True)
     pin = sub.add_parser("integrity", parents=[common], help="integrity status")
     insub = pin.add_subparsers(dest="integrity_command", required=True, parser_class=_Parser)
+    irp = insub.add_parser("replace", parents=[common], help="OLD becomes history: replaced by NEW, no longer checked")
+    irp.add_argument("name", metavar="OLD")
+    irp.add_argument("--by", required=True, metavar="NEW", help="the frozen set that takes its place")
+    irt = insub.add_parser("retire", parents=[common], help="stop checking a frozen set (always signed)")
+    irt.add_argument("name")
+    for q in (irp, irt):
+        q.add_argument("--authorization", metavar="TAG", help="signed authorization"
+                       + (" (only for a set that a paper or claim cites)" if q is irp else " (freeze.retire)"))
+        q.add_argument("--decision", help="the DECISIONS.md entry that approves it (heading text)")
+        q.add_argument("--dry-run", action="store_true", help="print any authorization object; record nothing")
     ins = insub.add_parser("status", parents=[common])
     add_json_format(ins, "integrity status")
     iac = insub.add_parser("access", parents=[common], help="may a consumer use a dataset for develop, confirm or metadata?")
@@ -1213,6 +1241,10 @@ def _dispatch(args: argparse.Namespace) -> int:
             return cmd_rtc(args)
         if args.command == "story":
             return cmd_story(args)
+        if args.command == "runs":
+            from .run_queue import command
+
+            return command(args, _config)
         if args.command == "researcher":
             from . import researcher_cli
 
@@ -1859,7 +1891,8 @@ def cmd_check(args: argparse.Namespace) -> int:
         faults: list[Exception | str] = []
         report = run_check(root, areas=args.areas or None, gate=args.gate, final=args.final, rule=rule,
                            exclude=exclude, on_fault=faults.append, max_seconds=seconds,
-                           progress=lambda name: print(f"check: still evaluating {name}", file=sys.stderr, flush=True))
+                           progress=lambda name: print(f"check: still evaluating {name}", file=sys.stderr, flush=True),
+                           timings=getattr(args, "timings", False))
         try:  # SC2 (0.13.0): this checkout in the machine registry, for the storage cleanup's shared-use check
             from . import cleanup as _cu
             from .models import load_config as _lc
@@ -1917,6 +1950,10 @@ def cmd_check(args: argparse.Namespace) -> int:
                                         getattr(args, "all_lines", False), footers=sys.stdout.isatty()))
     else:
         sys.stdout.write(render_text(report))
+    if report["envelope"].get("timings") and args.format != "json":
+        from .report import render_timings
+
+        sys.stdout.write(render_timings(report["envelope"]["timings"]))
     verdict = report["verdict"]
     if rule:  # AO1: the exit code is the selected rule's own
         from .status import combine
@@ -2106,6 +2143,17 @@ def cmd_run(args: argparse.Namespace) -> int:
         print(f"marked interrupted: {', '.join(marked) if marked else 'none'}")
         return EXIT_OK
     cmd = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd
+    if args.queue:  # 1.4.0 B1: only what a person approved starts, once
+        from . import run_queue
+
+        try:
+            item, cmd = run_queue.check_start(root, cfg, args.queue, cmd, args.slot, args.authorization)
+        except run_queue.QueueError as e:
+            print(f"steward: REFUSED: {e}", file=sys.stderr)
+            return run_queue.EXIT_NOT_APPROVED
+        args.queue_item, args.slot = item, item["slot"]
+        args.label = args.label or item["label"] or args.queue
+        args.estimate_min = args.estimate_min if args.estimate_min is not None else item["estimate_min"]
     if not cmd:
         print("steward: give the command after --, e.g. steward run --wall 600 -- python train.py", file=sys.stderr)
         return EXIT_USAGE
@@ -2156,10 +2204,14 @@ def cmd_run(args: argparse.Namespace) -> int:
             print(f"steward: no free '{args.slot}' slot ({rc.slots[args.slot]} permit(s) busy"
                   f"{f', {queued} queued' if queued else ''}); use --wait", file=sys.stderr)
             return runner.EXIT_NO_SLOT
+    named = _undeclared_inputs(root, cmd, args)  # 1.4.0 B3
+    if named and not args.infer_inputs:
+        print(f"steward: note: the command names {len(named)} file(s) not declared as --input: {', '.join(named[:5])}"
+              + (" …" if len(named) > 5 else "") + " (--infer-inputs records them as inferred)", file=sys.stderr)
     if cfg.integrity is not None:
         from . import integrity as ig
 
-        for i in args.input:
+        for i in [*args.input, *(named if args.infer_inputs else [])]:
             owner = ig.sealed_owner(root, cfg, i)
             if owner:
                 if slot:
@@ -2168,10 +2220,33 @@ def cmd_run(args: argparse.Namespace) -> int:
                       "authorization first (steward unseal)", file=sys.stderr)
                 return 77
     with runner.StopSignals() as held:  # DEF-012: from before the run is recorded until its outcome is
-        return _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, held.stop)
+        return _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, held.stop,
+                         named if args.infer_inputs else [])
 
 
-def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop) -> int:
+SCRIPTS = (".py", ".r", ".jl", ".sh", ".bash", ".zsh", ".pl", ".m", ".js", ".mjs", ".ts", ".rb", ".nf", ".smk", ".ipynb")
+
+
+def _undeclared_inputs(root: Path, cmd: list[str], args: argparse.Namespace) -> list[str]:
+    """1.4.0 B3: the repository files a command names (as `FILE`, `--x=FILE` or `x=FILE`) that are neither declared
+    inputs, outputs or the metrics file, nor scripts (recorded as code already)."""
+    cwd = Path.cwd().resolve()
+    base = root.resolve()
+    known = {(base / p).resolve() for p in [*args.input, *args.output]} | ({(cwd / args.metrics).resolve()} if args.metrics else set())
+    found = []
+    for a in cmd[1:]:
+        for text in dict.fromkeys((a, a.partition("=")[2])):
+            try:
+                p = (cwd / text).resolve() if text and not text.startswith("-") else None
+                if p is None or p in known or not p.is_file() or not p.is_relative_to(base) or (text == a and p.suffix.lower() in SCRIPTS):
+                    continue
+            except (OSError, ValueError):
+                continue
+            found.append(p.relative_to(base).as_posix())
+    return sorted({f for f in found if not f.startswith((".git/", ".venv/", ".steward/"))})
+
+
+def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop, inferred=()) -> int:
     import os as _os
     import signal as _signal
 
@@ -2183,6 +2258,16 @@ def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop
     run_id = args.run_id or runner.new_run_id()
     from .fsutil import owner_lock, release_owner_lock
 
+    if args.queue:
+        from . import run_queue
+
+        try:  # the approval is used up here, after the slot was granted and before anything starts
+            run_queue.claim(root, cfg, args.queue_item, run_id)
+        except (run_queue.QueueError, LedgerError) as e:
+            if slot:
+                slot.release()
+            print(f"steward: REFUSED: {e}", file=sys.stderr)
+            return run_queue.EXIT_NOT_APPROVED
     if slot:
         slot.note(run=run_id)
     run_lock = owner_lock(root, f"run-{run_id}")  # K1: `session close --end` stops a run only while it holds this
@@ -2224,6 +2309,8 @@ def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop
             **({"slot_scope": slot.scope, "slot_dir": slot.spec} if slot else {}),
             "git": runner.git_state(root), "environment": runner.environment(root),
             "inputs": {i: runner.sha_file(root / i) for i in sorted(args.input)}, "params": params, "seed": args.seed,
+            **({"inputs_inferred": {i: runner.sha_file(root / i) for i in inferred}} if inferred else {}),  # B3
+            **({"queue": args.queue} if args.queue else {}),
             # the declared outputs before the command: a later check can tell whether this run wrote them (J6)
             "outputs_before": {o: {"sha256": runner.sha_file(root / o),
                                    "mtime_ns": (root / o).stat().st_mtime_ns if (root / o).is_file() else None} for o in sorted(args.output)},
@@ -2336,9 +2423,19 @@ def cmd_authorize(args: argparse.Namespace) -> int:
                 else:
                     if obj == expected:
                         print(f"Policy object {obj} matches R-33.", flush=True)
+                        # a line nobody can read refuses here, before the key's prompt
+                        for key in az.added_keys(root, cfg, obj):
+                            print(f"This change adds the signing key {key}. Compare it with your own.", flush=True)
                     else:
                         print(f"Policy object {obj} does not match R-33. Expected {expected}.", flush=True)
             print(f"signed {az.sign(root, args.nonce, data, repo_id=cfg.steward.repo_id)}")  # `data` passed check_digest above
+        elif args.auth_command == "phone":
+            return _phone(root, cfg, args)
+        elif args.auth_command == "receive":
+            from . import phone
+
+            tag, who = phone.receive(root, cfg, "".join(args.code))
+            print(f"signed {tag} by {who}")
         elif args.auth_command == "verify":
             exp = az.object_hash(root, args.object) if args.object else None
             v = az.verify(root, cfg, args.tag, action=args.action, expected_object=exp)
@@ -2378,6 +2475,10 @@ def cmd_authorize(args: argparse.Namespace) -> int:
             for f in az.fingerprints(signers):
                 print(f"  {f}")
             print(f"in {tf}. Compare these fingerprints with your own key (ssh-keygen -lf ~/.ssh/<key>.pub) before relying on them.")
+            if tf.resolve() != az.owner_trust_file().resolve():  # AL26: say it here, not as a refusal at release time
+                print(f"steward: warning: STEWARD_CONFIG_HOME or XDG_CONFIG_HOME is set, so this pin is not in "
+                      f"{az.owner_trust_file()}. Release clearance reads only that file: to release from this checkout, "
+                      "pin again with neither variable set", file=sys.stderr)
         elif args.auth_command == "keys":
             base = az.resolve_baseline(root, cfg.policy.baseline)
             text = (az.baseline_file(root, base, cfg.policy.allowed_signers) or b"").decode()
@@ -2411,6 +2512,78 @@ def cmd_authorize(args: argparse.Namespace) -> int:
         print(f"steward: NOT AUTHORIZED: {e.step}: {e.message}", file=sys.stderr)
         return 1
     return EXIT_OK
+
+
+def _phone(root: Path, cfg: Any, args: argparse.Namespace) -> int:
+    """1.4.0: `steward authorize phone add | link | check`."""
+    from . import authorize as az
+    from . import phone
+
+    url = phone.page(cfg)
+    if args.phone_command == "check":
+        try:
+            live = phone.live_page(url)
+        except OSError as e:
+            print(f"steward: {url} cannot be read ({e}); nothing is known about it", file=sys.stderr)
+            return EXIT_DATAERR
+        if live != phone.shipped_page():
+            print(f"steward: {url} is NOT the page this version ships. Do not sign on it until you know why "
+                  "(another Steward version, or a changed page)", file=sys.stderr)
+            return 1
+        print(f"{url} is the page this version ships")
+        return EXIT_OK
+    if args.phone_command == "link":
+        waiting = [q for q in az.newest_pending(root, az.pending(root)) if q["state"] == "waiting"]
+        if args.nonce is None and len(waiting) != 1:
+            print("steward: " + ("no request waits for a signature" if not waiting else
+                                 "name one waiting request: " + ", ".join(f"{q['nonce']} ({q['action']})" for q in waiting)), file=sys.stderr)
+            return EXIT_USAGE
+        nonce = args.nonce or waiting[0]["nonce"]
+        if nonce not in {q["nonce"] for q in waiting}:
+            raise az.AuthError("sign", f"request {nonce} does not wait for a signature here")
+        address = phone.link(root, cfg, nonce)
+        q = next(q for q in waiting if q["nonce"] == nonce)
+        print(f"{q['action']}, valid until {q['expires']}. Open on the phone:\n\n{address}\n\n"
+              "Send it as a clickable link, never inside a code block. Then: steward authorize receive CODE")
+        try:
+            hosts = {h for _, h in phone.phone_keys(az._verification_signers(root, cfg)[2])}
+        except az.AuthError:
+            hosts = set()
+        if urlsplit_host(url) not in hosts:
+            print("steward: warning: no phone key is trusted for this page here; add one first (steward authorize phone "
+                  "add), or sign at the computer", file=sys.stderr)
+        return EXIT_OK
+    if not args.code:
+        print(f"1. On the phone, open  {url}#add  and tap the button.\n2. Bring the code here: steward authorize phone add CODE")
+        return EXIT_OK
+    from .fsutil import safe_write
+
+    path = root / cfg.policy.allowed_signers
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    names = {k["principal"] for k in az.signer_keys(text)}
+    who = args.principal or (next(iter(names)) if len(names) == 1 else None)
+    if who is None:
+        print("steward: name the signer with --principal", file=sys.stderr)
+        return EXIT_USAGE
+    line, mark, host = phone.signer_line("".join(args.code), who)
+    if host != urlsplit_host(url):
+        raise az.AuthError("page", f"this key was made on {host}, not on {url}")
+    if line.split()[3] in text.split():
+        print(f"{mark} is already in {cfg.policy.allowed_signers}")
+        return EXIT_OK
+    safe_write(root, cfg.policy.allowed_signers, (text + ("" if not text or text.endswith("\n") else "\n") + line + "\n").encode("utf-8"))
+    print(f"added {who}'s phone key to {cfg.policy.allowed_signers}\n  {mark}\n"
+          "It does not count yet. At your computer:\n"
+          "  1. Compare this fingerprint with the one on the phone.\n"
+          "  2. steward authorize prepare policy.change --expires ... --summary \"Add my phone key\", then sign it.\n"
+          "  3. Commit, bring it to the policy baseline, and run steward authorize pin.")
+    return EXIT_OK
+
+
+def urlsplit_host(url: str) -> str | None:
+    from urllib.parse import urlsplit
+
+    return urlsplit(url).hostname
 
 
 def _prune_pending(root: Path, cfg: Any, args: argparse.Namespace) -> int:
@@ -2577,6 +2750,20 @@ def _contract_analysis(root: Path, cfg, cid: str) -> str | None:
     return None
 
 
+def _warn_not_carried(root: Path, files: list[str], limit: int = 5) -> None:
+    """1.4.0 A1: a frozen file that commits do not carry is compared with a checkout that has it, never in a clone."""
+    from .carry import travels
+
+    why = {"ignored": "ignored by git", "link": "under a symbolic link", "untracked": "not added to git yet"}
+    found = travels(root, files)
+    for path, reason in list(found.items())[:limit]:
+        what = ("add it or ignore it before you push" if reason == "untracked" else
+                "a push check compares it with this checkout; a fresh clone cannot")
+        print(f"steward: warning: {path!r} will not travel with commits ({why[reason]}): {what}", file=sys.stderr)
+    if len(found) > limit:
+        print(f"steward: warning: {len(found) - limit} more file(s) will not travel with commits", file=sys.stderr)
+
+
 def cmd_integrity(args: argparse.Namespace) -> int:
     from . import authorize as az
     from . import integrity as ig
@@ -2609,6 +2796,14 @@ def cmd_integrity(args: argparse.Namespace) -> int:
             raise ig.IntegrityError(f"decision {decision!r} not found in {cfg.integrity.primary_decisions}")
         return v
 
+    def _outside(snap):
+        """1.4.0 A1: the files git did not carry when the set was frozen, so an older commit is no deletion."""
+        from .carry import travels
+
+        paths = [*snap["files"], *snap["cohorts"], *([snap["params"]["file"]] if snap["params"]["file"] else [])]
+        out = sorted(p for p, why in travels(root, paths).items() if why != "untracked")
+        return {"outside": out} if out else {}
+
     def freeze(st):
         files = args.files or []
         previous = st.frozen.get(args.name)
@@ -2632,6 +2827,7 @@ def cmd_integrity(args: argparse.Namespace) -> int:
         snap = ig.snapshot(root, files, args.cohort, args.params, args.contract)
         entry = {"name": args.name, "snapshot": snap, "object": snap["hash"], "confirmatory": confirmatory,
                  "authorization": None, "decision": args.decision}
+        entry.update(_outside(snap))
         kind, action = "freeze", "freeze.confirmatory" if confirmatory else None
         if args.supersede:
             kind = "supersede"
@@ -2677,9 +2873,46 @@ def cmd_integrity(args: argparse.Namespace) -> int:
         v = authorized(args.authorization, "amend", prop["proposal"], args.decision)
         az.consume(root, cfg, v, f"amend {args.name}")
         principal = v.principal
-        return "amend", {"name": args.name, "snapshot": prop["snapshot"], "object": prop["proposal"],
+        return "amend", {**_outside(prop["snapshot"]), "name": args.name, "snapshot": prop["snapshot"], "object": prop["proposal"],
                          "confirmatory": bool(st.frozen.get(args.name, {}).get("confirmatory")),
                          "authorization": args.authorization, "decision": args.decision, "proposal": prop["proposal"]}
+
+    def close(st):
+        """integrity replace | retire (1.4.0 A2, A3)."""
+        nonlocal principal
+        old = st.frozen.get(args.name)
+        if old is None:
+            was = st.history.get(args.name)
+            raise ig.IntegrityError(f"'{args.name}' is already {was['state']}" if was else f"'{args.name}' is not frozen")
+        entry = {"name": args.name, "closes": old["hash"], "confirmatory": bool(old.get("confirmatory")),
+                 "contract": old["snapshot"].get("contract"), "authorization": None, "decision": args.decision}
+        if args.integrity_command == "replace":
+            if old.get("confirmatory"):
+                raise ig.IntegrityError(f"'{args.name}' is confirmatory; use steward integrity retire {args.name}")
+            if args.by == args.name:
+                raise ig.IntegrityError("a set cannot replace itself")
+            if args.by not in st.frozen:
+                raise ig.IntegrityError(f"'{args.by}' is not frozen; freeze the new version first")
+            entry.update(by=args.by, cited=ig.ever_cited(root, cfg, st, args.name),
+                         object=ig.replace_object(args.name, old, args.by, st.frozen[args.by]))
+            action = "freeze.supersede" if entry["cited"] or args.authorization else None
+        else:
+            entry.update(object=ig.retire_object(args.name, old))
+            action = "freeze.retire"
+        if args.dry_run:
+            if action:
+                print(f"steward authorize prepare {action} --object {entry['object']} --expires ... --summary ...")
+            else:
+                print("no signature needed: no paper or claim cites this set")
+        elif action:
+            if not args.decision or not args.authorization:
+                why = f"'{args.name}' is cited by a paper or claim: it" if args.integrity_command == "replace" else "a retirement"
+                raise ig.IntegrityError(f"{why} needs --decision and --authorization (use --dry-run for the object)")
+            v = authorized(args.authorization, action, entry["object"], args.decision)
+            az.consume(root, cfg, v, f"{args.integrity_command} {args.name}")
+            entry["authorization"] = args.authorization
+            principal = v.principal
+        return args.integrity_command, entry
 
     try:
         led = ig.ledger(root, cfg)
@@ -2711,6 +2944,7 @@ def cmd_integrity(args: argparse.Namespace) -> int:
                 entry = write_snapshot(prepare)
                 verb = "superseded" if args.supersede else "frozen"
                 print(f"{verb} '{args.name}': {entry['snapshot']['hash']}")
+            _warn_not_carried(root, [*(args.files or []), *args.cohort, *([args.params] if args.params else [])])
             for path, owner in overlaps:
                 print(f"steward: warning: {path!r} already belongs to frozen set {owner!r}", file=sys.stderr)
         elif args.command == "amend":
@@ -2720,6 +2954,16 @@ def cmd_integrity(args: argparse.Namespace) -> int:
                 print(f"  steward authorize prepare amend --object {entry['proposal']} --expires ... --summary \"{args.reason}\"")
             else:
                 print(f"amended '{args.name}' (authorized by {principal})")
+        elif args.command == "integrity" and args.integrity_command in ig.CLOSING:
+            if args.dry_run:
+                close(ig.state(root, cfg))
+            else:
+                write_snapshot(close)
+                done = f"replaced by '{args.by}'" if args.integrity_command == "replace" else "retired"
+                print(f"'{args.name}' {done}: kept in the ledger, no longer checked"
+                      + (f" (authorized by {principal})" if principal else ""))
+                if args.integrity_command == "retire":
+                    print("runs that start from now on cannot be claimed under its contract until it is frozen again")
         elif args.command in ("seal", "unseal"):
             st = ig.state(root, cfg)
             ds = ig.load_datasets(root, cfg)
@@ -2753,15 +2997,20 @@ def cmd_integrity(args: argparse.Namespace) -> int:
                     "frozen": [{"name": name, "sha256": e["snapshot"]["hash"],
                                 "confirmatory": bool(e.get("confirmatory")), "amendment_proposed": name in st.proposals}
                                for name, e in sorted(st.frozen.items())],
+                    **({"history": [{"name": name, "state": h["state"], "by": h["entry"].get("by"), "time": h["entry"]["time"]}
+                                    for name, h in sorted(st.history.items())]} if st.history else {}),
                     "datasets": [{"name": name, "role": role} for name, (role, _) in sorted(st.roles.items())],
                 })
                 return EXIT_OK
             for name, e in sorted(st.frozen.items()):
                 print(f"frozen {name}: {e['snapshot']['hash']} ({'confirmatory' if e.get('confirmatory') else 'exploratory'})"
                       + ("  [amendment proposed]" if name in st.proposals else ""))
+            for name, h in sorted(st.history.items()):
+                print(f"{h['state']} {name}" + (f": by {h['entry']['by']}" if h["entry"].get("by") else "")
+                      + f" ({h['entry']['time'][:10]})")
             for n, (role, _) in sorted(st.roles.items()):
                 print(f"dataset {n}: {role}")
-            if not st.frozen and not st.roles:
+            if not st.frozen and not st.roles and not st.history:
                 print("nothing frozen or sealed")
     except ig.SnapshotReadError as e:
         print(f"steward: {e}", file=sys.stderr)
@@ -3021,6 +3270,7 @@ def cmd_frozen(args: argparse.Namespace) -> int:
     safe_write(root, rel, canonical_json({"schema": "steward.frozen/0.1", "name": fs.name, "files": files,
                                           "decision": args.decision}).encode("utf-8"))
     print(f"recorded {rel}: {len(files)} file(s)")
+    _warn_not_carried(root, sorted(files))
     return EXIT_OK
 
 
@@ -4927,7 +5177,8 @@ def _print_exchange_delivery(root: Path, cfg: Any, status: Any, *, advisories: b
     from .exchange import delivery_advice
 
     for peer in sorted(status.unavailable):
-        print(f"Exchange: {_exchange_name(root, cfg, peer)}: could not check peer; check its path, ref, or duplicate code.")
+        why = status.reasons.get(peer) or "check its path, ref, or duplicate code"
+        print(f"Exchange: {_exchange_name(root, cfg, peer)}: could not check peer; {why}.")
     unchecked: dict[str, int] = {}
     for deliveries, direction in ((status.incoming, "from"), (status.outgoing, "to")):
         for delivery in deliveries:

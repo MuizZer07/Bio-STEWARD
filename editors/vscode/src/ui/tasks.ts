@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { tasksNodes } from '../model/tasks';
+import { pastSprintRows, tasksNodes } from '../model/tasks';
 import { orderProjects } from '../model/today';
 import type { ViewNode } from '../model/views';
 import type { Project } from '../project';
@@ -12,6 +12,7 @@ export const OPEN_TASK_FILE_COMMAND = 'bioSteward.tasks.openFile';
 
 export class TasksView implements vscode.Disposable {
   readonly tree = new NodeTree();
+  readonly historyTree = new NodeTree();
 
   // Every project, in the Today order (one block each, never mixed).
   update(projects: readonly Project[], trusted: boolean): void {
@@ -19,9 +20,13 @@ export class TasksView implements vscode.Disposable {
     void vscode.commands.executeCommand('setContext', 'bioSteward.tasksEmpty', emptyKey);
     if (!trusted || !projects.length) {
       this.tree.set([]);
+      this.historyTree.set([]);
       return;
     }
     const ordered = orderProjects(projects.filter((project) => project.state.trusted), (project) => project.state.audit, (project) => project.state.next);
+    this.historyTree.set(pastSprintRows(ordered.map((project) => ({
+      root: project.root, name: project.name, read: project.state.sprintHistory,
+    }))));
     this.tree.set(tasksNodes(ordered.map((project) => ({
       root: project.root, name: project.name, taskChanges: project.state.taskChanges, board: project.state.board,
     }))));
@@ -29,6 +34,7 @@ export class TasksView implements vscode.Disposable {
 
   dispose(): void {
     this.tree.dispose();
+    this.historyTree.dispose();
   }
 }
 

@@ -14,7 +14,7 @@ with, then run **Bio-STEWARD: Re-detect Command-Line Tool**.
   works. You can see the detected CLI version in the Bio-STEWARD output log.
 - **It decides nothing.** Every number and state on screen comes from the CLI's output or a file in your project.
 - **It calls no network and no AI model**, sends no telemetry, and runs nothing in a workspace you have not trusted.
-- **It never signs or approves for you.** It never reads a key and never passes `--yes`. **Sign in terminal** opens the signing command in a terminal after you confirm.
+- **It never signs or approves for you.** It never reads a key and never passes `--yes`. **Sign in terminal** opens the signing command in a terminal after you confirm. **Sign with passkey** opens the signing page in your browser; the CLI checks the code you bring back.
 
 ## The panels
 
@@ -136,6 +136,15 @@ the baseline, tag and SHA-256. **Show history** opens past requests in an editor
    The CLI checks the hash before your key's prompt completes the signature. Approvals refreshes when the
    terminal closes.
 
+With CLI 1.4.0, a card also offers **Sign with passkey**, for a passkey this project trusts (`steward authorize phone
+add` makes one). The modal shows the same request and three ways on: **Open signing page** opens the page in your
+browser with the request, **Copy link for another device** gives you the link for a device that holds the passkey, and **Paste existing code**
+is for a request you signed already. You sign on the page with Face ID, your fingerprint, a passcode or a
+security key, and paste the code it shows (it starts with `SP1.`). The extension runs `steward authorize receive CODE
+--repo ROOT`; the CLI checks the code against the request file and the trusted passkeys and tells you what it stored
+or why it refused. The extension checks first that the link holds the request the card shows, and passes on only a
+code made for that request.
+
 With CLI 1.1.0, **Clean up** opens a terminal for the selected project. The CLI lists the requests it can
 remove and asks before deleting them.
 
@@ -176,6 +185,8 @@ the available version and asks before opening `steward upgrade --to VERSION` in 
 ## Work
 
 ### Work
+
+Review [Past sprints](#sprint-history) at the bottom of Work.
 
 What needs work or review? A running sprint appears first. Blocked tasks and tasks ready for review come before
 other open tasks. Within each group, the latest changed task comes first. Select a task to open its file.
@@ -222,6 +233,8 @@ by one, when you give the order.
 **Use it:** while agents work, to see what is running, what waits for you, and what passed.
 
 ### Tokens
+
+Expand [Trend](#token-trends) for usage over time.
 
 Tokens shows what each agent task cost, counted from the agents' own logs on this machine.
 
@@ -280,7 +293,7 @@ Nothing leaves the machine, and the extension calls no model.
 - A file is passed to the CLI only if, when the CLI starts, it is still inside the file or folder you named and
   reached without a link.
 
-Open **Token Trends** for totals grouped by sprint, agent or day (with CLI 1.3 also by week, month, model or session).
+Expand **Trend** at the top of Tokens for totals grouped by sprint, agent or day (with CLI 1.3 also by week, month, model or session).
 
 **Use it:** let the sprint record the windows (or start one when an agent picks up a task by hand), and see what
 each task cost.
@@ -303,7 +316,7 @@ to read the records again.
 
 ### Milestones and Drift
 
-Milestones and Drift shows whether the work your agents do keeps to the plan, the latest target first.
+The Milestones section at the top of Timeline shows whether the work is keeping to the plan.
 
 **What it is:** whether the project is keeping to its plan. Each row is a milestone of `development/milestones.toml`
 with its state **in the CLI's own words**, as `steward timeline --format json` gives it, and its days left or ago. The
@@ -318,15 +331,14 @@ extension computes nothing.
 | *ready* | nothing is open and the due time is ahead |
 | *met*, *moved*, *dropped* | the outcome recorded in `milestones.toml` |
 
-- **Newest first:** the latest due date comes first. **Work** shows the next milestone with open work.
-- Select a milestone in Today, Work or Milestones and Drift to read its deadline, progress and blockers.
+- **Open milestones:** soonest due first. Completed milestones follow, newest due first. **Work** shows the next milestone with open work.
+- Select a milestone in Today, Work or Timeline to read its deadline, progress and blockers.
   **Edit milestone** opens its entry in `development/milestones.toml`.
   **Hand Blockers to Agent** copies the project-wide text from `steward next --brief`.
 - With several projects open, each has its own block, in the Today order, with a count of each state.
 - Dates change only in `milestones.toml`, with a decision in the decisions log.
 
-The panel reads `steward timeline --format json` and adds its drift fields after the
-milestones, one group each, in the CLI's words:
+Timeline reads `steward timeline --format json`. Drift appears under its milestone. Remaining drift is in the collapsed Drift group when it has entries:
 - **Moved dates:** each milestone whose due date moved, from its first due date to the current one, by how many days
   and how many times, and whether a decision records the move (from the git history of `milestones.toml`). The
   latest due first.
@@ -369,6 +381,8 @@ Two groups follow the logs:
 **Use it:** to read what was decided before you change a plan, and to write down a new decision.
 
 ### Timeline
+
+Review [Milestones and Drift](#milestones-and-drift) above the history.
 
 Timeline puts everything your records date on one axis, newest first, so you and your agents see what happened when.
 
@@ -568,7 +582,7 @@ example `.claude/skills` for Claude Code and `.agents/skills` for others.
 
 Handoffs lists every session handoff your agents committed, newest first, with what changed since the one before.
 
-![The Agents group's history panels: Handoffs newest first with the current handoff's next steps and what was added since the one before, Sprint History with each sprint's task states, agents, outcome and time, and Token Trends by sprint with the total, each group's counts and the unavailable ones named](../readme/agents.svg)
+![Handoffs and expanded Past sprints in Work and Trend in Tokens](../readme/agents.svg)
 
 - **Where it comes from:** `steward session history --format json`. The CLI reads the handoff file
   (`development/HANDOFF.md` unless `steward.toml` names another) from the project's git history, without the
@@ -596,6 +610,8 @@ for it. The view is read-only and reads `steward agents status --availability --
 
 ### Sprint History
 
+Expand Past sprints at the bottom of Work to review previous sprints.
+
 Sprint History shows how each past sprint of your agents went: its task states, agents, outcome and time.
 
 - **Where it comes from:** `steward sprint list --format json`, every sprint file in the sprints folder, newest
@@ -614,7 +630,7 @@ Sprint History shows how each past sprint of your agents went: its task states, 
 
 ### Token Trends
 
-Token Trends shows how many tokens your agents used over time, and per task accepted after review, counted from their own logs.
+The Trend section in Tokens shows how many tokens your agents used over time and per task accepted after review.
 
 - **Where it comes from:** `steward tokens trend --by sprint|agent|day --format json`: the totals
   `steward tokens report` computes, grouped over time, from the agent logs. CLI 1.3 adds week, month, model and

@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import __version__
-from .fsutil import compact_json, git_run, one_walk, sha256_bytes, walk_tree
+from .fsutil import compact_json, git_run, one_walk, sha256_bytes, shared_seconds, walk_tree
 from .rules import AREAS, RULE_FUNCS, RULES, Ctx, not_evaluated, result, rule_area
 from .status import Result, Status, evaluate_gate, sort_key, summarize
 
@@ -227,11 +227,14 @@ def scope_of(areas: list[str] | None, rule: str | None) -> dict[str, Any]:
 
 
 def evaluate_rules(ctx: Ctx, selected: list[str], *,
-                   on_fault: Callable[[Exception | str], None] | None = None) -> list[Result]:
-    """Evaluate the supplied rules in dependency order using the caller's context."""
+                   on_fault: Callable[[Exception | str], None] | None = None,
+                   seconds: dict[str, float] | None = None) -> list[Result]:
+    """Evaluate the supplied rules in dependency order using the caller's context. `seconds` receives each rule's own
+    time, without the work it shares with other rules (1.4.0 A5)."""
     results: list[Result] = []
     for rule in selected:
         _CURRENT_RULE.set(rule)
+        began, shared = time.perf_counter(), sum(shared_seconds().values())
         if rule != "R-01" and ctx.config is None:
             results.append(not_evaluated(rule, "config is not valid (R-01)"))
             continue
@@ -241,6 +244,9 @@ def evaluate_rules(ctx: Ctx, selected: list[str], *,
             if on_fault is not None:
                 on_fault(e)
             results.append(result(rule, ".", Status.UNKNOWN, "internal_error", [{"code": "internal_error", "message": repr(e)}]))
+        if seconds is not None:
+            own = time.perf_counter() - began - (sum(shared_seconds().values()) - shared)
+            seconds[rule] = seconds.get(rule, 0.0) + max(0.0, own)
     results.sort(key=sort_key)
     return results
 
@@ -248,15 +254,27 @@ def evaluate_rules(ctx: Ctx, selected: list[str], *,
 def run_check(root: Path, areas: list[str] | None = None, gate: str = "default", final: bool = False,
               rule: str | None = None, exclude: tuple[str, ...] = (), *,
               on_fault: Callable[[Exception | str], None] | None = None,
-              max_seconds: float | None = None, progress: Callable[[str], None] | None = None) -> dict[str, Any]:
+              max_seconds: float | None = None, progress: Callable[[str], None] | None = None,
+              timings: bool = False) -> dict[str, Any]:
     """`rule`: the rule a `check --rule` run asked for (its areas are in `areas`). `exclude`: repository paths left
     out of the tree digest (the report file this check writes). The tree is walked once for the whole run (RA2)."""
     with one_walk(), check_budget(max_seconds, progress):
-        return _run_check(root, areas, gate, final, rule, exclude, on_fault=on_fault)
+        began, seconds = time.perf_counter(), {}
+        report = _run_check(root, areas, gate, final, rule, exclude, on_fault=on_fault, seconds=seconds)
+        if timings:  # in the envelope: the verdict stays a pure function of the repository
+            shared = shared_seconds()
+            total = time.perf_counter() - began
+            rest = max(0.0, total - sum(seconds.values()) - sum(shared.values()))
+            rows = sorted(seconds.items(), key=lambda kv: (-kv[1], kv[0]))
+            report["envelope"]["timings"] = {
+                "total": round(total, 3), "rules": [{"rule": r, "seconds": round(s, 3)} for r, s in rows],
+                "shared": [{"work": w, "seconds": round(s, 3)} for w, s in sorted({**shared, "report assembly": rest}.items())]}
+        return report
 
 
 def _run_check(root: Path, areas: list[str] | None, gate: str, final: bool, rule: str | None,
-               exclude: tuple[str, ...], *, on_fault: Callable[[Exception | str], None] | None) -> dict[str, Any]:
+               exclude: tuple[str, ...], *, on_fault: Callable[[Exception | str], None] | None,
+               seconds: dict[str, float] | None = None) -> dict[str, Any]:
     scope = scope_of(areas, rule)
     ctx = Ctx(root=root, final=final)
     selected = list(RULES) if not areas else sorted({"R-01", *[r for a in areas for r in AREAS[a]]})
@@ -270,7 +288,7 @@ def _run_check(root: Path, areas: list[str] | None, gate: str, final: bool, rule
         # AO1: areas named with --rule are checked as well (they were merged before 1.3)
         extra = [r for a in (areas or []) if a not in own for r in AREAS[a]]
         selected = sorted({"R-01", rule, *dependencies.get(rule, ()), *extra})
-    results = evaluate_rules(ctx, selected, on_fault=on_fault)
+    results = evaluate_rules(ctx, selected, on_fault=on_fault, seconds=seconds)
     _CURRENT_RULE.set("report assembly")
     if on_fault is not None:
         limitations = {d.get("code") for r in results if scope["rule"] in (None, r.rule)
@@ -303,7 +321,7 @@ def _run_check(root: Path, areas: list[str] | None, gate: str, final: bool, rule
             if override == legacy:
                 gate_results[override] = results
             else:
-                rows = evaluate_rules(replace(ctx, require_validated=override), ["R-90"], on_fault=on_fault)
+                rows = evaluate_rules(replace(ctx, require_validated=override), ["R-90"], on_fault=on_fault, seconds=seconds)
                 gate_results[override] = sorted([*(r for r in results if r.rule != "R-90"), *rows], key=sort_key)
     default_override = ctx.config.gate_validation_override("default") if ctx.config else None
     selected_override = ctx.config.gate_validation_override(gate) if ctx.config else None

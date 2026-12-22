@@ -122,6 +122,17 @@
           "title": "Platform",
           "type": "object"
         },
+        "timings": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Timings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "tool": {
           "title": "Tool",
           "type": "string"
@@ -359,6 +370,25 @@
       "title": "ResultItem",
       "type": "object"
     },
+    "RuleSeconds": {
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "title": "Rule",
+          "type": "string"
+        },
+        "seconds": {
+          "title": "Seconds",
+          "type": "number"
+        }
+      },
+      "required": [
+        "rule",
+        "seconds"
+      ],
+      "title": "RuleSeconds",
+      "type": "object"
+    },
     "Scope": {
       "additionalProperties": false,
       "properties": {
@@ -393,6 +423,25 @@
       "title": "Scope",
       "type": "object"
     },
+    "SharedSeconds": {
+      "additionalProperties": false,
+      "properties": {
+        "seconds": {
+          "title": "Seconds",
+          "type": "number"
+        },
+        "work": {
+          "title": "Work",
+          "type": "string"
+        }
+      },
+      "required": [
+        "work",
+        "seconds"
+      ],
+      "title": "SharedSeconds",
+      "type": "object"
+    },
     "Summary": {
       "additionalProperties": false,
       "properties": {
@@ -416,6 +465,36 @@
         "worst"
       ],
       "title": "Summary",
+      "type": "object"
+    },
+    "Timings": {
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/RuleSeconds"
+          },
+          "title": "Rules",
+          "type": "array"
+        },
+        "shared": {
+          "items": {
+            "$ref": "#/$defs/SharedSeconds"
+          },
+          "title": "Shared",
+          "type": "array"
+        },
+        "total": {
+          "title": "Total",
+          "type": "number"
+        }
+      },
+      "required": [
+        "total",
+        "rules",
+        "shared"
+      ],
+      "title": "Timings",
       "type": "object"
     },
     "Verdict": {

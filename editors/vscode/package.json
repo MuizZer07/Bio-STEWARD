@@ -2,7 +2,7 @@
   "name": "bio-steward",
   "displayName": "Bio-STEWARD",
   "description": "Check research workflows, monitor running work, and review evidence and clearances in VS Code.",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "MuizZer07",
   "license": "MIT",
   "icon": "icon.png",
@@ -36,7 +36,7 @@
   ],
   "bioSteward": {
     "minimumCli": "1.0.0",
-    "testedWithCli": "1.3.0"
+    "testedWithCli": "1.4.0"
   },
   "extensionKind": [
     "workspace"
@@ -334,6 +334,13 @@
         "command": "bioSteward.approvals.sign",
         "title": "Sign in terminal",
         "shortTitle": "Sign in terminal",
+        "category": "Bio-STEWARD",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.approvals.signWithPasskey",
+        "title": "Sign with passkey",
+        "shortTitle": "Sign with passkey",
         "category": "Bio-STEWARD",
         "enablement": "isWorkspaceTrusted"
       },
@@ -1157,12 +1164,6 @@
           "when": "bioSteward.toolOpen.timeline"
         },
         {
-          "id": "bioSteward.tool.drift",
-          "name": "Milestones and Drift",
-          "contextualTitle": "Bio-STEWARD Tools",
-          "when": "bioSteward.toolOpen.drift"
-        },
-        {
           "id": "bioSteward.tool.decisions",
           "name": "Decisions",
           "contextualTitle": "Bio-STEWARD Tools",
@@ -1211,12 +1212,6 @@
           "when": "bioSteward.toolOpen.handoffs"
         },
         {
-          "id": "bioSteward.tool.sprintHistory",
-          "name": "Sprint History",
-          "contextualTitle": "Bio-STEWARD Tools",
-          "when": "bioSteward.toolOpen.sprintHistory"
-        },
-        {
           "id": "bioSteward.tool.workerAvailability",
           "name": "Worker Availability",
           "contextualTitle": "Bio-STEWARD Tools",
@@ -1227,12 +1222,6 @@
           "name": "Tokens",
           "contextualTitle": "Bio-STEWARD Tools",
           "when": "bioSteward.toolOpen.tokens"
-        },
-        {
-          "id": "bioSteward.tool.tokenTrends",
-          "name": "Token Trends",
-          "contextualTitle": "Bio-STEWARD Tools",
-          "when": "bioSteward.toolOpen.tokenTrends"
         }
       ]
     },
@@ -1353,29 +1342,9 @@
         "when": "bioSteward.handoffsEmpty == 'untrusted'"
       },
       {
-        "view": "bioSteward.tool.sprintHistory",
-        "contents": "Sprint History shows how each past sprint of your agents went: its task states, agents, outcome and time.\nOpen a Bio-STEWARD project folder.",
-        "when": "bioSteward.sprintHistoryEmpty == 'none'"
-      },
-      {
-        "view": "bioSteward.tool.sprintHistory",
-        "contents": "Sprint History shows how each past sprint of your agents went: its task states, agents, outcome and time.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
-        "when": "bioSteward.sprintHistoryEmpty == 'untrusted'"
-      },
-      {
         "view": "bioSteward.tool.workerAvailability",
         "contents": "Trust this workspace to see worker availability.\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.workerAvailabilityAccess == 'untrusted'"
-      },
-      {
-        "view": "bioSteward.tool.tokenTrends",
-        "contents": "Token Trends shows how many tokens your agents used over time, and per task accepted after review, counted from their own logs.\nOpen a Bio-STEWARD project folder.",
-        "when": "bioSteward.tokenTrendsEmpty == 'none'"
-      },
-      {
-        "view": "bioSteward.tool.tokenTrends",
-        "contents": "Token Trends shows how many tokens your agents used over time, and per task accepted after review, counted from their own logs.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
-        "when": "bioSteward.tokenTrendsEmpty == 'untrusted'"
       },
       {
         "view": "bioSteward.tool.plans",
@@ -1398,33 +1367,23 @@
         "when": "bioSteward.papersEmpty == 'untrusted'"
       },
       {
-        "view": "bioSteward.tool.drift",
-        "contents": "Milestones and Drift shows whether the work your agents do keeps to the plan, the latest target first.\nOpen a Bio-STEWARD project folder to see the state of its milestones.",
-        "when": "bioSteward.driftEmpty == 'none'"
-      },
-      {
-        "view": "bioSteward.tool.drift",
-        "contents": "Milestones and Drift shows whether the work your agents do keeps to the plan, the latest target first.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
-        "when": "bioSteward.driftEmpty == 'untrusted'"
-      },
-      {
         "view": "bioSteward.tool.timeline",
-        "contents": "Timeline puts everything your records date on one axis, newest first, so you and your agents see what happened when.\nOpen a Bio-STEWARD project folder to see its research timeline.",
+        "contents": "Where are we against the plan?\nOpen a Bio-STEWARD project folder to see its research timeline.",
         "when": "bioSteward.timelineEmpty == 'none'"
       },
       {
         "view": "bioSteward.tool.timeline",
-        "contents": "Timeline puts everything your records date on one axis, newest first, so you and your agents see what happened when.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
+        "contents": "Where are we against the plan?\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.timelineEmpty == 'untrusted'"
       },
       {
         "view": "bioSteward.tool.tokens",
-        "contents": "Tokens shows what each agent task cost, counted from the agents' own logs on this machine.\nOpen a Bio-STEWARD project folder to see token use per task window.",
+        "contents": "Where are my tokens going?\nOpen a Bio-STEWARD project folder to see token use per task window.",
         "when": "bioSteward.tokensEmpty == 'none'"
       },
       {
         "view": "bioSteward.tool.tokens",
-        "contents": "Tokens shows what each agent task cost, counted from the agents' own logs on this machine.\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
+        "contents": "Where are my tokens going?\nThis workspace is not trusted, so Bio-STEWARD reads and runs nothing (Restricted Mode).\n[Manage Workspace Trust](command:workbench.trust.manage)",
         "when": "bioSteward.tokensEmpty == 'untrusted'"
       },
       {
@@ -1798,19 +1757,9 @@
           "group": "navigation@99"
         },
         {
-          "command": "bioSteward.sprintHistory.refresh",
-          "when": "view == bioSteward.tool.sprintHistory && isWorkspaceTrusted",
-          "group": "navigation@90"
-        },
-        {
           "command": "bioSteward.workerAvailability.refresh",
           "when": "view == bioSteward.tool.workerAvailability && isWorkspaceTrusted",
           "group": "navigation@10"
-        },
-        {
-          "command": "bioSteward.help.sprintHistory",
-          "when": "view == bioSteward.tool.sprintHistory",
-          "group": "navigation@99"
         },
         {
           "command": "bioSteward.help.workerAvailability",
@@ -1819,18 +1768,8 @@
         },
         {
           "command": "bioSteward.tokenTrends.groupBy",
-          "when": "view == bioSteward.tool.tokenTrends && isWorkspaceTrusted",
+          "when": "view == bioSteward.tool.tokens && isWorkspaceTrusted",
           "group": "navigation@10"
-        },
-        {
-          "command": "bioSteward.tokenTrends.refresh",
-          "when": "view == bioSteward.tool.tokenTrends && isWorkspaceTrusted",
-          "group": "navigation@90"
-        },
-        {
-          "command": "bioSteward.help.tokenTrends",
-          "when": "view == bioSteward.tool.tokenTrends",
-          "group": "navigation@99"
         },
         {
           "command": "bioSteward.plans.refresh",
@@ -1856,16 +1795,6 @@
           "command": "bioSteward.talks.refresh",
           "when": "view == bioSteward.papers && isWorkspaceTrusted",
           "group": "actions"
-        },
-        {
-          "command": "bioSteward.drift.refresh",
-          "when": "view == bioSteward.tool.drift && isWorkspaceTrusted",
-          "group": "navigation@90"
-        },
-        {
-          "command": "bioSteward.help.drift",
-          "when": "view == bioSteward.tool.drift",
-          "group": "navigation@99"
         },
         {
           "command": "bioSteward.timeline.showSchedule",
@@ -1948,11 +1877,6 @@
           "group": "actions"
         },
         {
-          "command": "bioSteward.drift.focus",
-          "when": "view == bioSteward.tool.timeline && isWorkspaceTrusted",
-          "group": "actions"
-        },
-        {
           "command": "bioSteward.closeTool",
           "when": "view == bioSteward.tool.plans",
           "group": "navigation@100"
@@ -1960,11 +1884,6 @@
         {
           "command": "bioSteward.closeTool",
           "when": "view == bioSteward.tool.timeline",
-          "group": "navigation@100"
-        },
-        {
-          "command": "bioSteward.closeTool",
-          "when": "view == bioSteward.tool.drift",
           "group": "navigation@100"
         },
         {
@@ -2009,22 +1928,12 @@
         },
         {
           "command": "bioSteward.closeTool",
-          "when": "view == bioSteward.tool.sprintHistory",
-          "group": "navigation@100"
-        },
-        {
-          "command": "bioSteward.closeTool",
           "when": "view == bioSteward.tool.workerAvailability",
           "group": "navigation@100"
         },
         {
           "command": "bioSteward.closeTool",
           "when": "view == bioSteward.tool.tokens",
-          "group": "navigation@100"
-        },
-        {
-          "command": "bioSteward.closeTool",
-          "when": "view == bioSteward.tool.tokenTrends",
           "group": "navigation@100"
         },
         {
@@ -2077,6 +1986,10 @@
         },
         {
           "command": "bioSteward.approvals.sign",
+          "when": "false"
+        },
+        {
+          "command": "bioSteward.approvals.signWithPasskey",
           "when": "false"
         },
         {
@@ -2461,7 +2374,7 @@
         },
         {
           "command": "bioSteward.drift.focus",
-          "when": "bioSteward.shell.project"
+          "when": "false"
         },
         {
           "command": "bioSteward.decisions.focus",
@@ -2497,7 +2410,7 @@
         },
         {
           "command": "bioSteward.sprintHistory.focus",
-          "when": "bioSteward.shell.project"
+          "when": "false"
         },
         {
           "command": "bioSteward.workerAvailability.focus",
@@ -2509,7 +2422,7 @@
         },
         {
           "command": "bioSteward.tokenTrends.focus",
-          "when": "bioSteward.shell.project"
+          "when": "false"
         },
         {
           "command": "bioSteward.releaseReadiness.focus",
@@ -2583,6 +2496,12 @@
         }
       ]
     },
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "bioSteward.records",
+        "label": "Bio-STEWARD records (read-only)"
+      }
+    ],
     "configuration": {
       "title": "Bio-STEWARD",
       "properties": {
@@ -2591,6 +2510,12 @@
           "default": "",
           "scope": "machine",
           "markdownDescription": "Set the absolute path to the Bio-STEWARD command-line tool (`steward`). Leave it blank to look on `PATH`, then in the pipx and uv tool folders. Only user settings can change this. Repository virtual environments are never picked automatically."
+        },
+        "bioSteward.agents.mcpServer": {
+          "type": "boolean",
+          "default": false,
+          "scope": "machine",
+          "markdownDescription": "Allow AI agents in VS Code to read this project's Bio-STEWARD records (checks, plans, runs) through its local MCP server. The server is read-only: it cannot change records, approve work or start runs. Works only in trusted workspaces. Only user settings can change this."
         },
         "bioSteward.gate": {
           "type": "string",

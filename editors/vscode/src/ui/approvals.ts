@@ -6,6 +6,8 @@ import {
   actionableApproval, approvalSummary, APPROVAL_DETAILS_COMMAND, approvalsHtml, bindJsonCard, CARD_COMMANDS, isNonce, needsTypedName, SIGN_BUTTON,
   SIGN_COMMAND, signDialog, typedNamePrompt, VIEW_PAYLOAD_COMMAND, type ApprovalFocus, type ApprovalsBlock, type ApprovalsPage, type ApprovalsState,
   type Binding, type PayloadRead, type SignDetails,
+  PASSKEY_CODE_BUTTON, PASSKEY_COMMAND, PASSKEY_COPY_BUTTON, PASSKEY_OPEN_BUTTON, passkeyDialog, signingCodePrompt,
+  type PasskeyDetails, type PasskeyStep,
 } from '../model/approvals';
 import { orderProjects } from '../model/today';
 import type { PendingItem } from '../model/full';
@@ -14,8 +16,11 @@ import type { Project } from '../project';
 import { payloadRead, readPendingPayload, readQueueCode, type PayloadText } from '../pendingPayload';
 import { authorizePruneArgs } from '../cli/commands';
 import { boundSigningCommand, signingEnvironment } from '../cli/signing';
+import { codeNonce, parsePhoneLink, signingCode, toolWords } from '../cli/passkey';
+import type { RunResult } from '../cli/runner';
+import { approveArgs } from '../model/tonight';
 
-export { APPROVAL_DETAILS_COMMAND, SIGN_COMMAND, VIEW_PAYLOAD_COMMAND };
+export { APPROVAL_DETAILS_COMMAND, PASSKEY_COMMAND, SIGN_COMMAND, VIEW_PAYLOAD_COMMAND };
 export const APPROVALS_VIEW = 'bioSteward.approvals';
 export const APPROVALS_REFRESH_COMMAND = 'bioSteward.approvals.refresh';
 export const APPROVALS_HISTORY_COMMAND = 'bioSteward.approvals.history';
@@ -186,6 +191,7 @@ export class ApprovalsView implements vscode.WebviewViewProvider, vscode.Disposa
         return {
           root: project.root, name: project.name, index: projects.indexOf(project), approvals: project.state.approvals,
           payloads: await this.#payloads(project.root, project.state.approvals),
+          passkey: project.canSignWithPasskey,
         };
       }));
       page = { kind: 'ready', blocks };
@@ -406,6 +412,117 @@ export async function signCard(projects: readonly Project[], view: ApprovalsView
 }
 
 
+// 1.4.0 of the CLI. Sign with passkey: the modal, the typed name, the browser (or the clipboard), the code box.
+// Replaced only through the test API (Test mode).
+export interface PasskeyHooks {
+  choose?: (details: PasskeyDetails) => Promise<PasskeyStep | undefined>;
+  typeName?: (action: string) => Promise<string | undefined>;
+  openPage?: (url: string) => Promise<boolean>;
+  copyLink?: (url: string) => Promise<void>;
+  askCode?: (nonce: string) => Promise<string | undefined>;
+  // What the person is told at the end (the tool's own words on a refusal).
+  tell?: (kind: 'stored' | 'refused', text: string) => void;
+}
+
+export interface PasskeyOutcome {
+  readonly project: Project;
+  readonly step: PasskeyStep;
+  // The link that was opened or copied; undefined when the person brought a code.
+  readonly url?: string;
+  readonly result: RunResult;
+}
+
+export async function choosePasskeyStep(details: PasskeyDetails): Promise<PasskeyStep | undefined> {
+  const dialog = passkeyDialog(details);
+  const answer = await vscode.window.showWarningMessage(dialog.title, { modal: true, detail: dialog.detail.join('\n') },
+    PASSKEY_OPEN_BUTTON, PASSKEY_COPY_BUTTON, PASSKEY_CODE_BUTTON);
+  return answer === PASSKEY_OPEN_BUTTON ? 'open' : answer === PASSKEY_COPY_BUTTON ? 'copy' : answer === PASSKEY_CODE_BUTTON ? 'code' : undefined;
+}
+
+export async function askSigningCode(nonce: string): Promise<string | undefined> {
+  const box = signingCodePrompt();
+  return vscode.window.showInputBox({
+    title: box.title, prompt: box.prompt, placeHolder: 'SP1.…', ignoreFocusOut: true,
+    validateInput: (value) => (!signingCode(value) ? box.mismatch : codeNonce(value) !== nonce ? box.another : undefined),
+  });
+}
+
+function tellPasskey(kind: 'stored' | 'refused', text: string): void {
+  if (kind === 'stored') void vscode.window.showInformationMessage(text);
+  else void vscode.window.showErrorMessage(text);
+}
+
+// Sign with passkey. Returns undefined when nothing ran (a forged or stale link, a card the fresh queue does not
+// bind, no link, a declined modal, a wrong name, no code, a changed payload).
+export async function signCardWithPasskey(projects: readonly Project[], view: ApprovalsView, nonce: unknown, index: unknown,
+  generation: unknown, hooks: PasskeyHooks = {}, log?: (text: string) => void): Promise<PasskeyOutcome | undefined> {
+  const tell = hooks.tell ?? tellPasskey;
+  const card = await findCard(projects, view, nonce, index, generation, log);
+  if (!card) return undefined;
+  const { project, payload, binding } = card;
+  if (binding.kind !== 'bound') {
+    log?.(`[${project.name}] Approvals: ${payload.nonce.slice(0, 12)} is display-only (${binding.reason}); nothing done`);
+    return undefined;
+  }
+  const cli = project.cliPath;
+  if (!cli || !project.canSignWithPasskey) return undefined;
+  const made = await project.passkeyLink(binding.item.nonce);
+  const link = made.kind === 'completed' && made.exitCode === 0 ? parsePhoneLink(made.stdout, payload.sha256) : undefined;
+  if (!link) {
+    const why = made.kind === 'completed' ? toolWords(made.stderr) : '';
+    tell('refused', `Bio-STEWARD made no signing link for this request.${why ? ` The command-line tool says: ${why}` : ''} You can still sign in the terminal.`);
+    return undefined;
+  }
+  const warning = made.kind === 'completed' ? toolWords(made.stderr.replace(/^steward: warning: /, '')) : '';
+  const { action, summary, expires } = binding.fields;
+  const line = `${cli} authorize receive CODE --repo ${project.root}`;
+  const details: PasskeyDetails = { project: project.name, action, summary, expires, nonce: binding.item.nonce,
+    sha256: payload.sha256, line, page: link.page, ...(warning ? { warning } : {}) };
+  const step = await (hooks.choose ?? choosePasskeyStep)(details);
+  if (!step) return undefined;
+  if (needsTypedName(action) && await (hooks.typeName ?? typeActionName)(action) !== action) return undefined;
+  // The world may have changed while a dialog was open: go on only if the project, its CLI and the bytes shown stand.
+  const stands = async (): Promise<boolean> => {
+    if (!vscode.workspace.isTrusted || !project.state.trusted || project.cliPath !== cli) return false;
+    const fresh = await findCard(projects, view, nonce, index, generation, log,
+      { root: project.root, nonce: payload.nonce, sha256: payload.sha256, item: card.item });
+    return fresh?.binding.kind === 'bound' && fresh.project === project && project.cliPath === cli;
+  };
+  if (!await stands()) {
+    await approvalUnavailable(projects, view, index);
+    return undefined;
+  }
+  if (step === 'open') {
+    const opened = await (hooks.openPage ?? ((url: string) => Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(url, true)))))(link.url);
+    if (!opened) {
+      tell('refused', 'Bio-STEWARD could not open the signing page in a browser. Choose Copy link and open it yourself.');
+      return undefined;
+    }
+  } else if (step === 'copy') {
+    await (hooks.copyLink ?? ((url: string) => Promise.resolve(vscode.env.clipboard.writeText(url))))(link.url);
+    vscode.window.setStatusBarMessage('Bio-STEWARD: The signing link is copied. Open it on the device that holds your passkey.', 15000);
+  }
+  const code = signingCode(await (hooks.askCode ?? askSigningCode)(binding.item.nonce));
+  if (!code) return undefined;
+  // The code names its request: one made for another request is never passed on, whatever the box let through.
+  if (codeNonce(code) !== binding.item.nonce) {
+    tell('refused', `Bio-STEWARD: ${signingCodePrompt().another}`);
+    return undefined;
+  }
+  const result = await project.receivePasskeyCode(code, stands);
+  if (result.kind === 'unconfirmed') {
+    await approvalUnavailable(projects, view, index);
+    return undefined;
+  }
+  if (result.kind === 'completed' && result.exitCode === 0) {
+    tell('stored', `Bio-STEWARD: ${toolWords(result.stdout) || 'the signature is stored'}.`);
+  } else {
+    const why = result.kind === 'completed' ? toolWords(result.stderr) || `exit ${result.exitCode}` : result.kind;
+    tell('refused', `Bio-STEWARD: the code was not accepted and nothing was signed. The command-line tool says: ${why}`);
+  }
+  return { project, step, ...(step === 'code' ? {} : { url: link.url }), result };
+}
+
 export function openApprovalCleanup(project: Project): vscode.Terminal | undefined {
   const program = project.cliPath;
   if (!program || !project.canPruneApprovals || !vscode.workspace.isTrusted) return;
@@ -413,6 +530,17 @@ export function openApprovalCleanup(project: Project): vscode.Terminal | undefin
     name: `Clean up approvals · ${project.name}`, cwd: project.root, shellPath: program, shellArgs: [...authorizePruneArgs()],
     strictEnv: true, env: { ...signingEnvironment(process.env) }, isTransient: true,
   });
+  terminal.show();
+  return terminal;
+}
+
+// 1.4.0 (D1): an approval opens as signing does: the checked program itself, in an environment that no workspace setting
+// changes. The program shows each run and asks y or n.
+export function openRunApproval(project: Project, ids: readonly string[]): vscode.Terminal | undefined {
+  const program = project.cliPath;
+  if (!program || !vscode.workspace.isTrusted) return;
+  const terminal = vscode.window.createTerminal({ name: 'Approve runs', cwd: project.root, shellPath: program,
+    shellArgs: [...approveArgs(ids)], strictEnv: true, env: { ...signingEnvironment(process.env) }, isTransient: true });
   terminal.show();
   return terminal;
 }

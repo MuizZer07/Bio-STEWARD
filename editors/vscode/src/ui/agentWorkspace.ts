@@ -1,10 +1,9 @@
 import { toolView } from '../model/cockpit';
-// The Agents group's history panels (RELEASE_v0.27.0_SPEC B01): Handoffs, Sprint History and Token Trends, and the
-// Token Trends chart page. The chart is the CLI's SVG shown as an <img> data URI in a webview with no script, no
+// Handoffs and the Tokens trend chart page. The chart is the CLI's SVG shown as an <img> data URI in a webview with no script, no
 // command links and no local resources, under a content security policy that allows data images only.
 import * as vscode from 'vscode';
 import {
-  handoffNodes, projectsOfferTrendPeriods, sprintHistoryNodes, TREND_GROUPING_LABELS, trendGroupings, trendNodes, type TrendGrouping,
+  handoffNodes, projectsOfferTrendPeriods, TREND_GROUPING_LABELS, trendGroupings, type TrendGrouping,
 } from '../model/agentWorkspace';
 import { fullProblem } from '../model/full';
 import { chartHtml, type ChartImage } from '../model/researchMap';
@@ -21,30 +20,17 @@ const trendTitle =(project: Project, by: TrendGrouping) => `Token trend ${TREND_
 
 export class AgentWorkspaceViews implements vscode.Disposable {
   readonly handoffsTree = new NodeTree();
-  readonly sprintHistoryTree = new NodeTree();
-  readonly trendsTree = new NodeTree();
   readonly #views = [
     this.handoffsTree.createView(toolView('handoffs'), { showCollapseAll: true }),
-    this.sprintHistoryTree.createView(toolView('sprintHistory'), { showCollapseAll: true }),
-    this.trendsTree.createView(toolView('tokenTrends'), { showCollapseAll: true }),
   ];
   readonly #pages = new Map<Project, ChartPage>();
 
   update(projects: readonly Project[], trusted: boolean): void {
     const empty = !trusted ? 'untrusted' : projects.length ? '' : 'none';
-    for (const key of ['handoffsEmpty', 'sprintHistoryEmpty', 'tokenTrendsEmpty']) {
-      void vscode.commands.executeCommand('setContext', `bioSteward.${key}`, empty);
-    }
+    void vscode.commands.executeCommand('setContext', 'bioSteward.handoffsEmpty', empty);
     const ordered = trusted ? orderProjects(projects.filter((p) => p.state.trusted), (p) => p.state.audit, (p) => p.state.next) : [];
     this.handoffsTree.set(handoffNodes(ordered.map((p) => ({
       root: p.root, name: p.name, read: p.state.handoffs,
-    }))));
-    this.sprintHistoryTree.set(sprintHistoryNodes(ordered.map((p) => ({
-      root: p.root, name: p.name, read: p.state.sprintHistory,
-    }))));
-    this.trendsTree.set(trendNodes(ordered.map((p) => ({
-      root: p.root, name: p.name, read: p.state.tokensTrend,
-      image: p.state.tokensTrendImage, names: p.state.tokenTrendTaskTitles, by: p.state.tokensTrendBy ?? 'sprint', logs: p.state.tokensTrendLogs,
     }))));
     for (const [project, page] of this.#pages) {
       if (!ordered.includes(project)) {
@@ -105,7 +91,5 @@ export class AgentWorkspaceViews implements vscode.Disposable {
     this.#pages.clear();
     for (const view of this.#views) view.dispose();
     this.handoffsTree.dispose();
-    this.sprintHistoryTree.dispose();
-    this.trendsTree.dispose();
   }
 }

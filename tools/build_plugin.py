@@ -50,7 +50,7 @@ def current() -> dict[str, bytes]:
     for p in sorted(OUT.rglob("*")):
         if p.is_symlink():  # AA9: a linked payload entry is never current, whatever its bytes
             return {"(link)": b""}
-        if p.is_file():
+        if p.is_file() and p.name != ".DS_Store":  # Finder writes these; they are ignored by git
             out[p.relative_to(OUT).as_posix()] = p.read_bytes()
     return out
 

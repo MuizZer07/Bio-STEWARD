@@ -191,11 +191,11 @@ jobs:
           printf '%s  SHA256SUMS\n' "$MANIFEST_SHA256" | sha256sum --check --strict -
           sha256sum --check --strict SHA256SUMS
           diff -u <(awk '$2 ~ /^dist\// { print $2 }' SHA256SUMS | sort) <(find dist -mindepth 1 | sort)
-      - uses: pypa/gh-action-pypi-publish@ed0c53931b1dc9bd32cbe73a98c7f6766f8a527e # v1.13.0
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: release/dist/
-          # The build job checks the metadata with a current twine. The action's own twine rejected
-          # Metadata-Version 2.5 (v1.2.0), which PyPI accepts.
+          # The build job checks the metadata with a current twine. v1.13.0's own twine refused Metadata-Version 2.5
+          # at upload (v1.3.0); v1.14.3 carries twine 7.0.0 and packaging 26.2.
           verify-metadata: false
 
   # 1.3 (PLAN_v1.3.0_sprints §4.2): Marketplace tokens ended 2026-12-01 and Entra ID needs Azure IDs, so the

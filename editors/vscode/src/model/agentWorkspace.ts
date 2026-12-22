@@ -535,6 +535,16 @@ export function headlineNodes(root: string, doc: TokensTrendDocument): ViewNode[
   ];
 }
 
+// Omit a trend with no measured groups or unmatched tasks. Keep diagnostic rows when a read failed.
+export function visibleTrendRows(inputs: readonly TrendInput[]): ViewNode[] {
+  return trendNodes(inputs.filter(({ read }) => read?.kind === 'failed' || read?.kind === 'unreadable' ||
+    (read?.kind === 'ready' && (read.doc.groups.length > 0 || read.doc.tasks_without_usage.length > 0 || read.doc.issues.length > 0))));
+}
+
+export function trendSection(rows: readonly ViewNode[]): ViewNode[] {
+  return rows.length ? [{ id: 'tokens/trend', kind: 'shell-section', label: 'Trend', children: rows }] : [];
+}
+
 export function trendNodes(inputs: readonly TrendInput[]): ViewNode[] {
   return perProject(inputs, 'token-trends', ({ root, read, by, image, logs, names }, note) => {
     // T8: the headline first, above the chart row, when the CLI sent one.

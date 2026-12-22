@@ -48,7 +48,7 @@ export function unverifiedMessage(item: PendingItem): string {
 
 // The actions whose ✍ Sign also asks the person to type the action's name (design v0.8 §2.1).
 export const TYPED_NAME_ACTIONS: readonly string[] = Object.freeze([
-  'unseal', 'freeze.confirmatory', 'policy.change', 'waive', 'pin.retire', 'amend',
+  'unseal', 'freeze.confirmatory', 'policy.change', 'waive', 'pin.retire', 'amend', 'freeze.supersede', 'freeze.retire',
 ]);
 
 export const needsTypedName = (action: string): boolean => TYPED_NAME_ACTIONS.includes(action);
@@ -87,6 +87,51 @@ export function signDialog(details: SignDetails): { readonly title: string; read
   };
 }
 
+// 1.4.0 of the CLI: the same request, signed with a passkey in the browser (this device's, or another device's).
+export const PASSKEY_LABEL = 'Sign with passkey';
+export const PASSKEY_OPEN_BUTTON = 'Open signing page';
+export const PASSKEY_COPY_BUTTON = 'Copy link for another device';
+export const PASSKEY_CODE_BUTTON = 'Paste existing code';
+export type PasskeyStep = 'open' | 'copy' | 'code';
+
+export interface PasskeyDetails extends SignDetails {
+  // The signing page's address, without the request.
+  readonly page: string;
+  // What the command-line tool warned of when it made the link (no trusted passkey here yet, for example).
+  readonly warning?: string;
+}
+
+export function passkeyDialog(details: PasskeyDetails): { readonly title: string; readonly detail: readonly string[] } {
+  return {
+    title: `Sign ${details.action} in ${details.project} with a passkey?`,
+    detail: [
+      `Action: ${details.action}`,
+      `Summary: ${details.summary}`,
+      `Expires: ${details.expires}`,
+      `Nonce: ${details.nonce}`,
+      `Request SHA-256 (verified against the approvals list and the link): ${details.sha256}`,
+      '',
+      ...(details.warning ? [`The command-line tool warns: ${details.warning}`, ''] : []),
+      `Signing page: ${details.page}`,
+      '',
+      'Review and sign the request on the signing page with your passkey. Copy the code it shows and paste it back here. ' +
+        'The command-line tool checks the code against the request file and the passkeys this project trusts before ' +
+        'anything is stored:',
+      `  ${details.line}`,
+    ],
+  };
+}
+
+export function signingCodePrompt(): { readonly title: string; readonly prompt: string; readonly mismatch: string; readonly another: string } {
+  return {
+    title: 'Paste the code from the signing page',
+    prompt: 'After you sign, the page shows a code that starts with SP1. Copy it and paste it here. You can close this ' +
+      `box and come back later: ${PASSKEY_LABEL}, then ${PASSKEY_CODE_BUTTON}.`,
+    mismatch: 'A signing code starts with SP1. and is one long word. Copy the whole code from the signing page.',
+    another: 'This code is for another request. Paste the code the signing page showed for this one.',
+  };
+}
+
 // The box a high-stakes action adds after the modal: the person types the action's name.
 export function typedNamePrompt(action: string): { readonly title: string; readonly prompt: string; readonly mismatch: string } {
   return {
@@ -104,7 +149,8 @@ export const isNonce = (value: unknown): value is string => typeof value === 'st
 // CLI 0.20.6 `authorize.HEADER`, `FIELDS` and `ACTIONS`.
 const PAYLOAD_HEADER = 'steward-authorization/1';
 const PAYLOAD_FIELDS = ['repo_id', 'action', 'object', 'scope', 'budget', 'expires', 'baseline', 'nonce'] as const;
-const PAYLOAD_ACTIONS: readonly string[] = ['spend', 'amend', 'unseal', 'freeze.confirmatory', 'waive', 'policy.change', 'anchor', 'pin.retire'];
+const PAYLOAD_ACTIONS: readonly string[] = ['spend', 'amend', 'unseal', 'freeze.confirmatory', 'waive', 'policy.change', 'anchor', 'pin.retire',
+  'freeze.supersede', 'freeze.retire', 'run.approve'];
 
 export type PayloadFields = Readonly<Record<typeof PAYLOAD_FIELDS[number] | 'summary', string>>;
 
@@ -225,6 +271,8 @@ export interface ApprovalsBlock {
   // By full nonce: the payload files of this project's own `.steward/pending/`. A prefix not here is a
   // peer's payload (or a file the extension cannot read): its card has no View and no Sign.
   readonly payloads: ReadonlyMap<string, PayloadRead>;
+  // The project's CLI makes signing links and checks signing codes (1.4.0+): its cards offer the passkey too.
+  readonly passkey?: boolean;
 }
 
 function detailRows(item: PendingItem | undefined): string[] {
@@ -247,9 +295,10 @@ export type ApprovalsPage =
 
 export const VIEW_PAYLOAD_COMMAND = 'bioSteward.approvals.viewPayload';
 export const SIGN_COMMAND = 'bioSteward.approvals.sign';
+export const PASSKEY_COMMAND = 'bioSteward.approvals.signWithPasskey';
 export const APPROVAL_DETAILS_COMMAND = 'bioSteward.approvals.details';
 export const WORKSPACE_TRUST_COMMAND = 'workbench.trust.manage';
-export const CARD_COMMANDS: readonly string[] = Object.freeze([VIEW_PAYLOAD_COMMAND, SIGN_COMMAND, APPROVAL_DETAILS_COMMAND, 'bioSteward.upgradeCli', WORKSPACE_TRUST_COMMAND]);
+export const CARD_COMMANDS: readonly string[] = Object.freeze([VIEW_PAYLOAD_COMMAND, SIGN_COMMAND, PASSKEY_COMMAND, APPROVAL_DETAILS_COMMAND, 'bioSteward.upgradeCli', WORKSPACE_TRUST_COMMAND]);
 
 export function escapeHtml(text: string): string {
   return text.replace(/[\p{Cc}\p{Bidi_Control}]/gu, (character) =>
@@ -259,7 +308,7 @@ export function escapeHtml(text: string): string {
 
 // A command URI with exactly the three arguments a card may carry: the full nonce, the project index and the
 // generation of the page it is on.
-export function cardUri(command: typeof VIEW_PAYLOAD_COMMAND | typeof SIGN_COMMAND, nonce: string, index: number, generation: number): string {
+export function cardUri(command: typeof VIEW_PAYLOAD_COMMAND | typeof SIGN_COMMAND | typeof PASSKEY_COMMAND, nonce: string, index: number, generation: number): string {
   if (!isNonce(nonce) || !Number.isSafeInteger(index) || index < 0 || !Number.isSafeInteger(generation) || generation < 0) {
     throw new Error('Invalid card reference');
   }
@@ -272,7 +321,8 @@ export const approvalTitle = (action: string): string => {
   const titles: Readonly<Record<string, string>> = {
     spend: 'Approve spending', amend: 'Amend the protocol', unseal: 'Unseal the data',
     'freeze.confirmatory': 'Freeze the protocol', waive: 'Waive a finding', 'policy.change': 'Change the policy',
-    anchor: 'Record an anchor', 'pin.retire': 'Retire a pin',
+    anchor: 'Record an anchor', 'pin.retire': 'Retire a pin', 'freeze.supersede': 'Replace a frozen set',
+    'freeze.retire': 'Retire a frozen set', 'run.approve': 'Start one long run',
   };
   return Object.hasOwn(titles, action) ? titles[action] : 'Review an approval request';
 };
@@ -302,7 +352,9 @@ function card(item: PendingItem, block: ApprovalsBlock, generation: number, posi
   }
   if (!history && item.state === 'waiting') {
     if (read?.kind === 'read' && bound) {
-      parts.push(`<p><a href="${escapeHtml(cardUri(SIGN_COMMAND, read.nonce, block.index, generation))}"><b>Sign in terminal</b></a></p>`);
+      const passkey = block.passkey
+        ? ` · <a href="${escapeHtml(cardUri(PASSKEY_COMMAND, read.nonce, block.index, generation))}"><b>${PASSKEY_LABEL}</b></a>` : '';
+      parts.push(`<p><a href="${escapeHtml(cardUri(SIGN_COMMAND, read.nonce, block.index, generation))}"><b>Sign in terminal</b></a>${passkey}</p>`);
     } else if (read?.kind === 'read') {
       const reason = read.binding?.kind === 'display-only' ? read.binding.explanation : 'the approval has not been checked against its request file';
       parts.push(`<p>Cannot be signed here: ${escapeHtml(reason)}. Refresh Approvals and review the request again.</p>`);

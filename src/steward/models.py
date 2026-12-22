@@ -264,6 +264,9 @@ class RunSection(Strict):
     socket_timeout_s: float | None = Field(default=None, gt=0)  # REQ-009: passed as STEWARD_SOCKET_TIMEOUT
     disk_free_mb: float | None = Field(default=None, ge=0)
     slots: dict[str, Annotated[int, Field(ge=1)]] = Field(default_factory=dict)
+    queue: str = "development/run-queue.jsonl"                  # 1.4.0 B1: runs kept for later
+    queue_mem_mb: float | None = Field(default=None, gt=0)      # memory that runs planned side by side may use
+    ask_over_min: float | None = Field(default=None, gt=0)      # a longer run: ask "now, or later?"
     slots_dir: str | None = None  # SR-001: a directory shared by checkouts (~ expanded); STEWARD_SLOTS_DIR overrides
 
 
@@ -274,6 +277,7 @@ class PolicySection(Strict):
     allowed_signers: str = "development/allowed_signers"
     revoked: str = "development/revoked.txt"
     ledger: str = "development/authorizations.jsonl"
+    signing_page: str | None = None  # 1.4.0: the phone signing page, for people who host their own copy
     state: Literal["active", "pending"] = "active"  # REQ-016: declared, trust root not set up yet
 
 

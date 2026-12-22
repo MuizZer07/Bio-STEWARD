@@ -42,6 +42,13 @@ repository are carried back to the private one by hand.
 
 ## Bio-STEWARD release-day checklist
 
+0. Before tagging, finalize the release commit: date both CHANGELOG headings and CITATION.cff, and make README.md
+   name the release itself (the version badge `version-X.Y.Z stable` and the status line "latest release `vX.Y.Z`",
+   with no candidate wording). The public repository shows that README until the next release.
+   `python tools/check_release_identity.py --final` refuses the commit otherwise.
+   If `docs/sign.html` changed since the last release, also put the new file on the `gh-pages` branch of the public
+   repository (it holds that file and an empty `.nojekyll` only). People sign on their phones at that address, and
+   `steward authorize phone check` compares it with the page the release ships.
 1. Create the GitHub Release from the public tag. **Publish release** builds the Python distributions and the VSIX,
    records their SHA-256 checksums in the job summary and checks which versions are new.
 2. Review the build summary and the version decisions. The maintainer reviews the `pypi` and `marketplace` deployments
@@ -50,8 +57,8 @@ repository are carried back to the private one by hand.
 3. **Upload the VSIX to the VS Code Marketplace by hand** (about 2 minutes; 1.3 onwards). Marketplace personal access
    tokens ended on 2026-12-01, and the automated job needs Azure IDs, so the `publish-marketplace` job is skipped
    unless the repository variable `MARKETPLACE_AUTOMATED` is `true`.
-   1. Download `bio-steward-X.Y.Z.vsix` and `SHA256SUMS` from the GitHub Release.
-   2. Check it: `shasum -a 256 -c SHA256SUMS --ignore-missing` (macOS) or `sha256sum -c SHA256SUMS --ignore-missing`.
+   1. Download `bio-steward-X.Y.Z.vsix` and `bio-steward-X.Y.Z.vsix.sha256` from the GitHub Release.
+   2. Check it: `shasum -a 256 -c bio-steward-X.Y.Z.vsix.sha256` (macOS) or `sha256sum -c bio-steward-X.Y.Z.vsix.sha256`.
    3. Sign in to the Marketplace publisher management page with the publisher's Microsoft account, open
       **bio-steward**, choose **⋯ → Update**, and upload that VSIX.
 4. Verify all three listings: run **Verify listings** with the CLI and extension versions,
