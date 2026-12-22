@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-9WJo975XGooYnEwH5pGybsQ9fSEI0IIrqDLgjFTyEl0='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-vCckiTCGuBruzKvesmrsOrOynsLbLzczcaQo8xYApyE='; base-uri 'none'; form-action 'none'">
 <title>Sign a Steward request</title>
 <style>
 :root { color-scheme: light dark; --bg: #fff; --ink: #1b1f24; --soft: #5b6470; --line: #d9dee4; --card: #f5f7f9; --go: #17713f; --warn: #8a3b00; --warnbg: #fff2e2; }
@@ -166,7 +166,7 @@ function review(req) {
     try {
       const text = await sign(req, location.hostname, location.origin);
       code("Signed. Now paste the code", text,
-        el("p", null, "Copy this code and paste it into the chat. Your computer checks it before anything counts as approved."),
+        el("p", null, "Copy this code and paste it where you started: the chat with your agent, or the box in VS Code. Your computer checks it before anything counts as approved."),
         el("p", { className: "soft" }, `${verb} · ${visible(f.repo_id)} · request ${f.nonce.slice(0, 8)}. The code works once, for this request only.`));
     } catch (e) {
       failed.textContent = e.name === "NotAllowedError" ? "Not signed. It was cancelled, or this device has no signing key." : `Not signed: ${e.message}.`;
@@ -199,7 +199,7 @@ function setup() {
 }
 
 function start() {
-  const hash = location.hash.slice(1);
+  const hash = location.hash.slice(1).replace(/^s%3[Dd]/, "s="); // an app that opens the link may encode the "="
   if (self !== top) return wrong("This page was opened inside another page.");
   if (!globalThis.PublicKeyCredential || !globalThis.isSecureContext) return wrong("This browser cannot use passkeys here. Open the link in Safari.");
   if (hash === "add") return setup();
