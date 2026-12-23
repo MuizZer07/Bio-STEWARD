@@ -55,6 +55,9 @@ applications of it; where they differ, the constitution wins.
     (Muiz, 2026-12-22: "GO with refinements. Approved to proceed with Slice 1"). Private video work stays in
     `development/videos/`; public examples and fixtures are synthetic.
 
+  - v1.6.0, passkey first (CLI and extension), per [RELEASE_v1.6.0_SPEC](development/design/RELEASE_v1.6.0_SPEC.md), parts A to D
+    without B2 (Muiz, 2026-12-23: "yes, add my passkey and go ahead with 1.6.0").
+
   Granted by Muiz, 2026-11-23 (v0.6.3 and v0.7: "You go ahead with next release with the fixes and our roadmap";
   v0.8: "yes, go ahead with v0.8 after the release"; 0.9.0: "Can we go for 0.9.0 with the deferred ones althogethar
   after 0.8.1 … lets release this and keep working towards our 0.9.0 goals").

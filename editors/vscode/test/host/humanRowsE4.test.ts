@@ -21,10 +21,17 @@ function find(tree: NodeTree, match: (node: ViewNode) => boolean): ViewNode {
   return row;
 }
 
-function click<T = vscode.Uri>(tree: NodeTree, node: ViewNode): Thenable<T> {
-  const command = tree.getTreeItem(node).command;
-  assert.ok(command, node.label);
-  return vscode.commands.executeCommand<T>(command.command, ...command.arguments ?? []);
+// A refresh in the background replaces the rows, and the view then ignores a click on an old one. A person clicks the row
+// on the screen, so a replaced row is clicked again under its id. An ignored click on a current row stays a failure.
+async function click<T = vscode.Uri>(tree: NodeTree, node: ViewNode): Promise<T> {
+  for (let row = node, attempt = 0; ; attempt++) {
+    const command = tree.getTreeItem(row).command;
+    assert.ok(command, row.label);
+    const result = await vscode.commands.executeCommand<T>(command.command, ...command.arguments ?? []);
+    if (result !== undefined || tree.has(row) || attempt === 5) return result;
+    const { id } = row;
+    row = find(tree, (current) => current.id === id);
+  }
 }
 
 async function summary(uri: vscode.Uri): Promise<string> {

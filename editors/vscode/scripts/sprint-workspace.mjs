@@ -33,7 +33,13 @@ export function buildSprintWorkspace(dir) {
   writeFileSync(join(root, '.gitignore'), '.steward/\n');
   const sprints = join(root, 'development', 'sprints');
   mkdirSync(sprints, { recursive: true });
-  writeFileSync(join(sprints, `${SPRINT_ID}.toml`), readFileSync(join(recorded, `${SPRINT_ID}.toml`)));
+  // The view shows a sprint with nothing running only inside its window, and the recorded one ended on 2026-12-11: the copy
+  // stays open for another day, so the tests do not depend on the date they run on.
+  const plan = readFileSync(join(recorded, `${SPRINT_ID}.toml`), 'utf8');
+  const end = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().replace(/\.\d+Z$/, 'Z');
+  const open = plan.replace(/^(window = \{ start = \S+, end = )\S+( \})$/m, `$1${end}$2`);
+  if (open === plan) throw new Error('the recorded sprint has no window to extend');
+  writeFileSync(join(sprints, `${SPRINT_ID}.toml`), open);
   const lines = readFileSync(join(recorded, `${SPRINT_ID}.jsonl`), 'utf8').split('\n');
   writeFileSync(join(sprints, `${SPRINT_ID}.jsonl`), `${lines.slice(0, 4).join('\n')}\n`);
   git(root, 'add', '-A');

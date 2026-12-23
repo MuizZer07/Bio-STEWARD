@@ -234,3 +234,7 @@ change its windows.
 `steward issue "…"` or `steward issue --from-last-error` files a screened defect item in `exchange/outbox/`,
 addressed to `STW` (or `[report] to`); the toolkit side groups what it receives with `steward issues inbox`. Filing
 needs no network. See [Report a toolkit defect](report-a-defect.md).
+
+## Correct a response you sent
+A sent response is never edited. `steward exchange respond ABC-REQ-007 --correct XYZ-RSP-012 --note "The version is 1.2.1."`
+writes a new response that names the wrong one. It works for a finished item too, and no state changes.

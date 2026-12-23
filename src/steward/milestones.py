@@ -204,7 +204,7 @@ def _lines(r: dict[str, Any]) -> list[str]:
         unverified = s.get("unverified", [])
         signable = [action for action in s["waiting"] if action not in unverified]
         out.append(f"          signatures: needs {', '.join(s['needed'])}" + (
-            f"; waiting to be signed: {', '.join(signable)} (steward authorize sign-pending)" if signable else "") + (
+            f"; waiting to be signed: {', '.join(signable)} (steward authorize pending)" if signable else "") + (
             f"; unverified: {', '.join(unverified)} (steward authorize pending)" if unverified else ""))
     return out
 

@@ -2093,11 +2093,14 @@ def r33(ctx: Ctx) -> list[Result]:
     queued = [q for q in az.pending(ctx.root) if q["state"] == "waiting" and q.get("action") == "policy.change"
               and q.get("object") == wt and q.get("repo_id") == ctx.config.steward.repo_id
               and q.get("baseline") == base]  # U1 (0.12.0): this repository's request, against the trusted baseline
-    if queued:  # 0.12.0 deferred signing: exactly this change is prepared and waits for the human's signature
+    if queued:
+        from . import signing
+
+        # 0.12.0 deferred signing: exactly this change is prepared and waits for the human's signature
         return [result("R-33", ".", Status.INCOMPLETE, "policy change prepared and awaiting your signature",
                        details + [{"code": "R-33.changed", "path": p} for p in changed]
                        + [{"code": "R-33.awaiting_signature", "value": q["nonce"],
-                           "message": f"sign with: steward authorize sign {q['nonce']} (or steward authorize sign-pending); "
+                           "message": f"sign with: {signing.inline(ctx.root, ctx.config, q['nonce'])}; "
                                       f"expires {q['expires']}"} for q in queued])]
     return [result("R-33", ".", Status.FAIL, "policy files differ from the baseline without a verified policy.change authorization",
                    details + [{"code": "R-33.changed", "path": p} for p in changed]

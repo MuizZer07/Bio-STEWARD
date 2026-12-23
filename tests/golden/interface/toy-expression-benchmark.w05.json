@@ -59,7 +59,8 @@
           "reason": "no_local_checkout"
         }
       ],
-      "waiting": 1
+      "waiting": 1,
+      "passkey": "none"
     }
   },
   "channel status": {

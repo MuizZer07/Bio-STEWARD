@@ -424,6 +424,24 @@ def _ordered(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(results, key=lambda r: (ORDER.index(r["status"]), r["rule"], r["subject"]))
 
 
+def skipped_lines(rows: list[dict[str, str]], each: int = 5) -> list[str]:
+    """1.6.0: a few files by name; more of them as one line per reason, with the folders that hold the most."""
+    if len(rows) <= each:
+        return [f"Not evaluated: {n['path']} ({n['reason']})" for n in rows]
+    from collections import Counter
+
+    by_reason: dict[str, Counter[str]] = {}
+    for n in rows:
+        parts = n["path"].split("/")
+        by_reason.setdefault(n["reason"], Counter())["/".join(parts[:-1][:3]) or "."] += 1
+    out = []
+    for reason, folders in sorted(by_reason.items()):
+        top = sorted(folders.items(), key=lambda x: (-x[1], x[0]))
+        out.append(f"Not evaluated: {sum(folders.values())} file(s) ({reason}): "
+                   + ", ".join(f"{k} {c}" for k, c in top[:4]) + (f", {len(top) - 4} more folder(s)" if len(top) > 4 else ""))
+    return out + ["Each file by name: steward check --format json (coverage.not_evaluated)"]
+
+
 def render_text(report: dict[str, Any]) -> str:
     v = report["verdict"]
     lines = []
@@ -440,8 +458,7 @@ def render_text(report: dict[str, Any]) -> str:
     lines += _gate_lines(v["gates"], _fresh_project(v, config_broken))
     lines.append(kits_line(v["results"], v["coverage"].get("areas"), scope=v.get("scope")))
     lines += recommendations(v["results"])
-    for n in v["coverage"]["not_evaluated"]:
-        lines.append(f"Not evaluated: {n['path']} ({n['reason']})")
+    lines += skipped_lines(v["coverage"]["not_evaluated"])
     lines.append(v["coverage"]["statement"])
     return "\n".join(lines) + "\n"
 

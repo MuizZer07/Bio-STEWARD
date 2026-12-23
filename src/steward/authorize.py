@@ -22,8 +22,8 @@ from typing import Any
 
 from . import fsutil
 
-ACTIONS = ("freeze.supersede", "release.go-public", "release.publish", "spend", "amend", "unseal", "freeze.confirmatory", "waive", "policy.change", "anchor", "pin.retire", "freeze.retire", "run.approve")
-SINGLE_USE = ("freeze.supersede", "release.go-public", "release.publish", "amend", "unseal", "freeze.confirmatory", "waive", "policy.change", "pin.retire", "freeze.retire", "run.approve")
+ACTIONS = ("freeze.supersede", "release.go-public", "release.publish", "release.preview", "spend", "amend", "unseal", "freeze.confirmatory", "waive", "policy.change", "anchor", "pin.retire", "freeze.retire", "run.approve")
+SINGLE_USE = ("freeze.supersede", "release.go-public", "release.publish", "release.preview", "amend", "unseal", "freeze.confirmatory", "waive", "policy.change", "pin.retire", "freeze.retire", "run.approve")
 HEADER = "steward-authorization/1"
 PENDING_MAX_BYTES = 1 << 20
 PENDING_ACTION_STATES = ("waiting", "unverified")
@@ -879,7 +879,7 @@ def record_release_outcome(root: Path, cfg: Any, verified: Verified, outcome: st
     from .fsutil import escapes_root
     from .ledger import Ledger
 
-    if verified.payload["action"] not in ("release.publish", "release.go-public") or outcome not in RELEASE_OUTCOMES:
+    if verified.payload["action"] not in ("release.publish", "release.go-public", "release.preview") or outcome not in RELEASE_OUTCOMES:
         raise AuthError("outcome", "invalid release outcome")
     path = _baseline_policy(root, verified.baseline).get("ledger", "development/authorizations.jsonl")
     if not isinstance(path, str) or escapes_root(path) or not Path(path).name:
@@ -894,6 +894,17 @@ def record_release_outcome(root: Path, cfg: Any, verified: Verified, outcome: st
         return "release_outcome", {"nonce": nonce, "tag": verified.tag, "outcome": outcome}
 
     Ledger(root / path, "authorizations", cfg.steward.repo_id, base=root).transaction(decide)
+
+
+def release_outcomes(root: Path, cfg: Any) -> dict[str, str]:
+    """nonce -> the recorded outcome of a consumed release clearance, from the working tree's ledger."""
+    from .ledger import verify as lverify
+
+    path = root / cfg.policy.ledger
+    if not path.is_file():
+        return {}
+    return {e["nonce"]: e["outcome"] for e in lverify(path).entries if e.get("kind") == "release_outcome"
+            and isinstance(e.get("nonce"), str) and isinstance(e.get("outcome"), str)}
 
 
 def tag_times(root: Path) -> dict[str, int]:

@@ -216,10 +216,12 @@ export interface PendingDocument {
   readonly items: readonly PendingItem[];
   readonly waiting: number;
   readonly skipped: readonly { readonly peer: string; readonly reason: string }[];
+  // CLI 1.6.0: whether a passkey for the signing page is trusted here ('trusted'), only in another project, or nowhere.
+  readonly passkey?: string | null;
 }
 
 const validatePending = ajv.compile<PendingDocument>(object(['schema', 'items', 'waiting', 'skipped'], {
-  ...tagged('steward.authorize_pending/0.1'), waiting: count,
+  ...tagged('steward.authorize_pending/0.1'), waiting: count, passkey: nullableText,
   items: list(object(['nonce', 'payload_sha256', 'repo_id', 'project', 'peer', 'requester', 'action', 'object', 'scope',
     'budget', 'expires', 'baseline', 'state', 'tag', 'path'], {
     nonce: text, payload_sha256: { type: 'string', pattern: '^[0-9a-f]{64}$' },

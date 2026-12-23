@@ -4,7 +4,7 @@
 
 # Bio-STEWARD
 
-Release 1.5.0.
+Release 1.6.0.
 
 **Scientific Toolkit for Engineering, Workflow Assurance, Reproducibility, and Development:** the engineering and
 integrity layer for agentic computational biology. Your agents move fast; your science stays checkable.
@@ -28,7 +28,7 @@ for fun. Fact stays fact, and fiction is labelled as fiction.
 
 ## Sign from your phone
 
-New in 1.4.0. An agent that needs your approval sends you a link. You read exactly what you approve on your iPhone, use Face ID, and paste a code back. Steward checks it against that one request and stores an ordinary signature. [How it works](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/sign-on-your-phone.md).
+New in 1.4.0. An agent that needs your approval sends you a link. You read exactly what you approve on your iPhone, use Face ID, and paste a code back. Steward checks it against that one request and stores an ordinary signature. New in 1.6.0: one passkey for all your projects, on your Mac too. [How it works](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/sign-on-your-phone.md).
 
 <p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/docs/assets/phone-signing.svg" alt="The agent sends a link, you read the request and use Face ID, the code goes back through the chat and Steward checks it" width="92%"></p>
 

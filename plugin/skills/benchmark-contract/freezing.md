@@ -10,7 +10,7 @@ unlisted train or validation split would leave the snapshot hash unchanged. List
 steward freeze design --files benchmarks/x.contract.toml data/samples.csv \
   --cohort benchmarks/splits/train.txt benchmarks/splits/validation.txt benchmarks/splits/test.txt \
   --params configs/confirmatory.toml --contract x --dry-run     # prints the snapshot hash to approve
-# the human approves and signs (in their own terminal):
+# the human approves and signs (prepare prints the way: their passkey link, or their own terminal):
 steward authorize prepare freeze.confirmatory --object sha256:... --expires 2026-12-31T00:00:00Z \
   --summary "Freeze design x before its first run"
 steward authorize sign <nonce>

@@ -1255,7 +1255,10 @@ _add_tag(OTHER_SCHEMAS["sprint list"], "Sprints", sprints=list[SprintSummary])
 
 _add_tag(READ_COMMANDS["task board"], "TaskBoard", board=str | None, tasks=list[BoardTask])
 _add_tag(READ_COMMANDS["authorize pending"], "AuthorizePending", items=list[PendingAuthorization],
-         waiting=int, skipped=list[SkippedPeer])
+         waiting=int, skipped=list[SkippedPeer],
+         passkey=(Literal["trusted", "elsewhere", "none"] | None,
+                  Field(None, description="1.6.0: a passkey for the signing page is in the pinned trust root (`trusted`), "
+                                          "only in another pinned project (`elsewhere`), or in neither (`none`).")))
 _add_tag(READ_COMMANDS["authorize list"], "AuthorizeList", items=list[VerifiedAuthorization | UnverifiedAuthorization])
 _add_tag(READ_COMMANDS["authorize keys"], "AuthorizeKeys", baseline=str, keys=list[SignerKey])
 _add_tag(READ_COMMANDS["sprint status"], "SprintStatus", id=str, path=str, window=Window,

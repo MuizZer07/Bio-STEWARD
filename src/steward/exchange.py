@@ -1105,6 +1105,9 @@ def delivery_status(root: Path, config: ExchangeSection, *, overdue_only: bool =
                 status.unavailable.add(name)
                 status.reasons[name] = str(e).removeprefix(f"{name}: ")
         status.outgoing.extend(_delivery(item, data, history) for item, data in outgoing.get(name, []))
+    done = {i for i, h in states(root).items() if current(h) in ("closed", "withdrawn")} if status.outgoing else set()
+    # 1.6.0: an own item that was closed before it was received asks for nothing any more
+    status.outgoing = [d for d in status.outgoing if d.state in ("received", "changed") or d.item.id not in done]
     return status
 
 
@@ -1298,6 +1301,36 @@ def target_mismatch(root: Path, text: str, item_id: str) -> bool:
 NOT_DELIVERED = re.compile(r"known issues?|deferred|declined|not (?:in|shipped)|planned|later", re.I)
 
 
+DELIVERED = "development/exchange-delivered.toml"  # never published; not in exchange/, where older versions refuse it
+
+
+def delivered_privately(root: Path, version: str) -> list[str] | None:
+    """1.6.0: the item IDs that `development/exchange-delivered.toml` lists for a version, as committed. The folder is never published, so
+    a public changelog can keep neutral labels. A version may be written with or without its "v". No file is None, no entry
+    is no item; anything else in the file is refused, so a misspelled version is never passed over."""
+    from .fsutil import git_run
+
+    if git_run(root, "cat-file", "-e", f"HEAD:{DELIVERED}").returncode != 0:
+        return None
+    shown = git_run(root, "show", f"HEAD:{DELIVERED}")
+    try:
+        doc = tomllib.loads(shown.stdout.decode("utf-8"))
+    except (ValueError, RecursionError):
+        raise ValueError(f"{DELIVERED} cannot be read") from None
+    table = doc.get("delivered")
+    if set(doc) - {"delivered"} or not isinstance(table, dict):
+        raise ValueError(f"{DELIVERED} must hold one [delivered] table")
+    out: set[str] = set()
+    for key, items in table.items():
+        if not re.fullmatch(r"v?\d+\.\d+\.\d+(?:[-+.][0-9A-Za-z.-]+)?|v?\d+\.\d+\.\d+(?:a|b|rc)\d+", key):
+            raise ValueError(f"{DELIVERED}: {key!r} is not a version")
+        if not isinstance(items, list) or not all(isinstance(i, str) and valid_id(i) for i in items):
+            raise ValueError(f"{DELIVERED}: {key} must be a list of item IDs")
+        if key.removeprefix("v") == version.removeprefix("v"):
+            out.update(items)
+    return sorted(out)
+
+
 def delivered_ids(section: str, candidates: set[str]) -> list[str]:
     """The item IDs a changelog section names as delivered: under any subheading except known issues, deferred,
     declined or planned work (DEF-028)."""
@@ -1392,23 +1425,25 @@ def display_facts(body: str, kind: str) -> dict[str, str | None]:
     return {"excerpt": first[:200] or None, "decision": word[0].lower() if kind == "response" and word else None}
 
 
-def planning_note(root: Path, cfg: Any, source: Path, note: str) -> str:
-    """Record a planning response with a receipt and no lifecycle change (C15)."""
+def planning_note(root: Path, cfg: Any, source: Path, note: str, corrects: str | None = None) -> str:
+    """Record a planning response with a receipt and no lifecycle change (C15). With `corrects` (1.6.0): a correction of that
+    sent response, for an item in any state."""
     import hashlib
     from .ledger import verify
 
     original = source.read_bytes()
     head, _ = parse(original.decode("utf-8"))
     item = Item.model_validate(head)
-    if item.kind not in ("request", "defect", "feedback", "question"):
+    if corrects is None and item.kind not in ("request", "defect", "feedback", "question"):
         raise ValueError("planning notes apply to open requests, defects, feedback or questions")
     code = cfg.exchange.code
     peers, _ = discover_peers(root, cfg.exchange)
     rid = next_id(root, code, "response", peers)
     fields = {"schema": "steward.exchange/1", "id": rid, "kind": "response", "from": code, "to": item.from_,
-              "title": f"Planning note: {item.id}", "filed": date.today(), "responds_to": item.id}
+              "title": f"Correction of {corrects}: {item.id}" if corrects else f"Planning note: {item.id}",
+              "filed": date.today(), "responds_to": item.id, **({"relates": [corrects]} if corrects else {})}
     digest = hashlib.sha256(original).hexdigest()
-    data = render(fields, f"## Decision\nnoted: {note}\n\n## Answers\n{item.id} sha256:{digest}\n").encode()
+    data = render(fields, f"## Decision\nnoted: {f'correction of {corrects}: ' if corrects else ''}{note}\n\n## Answers\n{item.id} sha256:{digest}\n").encode()
     Item.model_validate(parse(data.decode())[0])
     screen_outbound(root, cfg, "responses", f"{rid}.md", data)
     ledger_ok(root)
@@ -1416,11 +1451,12 @@ def planning_note(root: Path, cfg: Any, source: Path, note: str) -> str:
 
     def decide(entries):
         state = current(_state_history(entries).get(item.id, []))
-        if state not in ("acknowledged", "verified", "accepted", "deferred", "not-reproduced"):
+        if corrects is None and state not in ("acknowledged", "verified", "accepted", "deferred", "not-reproduced"):
             raise ValueError("planning notes require an open received item")
         if source.read_bytes() != original:
             raise ValueError("received item changed during planning")
-        return "note", {"item": item.id, "response": rid, "by": code, "note": note, "answers_sha256": digest}
+        return "note", {"item": item.id, "response": rid, "by": code, "note": note, "answers_sha256": digest,
+                        **({"corrects": corrects} if corrects else {})}
     try:
         ledger(root, cfg.steward.repo_id).transaction(decide)
     except BaseException:

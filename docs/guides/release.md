@@ -61,7 +61,8 @@ running, checking or failed task. Its `open_sprint` action targets a sprint ID o
   under limits, package, record images and archives, then `steward release verify bundle/`.
 - **Upgrading a pinned dependency:** the `dependency-upgrade` skill and R-66.
 - **Release notices:** `steward exchange announce vX.Y.Z` tells each declared consumer, with the changelog section,
-  its known issues and upgrade notes ([multi-project governance](multi-project.md)).
+  its known issues and upgrade notes ([multi-project governance](multi-project.md)). Items that a public changelog cannot
+  name go in `development/exchange-delivered.toml`, committed before you announce: `[delivered]`, then `"1.2.0" = ["ABC-REQ-007"]`.
 - An independent review is recorded before a release (R-43; the `red-team-review` skill). When `review_required` is
   off, `steward check` surfaces this recommendation for `confirmatory` projects only, not `exploratory` ones.
 

@@ -23,6 +23,10 @@ from . import authorize as az
 from .authorize import AuthError
 
 DEFAULT_PAGE = "https://muizzer07.github.io/Bio-STEWARD/sign.html"
+# 1.6.0: the 1.4.0 page stays byte for byte as it is, so `phone check` of 1.4 and 1.5 still passes. Actions it does not know
+# go to a second page on the same host; a passkey belongs to the host, so the same one signs there.
+SECOND_PAGE = "https://muizzer07.github.io/Bio-STEWARD/sign-2.html"
+SECOND_PAGE_ACTIONS = ("release.preview",)
 KEY_TYPE = b"sk-ecdsa-sha2-nistp256@openssh.com"
 SIG_TYPE = b"webauthn-sk-ecdsa-sha2-nistp256@openssh.com"
 TAGGER = "Steward phone signing <phone@localhost>"  # a name or address would travel in the link
@@ -178,8 +182,9 @@ def phone_keys(signers: bytes) -> list[tuple[bytes, str]]:
 
 
 # ---------------------------------------------------------------- link and code
-def page(cfg: Any) -> str:
-    url = (cfg.policy.signing_page if cfg.policy else None) or DEFAULT_PAGE
+def page(cfg: Any, action: str | None = None) -> str:
+    own = cfg.policy.signing_page if cfg.policy else None
+    url = own or (SECOND_PAGE if action in SECOND_PAGE_ACTIONS else DEFAULT_PAGE)
     parts = urlsplit(url)
     if parts.scheme != "https" or not parts.hostname or parts.query or parts.fragment or parts.port:
         raise AuthError("page", "[policy] signing_page must be a plain https:// address")
@@ -192,7 +197,7 @@ def link(root: Path, cfg: Any, nonce: str, when: int | None = None) -> str:
     if fields["nonce"] != nonce:
         raise AuthError("sign", "the payload's nonce is not the one named")
     az.check_repo_id(fields, cfg.steward.repo_id, root)
-    url = page(cfg) + "#s=" + _b64(struct.pack(">I", int(time.time()) if when is None else when) + data)
+    url = page(cfg, fields["action"]) + "#s=" + _b64(struct.pack(">I", int(time.time()) if when is None else when) + data)
     if len(url) > LINK_MAX:
         raise AuthError("page", "the request is too long for a link; shorten its summary")
     return url
@@ -273,9 +278,18 @@ def _signature_of(root: Path, tag: str) -> bytes:
 
 
 # ---------------------------------------------------------------- the page itself
-def shipped_page() -> bytes:
+def pages(cfg: Any) -> list[tuple[str, tuple[bytes, ...]]]:
+    """Each address this project's links use, with the shipped bytes that may stand there. A person's own copy may be
+    either page; only the second one knows every action."""
+    first, second = shipped_page(), shipped_page("sign-2.html")
+    if cfg.policy and cfg.policy.signing_page:
+        return [(page(cfg), (second, first))]
+    return [(DEFAULT_PAGE, (first,)), (SECOND_PAGE, (second,))]
+
+
+def shipped_page(name: str = "sign.html") -> bytes:
     pkg = Path(__file__).resolve().parent
-    for p in (pkg / "_bundled" / "sign.html", pkg.parents[1] / "docs" / "sign.html"):
+    for p in (pkg / "_bundled" / name, pkg.parents[1] / "docs" / name):
         if p.is_file():
             return p.read_bytes()
     raise AuthError("page", "this installation does not hold the signing page")

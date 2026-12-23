@@ -670,6 +670,40 @@ def test_the_packages_hold_only_what_the_public_copy_has():
     spec = importlib.util.spec_from_file_location("build_cuts_apps", script)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    names = [f"{d.relative_to(root)}/{n}" for d, files in ((mod.OUT, mod.plugin()), (mod.GUIDE, mod.skill())) for n in files]
+    names = [f"{d.relative_to(root)}/{n}" for d, files in ((mod.OUT, mod.plugin()), (mod.GUIDE, mod.skill()), (mod.DIRECTORY, mod.directory(b""))) for n in files]
     assert names and not [n for n in names if any(glob_match(n, g) for g in ALWAYS_PRIVATE)]
     assert ".agents" not in script.read_text()
+
+
+def test_the_directory_plugin_starts_only_pinned_packages():
+    """What Claude's plugin directory blocks: a launcher without a lockfile, extra tables, a package without a wheel."""
+    import tomllib
+    from pathlib import Path
+
+    folder = Path(__file__).resolve().parents[2] / "cuts-directory"
+    if not folder.is_dir():
+        pytest.skip("not in a source tree")
+    run = json.loads((folder / ".mcp.json").read_text())["mcpServers"]["steward-cuts"]
+    assert run["command"] == "uv" and "env" not in run and {"--frozen", "--isolated", "--no-build", "--no-config"} <= set(run["args"])
+    assert set(tomllib.loads((folder / "pyproject.toml").read_text())) == {"project"}
+    for p in tomllib.loads((folder / "uv.lock").read_text())["package"]:
+        assert p["source"] == {"virtual": "."} or (p["source"] == {"registry": "https://pypi.org/simple"} and p["wheels"]), p["name"]
+        assert all(w["hash"].startswith("sha256:") for w in p.get("wheels", []))
+    assert "uv tool install" not in (folder / "skills/steward-cuts/SKILL.md").read_text()
+    assert not [f for f in folder.rglob("*") if f.is_symlink() or f.name in (".python-version", "requirements.txt", "setup.py")]
+
+
+def test_a_new_version_is_not_stopped_by_the_lockfile_of_the_old_one(monkeypatch, capsys):
+    import importlib.util
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[2] / "tools/build_cuts_apps.py"
+    if not script.is_file():
+        pytest.skip("not in a source tree")
+    spec = importlib.util.spec_from_file_location("build_cuts_apps", script)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.main(["--check"]) == 0 and "another version" not in capsys.readouterr().out
+    monkeypatch.setattr(mod, "version", lambda: "99.0.0")
+    monkeypatch.setattr(mod, "have", lambda folder: {mod.OUT: mod.plugin, mod.GUIDE: mod.skill}[folder]())
+    assert mod.main(["--check"]) == 0 and "another version" in capsys.readouterr().out

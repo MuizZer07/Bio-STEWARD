@@ -136,7 +136,7 @@ the baseline, tag and SHA-256. **Show history** opens past requests in an editor
    The CLI checks the hash before your key's prompt completes the signature. Approvals refreshes when the
    terminal closes.
 
-With CLI 1.4.0, a card also offers **Sign with passkey**, for a passkey this project trusts (`steward authorize phone
+With CLI 1.4.0, a card also offers **Sign with passkey** (first on the card with CLI 1.6.0, once a passkey is trusted here), for a passkey this project trusts (`steward authorize phone
 add` makes one). The modal shows the same request and three ways on: **Open signing page** opens the page in your
 browser with the request, **Copy link for another device** gives you the link for a device that holds the passkey, and **Paste existing code**
 is for a request you signed already. You sign on the page with Face ID, your fingerprint, a passcode or a

@@ -37,6 +37,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field
 
@@ -70,6 +71,13 @@ def _author_env(author: str | None) -> dict[str, str]:
                              "GIT_COMMITTER_NAME": m.group(1), "GIT_COMMITTER_EMAIL": m.group(2)}
 
 
+# 1.6.0 review: what points git at another repository (`git rev-parse --local-env-vars`; a git hook exports some). A
+# network call keeps the user's other settings, for credentials, but always works in the folder it is given.
+REPOSITORY_ENV = frozenset({"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
+                            "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX", "GIT_CONFIG", "GIT_GRAFT_FILE",
+                            "GIT_SHALLOW_FILE", "GIT_REPLACE_REF_BASE", "GIT_IMPLICIT_WORK_TREE", "GIT_INTERNAL_SUPER_PREFIX"})
+
+
 def _git(cwd: Path, *args: str, check: bool = True, author: str | None = None, text: bool = True,
          network: bool = False) -> subprocess.CompletedProcess:
     """git for publishing. Local work (AF2) runs isolated: no inherited GIT_* variables, no system or user
@@ -78,7 +86,7 @@ def _git(cwd: Path, *args: str, check: bool = True, author: str | None = None, t
     from .fsutil import SAFE_GIT_CONFIG, git_env
 
     if network:
-        env = dict(os.environ)
+        env = {k: v for k, v in os.environ.items() if k not in REPOSITORY_ENV}
         cmd = ["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "submodule.recurse=false"]
     else:
         env = git_env()
@@ -496,7 +504,7 @@ def _stage_and_send(stage: Path, pub: PublicSection, tag: str, files: "Export", 
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(data)
             dest.chmod(0o755 if rel in files.executable else 0o644)
-        _git(stage, "add", "-A")
+        _git(stage, "add", "-A", "-f")
         msg = f"Release {tag}\n\nPublished by steward from the release tag; development history is kept privately."
         if has_head and _git(stage, "diff", "--cached", "--quiet", check=False).returncode == 0:
             raise PublishError("the export is identical to the last public commit; nothing to publish")
@@ -535,15 +543,40 @@ def _current(stage: Path) -> str:
     return (_git(stage, "symbolic-ref", "--short", "HEAD", check=False).stdout or "").strip() or "main"
 
 
+def _check_connection(stage: Path) -> None:
+    """The host of an http(s) remote is the host that answers: no address given by hand, and certificates are checked."""
+    odd = {"GIT_SSL_NO_VERIFY"} if "GIT_SSL_NO_VERIFY" in os.environ else set()
+    rows = _git(stage, "config", "--null", "--get-regexp", r"^http\.(.*\.)?(curloptresolve|sslverify)$", check=False, network=True)
+    for row in rows.stdout.split("\0"):
+        key, _, value = row.partition("\n")  # a key with no value is true
+        if key.endswith("curloptresolve") or (key.endswith("sslverify") and "\n" in row
+                                              and value.strip().lower() not in ("true", "yes", "on", "1")):
+            odd.add(key)
+    if odd:
+        raise PublishError(f"the effective push destination is not certain: {', '.join(sorted(odd))} is set")
+
+
+def _check_destination(stage: Path, pub: PublicSection) -> None:
+    """Every push URL of `origin`, after the user's rewrites (insteadOf, pushurl), must be the configured remote, and no
+    other setting of `origin`, from any configuration, may reach git: `vcs`, `receivepack` and `mirror` also change where
+    or what a push sends."""
+    keys = _git(stage, "config", "--name-only", "--get-regexp", r"^remote\.origin\.", check=False, network=True)
+    if odd := sorted({k for k in keys.stdout.split("\n") if k} - {"remote.origin.url", "remote.origin.fetch"}):
+        raise PublishError(f"the effective push destination is not certain: your git configuration sets {', '.join(odd)}")
+    if urlsplit(pub.remote or "").scheme in ("http", "https"):
+        _check_connection(stage)
+    eff = (_git(stage, "remote", "get-url", "--push", "--all", "origin", check=False, network=True).stdout or "").split("\n")
+    if [u for u in eff if u] != [pub.remote]:
+        raise PublishError("the effective push destination is not [publish] remote (a URL rewrite or push URL?)")
+
+
 def _remote_state(stage: Path, pub: PublicSection, tag: str) -> str | None:
     """The public branch tip (None when the branch does not exist yet), after checking the destination and that `tag`
     is neither public already nor older than a public release. No evidence is never read as none (AI1)."""
     bad_cfg = _stage_config_ok(stage)
     if bad_cfg:
         raise PublishError(f"the staging clone's configuration has settings steward did not write: {', '.join(bad_cfg)}")
-    eff = (_git(stage, "remote", "get-url", "--push", "origin", check=False, network=True).stdout or "").strip()
-    if eff != pub.remote:  # the push URL after the user's rewrites (insteadOf, pushurl) must be the configured one
-        raise PublishError("the effective push destination is not [publish] remote (a URL rewrite or push URL?)")
+    _check_destination(stage, pub)
     tip = _advertised(stage, pub)  # AL2: read before and after the tag listing, which then describes this tip
     listed = _git(stage, "ls-remote", "--tags", "--refs", "origin", check=False, network=True)
     if listed.returncode != 0:
@@ -776,6 +809,8 @@ def load_toml(root: Path) -> dict[str, Any]:
 
 # ---------------------------------------------------------------- CI preview (1.3, PLAN_v1.3.0_sprints §4.1)
 PREVIEW_BRANCH = "ci-preview"
+# a forced push there would replace a website or a branch people build from (1.6.0 review)
+NEVER_PREVIEW = frozenset({"main", "master", "trunk", "develop", "stable", "release", "production", "gh-pages", "pages", "site", "www"})
 
 
 def check_preview_branch(branch: str, pub: PublicSection) -> None:
@@ -783,12 +818,22 @@ def check_preview_branch(branch: str, pub: PublicSection) -> None:
     tag-like or ref-like name."""
     if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,60}", branch or "") or ".." in branch or branch.endswith(".lock"):
         raise PublishError(f"preview branch {branch!r} refused: use a plain name such as {PREVIEW_BRANCH}")
-    if branch in {pub.branch, "main", "master"} or re.match(r"v?\d", branch):
-        raise PublishError(f"preview branch {branch!r} refused: it is a release branch or looks like a version")
+    if branch == pub.branch or branch in NEVER_PREVIEW or re.match(r"v?\d", branch):
+        raise PublishError(f"preview branch {branch!r} refused: it is a release or website branch, or looks like a version")
+
+
+def check_destination(pub: PublicSection) -> None:
+    """The destination check of a push, made before a clearance is consumed."""
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="steward-push-") as td:
+        _git(Path(td), "init", "-q")
+        _git(Path(td), "remote", "add", "origin", pub.remote or "")
+        _check_destination(Path(td), pub)
 
 
 def preview(root: Path, cfg: Any, ref: str, *, branch: str = PREVIEW_BRANCH, push: bool = False,
-            confirm_branch: str | None = None) -> dict[str, Any]:
+            confirm_branch: str | None = None, expect_digest: str | None = None) -> dict[str, Any]:
     """Export any commit through the release scans (redaction, term and path scans, licence gate) for a CI run on the
     public repository, without a release. The push sends one parentless commit of the scanned tree to
     `refs/heads/BRANCH` only (forced: a preview replaces the last one), never a tag, from a throwaway staging
@@ -803,27 +848,35 @@ def preview(root: Path, cfg: Any, ref: str, *, branch: str = PREVIEW_BRANCH, pus
     check_preview_branch(branch, pub)
     sha, files, removed, findings = build_commit(root, cfg, ref)
     summary: dict[str, Any] = {"commit": sha, "files": len(files), "ids_removed": removed, "findings": findings,
-                               "remote": pub.remote, "branch": branch, "pushed": False}
+                               "remote": pub.remote, "branch": branch, "pushed": False, "tree_digest": export_digest(files)}
     if findings or not push:
         return summary
     if confirm_branch != branch:
         raise PublishError(f"a preview push sends unreleased work to {pub.remote}: the branch name was not confirmed")
+    if expect_digest is not None and summary["tree_digest"] != expect_digest:  # what was confirmed is what is sent
+        raise RefusedBeforeEffect("the scanned export changed after it was confirmed; nothing pushed")
     import tempfile
 
     with tempfile.TemporaryDirectory(prefix="steward-preview-") as td:
         stage = Path(td)
-        _git(stage, "init", "-q", "-b", branch)
-        for rel, data in files.items():
-            dest = stage / rel
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(data)
-            dest.chmod(0o755 if rel in getattr(files, "executable", set()) else 0o644)
-        _git(stage, "add", "-A")
-        _git(stage, "commit", "-q", "-m", f"CI preview of {sha[:12]} (not a release)\n\nScanned export; deleted after "
-             "its CI run.", author=pub.author)
-        if not _tree_matches(stage, "HEAD", files):  # what is sent is what was scanned
-            raise PublishError("the preview commit differs from the scanned export; nothing pushed")
-        _git(stage, "push", "-q", "--force", pub.remote, f"HEAD:refs/heads/{branch}", network=True)
-        summary["preview_commit"] = _git(stage, "rev-parse", "--short", "HEAD").stdout.strip()
+        try:
+            _git(stage, "init", "-q", "-b", branch)
+            for rel, data in files.items():
+                dest = stage / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(data)
+                dest.chmod(0o755 if rel in getattr(files, "executable", set()) else 0o644)
+            _git(stage, "add", "-A", "-f")
+            _git(stage, "commit", "-q", "-m", f"CI preview of {sha[:12]} (not a release)\n\nScanned export; deleted after "
+                 "its CI run.", author=pub.author)
+            made = _git(stage, "rev-parse", "HEAD").stdout.strip()
+            if not _tree_matches(stage, made, files):  # what is sent is what was scanned
+                raise PublishError("the preview commit differs from the scanned export")
+            _git(stage, "remote", "add", "origin", pub.remote)
+            _check_destination(stage, pub)
+        except (PublishError, OSError) as e:
+            raise RefusedBeforeEffect(f"{e}; nothing pushed") from None
+        _git(stage, "push", "-q", "--force", "origin", f"{made}:refs/heads/{branch}", network=True)  # never HEAD: that checked commit
+        summary["preview_commit"] = made[:12]
     summary["pushed"] = True
     return summary

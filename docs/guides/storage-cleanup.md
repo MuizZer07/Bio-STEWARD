@@ -59,3 +59,7 @@ steward storage prune-logs --days 90 --apply
 ```
 Only `*.log` files directly in those folders are candidates, never a worktree or a lock. A log newer than `--days`,
 a log git tracks, a link and a folder reached through a link are always kept.
+
+## Projects that no longer exist
+`steward storage projects` counts the projects this computer knows and names those whose folder is gone. `--forget-missing`
+removes them from the list after you confirm in a terminal. No file is deleted, and a project on a disk that is not connected stays.

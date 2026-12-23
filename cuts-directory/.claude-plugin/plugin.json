@@ -1,0 +1,30 @@
+{
+  "name": "steward-cuts",
+  "version": "0.1.0",
+  "description": "Steward Cuts, part of Bio-STEWARD: finished short videos from an idea, a story, a case, a description or a research result, made on your own computer after your yes to the script.",
+  "author": {
+    "name": "Muiz Khan"
+  },
+  "homepage": "https://github.com/MuizZer07/Bio-STEWARD",
+  "license": "MIT",
+  "keywords": [
+    "video",
+    "shorts",
+    "storytelling",
+    "science-communication",
+    "local"
+  ],
+  "displayName": "Steward Cuts",
+  "icon": "./.claude-plugin/icon.png",
+  "privacyPolicyUrl": "https://muizzer07.github.io/Bio-STEWARD/steward-cuts-privacy/",
+  "supportUrl": "https://github.com/MuizZer07/Bio-STEWARD/issues",
+  "documentationUrl": "https://muizzer07.github.io/Bio-STEWARD/quickstart-video/",
+  "network": {
+    "hosts": [
+      "pypi.org",
+      "files.pythonhosted.org",
+      "github.com",
+      "release-assets.githubusercontent.com"
+    ]
+  }
+}

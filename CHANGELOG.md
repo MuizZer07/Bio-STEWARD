@@ -3,6 +3,45 @@
 Stable from 1.0.0: what 1.0 keeps fixed until 2.0 is on [the stability page](docs/stability.md). On PyPI from 1.0.1
 (`bio-steward`). Versions follow semantic versioning.
 
+## 1.6.0 (2026-12-23): sign with what is in your hand
+
+### Passkey first
+- When this project trusts your passkey, Steward names the signing link first and the terminal second, everywhere it asks for
+ a signature: `authorize prepare` and `pending`, `next`, notifications, milestones, sprints, R-33 and the approval card in
+ VS Code. The link itself is printed only by `authorize phone link`, because it holds the whole request.
+- `steward authorize phone add --existing` uses the passkey you already have in another project you pinned. No new key is
+ made. It lists the keys and the projects that use them, and you name one. The signed `policy.change` and the pin still decide.
+- `authorize pending --format json` has `passkey`: `trusted`, `elsewhere` or `none`.
+
+### Release with less of the computer
+- **`release preview --push` now always needs your signature**, a single-use `release.preview` clearance, also at a terminal,
+ where a program could type the branch name for you. It fits one commit, one scanned tree, one remote and one branch, runs
+ without a terminal, and cannot publish a release.
+- `steward release plan TAG` lists the steps of a release in order and what each waits for. It reads only.
+- The signing page of 1.4.0 is unchanged. Requests for the new action open `sign-2.html` on the same site.
+
+- **Security:** a preview push could send another repository than the scanned export when `GIT_DIR` was set, as a git hook does,
+ and could follow a URL rewrite to another address. Since 1.3.0. Every push now ignores variables that name another
+ repository, sends the one commit it checked, and goes only to `[publish] remote`.
+- `release preview` refuses website and release branches such as `gh-pages`, `stable` and `production`.
+
+### Exchange
+- `steward exchange respond ID --correct RSP-ID --note TEXT` corrects a response you sent, also for a finished item. The old
+ response and the state stay.
+- `respond ID verified` names the step that is still needed.
+- `exchange announce` also reads `development/exchange-delivered.toml`, for delivered items that a public changelog cannot name.
+- An item its sender closed is no longer reported as not received.
+
+### Smaller fixes
+- `steward check` groups many skipped files into one line for each reason; the JSON lists every file as before.
+- `steward storage projects` shows the projects this computer knows, and `--forget-missing` removes entries whose folder is gone.
+- The list of projects on this computer is no longer replaced when it cannot be read, and a path with an emoji no longer
+ damages it.
+
+### Upgrade notes
+- `release preview --push` needs `[policy]` and a pinned signer, as `release publish --push` does. The first run prints the request to sign.
+- If you host your own signing page, replace it with `sign-2.html` before you sign a preview.
+
 ## 1.5.0 (2026-12-23): short videos from an idea
 
 ### Short research videos

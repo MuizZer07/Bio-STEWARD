@@ -2956,7 +2956,9 @@ def signatures(sf: SprintFile) -> dict[str, list[str]]:
     return out
 
 
-def signing_advice(sf: SprintFile) -> list[str]:
+def signing_advice(sf: SprintFile, root: Path, cfg: Any) -> list[str]:
+    from . import signing
+
     need = signatures(sf)
     if not need:
         return ["No task declares a signature it needs."]
@@ -2965,11 +2967,11 @@ def signing_advice(sf: SprintFile) -> list[str]:
     for kind, tids in sorted(need.items()):
         if kind == "policy.change":
             lines.append(f"{kind} ({', '.join(tids)}): sign later. The change is prepared when made; R-33 waits for you; "
-                         "sign the queue with `steward authorize sign-pending` (it cannot be signed before it exists).")
+                         f"sign with `{signing.command(root, cfg)}` (it cannot be signed before it exists).")
         else:
             lines.append(f"{kind} ({', '.join(tids)}): sign ahead now, ending with the window: "
                          f"`steward authorize prepare {kind} --object … --budget … --expires {end}`, then "
-                         "`steward authorize sign <nonce>`.")
+                         f"`{signing.command(root, cfg, '<nonce>') if signing.passkey(root, cfg) == signing.TRUSTED else signing.terminal('<nonce>')}`.")
     return lines
 
 

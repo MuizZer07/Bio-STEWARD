@@ -133,6 +133,10 @@ def registry_readable() -> bool:
         doc = tomllib.loads(f.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
+    return _well_formed(doc)
+
+
+def _well_formed(doc: Any) -> bool:
     projects = doc.get("projects", []) if isinstance(doc, dict) else None
     return isinstance(projects, list) and all(isinstance(p, str) for p in projects)
 
@@ -164,6 +168,53 @@ def register(root: Path, cfg: Any) -> None:
     cl = getattr(getattr(cfg, "storage", None), "clean", None)
     if cl is not None and not cl.registry:
         return
+    me = str(root.resolve())
+    _rewrite_registry(lambda cur: cur if me in cur else [*cur, me])
+
+
+def missing_projects(known: list[Path]) -> tuple[list[Path], list[Path]]:
+    """(gone, not reachable now). Gone means that the folder does not exist and its disk is here; a folder on a disk
+    that is not mounted, or one that may not be read, is never called gone. An empty or missing folder above it may be
+    the place of such a disk, so that counts as not reachable too."""
+    gone, away = [], []
+    for p in known:
+        try:
+            p.stat()
+            continue
+        except (FileNotFoundError, NotADirectoryError):
+            pass
+        except OSError:
+            away.append(p)
+            continue
+        top = p.parts[1] if len(p.parts) > 2 else ""
+        removable = (top in ("mnt", "media", "net") or p.parts[1:3] == ("run", "media")
+                     or (top == "Volumes" and not os.path.ismount(Path(*p.parts[:3]))))
+        (away if removable or os.path.lexists(p) or not _holds_something(p) else gone).append(p)
+    return gone, away
+
+
+def _holds_something(p: Path) -> bool:
+    """The nearest folder that exists above `p` is not the root and is not empty."""
+    up = next(q for q in p.parents if q.is_dir() or q == q.parent)
+    try:
+        return up != up.parent and any(up.iterdir())
+    except OSError:
+        return False
+
+
+def forget(paths: set[str]) -> int | None:
+    """Remove entries from the machine registry, each only if it is still gone under the lock. How many; None when the
+    list could not be read or written."""
+    dropped: list[str] = []
+
+    def change(cur: list[str]) -> list[str]:
+        dropped[:] = [p for p in cur if p in paths and not os.path.lexists(p)]
+        return [p for p in cur if p not in dropped]
+
+    return len(dropped) if _rewrite_registry(change) else None
+
+
+def _rewrite_registry(change: Any) -> bool:
     import fcntl
     import json
 
@@ -185,23 +236,25 @@ def register(root: Path, cfg: Any) -> None:
                 try:  # X5 (0.17.0): read through the held folder, never by path
                     rfd = os.open(f.name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dfd)
                     with os.fdopen(rfd, "rb") as fh:
-                        cur = [str(p) for p in _projects(tomllib.loads(fh.read().decode("utf-8")))]
+                        doc = tomllib.loads(fh.read().decode("utf-8"))
+                    if not _well_formed(doc):
+                        return False  # 1.6.0 review: a list that cannot be read is never replaced by a shorter one
+                    cur = [str(p) for p in _projects(doc)]
                 except FileNotFoundError:
                     cur = []
-                except (OSError, ValueError):
-                    cur = []
-                me = str(root.resolve())
-                if me in cur:
-                    return
-                lines = "".join(f"  {json.dumps(p)},\n" for p in sorted(set(cur + [me])))
+                new = change(cur)
+                if new == cur:
+                    return True
+                lines = "".join(f"  {json.dumps(p, ensure_ascii=False)},\n".replace("\x7f", "\\u007f") for p in sorted(set(new)))
                 write_in_dir(dfd, f.name, ("# steward projects on this machine (for the storage cleanup's shared-use "
                                            f"check)\nprojects = [\n{lines}]\n").encode("utf-8"))
             finally:
                 os.close(lk)
         finally:
             os.close(dfd)
-    except (OSError, LinkRefused):
-        pass
+        return True
+    except (OSError, ValueError, RecursionError, LinkRefused):  # ValueError: not TOML, or a path that is not text
+        return False
 
 
 def _project_storage(proj: Path) -> set[str]:

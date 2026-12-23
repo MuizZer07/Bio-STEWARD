@@ -212,7 +212,7 @@ def test_blackout_refuses_named_dispatch_and_filters_all_automatic_paths(cli, re
 @pytest.mark.parametrize("path", ["sprint", "brief"])
 def test_blackout_write_and_spawn_have_one_order(cli, repo, tmp_path, monkeypatch, path):
     install(tmp_path, "codex")
-    write_sprint(repo, agent_task("T1", "codex"))
+    write_sprint(repo, agent_task("T1", "codex") + "\n[sprint.resources]\nmin_free_disk_mb = 1\n")  # a real process reads the real disk
     (repo / "task.md").write_text(TASK)
     args = (["sprint", "start", "day1"] if path == "sprint"
             else ["task", "dispatch", "task.md", "--to", "codex"])

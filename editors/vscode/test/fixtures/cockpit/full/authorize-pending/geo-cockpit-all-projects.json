@@ -77,6 +77,7 @@
       "tag": "steward/auth/7b274a7e92249e37ac57dd488e04c43a"
     }
   ],
+  "passkey": "none",
   "schema": "steward.authorize_pending/0.1",
   "skipped": [
     {

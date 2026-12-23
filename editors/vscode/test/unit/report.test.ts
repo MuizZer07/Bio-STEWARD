@@ -111,7 +111,7 @@ it('reads both the released 1.2 report and the report of the pinned CLI', () => 
   const root = join(__dirname, '..', '..', '..', 'test');
   for (const [version, path] of [
     ['1.2.0', join(root, 'recorded', 'v1.2', 'geo-report.json')],
-    ['1.5.0', join(root, 'fixtures', 'reports', 'geo.json')],
+    ['1.6.0', join(root, 'fixtures', 'reports', 'geo.json')],
   ]) {
     const report = JSON.parse(readFileSync(path, 'utf8')) as Report;
     assert.equal(report.envelope.tool_version, version);

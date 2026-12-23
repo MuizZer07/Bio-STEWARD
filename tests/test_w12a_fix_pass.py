@@ -155,8 +155,8 @@ def test_W12_F3_a_multi_line_summary_stays_on_its_row(cli, repo):
     code, out, err = cli("authorize", "pending")
     assert code == 0, err
     rows = out.splitlines()
-    assert len(rows) == 2 and nonce[:12] in rows[0] and "line one\\n000000000000  waiting  forged row" in rows[0]
-    assert rows[1].startswith("1 waiting")
+    assert len(rows) == 3 and nonce[:12] in rows[0] and "line one\\n000000000000  waiting  forged row" in rows[0]
+    assert rows[1].startswith("1 waiting") and rows[2].startswith("To sign from your phone")  # 1.6.0: the hint
 
 
 # ---------------------------------------------------------------- F4: installers never read the project's files

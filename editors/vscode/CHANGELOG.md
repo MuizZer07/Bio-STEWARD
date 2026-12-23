@@ -4,6 +4,13 @@ The extension has its own version numbers and tags (`vscode-vX.Y.Z`). The builds
 numbered 0.0.x. Since then each extension version names the CLI it was tested with and is built as a `.vsix` that is
 sideloaded in the adopting projects; it goes to the Marketplace only after v1.0. Newest first.
 
+## 1.6.0 (2026-12-23): your passkey first
+
+This extension requires `bio-steward` 1.0.0 or newer and is tested against CLI 1.6.0.
+
+- With CLI 1.6.0, an approval card shows **Sign with passkey** first when this project trusts your passkey, and **Sign in terminal**
+  second. Without one, the card names the command that adds it. With an older CLI the card is as before.
+
 ## 1.5.0 (2026-12-23): tested with CLI 1.5.0
 
 This extension requires `bio-steward` 1.0.0 or newer and is tested against CLI 1.5.0.

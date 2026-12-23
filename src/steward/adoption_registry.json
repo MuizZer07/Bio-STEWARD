@@ -28,7 +28,7 @@
       ]
     }
   ],
-  "digest": "b719f6f014fe20a4d5ecf915be5095edf76a29dc00b92a1d21faef170557c532",
+  "digest": "ed7d658bee55f3b9cf1215d96c8b3c4df27731c687512733b9b2f8ed90e75504",
   "inventory": {
     "command_groups": [
       "  Start            init · example · check · explain · report · interface · skills · next",
@@ -414,5 +414,5 @@
     }
   },
   "schema": "steward.capability_registry/0.1",
-  "tool_version": "1.5.0"
+  "tool_version": "1.6.0"
 }

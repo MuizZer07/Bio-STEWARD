@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { describe, it } from 'mocha';
-import type { PendingDocument, PendingItem } from '../../src/model/full';
+import { parsePending, type PendingDocument, type PendingItem } from '../../src/model/full';
 import { commands } from '../../src/cli/commands';
 import { codeNonce, parsePhoneLink, signingCode, toolWords } from '../../src/cli/passkey';
 import { approvalsHtml, bindJsonCard, PASSKEY_COMMAND, passkeyDialog, CARD_COMMANDS } from '../../src/model/approvals';
@@ -94,5 +94,27 @@ describe('Sign with passkey (CLI 1.4.0)', () => {
     for (const without of [block(false), block(), block(true, false)]) {
       assert.equal(html(without).includes('Sign with passkey'), false);
     }
+  });
+
+  it('puts the passkey first when the CLI says one is trusted here (CLI 1.6.0), and names how to add one', () => {
+    const text = body.toString();
+    const argv = ['steward', 'authorize', 'sign', NONCE, '--expect-sha256', sha];
+    const page = (passkey: string | null | undefined, can = true) => {
+      const doc = { schema: 'steward.authorize_pending/0.1', waiting: 1, skipped: [], ...(passkey === undefined ? {} : { passkey }),
+        items: [{ nonce: NONCE, payload_sha256: sha, repo_id: `${'0'.repeat(8)}-0000-4000-8000-${'0'.repeat(12)}`, project: 'GEO', peer: null,
+          requester: null, action: 'amend', object: 'models/compare', scope: 'run=compare', budget: '10 USD', expires: '2099-01-01T00:00:00Z',
+          baseline: '1'.repeat(40), state: 'waiting', summary: 'A request', tag: `steward/auth/${NONCE}`, path: `.steward/pending/${NONCE}.txt`,
+          sign_argv: argv, sign_command: argv.join(' ') }] };
+      const read = parsePending(JSON.stringify(doc));
+      assert.ok(read, 'the document is accepted');
+      return approvalsHtml({ kind: 'ready', blocks: [{ root: '/project', name: 'Example', index: 0, passkey: can, approvals: { kind: 'ready', doc: read },
+        payloads: new Map([[NONCE, { kind: 'read' as const, nonce: NONCE, sha256: sha, binding: bindJsonCard(read, 'GEO', NONCE, sha, text) }]]) }] }, 2);
+    };
+    const first = (h: string) => h.indexOf('Sign with passkey') < h.indexOf('Sign in terminal');
+    assert.ok(first(page('trusted')) && page('trusted').includes('Sign in terminal'));
+    assert.equal(page('trusted').includes('phone add'), false);
+    for (const other of [undefined, null, 'none', 'elsewhere', 'something newer']) assert.equal(first(page(other)), false, String(other));
+    assert.ok(page('elsewhere').includes('phone add --existing') && page('none').includes('phone add'));
+    assert.equal(page('trusted', false).includes('Sign with passkey'), false, 'a CLI that cannot make links offers none');
   });
 });

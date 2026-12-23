@@ -969,7 +969,7 @@ def _confirm_release(root: Path, cfg: Any, args: argparse.Namespace, digest: str
             "author": getattr(pub, "author", None), **operation}
     scope = json.dumps(plan, sort_keys=True, ensure_ascii=True)
     print(f"Release {json.dumps(tag)} · scanned tree {digest} · remote {json.dumps(pub.remote)}"
-          f" · branch {json.dumps(pub.branch)}", flush=True)
+          f" · branch {json.dumps(plan['branch'])}", flush=True)
     obj = "sha256:" + az.payload_sha256(scope.encode("ascii"))
     expires = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
     prepare = shlex.join(["steward", "authorize", "prepare", action, "--object", obj, "--scope", scope,
@@ -1081,6 +1081,7 @@ def _go_public(root: Path, cfg: Any, args: argparse.Namespace) -> int:
                 raise pb.PublishError(why)
             if pb.resolve_commit(root, f"refs/tags/{tag}") != files.source_commit:
                 raise pb.PublishError("release tag moved since the readiness scan; prepare a fresh plan")
+            pb.check_destination(pub)
 
         _confirm_release(root, cfg, args, pb.export_digest(files), pub, tag, owner=args.owner, name=args.name,
                          dev_name=dev, public=args.public, source_commit=files.source_commit,
@@ -1190,10 +1191,16 @@ def cmd_publish(args: argparse.Namespace) -> int:
             return EXIT_OK
         if args.release_command == "preview":
             return _preview(root, cfg, args)
+        if args.release_command == "plan":
+            from . import release_plan
+
+            print(release_plan.text(root, cfg, args.tag))
+            return EXIT_OK
         def confirm(digest, pub, source_commit):
             def before_reserve():  # a predictable refusal never burns the clearance (H3 review)
                 if pb.resolve_commit(root, f"refs/tags/{args.tag}") != source_commit:
                     raise pb.PublishError("release tag moved since the scan; prepare a fresh plan")
+                pb.check_destination(pub)
 
             _confirm_release(root, cfg, args, digest, pub, args.tag, source_commit=source_commit,
                              before_reserve=before_reserve)
@@ -1234,22 +1241,32 @@ def _preview(root: Path, cfg: Any, args: argparse.Namespace) -> int:
     if out is not None and out.exists():
         print(f"steward: {out} exists; give a new folder", file=sys.stderr)
         return EXIT_USAGE
-    confirmed = None
-    if args.push:  # human-only: unreleased work goes to the public remote (no agent authority)
+    confirmed = digest = None
+    ref = args.ref
+    if args.push:  # a person's decision: unreleased work goes to the public remote (no agent authority)
         pb.check_preview_branch(args.branch, pb.settings(cfg))
-        if not sys.stdin.isatty():
-            print("steward: a preview push is confirmed by a person at a terminal; run it there", file=sys.stderr)
-            return EXIT_USAGE
         dry = pb.preview(root, cfg, args.ref, branch=args.branch)
         if dry["findings"]:
             for f in dry["findings"]:
                 print(f"REFUSED  {f}")
             print("steward: nothing exported: fix the findings above", file=sys.stderr)
             return EXIT_DATAERR
-        print(f"This sends {dry['commit'][:12]} ({dry['files']} files, unreleased) to {dry['remote']} branch "
-              f"{dry['branch']}, replacing what is there. No tag, no release.")
-        confirmed = input(f"Type the branch name ({dry['branch']}) to push: ").strip()
-    res = pb.preview(root, cfg, args.ref, branch=args.branch, push=args.push, confirm_branch=confirmed)
+        ref, digest = dry["commit"], dry["tree_digest"]  # the commit and the tree the person signs
+        # 1.6.0 (owner's decision, 2026-12-23): always the signature, as for a release. A program can answer a question at a
+        # terminal. Without a clearance this refuses and prints how to prepare one.
+        _confirm_release(root, cfg, args, digest, pb.settings(cfg), f"preview:{args.branch}", source_commit=ref,
+                         branch=args.branch, before_reserve=lambda: pb.check_destination(pb.settings(cfg)))
+        confirmed = args.branch
+    try:
+        res = pb.preview(root, cfg, ref, branch=args.branch, push=args.push, confirm_branch=confirmed, expect_digest=digest)
+    except pb.RefusedBeforeEffect:
+        _release_outcome(root, cfg, args, "failed")
+        raise
+    except BaseException:
+        _release_outcome(root, cfg, args, "unknown")
+        raise
+    if not _release_outcome(root, cfg, args, "completed" if res["pushed"] else "failed"):  # not pushed: nothing was sent
+        return EXIT_DATAERR
     print(f"{res['commit'][:12]}: {res['files']} public file(s); {res['ids_removed']} private ID(s) removed from the "
           "changelog")
     for f in res["findings"]:
@@ -1269,7 +1286,7 @@ def _preview(root: Path, cfg: Any, args: argparse.Namespace) -> int:
         print(f"pushed preview {res['preview_commit']} to {res['remote']} branch {res['branch']} (no tag); delete the "
               "branch once its CI run is read")
     else:
-        print(f"not pushed: `steward release preview {args.ref} --push` (at a terminal) sends it to "
+        print(f"not pushed: `steward release preview {args.ref} --push` (with your signature) sends it to "
               f"{res['remote']} branch {res['branch']}")
     return EXIT_OK
 

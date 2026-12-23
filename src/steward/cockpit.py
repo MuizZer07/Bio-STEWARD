@@ -24,6 +24,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+from . import signing
 from .cockpit_actions import action, project_path
 from .fsutil import git_run
 
@@ -756,7 +757,7 @@ def _resume(root: Path, rel: str, text: str, now: dt.datetime, git: _Git) -> dic
             "summary": summary, "read_first": read_first}
 
 
-def _milestone(root: Path, rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+def _milestone(root: Path, cfg: Any, rows: list[dict[str, Any]]) -> dict[str, Any] | None:
     row = next((r for r in rows if "outcome" not in r), None)
     if row is None:
         return None
@@ -772,7 +773,7 @@ def _milestone(root: Path, rows: list[dict[str, Any]]) -> dict[str, Any] | None:
     blockers += [{"kind": "exchange", "id": x, "command": "steward exchange status"} for x in i.get("waiting", [])]
     s = p.get("signatures") or {}
     blockers += [{"kind": "signature", "id": x, "command": "steward authorize pending" if x in s.get("unverified", [])
-                  else "steward authorize sign-pending"} for x in s.get("waiting", [])]
+                  else signing.command(root, cfg)} for x in s.get("waiting", [])]
     return {"id": row["id"], "title": row["title"], "kind": row["kind"], "due": row["due"], "days_left": row["days_left"],
             "state": row["state"], "open_work": row["open_work"], "blockers": blockers, "command": "steward timeline",
             "item_key": f"milestone:{row['id']}", **action(root, "open_milestone", row["id"])}
@@ -1005,13 +1006,13 @@ def next_doc(root: Path, cfg: Any, now: dt.datetime) -> dict[str, Any]:
     handoff = _handoff_rel(root, cfg)
     handoff_text = (root / handoff).read_text(encoding="utf-8", errors="replace") if handoff else ""
     resume = _resume(root, handoff, handoff_text, now, git) if handoff else None
-    milestone = _milestone(root, ms.timeline(root, cfg, now=now))
+    milestone = _milestone(root, cfg, ms.timeline(root, cfg, now=now))
     human: list[dict[str, Any]] = []
     agents: list[dict[str, Any]] = []
     for q in az.pending(root, now=now, repo_id=cfg.steward.repo_id):  # W12 F1: a foreign payload is not waiting
         if q["state"] == "waiting":
             human.append(_entry("signature", q["nonce"], f"{q['action']} (scope {q.get('scope', '-')}, expires "
-                                f"{q['expires']})", q["path"], "steward authorize sign-pending", _mtime(root / q["path"])))
+                                f"{q['expires']})", q["path"], signing.command(root, cfg, q["nonce"]), _mtime(root / q["path"])))
         elif q["state"] == "unverified":
             human.append(_entry("signature", q["nonce"], _unverified_title(q), q["path"],
                                 "steward authorize pending", _mtime(root / q["path"])))
@@ -1273,7 +1274,7 @@ def notifications(root: Path, cfg: Any, now: dt.datetime, days: int = 14,
         if q["state"] == "waiting":
             items.append(_note("approval", q["nonce"], _mtime(root / q["path"]), q["path"],
                                f"{q['action']} waits for a signature (expires {q['expires']})",
-                               "steward authorize sign-pending"))
+                               signing.command(root, cfg, q["nonce"])))
         elif q["state"] == "unverified":
             items.append(_note("approval", q["nonce"], _mtime(root / q["path"]), q["path"],
                                _unverified_title(q), "steward authorize pending"))

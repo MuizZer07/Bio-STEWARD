@@ -253,6 +253,19 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
       assert.equal(vscode.window.terminals.length, before);
     });
 
+    it('the card puts a trusted passkey first, and otherwise names the way to add one (CLI 1.6.0)', () => {
+      assert.ok(api);
+      const known = pendingJson(root())?.passkey; // this computer's own answer: none in a container
+      assert.ok(known === 'trusted' || known === 'elsewhere' || known === 'none', String(known));
+      const html = api.approvals.view.html;
+      const nonce = cardArgs(html, PASSKEY_COMMAND, WAITING)[0];
+      const at = (command: string) => html.search(new RegExp(`command:${command.replaceAll('.', '\\.')}[^"]*${nonce}`));
+      assert.ok(at(SIGN_COMMAND) >= 0 && at(PASSKEY_COMMAND) >= 0, 'both ways are on the card');
+      assert.equal(at(PASSKEY_COMMAND) < at(SIGN_COMMAND), known === 'trusted');
+      assert.equal(html.includes('steward authorize phone add --existing'), known === 'elsewhere');
+      assert.equal(html.includes('<code>steward authorize phone add</code>'), known === 'none');
+    });
+
     it('Sign with passkey: declined does nothing; the link holds the card\'s request; the CLI refuses a code no passkey made', async () => {
       assert.ok(api);
       const args = () => cardArgs(api!.approvals.view.html, PASSKEY_COMMAND, WAITING);

@@ -177,6 +177,24 @@
       "title": "Items",
       "type": "array"
     },
+    "passkey": {
+      "anyOf": [
+        {
+          "enum": [
+            "trusted",
+            "elsewhere",
+            "none"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "1.6.0: a passkey for the signing page is in the pinned trust root (`trusted`), only in another pinned project (`elsewhere`), or in neither (`none`).",
+      "title": "Passkey"
+    },
     "schema": {
       "const": "steward.authorize_pending/0.1",
       "title": "Schema",

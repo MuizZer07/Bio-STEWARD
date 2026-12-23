@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PUBLISHED = ["README.md", "CHANGELOG.md", "CONSTITUTION.md", "docs", "skills", "templates", "src", "schemas",
              "examples", "tests", "tools", "mkdocs.yml", "CONTRIBUTING.md", "CODE_OF_CONDUCT.md", "SECURITY.md",
              "action.yml", ".pre-commit-hooks.yaml", ".claude-plugin", ".github", "paper", "plugin", "CITATION.cff",
-             "pyproject.toml", "steward-cuts", "cuts-plugin", "editors/vscode/src",
+             "pyproject.toml", "steward-cuts", "cuts-plugin", "cuts-directory", "editors/vscode/src",
              "editors/vscode/README.md", "editors/vscode/CHANGELOG.md", "editors/vscode/package.json"]
 # `…@openssh.com` names are OpenSSH protocol identifiers (key types such as sk-ssh-ed25519@openssh.com), not addresses.
 EMAIL = re.compile(r"(?<![\\\w.%+-])[A-Za-z0-9._%+-]+@(?!example\.(?:org|com)\b|noreply\.|openssh\.com\b)[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,6}\b")

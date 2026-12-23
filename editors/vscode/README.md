@@ -2,7 +2,7 @@
 
 # Bio-STEWARD for VS Code
 
-Release 1.5.0.
+Release 1.6.0.
 
 Keep research work checkable and monitor running work inside VS Code and jump straight to the files that need attention: a gene
 symbol a spreadsheet turned into a date, a data table missing a required column, a record a paper still needs.

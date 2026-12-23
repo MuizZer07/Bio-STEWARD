@@ -40,6 +40,20 @@ def append(root: Path, rel: str, text: str) -> None:
         f.write(text)
 
 
+@pytest.fixture(autouse=True)
+def _room_on_the_disk(monkeypatch: pytest.MonkeyPatch) -> None:
+    """1.6.0: the sprint pre-flight wants a tenth of the disk free. That is about the computer, not about the code under
+    test, so tests see a half-empty disk. A test of the floor itself sets its own readings."""
+    from steward import sprint
+
+    real = sprint._resource_readings
+
+    def readings(directory: Path) -> tuple[int, int, int]:
+        total, free, memory = real(directory)
+        return total, max(free, total // 2), memory
+    monkeypatch.setattr(sprint, "_resource_readings", readings)
+
+
 class Cli:
     def __init__(self, capsys: pytest.CaptureFixture[str]):
         self.capsys = capsys

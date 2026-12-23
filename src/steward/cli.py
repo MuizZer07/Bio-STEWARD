@@ -377,7 +377,10 @@ def build_parser() -> argparse.ArgumentParser:
     rpv.add_argument("ref", nargs="?", default="HEAD")
     rpv.add_argument("--branch", default="ci-preview", help="the public branch to push to (default: ci-preview)")
     rpv.add_argument("--push", action="store_true",
-                     help="push the scanned export to that branch (forced); a person confirms it at a terminal")
+                     help="push the scanned export to that branch (forced); always needs your signature")
+    rpv.add_argument("--authorization", metavar="TAG", help="a signed, single-use release.preview clearance for this exact push")
+    rpl = rsub.add_parser("plan", parents=[common], help="the steps of one release in order, and what each waits for; read-only")
+    rpl.add_argument("tag")
     rpv.add_argument("--out", metavar="DIR", help="also write the scanned export to DIR (a new folder), to test it")
     rls = rsub.add_parser("status", parents=[common], help="the last public release and what is not yet published")
     add_json_format(rls, "release status")
@@ -907,6 +910,9 @@ def build_parser() -> argparse.ArgumentParser:
     ssc = ssub.add_parser("scan", parents=[common],
                           help="read-only: this project's temporary storage on every disk, its size and who else uses it")
     add_json_options(ssc, "storage scan")
+    spj = ssub.add_parser("projects", parents=[common], help="the projects this computer knows; which folders are gone")
+    spj.add_argument("--forget-missing", action="store_true",
+                     help="remove the entries whose folder is gone from the list, after a person confirms; deletes no file")
     scl = ssub.add_parser("clean", parents=[common], help="plan a cleanup (--plan), then apply it (--apply PLAN), asking per location")
     scg = scl.add_mutually_exclusive_group(required=True)
     scg.add_argument("--plan", action="store_true", help="write a plan of the cleanable candidates; deletes nothing")
@@ -950,6 +956,8 @@ def build_parser() -> argparse.ArgumentParser:
     xrs.add_argument("id")
     xrs.add_argument("state", nargs="?", help="verified lifecycle state; omit with --note-only")
     xrs.add_argument("--note-only", action="store_true", help="record a planning note without a lifecycle transition")
+    xrs.add_argument("--correct", metavar="RSP-ID",
+                     help="correct a response you sent: a new response linked to it; no state changes")
     xrs.add_argument("--note", required=True, help="the decision, with its version, reason, target ID or evidence")
     xrs.add_argument("--by", metavar="ID", help="superseded: the received item that replaces this one (FB-018)")
     xrb = xsub.add_parser("readback", parents=[common],
@@ -1024,6 +1032,8 @@ def build_parser() -> argparse.ArgumentParser:
     phsub = aph.add_subparsers(dest="phone_command", required=True, parser_class=_Parser)
     pha = phsub.add_parser("add", parents=[common], help="the page that makes a key; with its CODE, add the key to the signers")
     pha.add_argument("code", nargs="*", metavar="CODE")
+    pha.add_argument("--existing", nargs="?", const="", metavar="FINGERPRINT",
+                     help="use a passkey you already have in another project you pinned; no new key is made")
     pha.add_argument("--principal", help="the signer's name (default: the only one there is)")
     phl = phsub.add_parser("link", parents=[common], help="the link for a waiting request, to open on the phone")
     phl.add_argument("nonce", nargs="?", metavar="NONCE")
@@ -1262,7 +1272,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             return cmd_hooks(args)
         if args.command == "release" and args.release_command == "readiness":
             return cmd_release_readiness(args)
-        if args.command == "release" and args.release_command in ("publish", "preview", "status", "setup", "go-public"):
+        if args.command == "release" and args.release_command in ("publish", "preview", "plan", "status", "setup", "go-public"):
             from . import cli_research as cr
 
             return cr.cmd_publish(args)
@@ -2456,6 +2466,7 @@ def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop
 
 def cmd_authorize(args: argparse.Namespace) -> int:
     from . import authorize as az
+    from . import signing
     from .ledger import verify as lverify
     from .spend import SpendRefused
 
@@ -2476,7 +2487,7 @@ def cmd_authorize(args: argparse.Namespace) -> int:
         if args.auth_command == "prepare":
             nonce, path = az.prepare(root, cfg, args.action, args.object, args.scope, args.budget, args.expires, args.summary)
             sys.stdout.write(path.read_text())
-            print(f"\nRead the payload above. To approve it, run in your own terminal:  steward authorize sign {nonce}")
+            print("\n" + signing.steps(root, cfg, nonce))
         elif args.auth_command == "sign":
             data = az.read_pending(root, args.nonce)
             az.check_digest(data, args.expect_sha256)  # before anything else is reported about these bytes
@@ -2571,7 +2582,7 @@ def cmd_authorize(args: argparse.Namespace) -> int:
             nonce, path = az.prepare(root, cfg, "anchor", obj, f"ledger={args.ledger} seq={head['seq']} head={head['hash']}",
                                      "none", args.expires, f"Anchor the {args.ledger} ledger at entry {head['seq']}.")
             sys.stdout.write(path.read_text())
-            print(f"\nTo anchor, run in your own terminal:  steward authorize sign {nonce}")
+            print("\n" + signing.steps(root, cfg, nonce))
     except SpendRefused as e:
         print(f"steward: {e}", file=sys.stderr)
         return EXIT_USAGE
@@ -2587,21 +2598,25 @@ def cmd_authorize(args: argparse.Namespace) -> int:
 def _phone(root: Path, cfg: Any, args: argparse.Namespace) -> int:
     """1.4.0: `steward authorize phone add | link | check`."""
     from . import authorize as az
-    from . import phone
+    from . import phone, signing
 
     url = phone.page(cfg)
     if args.phone_command == "check":
-        try:
-            live = phone.live_page(url)
-        except OSError as e:
-            print(f"steward: {url} cannot be read ({e}); nothing is known about it", file=sys.stderr)
-            return EXIT_DATAERR
-        if live != phone.shipped_page():
-            print(f"steward: {url} is NOT the page this version ships. Do not sign on it until you know why "
-                  "(another Steward version, or a changed page)", file=sys.stderr)
-            return 1
-        print(f"{url} is the page this version ships")
-        return EXIT_OK
+        worst = EXIT_OK
+        for url, shipped in phone.pages(cfg):
+            try:
+                live = phone.live_page(url)
+            except OSError as e:
+                print(f"steward: {url} cannot be read ({e}); nothing is known about it", file=sys.stderr)
+                worst = worst or EXIT_DATAERR
+                continue
+            if live not in shipped:
+                print(f"steward: {url} is NOT the page this version ships. Do not sign on it until you know why "
+                      "(another Steward version, or a changed page)", file=sys.stderr)
+                worst = 1
+                continue
+            print(f"{url} is the page this version ships")
+        return worst
     if args.phone_command == "link":
         waiting = [q for q in az.newest_pending(root, az.pending(root)) if q["state"] == "waiting"]
         if args.nonce is None and len(waiting) != 1:
@@ -2623,7 +2638,13 @@ def _phone(root: Path, cfg: Any, args: argparse.Namespace) -> int:
             print("steward: warning: no phone key is trusted for this page here; add one first (steward authorize phone "
                   "add), or sign at the computer", file=sys.stderr)
         return EXIT_OK
-    if not args.code:
+    if args.existing is not None and args.code:
+        print("steward: give a CODE or --existing, not both", file=sys.stderr)
+        return EXIT_USAGE
+    if args.existing is None and not args.code:
+        if keys := signing.existing(cfg):
+            print("You already have a passkey; you need no new one:\n" + _existing_keys(keys)
+                  + f"\nAdd it here: {signing.ADD_EXISTING}\nOr make another one:")
         print(f"1. On the phone, open  {url}#add  and tap the button.\n2. Bring the code here: steward authorize phone add CODE")
         return EXIT_OK
     from .fsutil import safe_write
@@ -2635,19 +2656,45 @@ def _phone(root: Path, cfg: Any, args: argparse.Namespace) -> int:
     if who is None:
         print("steward: name the signer with --principal", file=sys.stderr)
         return EXIT_USAGE
-    line, mark, host = phone.signer_line("".join(args.code), who)
+    if args.existing is not None:  # 1.6.0: the passkey the person already uses in another pinned project
+        found = signing.existing(cfg)
+        keys = [k for k in found if args.existing and k["fingerprint"].removeprefix("SHA256:") == args.existing.removeprefix("SHA256:")]
+        if len(keys) != 1:  # never chosen for the person: any project on this computer can pin a key of its own
+            print("steward: " + ("no passkey for this signing page is pinned in another of your projects; make one with: "
+                                 + signing.ADD_NEW if not found else
+                                 "name the passkey, from a project where you sign with it yourself:\n" + _existing_keys(found)
+                                 + f"\nThen: {signing.ADD_EXISTING} FINGERPRINT"), file=sys.stderr)
+            return EXIT_USAGE
+        if not re.fullmatch(r"[^\s\"*?!,#]+", who):
+            raise az.AuthError("code", "the signer's name must be one plain word, such as an email address")
+        host, mark, line = keys[0]["host"], keys[0]["fingerprint"], signing.line_for(keys[0]["blob"], who)
+        print("using this passkey:\n" + _existing_keys(keys))
+    else:
+        line, mark, host = phone.signer_line("".join(args.code), who)
     if host != urlsplit_host(url):
         raise az.AuthError("page", f"this key was made on {host}, not on {url}")
     if line.split()[3] in text.split():
         print(f"{mark} is already in {cfg.policy.allowed_signers}")
+        if signing.passkey(root, cfg) != signing.TRUSTED:
+            print("It does not count yet: sign the policy.change (steward authorize pending), bring it to the policy baseline, "
+                  "and run steward authorize pin.")
         return EXIT_OK
     safe_write(root, cfg.policy.allowed_signers, (text + ("" if not text or text.endswith("\n") else "\n") + line + "\n").encode("utf-8"))
     print(f"added {who}'s phone key to {cfg.policy.allowed_signers}\n  {mark}\n"
-          "It does not count yet. At your computer:\n"
-          "  1. Compare this fingerprint with the one on the phone.\n"
-          "  2. steward authorize prepare policy.change --expires ... --summary \"Add my phone key\", then sign it.\n"
+          + "It does not count yet. At your computer:\n"
+          + ("  1. Compare this fingerprint with the one on the phone.\n" if args.existing is None else
+             "  1. Be sure that you sign with this passkey yourself in a project named above.\n") +
+          "  2. steward authorize prepare policy.change --expires ... --summary \"Add my phone key\", then sign it in the terminal.\n"
           "  3. Commit, bring it to the policy baseline, and run steward authorize pin.")
     return EXIT_OK
+
+
+def _existing_keys(keys: list[dict[str, Any]]) -> str:
+    from .authorize import visible
+
+    def shown(path: str) -> str:  # a folder name may hold a newline or a terminal escape: it never makes a row of its own
+        return visible(path)[0].replace("\n", "\\n")
+    return "\n".join(f"  {k['fingerprint']}  (used in {', '.join(map(shown, k['projects']))})" for k in keys)
 
 
 def urlsplit_host(url: str) -> str | None:
@@ -2702,10 +2749,12 @@ def _pending(root: Path, cfg: Any, args: argparse.Namespace) -> int:
     peer. Listing is read-only. Signing shows each payload first and asks, then runs `git tag -s` in its own
     repository, so the signing key's prompt stays the human step."""
     from . import authorize as az
+    from . import signing
     from .exchange import local_peer_path
 
     json_output = args.auth_command == "pending" and wants_json(args)
     items, skipped = [], []
+    passkey = signing.passkey(root, cfg)
     waiting_only = getattr(args, "waiting_only", False)
     projects = [(cfg.exchange.code if cfg.exchange else ".", root)]
     if args.all_projects and cfg.exchange is not None:
@@ -2794,11 +2843,14 @@ def _pending(root: Path, cfg: Any, args: argparse.Namespace) -> int:
                     continue
             print(f"signed {az.sign(proj, q['nonce'], data, repo_id=proj_id)}")  # the bytes shown, whose digest was shown
     if json_output:
-        write_json(args, {"items": items, "waiting": waiting, "skipped": skipped})
+        write_json(args, {"items": items, "waiting": waiting, "skipped": skipped, "passkey": passkey})
     elif args.auth_command == "pending":
         print(f"{waiting} waiting" + (f" ({unverified} unverified)" if unverified else "")
-              + ("; sign queued items with: steward authorize sign-pending"
+              + (("; sign with your passkey: " + signing.link("NONCE") + ", or in a terminal: " if passkey == signing.TRUSTED
+                  else "; sign queued items with: ") + signing.terminal()
                  + (" --all-projects" if args.all_projects else "") if waiting > unverified else ""))
+        if waiting > unverified and cfg.policy is not None and (tip := signing.hint(passkey)):
+            print(tip)
     elif unverified:
         print(f"{unverified} unverified; inspect with: steward authorize pending"
               + (" --all-projects" if args.all_projects else ""))
@@ -3240,10 +3292,22 @@ def _announce(args: argparse.Namespace, root: Path, cfg: Any, code: str, xc: Any
         except (OSError, ValueError):
             licence_summary = "\n## Licence\n- Declared: " + cfg.licence.declared + " (inventory unavailable)\n"
     named = xc.delivered_ids(section, set(inbox))
+    try:  # 1.6.0: items the public changelog may only name by a neutral label
+        private = xc.delivered_privately(root, version)
+    except ValueError as e:
+        print(f"steward: {e}; nothing announced", file=sys.stderr)
+        return EXIT_USAGE
+    if private == []:
+        print(f"note: {xc.DELIVERED} lists nothing for {version}", file=sys.stderr)
+    private = private or []
+    if unknown := [i for i in private if i not in inbox]:
+        print(f"steward: {xc.DELIVERED} names {', '.join(unknown)}, not in inbox/; nothing announced", file=sys.stderr)
+        return EXIT_USAGE
+    named = sorted({*named, *private})
     undecided = [i for i in named if xc.current(hist.get(i, [])) not in ("accepted", "deferred", "shipped", "adopted",
                                                                           "closed", "merged")]
     if undecided:
-        print(f"steward: the {version} changelog names {', '.join(undecided)} as delivered, but they are not accepted "
+        print(f"steward: the {version} changelog (or {xc.DELIVERED}) names {', '.join(undecided)} as delivered, but they are not accepted "
               "or deferred; decide them first (steward exchange respond ID accepted --note …), or move them under a "
               "\"Known issues\" or \"Deferred\" heading", file=sys.stderr)
         return EXIT_USAGE
@@ -4246,7 +4310,7 @@ def cmd_sprint(args: argparse.Namespace) -> int:
                 print(f"warning: {', '.join(auto)} cannot start: there is no [delegation] in steward.toml")
         for line in sp.warnings(sf):
             print(f"warning: {line}")
-        for line in sp.signing_advice(sf):
+        for line in sp.signing_advice(sf, root, cfg):
             print(f"signatures: {line}")
         return EXIT_OK
     if c == "watch":
@@ -4258,7 +4322,7 @@ def cmd_sprint(args: argparse.Namespace) -> int:
         except KeyboardInterrupt:
             return 130
     if c == "signatures":
-        for line in sp.signing_advice(sf):
+        for line in sp.signing_advice(sf, root, cfg):
             print(line)
         return EXIT_OK
     try:
@@ -4268,7 +4332,7 @@ def cmd_sprint(args: argparse.Namespace) -> int:
                 return EXIT_USAGE
             if not sp.preflight(root, sf, force=args.force):
                 return EXIT_DATAERR
-            for line in sp.signing_advice(sf):
+            for line in sp.signing_advice(sf, root, cfg):
                 print(f"signatures: {line}")
             return sp.dispatch(root, cfg, sf, watch=args.watch, on_fault=lambda e: args.fault_hint(EXIT_OK, e))
         if c == "resume":
@@ -4398,7 +4462,7 @@ def cmd_pins(args: argparse.Namespace) -> int:
                     print(f"{'':17}caller {d['path']} ({d['via']}" + ("; ignored: ignore_callers" if d.get("ignored") else "") + ")")
                 if r.get("object"):
                     print(f"{'':17}to retire, the human signs: steward authorize prepare pin.retire --object {r['object']} "
-                          "--expires YYYY-MM-DDTHH:MM:SSZ, then steward authorize sign <nonce>")
+                          "--expires YYYY-MM-DDTHH:MM:SSZ, which names the way to sign")
             return EXIT_OK
         if args.pins_command == "retire":
             if cfg.policy is None:
@@ -4959,6 +5023,44 @@ def cmd_cockpit(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _storage_projects(args: argparse.Namespace) -> int:
+    """1.6.0: the machine's project list. Only an entry whose folder is certainly gone may be forgotten."""
+    from . import cleanup as cu
+
+    if not cu.registry_readable():
+        print(f"steward: {cu.registry_file()} cannot be read; nothing changed", file=sys.stderr)
+        return EXIT_DATAERR
+    known = cu.registered()
+    gone, away = cu.missing_projects(known)
+    print(f"{len(known)} project(s) known, {len(gone)} no longer there" + (f", {len(away)} not reachable now (kept)" if away else ""))
+    for p in away[:10]:
+        print(f"  kept, its disk may not be connected: {cu.tilde(str(p))}")
+    if len(away) > 10:
+        print(f"  ... {len(away) - 10} more kept")
+    if not args.forget_missing:
+        for p in gone[:10]:
+            print(f"  gone: {cu.tilde(str(p))}")
+        if gone:
+            print((f"  ... {len(gone) - 10} more\n" if len(gone) > 10 else "") + "Forget them: steward storage projects --forget-missing")
+        return EXIT_OK
+    if not gone:
+        return EXIT_OK
+    if not sys.stdin.isatty():
+        print("steward: --forget-missing asks a person to confirm; run it in a terminal", file=sys.stderr)
+        return EXIT_USAGE
+    for p in gone:
+        print(f"  {cu.tilde(str(p))}")
+    if input(f"Remove these {len(gone)} entries from the list? No file is deleted. [y/N] ").strip().lower() not in ("y", "yes"):
+        print("kept")
+        return EXIT_OK
+    done = cu.forget({str(p) for p in gone})
+    if done is None:
+        print("steward: the list could not be read or written; nothing changed", file=sys.stderr)
+        return EXIT_DATAERR
+    print(f"forgot {done}")
+    return EXIT_OK
+
+
 def _storage_clean(args: argparse.Namespace, root: Path, cfg: Any) -> int:
     """`steward storage scan` (read-only) and `steward storage clean --plan | --apply` (DESIGN_BRIEF_storage_cleanup)."""
     from dataclasses import asdict
@@ -5101,6 +5203,8 @@ def cmd_storage(args: argparse.Namespace) -> int:
     root, cfg = _config(args)
     if cfg is None:
         return EXIT_USAGE
+    if args.storage_command == "projects":
+        return _storage_projects(args)
     if args.storage_command in ("scan", "clean"):  # 0.13.0: works without a [storage] table
         return _storage_clean(args, root, cfg)
     if args.storage_command == "prune-logs":  # RA3: works without a [storage] table; lists unless --apply
@@ -5563,6 +5667,18 @@ def cmd_exchange(args: argparse.Namespace) -> int:
             if hit[0] != "inbox":
                 print(f"steward: {args.id} is not in inbox/", file=sys.stderr)
                 return EXIT_USAGE
+            if args.correct is not None:  # 1.6.0: also for a finished item; the sent response is never edited
+                if args.state is not None or args.by or args.note_only or not args.note.strip():
+                    print("steward: --correct takes a nonempty note and no state, --by or --note-only", file=sys.stderr)
+                    return EXIT_USAGE
+                wrong = find(args.correct) if xc.valid_id(args.correct) else None
+                if wrong is None or wrong[0] != "responses" or xc.parse(xc.guard(root, wrong[0], wrong[1].name).read_text(
+                        encoding="utf-8"))[0].get("responds_to") != args.id:
+                    print(f"steward: {args.correct} is not a response of this project to {args.id}", file=sys.stderr)
+                    return EXIT_USAGE
+                rid = xc.planning_note(root, cfg, source, args.note, corrects=args.correct)
+                print(f"{args.id}: {args.correct} corrected by {rid} in exchange/responses/; the state is unchanged")
+                return EXIT_OK
             if args.note_only:
                 if args.state is not None or args.by or not args.note.strip():
                     print("steward: --note-only requires a nonempty note and no state or --by", file=sys.stderr)
@@ -5619,6 +5735,10 @@ def cmd_exchange(args: argparse.Namespace) -> int:
             print(f"{args.id}: {args.state}; response {rid} in exchange/responses/")
             if args.state in xc.RETIRED_STATES:
                 _removal_advice(root, xc, args.id)
+            if args.state in ("verified", "not-reproduced") and head.get("kind") != "response":  # 1.6.0: not an answer yet
+                finals = sorted(xc.TWO_WAY[args.state] & {"accepted", "declined", "deferred", "merged"})
+                print(f"Still open: a decision is due {cfg.exchange.ack_days} days after receipt (R-54): steward exchange respond "
+                      f"{args.id} {'|'.join(finals)} --note ...")
             if args.state in ("accepted", "deferred", "declined", "merged"):
                 print("Record the decision in the decisions log (Article IV) when it changes scope.")
             return EXIT_OK

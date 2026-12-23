@@ -352,9 +352,17 @@ function card(item: PendingItem, block: ApprovalsBlock, generation: number, posi
   }
   if (!history && item.state === 'waiting') {
     if (read?.kind === 'read' && bound) {
-      const passkey = block.passkey
-        ? ` · <a href="${escapeHtml(cardUri(PASSKEY_COMMAND, read.nonce, block.index, generation))}"><b>${PASSKEY_LABEL}</b></a>` : '';
-      parts.push(`<p><a href="${escapeHtml(cardUri(SIGN_COMMAND, read.nonce, block.index, generation))}"><b>Sign in terminal</b></a>${passkey}</p>`);
+      const terminal = `<a href="${escapeHtml(cardUri(SIGN_COMMAND, read.nonce, block.index, generation))}"><b>${SIGN_BUTTON}</b></a>`;
+      const passkey = `<a href="${escapeHtml(cardUri(PASSKEY_COMMAND, read.nonce, block.index, generation))}"><b>${PASSKEY_LABEL}</b></a>`;
+      // CLI 1.6.0 says whether a passkey is trusted here: then it comes first. An older CLI says nothing: the order stays.
+      const known = block.approvals?.kind === 'ready' ? block.approvals.doc.passkey : undefined;
+      const ways = !block.passkey ? [terminal] : known === 'trusted' ? [passkey, terminal] : [terminal, passkey];
+      parts.push(`<p>${ways.join(' · ')}</p>`);
+      if (block.passkey && (known === 'elsewhere' || known === 'none')) {
+        parts.push(known === 'elsewhere'
+          ? '<p>You already have a passkey in another project. To use it here: <code>steward authorize phone add --existing</code></p>'
+          : '<p>To sign with Face ID or a fingerprint, add a passkey once: <code>steward authorize phone add</code></p>');
+      }
     } else if (read?.kind === 'read') {
       const reason = read.binding?.kind === 'display-only' ? read.binding.explanation : 'the approval has not been checked against its request file';
       parts.push(`<p>Cannot be signed here: ${escapeHtml(reason)}. Refresh Approvals and review the request again.</p>`);

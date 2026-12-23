@@ -36,4 +36,4 @@ rests on. Separate "fixes" (known issues, pending defects) from "growth" (reach,
 Ask: "Design a sprint from this?" with the options: the recommendations, the pending items, both, or none. On a yes,
 draft it with `steward sprint plan ID` (or `--from exchange`, or `--milestone ID`), list each task's `needs`, and offer
 **sign ahead** (spend, unsealing: a budget and an expiry at the window's end) or **sign later** (policy changes:
-`steward authorize sign-pending`). Never start the sprint, sign or merge yourself.
+`steward authorize pending` names the way). Never start the sprint, sign or merge yourself.

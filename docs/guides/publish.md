@@ -23,6 +23,21 @@ steward release setup --mode mirror --remote https://github.com/org/tool.git \
 ```
 This writes a `[publish]` table. Your working checkout and its `origin` are never changed.
 
+## See where a release stands
+`steward release plan v1.2.0` lists the steps in order, what is done, and what waits for your signature. It reads only this
+checkout, so what happens on GitHub or in a package index is named, never claimed.
+
+## Test unreleased work on the public CI
+`steward release preview --push` sends the scanned export of a commit to a public test branch, never a tag or a release. It
+always needs your signature, as a release does: run it once, and it refuses and prints the exact `release.preview` request. Sign that,
+then run it again with `--authorization TAG`. The signature fits one commit, one scanned tree and one branch, and works once. The
+push goes only to `[publish] remote`, and never to a website or release branch such as `gh-pages` or `main`.
+
+A push stops when your git configuration changes its destination, for example with `url.….insteadOf` (HTTPS to SSH) or any
+`remote.origin.*` setting, even a harmless one such as `prune`. For an https address it also stops when
+`http.curloptResolve` is set or certificate checks are off. Set `[publish] remote` to the address you really use. Steward cannot see a redirect made outside git,
+such as in your SSH configuration, a proxy, a certificate authority of your own or a replaced `git` program.
+
 ## Publish a release
 ```bash
 steward release publish v1.2.0 --dry-run    # export the tag's public files and scan them; writes nothing
@@ -46,9 +61,9 @@ repository are carried back to the private one by hand.
    name the release itself (the version badge `version-X.Y.Z stable` and the status line "latest release `vX.Y.Z`",
    with no candidate wording). The public repository shows that README until the next release.
    `python tools/check_release_identity.py --final` refuses the commit otherwise.
-   If `docs/sign.html` changed since the last release, also put the new file on the `gh-pages` branch of the public
-   repository (it holds that file and an empty `.nojekyll` only). People sign on their phones at that address, and
-   `steward authorize phone check` compares it with the page the release ships.
+   If `docs/sign.html` or `docs/sign-2.html` is new or changed since the last release, also put it on the `gh-pages` branch
+   of the public repository (it holds those files and an empty `.nojekyll` only). People sign on their phones at that address, and
+   `steward authorize phone check` compares them with the pages the release ships.
 1. Create the GitHub Release from the public tag. **Publish release** builds the Python distributions and the VSIX,
    records their SHA-256 checksums in the job summary and checks which versions are new.
 2. Review the build summary and the version decisions. The maintainer reviews the `pypi` and `marketplace` deployments

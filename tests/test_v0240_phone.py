@@ -54,8 +54,8 @@ vm.runInContext(script, box);
 
 @pytest.fixture
 def iphone(tmp_path):
-    def run(link=None, *, host=HOST, origin=None, flags=5, tail=',"crossOrigin":false}', key="phone.pem", challenge=None):
-        doc = {"page": str(PAGE), "key": str(tmp_path / key), "link": link, "host": host, "origin": origin or f"https://{host}",
+    def run(link=None, *, host=HOST, origin=None, flags=5, tail=',"crossOrigin":false}', key="phone.pem", challenge=None, page=PAGE):
+        doc = {"page": str(page), "key": str(tmp_path / key), "link": link, "host": host, "origin": origin or f"https://{host}",
                "flags": flags, "tail": tail, "challenge": challenge}
         p = subprocess.run([NODE, "-e", HARNESS], input=json.dumps(doc), capture_output=True, text=True, timeout=60)
         assert p.returncode == 0, p.stderr
@@ -116,7 +116,7 @@ def test_a_phone_signature_is_an_ordinary_authorization(cli, trusted, iphone, ac
 def test_the_page_accepts_every_action_steward_knows():
     script = PAGE.read_text()
     listed = set(re.findall(r'^  "([a-z.-]+)": \[', script, re.M))
-    assert listed == set(az.ACTIONS)
+    assert listed == set(az.ACTIONS) - set(phone.SECOND_PAGE_ACTIONS)  # 1.6.0: the released page never changes
     assert set(re.search(r"const FIELDS = \[(.*?)\]", script).group(1).replace('"', "").split(", ")) == set(az.FIELDS)
     assert phone.TAGGER in script
 
@@ -209,7 +209,7 @@ def test_the_link_needs_https_and_a_short_request(cli, trusted):
 
 
 def test_the_live_page_is_compared_with_the_shipped_one(cli, trusted, monkeypatch):
-    monkeypatch.setattr(phone, "live_page", lambda url: PAGE.read_bytes())
+    monkeypatch.setattr(phone, "live_page", lambda url: (PAGE.parent / url.rsplit("/", 1)[1]).read_bytes())
     code, out, _ = cli("authorize", "phone", "check")
     assert code == 0 and "is the page this version ships" in out
     monkeypatch.setattr(phone, "live_page", lambda url: PAGE.read_bytes() + b" ")

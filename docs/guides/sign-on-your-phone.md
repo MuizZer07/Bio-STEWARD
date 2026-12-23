@@ -9,6 +9,19 @@ Every signed action works this way: releases, going public, policy changes, spen
 Tested on an iPhone and a Mac (Safari). Other devices may work. A passkey syncs through your keychain, so the key you
 make on the phone also signs on your Mac, with your fingerprint. The steps are the same there.
 
+## You already have a passkey in another project
+
+You need no new one. Steward reads the keys you pinned for your other projects and offers the passkey you have:
+
+```bash
+steward authorize phone add --existing               # lists each passkey and the projects that use it
+steward authorize phone add --existing FINGERPRINT   # adds the one you name
+```
+
+Name one only if you sign with it yourself in a project shown beside it: any program that runs as you can pin a key for a
+project of its own. Then follow steps 4 and 5 below. From then on Steward offers the signing link first and the terminal
+second, everywhere it asks for your signature.
+
 ## Once: add your phone
 
 | Step | Where | What |
@@ -31,6 +44,9 @@ The key does not count before step 5. It is a passkey: the secret half stays in 
 
 The agent's own note stands below the facts, because an agent wrote it and nobody checked it. If you did not expect the
 request, close the page. Nothing is signed.
+
+Steward has two signing pages at the same address. `sign.html` has not changed since 1.4.0. `sign-2.html` also knows the actions added
+in 1.6.0. The same passkey works on both, and `steward authorize phone check` compares both with your version.
 
 ## In VS Code
 
@@ -59,7 +75,8 @@ never counts.
   what the agent says.
 - **What travels.** The link holds the request, its summary included, so it is as private as your chat. The page's server
   never receives it.
-- **A lost phone.** Remove its line from the allowed signers with a signed `policy.change`, and pin again. Passkeys can
+- **A lost phone.** Remove its line from the allowed signers with a signed `policy.change`, and pin again. Do this in every
+  project that uses it: `phone add --existing` offers a key for as long as any project has it pinned. Passkeys can
   sync to your other Apple devices.
 - **Older Steward versions** accept a phone key but do not check that Face ID was used. Upgrade every machine that
   verifies your signatures before you add one.

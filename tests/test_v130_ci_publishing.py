@@ -137,11 +137,13 @@ def test_preview_refuses_release_and_odd_branch_names(xproj, tmp_path, branch):
         pb.preview(xproj, load_config(xproj), "HEAD", branch=branch)
 
 
-@pytest.mark.usefixtures("confirm_release")
-def test_preview_push_from_the_cli_needs_a_person_at_a_terminal(cli, xproj, tmp_path):
+def test_preview_push_from_the_cli_needs_a_signature_also_at_a_terminal(cli, xproj, tmp_path, monkeypatch):
+    """1.6.0: a program can answer a question at a terminal, so none is asked; no [policy] is a refusal, not a way round."""
     pub = _dev(xproj, tmp_path)
+    monkeypatch.setattr("sys.stdin", type("T", (), {"isatty": lambda s: True, "readline": lambda s: "ci-preview\n"})())
+    monkeypatch.setattr("builtins.input", lambda *a: "ci-preview")
     code, out, err = cli("release", "preview", "HEAD", "--push")
-    assert code != 0 and "person at a terminal" in err
+    assert code != 0 and "release authorization refused" in err and "authorize prepare release.preview" in err
     assert subprocess.run(["git", "for-each-ref"], cwd=pub, capture_output=True, text=True).stdout == ""
 
 
