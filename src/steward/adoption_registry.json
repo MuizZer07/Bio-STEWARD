@@ -28,14 +28,14 @@
       ]
     }
   ],
-  "digest": "ced2018825a6588b61c0e96cfc0d8f1cae1a1327a495d2ba9b895c8f218e7499",
+  "digest": "b719f6f014fe20a4d5ecf915be5095edf76a29dc00b92a1d21faef170557c532",
   "inventory": {
     "command_groups": [
       "  Start            init · example · check · explain · report · interface · skills · next",
       "  Plan             plans · benchmark · study · research · timeline · charts · sprint",
       "  Run              run · runs · diff · compare · shards · stage · tokens",
       "  Data and records data · freeze · amend · seal · unseal · integrity · frozen · storage · pins · licence · decisions",
-      "  Papers and talks path · paper · review · validation · talk · docs",
+      "  Papers and talks path · paper · review · validation · talk · video · docs",
       "  Approvals        authorize · spend",
       "  Agents and tasks task (template · brief · dispatch) · agents · session · audit · tidy · notifications · outline",
       "  Projects         exchange · issue · issues · constitution · channel · adoption",
@@ -81,6 +81,12 @@
         "presentation-planning",
         "presentation-building",
         "presentation-review"
+      ],
+      "video": [
+        "video-planning",
+        "video-review",
+        "steward-cuts",
+        "video-ideas"
       ]
     },
     "rule_areas": {
@@ -262,6 +268,16 @@
       ],
       "validation": [
         "R-90"
+      ],
+      "video": [
+        "R-16",
+        "R-17",
+        "R-18",
+        "R-19",
+        "R-20",
+        "R-30",
+        "R-97",
+        "R-98"
       ]
     },
     "rules": {
@@ -280,6 +296,11 @@
       "R-13": "paper.venue",
       "R-14": "paper.citations",
       "R-15": "paper.consistency",
+      "R-16": "video.plan_valid",
+      "R-17": "video.claims",
+      "R-18": "video.values",
+      "R-19": "video.labels",
+      "R-20": "video.disclosure",
       "R-21": "talk.plan_valid",
       "R-22": "talk.stage_confirmed",
       "R-23": "talk.claim_ceiling",
@@ -289,6 +310,7 @@
       "R-27": "talk.figures",
       "R-28": "talk.visual",
       "R-29": "talk.language",
+      "R-30": "video.captions",
       "R-31": "ledger.integrity",
       "R-32": "run.records",
       "R-33": "policy.baseline",
@@ -354,7 +376,9 @@
       "R-93": "references.current",
       "R-94": "story.current",
       "R-95": "paper.figure_quality",
-      "R-96": "paper.research_draft"
+      "R-96": "paper.research_draft",
+      "R-97": "video.media",
+      "R-98": "video.review"
     },
     "skills": {
       "benchmark-contract": "Fix datasets, splits, baselines, metrics and thresholds before results are seen. Use when designing an evaluation, comparing with baselines, or planning a confirmatory analysis.",
@@ -379,12 +403,16 @@
       "resource-traffic-control": "Share the machine's run slots with other jobs and agents - ask for a slot, wait in the queue, read steward rtc status; never stop another job or touch a ground stop.",
       "run-estimate": "State count, duration, memory, disk and cost before a run, with basis; compare actuals after. Use before long, heavy or paid computations.",
       "signature-and-attribution": "Sign substantive work with date, harness, provider and exact model ID, unknowns as unknown. Use when finishing a document, report, task, review or commit.",
+      "steward-cuts": "Make a finished short video from an idea, story, case, description or result, on this computer. Use when asked for a video, short or reel.",
       "storyteller": "Write and keep a project's plain-language STORY.md from its records, every fact linked to its source. Use when asked to explain the project, write its story, or brief a newcomer.",
       "submission-readiness": "Prepare a preprint, conference or journal submission with final-mode checks, the venue checklist and a clean package. Use when a paper is close to submission or a deadline.",
       "task-lifecycle": "Spec, hold for a recorded GO, implement, get independent review, never self-approve. Use when starting, implementing or reviewing a task, or when a human grants or withholds a GO.",
-      "using-steward": "Run and read steward checks. Use in any repository with steward.toml before reporting work ready, or when asked if code, contracts or records are ready."
+      "using-steward": "Run and read steward checks. Use in any repository with steward.toml before reporting work ready, or when asked if code, contracts or records are ready.",
+      "video-ideas": "Offer a short-video idea when a result, finding or study looks surprising during other work. Use also when asked what would make a good video.",
+      "video-planning": "Plan a short research video from its claims, sources and confirmed stage before writing or rendering it. Use when asked for a video, short or script.",
+      "video-review": "Check a finished video's captions, file record and disclosures, and prepare the human review without answering it. Use before publishing a video."
     }
   },
   "schema": "steward.capability_registry/0.1",
-  "tool_version": "1.4.1"
+  "tool_version": "1.5.0"
 }

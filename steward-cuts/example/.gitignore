@@ -1,0 +1,10 @@
+# what the maker writes
+.steward/
+.maker/
+*.mp4
+*.srt
+seedling/values.json
+seedling/media.json
+seedling/script-approval.json
+seedling/render-log.json
+seedling/review.toml

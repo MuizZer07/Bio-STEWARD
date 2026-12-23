@@ -133,6 +133,65 @@ CODE_DOCS: dict[str, str] = {
     "R-15.unavailable": "a value referenced by a consistency assertion is unavailable",
     "R-15.violated": "a cross-value consistency assertion evaluated to false",
 
+    # R-16 video.plan_valid
+    "R-16.duplicate": "two entries of the video plan use the same ID, address or file",
+    "R-16.folder_linked": "the video's folder is a link, so its files have another path that is not private",
+    "R-16.unfinished_text": "a script, label, claim or title still holds TBD",
+    "R-16.general_with_stage": "a general video names a research stage",
+    "R-16.no_scenes": "the video plan has no scene yet",
+    "R-16.past_end": "the last scene ends after the planned length",
+    "R-16.quiz_pause": "the time between the question and the answer is shorter than the plan asks for",
+    "R-16.quiz_times": "a quiz scene does not give the times of its question, its answer and the pause",
+    "R-16.scene_overlap": "a scene starts before the scenes above it have ended",
+    "R-16.scene_times": "a scene ends before it starts, or its question or answer falls outside it",
+    "R-16.unknown_claim": "a scene names a claim that the plan does not list",
+    "R-16.unknown_stage": "the video plan names a research stage not in the taxonomy",
+
+    # R-17 video.claims
+    "R-17.cited_without_citation": "a cited claim has no citation among its sources",
+    "R-17.contradicted": "a current validation record contradicts the claim's source",
+    "R-17.evidence_insufficient": "the claim is above the stage's ceiling and its evidence is not of the kind it needs",
+    "R-17.general_with_results": "a general video shows or claims a result of the project, so it is a research video",
+    "R-18.source_outside": "a value of the video is read from a file outside the project, or from a hidden file",
+    "R-17.no_source": "a claim has neither a source nor a reason for having none",
+    "R-17.overstatement": "a claim is above the stage's ceiling and has no evidence",
+    "R-17.scene_both": "a scene names claims and also gives a reason for having none",
+    "R-17.scene_unlinked": "a scene names no claim and gives no reason",
+    "R-17.source_malformed": "a claim's DOI, PMID or arXiv identifier is not well formed",
+    "R-17.source_missing": "a claim's source does not exist in the project",
+    "R-17.source_unreadable": "the file that would hold a claim's source cannot be read",
+    "R-17.stage_not_confirmed": "no person has confirmed the research stage of the video",
+    "R-17.unknown_status": "a claim's status is unknown",
+    "R-17.validation_unreadable": "a validation record cannot be read, so a contradiction cannot be ruled out",
+
+    # R-18 video.values
+    "R-18.invented_not_labelled": "an invented number is in a scene that is shown as real footage or data",
+    "R-18.listed": "small number words and years without a marker, for a person to read",
+    "R-18.dash_to_read": "a dash before a value may be meant as a minus; a person reads it",
+    "R-18.format_fixed": "the value's format has no place for the value, so it always shows the same text",
+    "R-18.changed_by_text": "a sign, a percent, a digit or another marker beside a marker, or in the value's format, changes the number",
+    "R-18.marker_malformed": "a number marker is broken or does not hold a number",
+    "R-18.plain_count": "a number marked as a plain count, for a person to read",
+    "R-18.registry_invalid": "the values registry cannot be read",
+    "R-18.spoken_differs": "the spoken form is not the same number as the shown one",
+    "R-18.spoken_not_read": "the spoken form cannot be read as a number, so it was not compared",
+    "R-18.unknown_key": "a marker names a key that the values registry does not have",
+    "R-18.unmarked": "a number has no marker, so nothing links it to a source",
+    "R-18.value_unavailable": "a registered value cannot be computed",
+    "R-18.words_not_read": "number words are read in English only",
+
+    # R-19 video.labels
+    "R-19.label_missing": "a scene that needs an on-screen label declares none",
+
+    # R-20 video.disclosure
+    "R-20.answer_to_review": "AI visuals are used and the platform question is answered no; a person checks the policy",
+    "R-20.answer_unknown": "a disclosure question is answered unknown",
+    "R-20.description_unfinished": "the description still holds TBD",
+    "R-20.disclosure_absent": "the description does not hold the text of a disclosure in use",
+    "R-20.no_description": "the video has no description yet",
+    "R-20.resource_absent": "the description does not hold the address of a resource meant for it",
+    "R-20.unanswered": "a disclosure question is not answered yet",
+
     # R-21 talk.plan
     "R-21.custom_purpose": "the talk plan uses a custom purpose not in the built-in taxonomy",
     "R-21.no_outline": "the talk plan has no outline; run steward talk plan NAME --write-outline",
@@ -194,6 +253,53 @@ CODE_DOCS: dict[str, str] = {
 
     # R-29 talk.wording
     "R-29.strong_wording": "strong or overclaiming wording found on a slide for human review",
+
+    # R-30 video.captions
+    "R-30.cue_left_out": "a short text in square brackets is read as a sound cue and not compared",
+    "R-30.symbols_differ": "signs such as < or = differ between captions and script; a person compares them",
+    "R-30.length_unknown": "the plan does not say how long the video is",
+    "R-30.missing": "a declared caption file does not exist yet",
+    "R-30.negation_differs": "a negation is missing from the captions, or added to them",
+    "R-30.negations_not_read": "a missing negation is found in English only",
+    "R-30.number_differs": "a number in the captions is not the number in the script",
+    "R-30.overlap": "a caption starts before the one above it has ended",
+    "R-30.parse": "the caption file is not valid SRT or WebVTT",
+    "R-30.past_end": "the last caption ends after the video",
+    "R-30.script_unresolved": "a value in the script cannot be computed, so the words were not compared",
+    "R-30.times": "a caption ends before it starts",
+    "R-30.words_differ": "words in the captions differ from the script",
+
+    # R-97 video.media
+    "R-97.audio_differs": "the file has audio and the plan says none, or the reverse",
+    "R-97.captions_not_recorded": "captions were added after the file was recorded",
+    "R-97.duration_differs": "the file's length is not the planned length",
+    "R-97.file_absent": "a measured file is not here to compare",
+    "R-97.fps_differs": "the file's frame rate is not the planned one",
+    "R-97.inputs_unaffected": "a person declared that a changed input does not affect the render",
+    "R-97.length_unknown": "the plan does not say how long the video is",
+    "R-97.loudness_differs": "the file's loudness is outside the planned range",
+    "R-97.loudness_missing": "the plan names a loudness, but it was not measured",
+    "R-97.loudness_not_requested": "the plan names no loudness, so it was not assessed",
+    "R-97.no_output": "the plan declares no output file yet",
+    "R-97.not_measured": "the file exists and has not been measured",
+    "R-97.not_rendered": "the file does not exist yet",
+    "R-97.other_file": "the record is for another version of the file",
+    "R-97.record_invalid": "the media record cannot be read",
+    "R-97.size_differs": "the frame size is not the planned one",
+    "R-97.stale_render": "the script, a value or the captions changed after the file was recorded",
+    "R-97.tool_missing": "FFmpeg is not installed, so the file cannot be measured",
+    "R-97.values_unavailable": "a value cannot be computed, so a change since the render cannot be ruled out",
+
+    # R-98 video.review
+    "R-98.changes_needed": "the reviewer asks for changes",
+    "R-98.invalid": "the review record cannot be read",
+    "R-98.lapsed": "something the answer rests on changed after it was given",
+    "R-98.no_output": "the plan declares no output file yet",
+    "R-98.no_review": "no review is on record yet",
+    "R-98.not_answered": "a question of the review has no answer",
+    "R-98.note_missing": "the answer changes-needed or not-applicable has no note",
+    "R-98.recorded_by": "who recorded the answers, as the record says",
+    "R-98.reviewer_missing": "the entry has no person's name as its reviewer, or no date",
 
     # R-31 ledger.intact
     "R-31.anchor_mismatch": "a signed ledger anchor does not match the ledger's hash at that sequence number",
@@ -325,6 +431,8 @@ CODE_DOCS: dict[str, str] = {
     "R-42.shipped_secret": "a secret-like file or pattern was found inside a built distribution",
     "R-42.terms_unavailable": "a configured term list could not be loaded during the release audit",
     "R-42.version_mismatch": "a built artifact's version differs from the package version",
+    "R-42.video_folder_linked": "a video's folder is a link, so the files in it cannot be told from public ones",
+    "R-42.video_private": "a distribution archive holds a file of a video's private folder, or a video record",
 
     # R-43 release.review
     "R-43.accepted_on_tests_unrecorded": "a finding accepted on tests lacks its recorded regression test details",

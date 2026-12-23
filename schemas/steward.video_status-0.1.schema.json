@@ -1,0 +1,272 @@
+{
+  "$defs": {
+    "VideoBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "rule": {
+          "title": "Rule",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "FAIL",
+            "INCOMPLETE",
+            "UNKNOWN"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "status",
+        "reason"
+      ],
+      "title": "VideoBlock",
+      "type": "object"
+    },
+    "VideoChecks": {
+      "additionalProperties": false,
+      "properties": {
+        "blocked_by": {
+          "items": {
+            "$ref": "#/$defs/VideoBlock"
+          },
+          "title": "Blocked By",
+          "type": "array"
+        },
+        "for_review": {
+          "items": {
+            "$ref": "#/$defs/VideoFinding"
+          },
+          "title": "For Review",
+          "type": "array"
+        },
+        "not_applicable": {
+          "items": {
+            "$ref": "#/$defs/VideoNotApplicable"
+          },
+          "title": "Not Applicable",
+          "type": "array"
+        },
+        "state": {
+          "enum": [
+            "clear",
+            "blocked"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "blocked_by",
+        "not_applicable",
+        "for_review"
+      ],
+      "title": "VideoChecks",
+      "type": "object"
+    },
+    "VideoFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "value",
+        "message"
+      ],
+      "title": "VideoFinding",
+      "type": "object"
+    },
+    "VideoNotApplicable": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        },
+        "rule": {
+          "title": "Rule",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "reason"
+      ],
+      "title": "VideoNotApplicable",
+      "type": "object"
+    },
+    "VideoOutputReview": {
+      "additionalProperties": false,
+      "properties": {
+        "answers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Answers",
+          "type": "object"
+        },
+        "exists": {
+          "title": "Exists",
+          "type": "boolean"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "review": {
+          "enum": [
+            "approved",
+            "not approved",
+            "lapsed"
+          ],
+          "title": "Review",
+          "type": "string"
+        },
+        "written_by_agent": {
+          "title": "Written By Agent",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "file",
+        "exists",
+        "review",
+        "written_by_agent",
+        "answers"
+      ],
+      "title": "VideoOutputReview",
+      "type": "object"
+    },
+    "VideoReviewState": {
+      "additionalProperties": false,
+      "properties": {
+        "error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error"
+        },
+        "outputs": {
+          "items": {
+            "$ref": "#/$defs/VideoOutputReview"
+          },
+          "title": "Outputs",
+          "type": "array"
+        },
+        "state": {
+          "enum": [
+            "approved",
+            "not approved",
+            "lapsed"
+          ],
+          "title": "State",
+          "type": "string"
+        }
+      },
+      "required": [
+        "state",
+        "outputs",
+        "error"
+      ],
+      "title": "VideoReviewState",
+      "type": "object"
+    },
+    "VideoStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "checks": {
+          "$ref": "#/$defs/VideoChecks"
+        },
+        "mode": {
+          "enum": [
+            "draft",
+            "final"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "publication": {
+          "enum": [
+            "ready for your decision to publish",
+            "not ready"
+          ],
+          "title": "Publication",
+          "type": "string"
+        },
+        "review": {
+          "$ref": "#/$defs/VideoReviewState"
+        }
+      },
+      "required": [
+        "name",
+        "path",
+        "mode",
+        "checks",
+        "review",
+        "publication"
+      ],
+      "title": "VideoStatus",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: its lists are not ordered by date; each keeps the order of its source (a file, a declaration, a name).",
+  "properties": {
+    "not_checked": {
+      "title": "Not Checked",
+      "type": "string"
+    },
+    "schema": {
+      "const": "steward.video_status/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "videos": {
+      "items": {
+        "$ref": "#/$defs/VideoStatus"
+      },
+      "title": "Videos",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "videos",
+    "not_checked"
+  ],
+  "title": "VideosStatus",
+  "type": "object"
+}

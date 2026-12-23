@@ -664,6 +664,287 @@
       "why": "Edits update one place and not the others."
     },
     {
+      "area": "video",
+      "areas": [
+        "video"
+      ],
+      "checks": "The video plan passes its schema; scenes are in order and end within the planned length; quiz pauses are long enough; claim references and resources are consistent.",
+      "codes": [
+        {
+          "code": "R-16.duplicate",
+          "fix": "two entries of the video plan use the same ID, address or file"
+        },
+        {
+          "code": "R-16.folder_linked",
+          "fix": "the video's folder is a link; name the real folder"
+        },
+        {
+          "code": "R-16.general_with_stage",
+          "fix": "a general video names a research stage"
+        },
+        {
+          "code": "R-16.no_scenes",
+          "fix": "the video plan has no scene yet"
+        },
+        {
+          "code": "R-16.past_end",
+          "fix": "the last scene ends after the planned length"
+        },
+        {
+          "code": "R-16.quiz_pause",
+          "fix": "the time between the question and the answer is shorter than the plan asks for"
+        },
+        {
+          "code": "R-16.quiz_times",
+          "fix": "a quiz scene does not give the times of its question, its answer and the pause"
+        },
+        {
+          "code": "R-16.scene_overlap",
+          "fix": "a scene starts before the scenes above it have ended"
+        },
+        {
+          "code": "R-16.scene_times",
+          "fix": "a scene ends before it starts, or its question or answer falls outside it"
+        },
+        {
+          "code": "R-16.unfinished_text",
+          "fix": "a script, label, claim or title still holds TBD"
+        },
+        {
+          "code": "R-16.unknown_claim",
+          "fix": "a scene names a claim that the plan does not list"
+        },
+        {
+          "code": "R-16.unknown_stage",
+          "fix": "the video plan names a research stage not in the taxonomy"
+        }
+      ],
+      "fix": "complete videos/<name>/video.toml; `steward video plan <name>`",
+      "governance": "project",
+      "name": "video.plan_valid",
+      "pass_does_not_mean": "The plan is good, a link opens, or the video follows the plan.",
+      "rule": "R-16",
+      "run": "steward check video --summary",
+      "version": 1,
+      "why": "The video checks read it, and a finished video is costly to change."
+    },
+    {
+      "area": "video",
+      "areas": [
+        "video"
+      ],
+      "checks": "A person confirmed the research stage; each scene names its claims or says why it has none; each claim has a source that exists and a status that its stage or evidence allows; no current validation record contradicts it.",
+      "codes": [
+        {
+          "code": "R-17.cited_without_citation",
+          "fix": "a cited claim has no citation among its sources"
+        },
+        {
+          "code": "R-17.contradicted",
+          "fix": "a current validation record contradicts the claim's source"
+        },
+        {
+          "code": "R-17.evidence_insufficient",
+          "fix": "the claim is above the stage's ceiling and its evidence is not of the kind it needs"
+        },
+        {
+          "code": "R-17.general_with_results",
+          "fix": "a general video shows or claims a result of the project, so it is a research video"
+        },
+        {
+          "code": "R-17.no_source",
+          "fix": "a claim has neither a source nor a reason for having none"
+        },
+        {
+          "code": "R-17.overstatement",
+          "fix": "a claim is above the stage's ceiling and has no evidence"
+        },
+        {
+          "code": "R-17.scene_both",
+          "fix": "names claims and also gives a reason for none"
+        },
+        {
+          "code": "R-17.scene_unlinked",
+          "fix": "needs its claims, or a no_claims_reason"
+        },
+        {
+          "code": "R-17.source_malformed",
+          "fix": "a claim's DOI, PMID or arXiv identifier is not well formed"
+        },
+        {
+          "code": "R-17.source_missing",
+          "fix": "a claim's source does not exist in the project"
+        },
+        {
+          "code": "R-17.source_unreadable",
+          "fix": "the file that would hold a claim's source cannot be read"
+        },
+        {
+          "code": "R-17.stage_not_confirmed",
+          "fix": "no person has confirmed the research stage of the video"
+        },
+        {
+          "code": "R-17.unknown_status",
+          "fix": "a claim's status is unknown"
+        },
+        {
+          "code": "R-17.validation_unreadable",
+          "fix": "a validation record cannot be read, so a contradiction cannot be ruled out"
+        }
+      ],
+      "fix": "give each scene its claims or a reason, and each claim a source that exists; `steward video plan <name>`",
+      "governance": "project",
+      "name": "video.claims",
+      "pass_does_not_mean": "The source supports the claim, or the script states nothing beyond the claims listed.",
+      "rule": "R-17",
+      "run": "steward check video --summary",
+      "version": 1,
+      "why": "A short video leaves no room for caveats, so an overstated result travels far."
+    },
+    {
+      "area": "video",
+      "areas": [
+        "video"
+      ],
+      "checks": "Each marked number resolves to a result file, its spoken form is the same number, and invented numbers are in scenes that say so. A number without a marker stops a final video.",
+      "codes": [
+        {
+          "code": "R-18.changed_by_text",
+          "fix": "a sign, a percent, a digit or another marker beside a marker, or in the value's format, changes the number"
+        },
+        {
+          "code": "R-18.dash_to_read",
+          "fix": "a dash before a value may be meant as a minus; a person reads it"
+        },
+        {
+          "code": "R-18.format_fixed",
+          "fix": "the value's format has no place for the value, so it always shows the same text"
+        },
+        {
+          "code": "R-18.invented_not_labelled",
+          "fix": "an invented number is in a scene that is shown as real footage or data"
+        },
+        {
+          "code": "R-18.listed",
+          "fix": "small number words and years without a marker, for a person to read"
+        },
+        {
+          "code": "R-18.marker_malformed",
+          "fix": "a number marker is broken or does not hold a number"
+        },
+        {
+          "code": "R-18.plain_count",
+          "fix": "a number marked as a plain count, for a person to read"
+        },
+        {
+          "code": "R-18.registry_invalid",
+          "fix": "see its schema errors"
+        },
+        {
+          "code": "R-18.source_outside",
+          "fix": "a value's source must be a file of this project, and not a hidden one"
+        },
+        {
+          "code": "R-18.spoken_differs",
+          "fix": "the spoken form is not the same number as the shown one"
+        },
+        {
+          "code": "R-18.spoken_not_read",
+          "fix": "the spoken form cannot be read as a number, so it was not compared"
+        },
+        {
+          "code": "R-18.unknown_key",
+          "fix": "a marker names a key that the values registry does not have"
+        },
+        {
+          "code": "R-18.unmarked",
+          "fix": "a number has no marker, so nothing links it to a source"
+        },
+        {
+          "code": "R-18.value_unavailable",
+          "fix": "a registered value cannot be computed"
+        },
+        {
+          "code": "R-18.words_not_read",
+          "fix": "number words are read in English only"
+        }
+      ],
+      "fix": "register each result in the video's values.toml (or the paper's), then mark each number: {v:KEY|spoken form}, {i:14|fourteen} if invented, {n:3|three} for a plain count; `steward video values <name>`",
+      "governance": "project",
+      "name": "video.values",
+      "pass_does_not_mean": "The result file is right, or the voice says the number as written.",
+      "rule": "R-18",
+      "run": "steward check video --summary",
+      "version": 1,
+      "why": "A number typed into a script or read by a voice goes wrong without anyone noticing."
+    },
+    {
+      "area": "video",
+      "areas": [
+        "video"
+      ],
+      "checks": "Each scene that shows an illustration, invented data, a prediction, a hypothetical or fiction declares an on-screen label.",
+      "codes": [
+        {
+          "code": "R-19.label_missing",
+          "fix": "a scene that needs an on-screen label declares none"
+        }
+      ],
+      "fix": "add `label` to each scene listed: the words the viewer sees on the screen",
+      "governance": "project",
+      "name": "video.labels",
+      "pass_does_not_mean": "The label is visible or readable in the finished video.",
+      "rule": "R-19",
+      "run": "steward check video --summary",
+      "version": 1,
+      "why": "A viewer cannot tell an invented example from a result unless the video says so."
+    },
+    {
+      "area": "video",
+      "areas": [
+        "video"
+      ],
+      "checks": "Every disclosure question in the plan is answered, and the text of each disclosure in use is in the description.",
+      "codes": [
+        {
+          "code": "R-20.answer_to_review",
+          "fix": "AI visuals are used and the platform question is answered no; a person checks the policy"
+        },
+        {
+          "code": "R-20.answer_unknown",
+          "fix": "a disclosure question is answered unknown"
+        },
+        {
+          "code": "R-20.description_unfinished",
+          "fix": "the description still holds TBD"
+        },
+        {
+          "code": "R-20.disclosure_absent",
+          "fix": "the description does not hold the text of a disclosure in use"
+        },
+        {
+          "code": "R-20.no_description",
+          "fix": "the video has no description yet"
+        },
+        {
+          "code": "R-20.resource_absent",
+          "fix": "the description does not hold the address of a resource meant for it"
+        },
+        {
+          "code": "R-20.unanswered",
+          "fix": "a disclosure question is not answered yet"
+        }
+      ],
+      "fix": "answer [disclosures] in the plan and put each disclosure's text in the description; `steward video package <name> --write`",
+      "governance": "project",
+      "name": "video.disclosure",
+      "pass_does_not_mean": "The disclosures are complete, or meet a platform's policy.",
+      "rule": "R-20",
+      "run": "steward check video --summary",
+      "version": 1,
+      "why": "Viewers and platforms expect to be told about AI voices, AI visuals and your own interest."
+    },
+    {
       "area": "talk",
       "areas": [
         "talk"
@@ -999,6 +1280,75 @@
       "run": "steward check talk --summary",
       "version": 1,
       "why": "Overclaiming words are easy to miss."
+    },
+    {
+      "area": "video",
+      "areas": [
+        "video"
+      ],
+      "checks": "Each declared caption file parses (SRT or WebVTT), is in time order, ends within the video and has the words of the script. A different number, or a missing or added \"not\", is a failure.",
+      "codes": [
+        {
+          "code": "R-30.cue_left_out",
+          "fix": "a short text in square brackets is read as a sound cue and not compared"
+        },
+        {
+          "code": "R-30.length_unknown",
+          "fix": "the plan does not say how long the video is"
+        },
+        {
+          "code": "R-30.missing",
+          "fix": "a declared caption file does not exist yet"
+        },
+        {
+          "code": "R-30.negation_differs",
+          "fix": "a negation is missing from the captions, or added to them"
+        },
+        {
+          "code": "R-30.negations_not_read",
+          "fix": "a missing negation is found in English only"
+        },
+        {
+          "code": "R-30.number_differs",
+          "fix": "a number in the captions is not the number in the script"
+        },
+        {
+          "code": "R-30.overlap",
+          "fix": "a caption starts before the one above it has ended"
+        },
+        {
+          "code": "R-30.parse",
+          "fix": "the caption file is not valid SRT or WebVTT"
+        },
+        {
+          "code": "R-30.past_end",
+          "fix": "the last caption ends after the video"
+        },
+        {
+          "code": "R-30.script_unresolved",
+          "fix": "a value in the script cannot be computed, so the words were not compared"
+        },
+        {
+          "code": "R-30.symbols_differ",
+          "fix": "signs such as < or = differ between captions and script; a person compares them"
+        },
+        {
+          "code": "R-30.times",
+          "fix": "a caption ends before it starts"
+        },
+        {
+          "code": "R-30.words_differ",
+          "fix": "words in the captions differ from the script"
+        }
+      ],
+      "fix": "correct the caption file where it is listed; its words follow the narration in the plan",
+      "governance": "project",
+      "name": "video.captions",
+      "pass_does_not_mean": "The captions match the recorded voice, or are easy to read.",
+      "rule": "R-30",
+      "run": "steward check video --summary",
+      "version": 1,
+      "why": "Many people watch without sound, and one wrong word in a caption changes a result."
     },
     {
       "area": "run",
@@ -1697,6 +2047,14 @@
         {
           "code": "R-42.version_mismatch",
           "fix": "a built artifact's version differs from the package version"
+        },
+        {
+          "code": "R-42.video_folder_linked",
+          "fix": "a video's folder is a link, so the files in it cannot be told from public ones"
+        },
+        {
+          "code": "R-42.video_private",
+          "fix": "a distribution archive holds a file of a video's private folder, or a video record"
         }
       ],
       "fix": "add the required files, `steward release manifest` after building, remove refused members",
@@ -4466,6 +4824,152 @@
       "run": "steward check paper --summary",
       "version": 1,
       "why": "A living research draft preserves the project's evidence and proposed work."
+    },
+    {
+      "area": "video",
+      "areas": [
+        "video"
+      ],
+      "checks": "Each finished file is the one that was measured; its size, frame rate, length, audio and loudness match the plan; and the script, values and captions have not changed since it was recorded.",
+      "codes": [
+        {
+          "code": "R-97.audio_differs",
+          "fix": "the file has audio and the plan says none, or the reverse"
+        },
+        {
+          "code": "R-97.captions_not_recorded",
+          "fix": "captions were added after the file was recorded"
+        },
+        {
+          "code": "R-97.duration_differs",
+          "fix": "the file's length is not the planned length"
+        },
+        {
+          "code": "R-97.file_absent",
+          "fix": "a measured file is not here to compare"
+        },
+        {
+          "code": "R-97.fps_differs",
+          "fix": "the file's frame rate is not the planned one"
+        },
+        {
+          "code": "R-97.inputs_unaffected",
+          "fix": "a person declared that a changed input does not affect the render"
+        },
+        {
+          "code": "R-97.length_unknown",
+          "fix": "the plan does not say how long the video is"
+        },
+        {
+          "code": "R-97.loudness_differs",
+          "fix": "the file's loudness is outside the planned range"
+        },
+        {
+          "code": "R-97.loudness_missing",
+          "fix": "the plan names a loudness, but it was not measured"
+        },
+        {
+          "code": "R-97.loudness_not_requested",
+          "fix": "the plan names no loudness, so it was not assessed"
+        },
+        {
+          "code": "R-97.no_output",
+          "fix": "the plan declares no output file yet"
+        },
+        {
+          "code": "R-97.not_measured",
+          "fix": "the file exists and has not been measured"
+        },
+        {
+          "code": "R-97.not_rendered",
+          "fix": "the file does not exist yet"
+        },
+        {
+          "code": "R-97.other_file",
+          "fix": "the record is for another version of the file"
+        },
+        {
+          "code": "R-97.record_invalid",
+          "fix": "the media record cannot be read"
+        },
+        {
+          "code": "R-97.size_differs",
+          "fix": "the frame size is not the planned one"
+        },
+        {
+          "code": "R-97.stale_render",
+          "fix": "the script, a value or the captions changed after the file was recorded"
+        },
+        {
+          "code": "R-97.tool_missing",
+          "fix": "FFmpeg is not installed, so the file cannot be measured"
+        },
+        {
+          "code": "R-97.values_unavailable",
+          "fix": "a value cannot be computed, so a change since the render cannot be ruled out"
+        }
+      ],
+      "fix": "render the listed file again if it is stale, then `steward video measure <name>`",
+      "governance": "project",
+      "name": "video.media",
+      "pass_does_not_mean": "The renderer used those inputs, or the picture shows what the plan says.",
+      "rule": "R-97",
+      "run": "steward check video --summary",
+      "version": 1,
+      "why": "A video is rendered once and published for years; a result that changed later stays wrong in it."
+    },
+    {
+      "area": "video",
+      "areas": [
+        "video"
+      ],
+      "checks": "A review record names a person and holds an answer to every question for the current version of each file. A change to the file, script or values lapses all answers; a change to the captions, description or claims lapses the answers that rest on them.",
+      "codes": [
+        {
+          "code": "R-98.changes_needed",
+          "fix": "the reviewer asks for changes"
+        },
+        {
+          "code": "R-98.invalid",
+          "fix": "the review record cannot be read"
+        },
+        {
+          "code": "R-98.lapsed",
+          "fix": "something the answer rests on changed after it was given"
+        },
+        {
+          "code": "R-98.no_output",
+          "fix": "the plan declares no output file yet"
+        },
+        {
+          "code": "R-98.no_review",
+          "fix": "no review is on record yet"
+        },
+        {
+          "code": "R-98.not_answered",
+          "fix": "a question of the review has no answer"
+        },
+        {
+          "code": "R-98.note_missing",
+          "fix": "the answer changes-needed or not-applicable has no note"
+        },
+        {
+          "code": "R-98.recorded_by",
+          "fix": "who recorded the answers, as the record says"
+        },
+        {
+          "code": "R-98.reviewer_missing",
+          "fix": "the entry has no person's name as its reviewer, or no date"
+        }
+      ],
+      "fix": "a person watches the finished file and answers in review.toml; `steward video review <name>` adds the blank entry",
+      "governance": "project",
+      "name": "video.review",
+      "pass_does_not_mean": "The person was right, or a person wrote the record: it is not signed.",
+      "rule": "R-98",
+      "run": "steward check video --summary",
+      "version": 1,
+      "why": "No check sees the picture or hears the voice, so somebody has to watch the video."
     }
   ],
   "schema": "steward.explain/0.1",

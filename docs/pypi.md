@@ -4,7 +4,7 @@
 
 # Bio-STEWARD
 
-Release 1.4.1.
+Release 1.5.0.
 
 **Scientific Toolkit for Engineering, Workflow Assurance, Reproducibility, and Development:** the engineering and
 integrity layer for agentic computational biology. Your agents move fast; your science stays checkable.

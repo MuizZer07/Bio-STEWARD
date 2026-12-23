@@ -41,6 +41,14 @@ RULES: dict[str, tuple[str, int]] = {
     "R-13": ("paper.venue", 1),
     "R-14": ("paper.citations", 1),
     "R-15": ("paper.consistency", 1),
+    "R-16": ("video.plan_valid", 1),
+    "R-17": ("video.claims", 1),
+    "R-18": ("video.values", 1),
+    "R-19": ("video.labels", 1),
+    "R-20": ("video.disclosure", 1),
+    "R-30": ("video.captions", 1),
+    "R-97": ("video.media", 1),
+    "R-98": ("video.review", 1),
     "R-21": ("talk.plan_valid", 1),
     "R-22": ("talk.stage_confirmed", 1),
     "R-23": ("talk.claim_ceiling", 1),
@@ -125,6 +133,7 @@ AREAS: dict[str, tuple[str, ...]] = {
     "privacy": ("R-07",),
     "paper": ("R-08", "R-09", "R-10", "R-11", "R-12", "R-13", "R-14", "R-15", "R-77", "R-85", "R-95", "R-96"),
     "talk": ("R-21", "R-22", "R-23", "R-24", "R-25", "R-26", "R-27", "R-28", "R-29"),
+    "video": ("R-16", "R-17", "R-18", "R-19", "R-20", "R-30", "R-97", "R-98"),
     "run": ("R-31", "R-32"),
     "policy": ("R-33",),
     "spend": ("R-34",),
@@ -1547,8 +1556,29 @@ def _talk_registry(ctx: Ctx, tt: Any) -> tuple[Any, Any]:
     return None, None
 
 
-def r23(ctx: Ctx) -> list[Result]:
+def evidence_supports(ctx: Ctx, comp: Any, status: str, evidence: list[str]) -> bool:
+    """Whether the evidence listed is of the kind a claim above its stage's ceiling needs (R-23, R-17)."""
     from . import bib
+
+    if status == "validated":
+        contracts = [e[len("contract:"):] for e in evidence if e.startswith("contract:")]
+        if contracts and not ctx.contracts:
+            r02(ctx)  # `check talk` does not run the contract rules
+        confirm = any(x.id == cid and x.analysis == "confirmatory" for cid in contracts for x in ctx.contracts.values())
+        vals = [e[len("value:"):] for e in evidence if e.startswith("value:")]
+        return confirm and bool(vals) and comp is not None and all(v in comp.raw for v in vals)
+    if status == "published":
+        return any((e.startswith("doi:") and bib.DOI.match(e[4:])) or (e.startswith("pmid:") and bib.PMID.match(e[5:]))
+                   or (e.startswith("arxiv:") and bib.ARXIV.match(e[6:])) for e in evidence)
+    return True  # implemented/preliminary above a concept ceiling: evidence listed is accepted as declared
+
+
+def evidence_needed(status: str) -> str:
+    return f"{status} needs " + ("a confirmatory contract and computed value(s)" if status == "validated"
+                                 else "a doi:/pmid:/arxiv: reference")
+
+
+def r23(ctx: Ctx) -> list[Result]:
     from . import talk as tk
 
     def one(name: str, tt: Any, p: Any) -> Result:
@@ -1570,21 +1600,9 @@ def r23(ctx: Ctx) -> list[Result]:
                 causes.append(Status.FAIL)
                 details.append({"code": "R-23.overstatement", "value": c.id, "message": f"{c.status} exceeds the {p.stage} ceiling ({ceil}) with no evidence"})
                 continue
-            ok = False
-            if c.status == "validated":
-                contracts = [e[len("contract:"):] for e in c.evidence if e.startswith("contract:")]
-                confirm = any(x.id == cid and x.analysis == "confirmatory" for cid in contracts for x in ctx.contracts.values())
-                vals = [e[len("value:"):] for e in c.evidence if e.startswith("value:")]
-                ok = confirm and bool(vals) and comp is not None and all(v in comp.raw for v in vals)
-            elif c.status == "published":
-                ok = any((e.startswith("doi:") and bib.DOI.match(e[4:])) or (e.startswith("pmid:") and bib.PMID.match(e[5:]))
-                         or (e.startswith("arxiv:") and bib.ARXIV.match(e[6:])) for e in c.evidence)
-            else:
-                ok = True  # implemented/preliminary above a concept ceiling: evidence listed is accepted as declared
-            if not ok:
+            if not evidence_supports(ctx, comp, c.status, c.evidence):
                 causes.append(Status.INCOMPLETE)
-                details.append({"code": "R-23.evidence_insufficient", "value": c.id,
-                                "message": f"{c.status} needs " + ("a confirmatory contract and computed value(s)" if c.status == "validated" else "a doi:/pmid:/arxiv: reference")})
+                details.append({"code": "R-23.evidence_insufficient", "value": c.id, "message": evidence_needed(c.status)})
         status = combine(causes)
         return result("R-23", rel, status, _reason(status, f"talk '{name}': a claim exceeds the stage ceiling without evidence",
                       f"talk '{name}': claims above the ceiling lack sufficient evidence", f"talk '{name}': some claims have unknown status",
@@ -3663,6 +3681,14 @@ def r91(ctx: Ctx) -> list[Result]:
 
 RULE_FUNCS: dict[str, Callable[[Ctx], list[Result]]] = {
     "R-83": r83,
+    "R-16": lambda c: __import__("steward.video", fromlist=["r16"]).r16(c),
+    "R-17": lambda c: __import__("steward.video", fromlist=["r17"]).r17(c),
+    "R-18": lambda c: __import__("steward.video", fromlist=["r18"]).r18(c),
+    "R-19": lambda c: __import__("steward.video", fromlist=["r19"]).r19(c),
+    "R-20": lambda c: __import__("steward.video_package", fromlist=["r20"]).r20(c),
+    "R-30": lambda c: __import__("steward.video_captions", fromlist=["r30"]).r30(c),
+    "R-97": lambda c: __import__("steward.video_media", fromlist=["r97"]).r97(c),
+    "R-98": lambda c: __import__("steward.video_review", fromlist=["r98"]).r98(c),
     "R-01": r01, "R-02": r02, "R-03": r03, "R-04": r04, "R-05": r05, "R-06": r06, "R-07": r07,
     "R-08": r08, "R-09": r09, "R-10": r10, "R-11": r11, "R-12": r12, "R-13": r13, "R-14": r14, "R-15": r15,
     "R-21": r21, "R-22": r22, "R-23": r23, "R-24": r24, "R-25": r25, "R-26": r26, "R-27": r27, "R-28": r28,

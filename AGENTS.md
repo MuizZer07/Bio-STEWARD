@@ -51,6 +51,9 @@ applications of it; where they differ, the constitution wins.
 
   - v1.4.0 (CLI and extension), per [RELEASE_v1.4.0_SPEC](development/design/RELEASE_v1.4.0_SPEC.md), sprints 0 to 5
     (Muiz, 2026-12-21: "go on for the sprints 0-5 finish everything").
+  - v1.5.0, the video kit, per [RELEASE_v1.5.0_SPEC](development/design/RELEASE_v1.5.0_SPEC.md), slices in order
+    (Muiz, 2026-12-22: "GO with refinements. Approved to proceed with Slice 1"). Private video work stays in
+    `development/videos/`; public examples and fixtures are synthetic.
 
   Granted by Muiz, 2026-11-23 (v0.6.3 and v0.7: "You go ahead with next release with the fixes and our roadmap";
   v0.8: "yes, go ahead with v0.8 after the release"; 0.9.0: "Can we go for 0.9.0 with the deferred ones althogethar

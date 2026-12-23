@@ -1,0 +1,36 @@
+# How each scene is drawn (schema steward.video_look/0.1). The words are in video.toml, under on_screen.
+schema = "steward.video_look/0.1"
+key = ["Take a guess", "Which way", "do they bend", "Towards", "the light", "dark side", "made it up"]
+
+[voice]
+name = "af_heart"
+speed = 1.05
+
+[[scenes]]
+id = "hook"
+card = "custom"
+file = "plants.py"
+tag = "Quick quiz"
+
+[[scenes]]
+id = "result"
+card = "custom"
+file = "plants.py"
+tag = "Invented example"
+reveal_sentence = 2
+second_heading = true
+stamp = "check"
+
+[[scenes]]
+id = "question"
+card = "custom"
+file = "plants.py"
+
+[[scenes]]
+id = "why"
+card = "custom"
+file = "plants.py"
+
+[[scenes]]
+id = "end"
+card = "end"

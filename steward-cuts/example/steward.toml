@@ -1,0 +1,11 @@
+# steward configuration of the video maker example. Everything in this folder is invented.
+[steward]
+schema  = "steward.toml/0.2"
+repo_id = "5b1f7a52-0f0e-4f0c-9d1c-6f3f0c2b7a11"
+project = "maker-example"
+profile = "exploratory"
+constitution = "2"
+
+[video.seedling]
+dir  = "seedling"
+mode = "draft"              # `steward check --final` before publishing

@@ -20,6 +20,7 @@ from typing import Any, Callable
 
 from . import __version__
 from .fsutil import compact_json, git_run, one_walk, sha256_bytes, shared_seconds, walk_tree
+from .models import DORMANT
 from .rules import AREAS, RULE_FUNCS, RULES, Ctx, not_evaluated, result, rule_area
 from .status import Result, Status, evaluate_gate, sort_key, summarize
 
@@ -53,7 +54,7 @@ def configured_areas(ctx: Any, results: list[Result]) -> dict[str, list[str]]:
 
     cfg = ctx.config
     if cfg is None:
-        return {"configured": [], "nothing_recorded": [], "not_configured": sorted(AREAS)}
+        return {"configured": [], "nothing_recorded": [], "not_configured": sorted(a for a in AREAS if a != "video")}
     # A focused or area-limited run may not evaluate R-02 / R-05, which fill these lists: look the files up instead
     # of reporting the areas as not configured (1.3 review: `check --rule` parity with the full check). The lookup
     # uses the scoped walk a partial run's tree digest uses, so an ignored tree is never read (AI7).
@@ -72,7 +73,7 @@ def configured_areas(ctx: Any, results: list[Result]) -> dict[str, list[str]]:
     present = {
         "config": True, "contract": bool(contract_files), "benchmark": bool(contract_files),
         "prior-work": bool(prior_files), "privacy": cfg.privacy is not None,
-        "paper": bool(cfg.paper or cfg.paper_figures or cfg.research_draft), "talk": bool(cfg.talk), "run": cfg.run is not None, "policy": cfg.policy is not None,
+        "paper": bool(cfg.paper or cfg.paper_figures or cfg.research_draft), "talk": bool(cfg.talk), "video": bool(cfg.video), "run": cfg.run is not None, "policy": cfg.policy is not None,
         "spend": cfg.spend is not None, "integrity": cfg.integrity is not None, "evidence": cfg.evidence is not None,
         "release": cfg.release is not None, "storage": getattr(cfg, "storage", None) is not None,
         "governance": cfg.steward.constitution is not None or getattr(cfg, "governance", None) is not None,
@@ -90,6 +91,8 @@ def configured_areas(ctx: Any, results: list[Result]) -> dict[str, list[str]]:
     }
     conf, empty, missing = [], [], []
     for area, rules in AREAS.items():
+        if area == "video" and not cfg.video and not any(r.rule in rules for r in results):
+            continue  # 1.5.0 (D5): a project without a video is not told about it
         rs = [r for r in results if r.rule in rules]
         on = present.get(area, False) or any(r.status is not Status.NOT_APPLICABLE for r in rs)
         if on:
@@ -297,13 +300,20 @@ def _run_check(root: Path, areas: list[str] | None, gate: str, final: bool, rule
             on_fault(code)
 
     partial = bool(areas or rule)
+    if not partial and not (ctx.config is not None and ctx.config.video):  # 1.5.0 (D5): no video, no video rules
+        named = {r for g in ctx.config.gates for r in [*(ctx.config.gate_require(g) or []), *ctx.config.gate_added(g)]} \
+            if ctx.config is not None else set()
+        results = [r for r in results if r.rule not in DORMANT or r.rule in named]
+        if seconds is not None:
+            for r in set(DORMANT) - named:
+                seconds.pop(r, None)
     if ctx.config is not None:
         require = ctx.config.gate_require(gate)
         gate_names = sorted({"default", *ctx.config.gates})
     else:
         # an invalid configuration cannot name its gates: every gate asked for requires every rule, so R-01's FAIL
         # blocks it (a pre-commit hook on a named gate must not let a broken steward.toml through; AR-17)
-        require = list(RULES)
+        require = [r for r in RULES if r not in DORMANT]
         gate_names = sorted({"default", gate})
     if require is None:
         raise UnknownGate(gate)
@@ -328,7 +338,7 @@ def _run_check(root: Path, areas: list[str] | None, gate: str, final: bool, rule
     default_results = gate_results.get(default_override, results)
     selected_results = gate_results.get(selected_override, results)
     for name in gate_names:
-        req = (ctx.config.gate_require(name) if ctx.config else list(RULES))
+        req = (ctx.config.gate_require(name) if ctx.config else require)
         if enforce and req is not None and "R-33" not in req:
             req = [*req, "R-33"]
         override = ctx.config.gate_validation_override(name) if ctx.config else None

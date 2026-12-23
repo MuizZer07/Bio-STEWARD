@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "steward-cuts": {
+      "command": "uvx",
+      "args": [
+        "--python",
+        "3.12",
+        "--from",
+        "bio-steward-cuts==0.1.0",
+        "steward-cuts",
+        "mcp"
+      ]
+    }
+  }
+}

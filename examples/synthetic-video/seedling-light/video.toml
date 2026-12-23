@@ -1,0 +1,74 @@
+# The plan of a synthetic video (schema steward.video/0.1). The study, its numbers and its citation are invented.
+schema = "steward.video/0.1"
+purpose = "public-communication"
+audience = "public"
+stage = "development"
+stage_source = "confirmed"
+language = "en"
+duration_s = 24
+duration_tolerance_s = 1
+
+[[scenes]]
+id = "result"
+start_s = 0
+end_s = 6
+narration = "Under red light, our seedlings grew {v:red_cm|eleven point two} centimetres. Under blue light, {v:blue_cm|seven point nine}."
+on_screen = ["Red light: {v:red_cm} cm", "Blue light: {v:blue_cm} cm"]
+representation = "data"
+claims = ["taller-in-red"]
+
+[[scenes]]
+id = "question"
+kind = "quiz"
+start_s = 6
+end_s = 16
+question_end_s = 9
+answer_at_s = 14
+min_pause_s = 5
+narration = "Suppose {i:12|twelve} seedlings stand by a window. Which way do they bend? Towards the light."
+representation = "invented-data"
+label = "Invented example"
+no_claims_reason = "A made-up puzzle; it states no result."
+
+[[scenes]]
+id = "why"
+start_s = 16
+end_s = 24
+narration = "Cells on the dark side grow longer, so the stem bends. This is not a new finding."
+representation = "illustrative"
+label = "Illustration"
+claims = ["bending"]
+
+[[claims]]
+id = "taller-in-red"
+text = "Seedlings were taller under red light than under blue light in this experiment"
+origin = "own"
+status = "preliminary"
+sources = ["value:red_cm", "value:blue_cm"]
+
+[[claims]]
+id = "bending"
+text = "A stem bends because cells on its dark side grow longer"
+origin = "cited"
+status = "published"
+sources = ["doi:10.5555/12345678"]
+
+[[resources]]
+id = "data"
+kind = "dataset"
+title = "Seedling heights (invented)"
+url = "https://example.org/seedlings"
+show = ["description", "end-screen"]
+
+[disclosures]
+altered_content_answer = "no"
+ai_voice = { used = true, text = "The voice is AI-generated." }
+ai_visuals = { used = false }
+own_interest = { used = false }
+
+[[outputs]]
+file = "final-16x9.mp4"
+format = "16:9"
+size = [1920, 1080]
+fps = 30
+captions = "final.srt"

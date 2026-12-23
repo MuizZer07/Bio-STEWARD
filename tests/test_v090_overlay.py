@@ -51,11 +51,11 @@ def test_B9_anything_but_an_addition_fails_r01(cli, proj, text):
 
 
 def test_B9_an_overlay_default_gate_cannot_shrink_the_default(cli, proj):
-    from steward.models import ADVISORY, RULE_IDS
+    from steward.models import default_require
     overlay(proj, '[gates.default]\nrequire = ["R-01"]\nmin_evaluated = 1\n')
     _, rep = cli.check(proj)
     g = gate(rep)
-    assert g["required_count"] == len([r for r in RULE_IDS if r not in ADVISORY]), g
+    assert g["required_count"] == len(default_require(video=False)), g
 
 
 def test_B9_an_overlay_only_adds_rules_to_an_existing_gate(cli, proj):

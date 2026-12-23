@@ -1,0 +1,147 @@
+{
+  "$defs": {
+    "Inputs": {
+      "additionalProperties": false,
+      "properties": {
+        "captions": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Captions"
+        },
+        "script": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Script",
+          "type": "string"
+        },
+        "values": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Values",
+          "type": "string"
+        }
+      },
+      "required": [
+        "script",
+        "values"
+      ],
+      "title": "Inputs",
+      "type": "object"
+    },
+    "Measured": {
+      "additionalProperties": false,
+      "properties": {
+        "audio": {
+          "title": "Audio",
+          "type": "boolean"
+        },
+        "duration_s": {
+          "title": "Duration S",
+          "type": "number"
+        },
+        "fps": {
+          "title": "Fps",
+          "type": "number"
+        },
+        "height": {
+          "title": "Height",
+          "type": "integer"
+        },
+        "loudness_lufs": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Loudness Lufs"
+        },
+        "width": {
+          "title": "Width",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "fps",
+        "duration_s",
+        "audio"
+      ],
+      "title": "Measured",
+      "type": "object"
+    },
+    "OutputRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "inputs": {
+          "$ref": "#/$defs/Inputs"
+        },
+        "inputs_unaffected": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Inputs Unaffected",
+          "type": "array"
+        },
+        "measured": {
+          "$ref": "#/$defs/Measured"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "tools": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Tools",
+          "type": "object"
+        }
+      },
+      "required": [
+        "sha256",
+        "measured",
+        "inputs"
+      ],
+      "title": "OutputRecord",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "outputs": {
+      "additionalProperties": {
+        "$ref": "#/$defs/OutputRecord"
+      },
+      "title": "Outputs",
+      "type": "object"
+    },
+    "schema": {
+      "const": "steward.video_media/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "video": {
+      "title": "Video",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "video"
+  ],
+  "title": "MediaRecord",
+  "type": "object"
+}

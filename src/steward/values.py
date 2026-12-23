@@ -16,6 +16,7 @@ import json
 import math
 import operator
 import re
+import string
 import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -55,6 +56,8 @@ class ValueDef(Strict):
         if self.count is not None and not re.match(r"^(rows|unique:.+)$", self.count):
             raise ValueError("count must be 'rows' or 'unique:<column>'")
         try:
+            if any(re.search(r"\d{3,}", spec or "") for _, _, spec, _ in string.Formatter().parse(self.format)):
+                raise ValueError("a width or precision above 99")
             self.format.format(1.0)
         except (ValueError, IndexError, KeyError) as e:
             raise ValueError(f"invalid format {self.format!r}: {e}") from e

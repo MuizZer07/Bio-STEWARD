@@ -74,6 +74,10 @@ def test_validated_needs_confirmatory_contract_and_computed_values(cli, example)
     edit(example, PLAN, 'evidence = ["contract:expr-clf"]  # c2', 'evidence = ["contract:expr-clf", "value:n_donors"]')
     _, rep = cli.check(example)
     assert one(rep, "R-23")["status"] == "PASS"
+    _, rep = cli.check(example, "talk")  # INCOMPLETE until 1.5.0: this area does not run the contract rules
+    assert one(rep, "R-23")["status"] == "PASS"
+    edit(example, PLAN, '"contract:expr-clf", "value:n_donors"', '"contract:none-such", "value:n_donors"')
+    assert one(cli.check(example, "talk")[1], "R-23")["status"] == "INCOMPLETE"
 
 
 def test_published_needs_identifier_and_unknown_status(cli, example):

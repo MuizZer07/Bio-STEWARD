@@ -70,10 +70,18 @@ Hex64 = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 # ---------------------------------------------------------------- steward.toml
 RULE_IDS = ("R-01", "R-02", "R-03", "R-04", "R-05", "R-06", "R-07", "R-08", "R-09", "R-10", "R-11", "R-12", "R-13", "R-14", "R-15",
-            "R-21", "R-22", "R-23", "R-24", "R-25", "R-26", "R-27", "R-28", "R-29", "R-31", "R-32", "R-33", "R-34",
+            "R-16", "R-17", "R-18", "R-19", "R-20", "R-21", "R-22", "R-23", "R-24", "R-25", "R-26", "R-27", "R-28", "R-29", "R-30", "R-31", "R-32", "R-33", "R-34",
             "R-35", "R-36", "R-37", "R-38", "R-39", "R-40", "R-41", "R-42", "R-43", "R-44",
-            "R-45", "R-46", "R-47", "R-48", "R-49", "R-50", "R-51", "R-52", "R-53", "R-54", "R-55", "R-56", "R-57", "R-58", "R-59", "R-60", "R-61", "R-62", "R-63", "R-64", "R-65", "R-66", "R-67", "R-68", "R-69", "R-70", "R-71", "R-72", "R-73", "R-74", "R-75", "R-76", "R-77", "R-78", "R-79", "R-80", "R-81", "R-82", "R-83", "R-84", "R-85", "R-86", "R-87", "R-88", "R-89", "R-90", "R-91", "R-92", "R-93", "R-94", "R-95", "R-96")
+            "R-45", "R-46", "R-47", "R-48", "R-49", "R-50", "R-51", "R-52", "R-53", "R-54", "R-55", "R-56", "R-57", "R-58", "R-59", "R-60", "R-61", "R-62", "R-63", "R-64", "R-65", "R-66", "R-67", "R-68", "R-69", "R-70", "R-71", "R-72", "R-73", "R-74", "R-75", "R-76", "R-77", "R-78", "R-79", "R-80", "R-81", "R-82", "R-83", "R-84", "R-85", "R-86", "R-87", "R-88", "R-89", "R-90", "R-91", "R-92", "R-93", "R-94", "R-95", "R-96", "R-97", "R-98")
 ADVISORY = ("R-95", "R-96", "R-93", "R-94", "R-91", "R-55", "R-58", "R-70", "R-71", "R-72", "R-74", "R-76", "R-82", "R-84", "R-87", "R-88", "R-89", "R-90")  # rules the default gate does not require; a named gate may (0.9.0 B5)
+DORMANT = ("R-16", "R-17", "R-18", "R-19", "R-20", "R-30", "R-97", "R-98")  # 1.5.0: the video rules; a full check of a project without a video leaves them out entirely
+
+
+def default_require(video: bool) -> list[str]:
+    """The rules the default gate requires."""
+    return [r for r in RULE_IDS if r not in ADVISORY and (video or r not in DORMANT)]
+
+
 CONFIG_SCHEMAS = ("steward.toml/0.1", "steward.toml/0.2")
 
 
@@ -250,6 +258,37 @@ class TalkSection(Strict):
 
     def resolved_log(self) -> str:
         return self.build_log or str(Path(self.main).with_suffix(".log"))
+
+
+class VideoSection(Strict):
+    """One short video (1.5.0, RELEASE_v1.5.0_SPEC section 3). Paths are relative to ``dir``, a folder of its own."""
+
+    dir: Text
+    plan: Text = "video.toml"
+    paper: str | None = None  # share this paper's values registry and bibliography
+    values: Text = "values.toml"  # without a paper: the video's own registry
+    description: Text = "description.txt"
+    mode: Literal["draft", "final"] = "draft"
+
+    @model_validator(mode="after")
+    def _own_folder(self) -> "VideoSection":
+        from .fsutil import escapes_root
+
+        parts = PurePosixPath(self.dir).parts
+        if escapes_root(self.dir) or not parts:  # the folder is private: never the repository itself
+            raise ValueError("dir must be a folder of its own inside the repository")
+        if escapes_root(self.plan):
+            raise ValueError("plan must be a file inside the video's folder")
+        for field in ("values", "description"):
+            if escapes_root(getattr(self, field)):
+                raise ValueError(f"{field} must be a file inside the video's folder")
+        names = [PurePosixPath(getattr(self, f)).as_posix().casefold() for f in ("plan", "values", "description")]
+        if len(set(names)) < 3 or set(names) & {"end-screen.txt", "claim-sources.md", "video-package.json", "values.json", "media.json", "review.toml"}:
+            raise ValueError("plan, values and description must be three files, none with the name of a file that steward writes")
+        return self
+
+    def rel(self, path: str) -> str:
+        return (PurePosixPath(self.dir) / path).as_posix()
 
 
 class RunSection(Strict):
@@ -542,6 +581,7 @@ class PublishSection(Strict):
     private_codes: list[Annotated[str, Field(pattern=r"^[A-Z]{2,6}$")]] = Field(default_factory=list)  # beyond [exchange]
     binary: list[str] = Field(default_factory=list)  # binary kinds that may be published unscanned, e.g. "**/*.png"
     changelog: Text = "CHANGELOG.md"
+    video_public: list[str] = Field(default_factory=list)  # 1.5.0: video files that may be published, e.g. an example
 
 
 class Channel(Strict):
@@ -1008,6 +1048,7 @@ class StewardConfig(Strict):
     research_draft: ResearchDraftSection | None = Field(default=None, exclude=True)
     check: CheckSection = Field(default_factory=CheckSection)
     talk: dict[str, TalkSection] = Field(default_factory=dict)
+    video: dict[str, VideoSection] = Field(default_factory=dict)  # 1.5.0
     run: RunSection | None = None
     policy: PolicySection | None = None
     spend: SpendSection | None = None
@@ -1114,6 +1155,14 @@ class StewardConfig(Strict):
         unknown = [f"{k}->{t.paper}" for k, t in self.talk.items() if t.paper and t.paper not in self.paper]
         if unknown:
             raise ValueError(f"talks link to unknown papers: {unknown}")
+        if self.video and self.steward.schema_ == "steward.toml/0.1":
+            raise ValueError("[video] requires schema steward.toml/0.2")
+        bad = [k for k in self.video if not GATE_NAME.match(k)]
+        if bad:
+            raise ValueError(f"invalid video names {bad}")
+        unknown = [f"{k}->{v.paper}" for k, v in self.video.items() if v.paper and v.paper not in self.paper]
+        if unknown:
+            raise ValueError(f"videos link to unknown papers: {unknown}")
         return self
 
     @model_validator(mode="after")
@@ -1163,7 +1212,7 @@ class StewardConfig(Strict):
             if self.gate_validation_override(name) and "R-90" not in required:
                 return [*required, "R-90"]
             return required
-        return [r for r in RULE_IDS if r not in ADVISORY] if name == "default" else None
+        return default_require(bool(self.video)) if name == "default" else None
 
 
 # ---------------------------------------------------------------- benchmark contract
@@ -1497,7 +1546,7 @@ def merge_overlay(base: dict[str, Any], over: dict[str, Any]) -> tuple[dict[str,
                     continue
                 cur = gates.setdefault(name, {})
                 if name == "default" and "require" not in cur:
-                    cur["require"] = [r for r in RULE_IDS if r not in ADVISORY]
+                    cur["require"] = default_require(bool(merged.get("video")))
                 for gk, gv in g.items():
                     if gk == "require" and isinstance(gv, list):
                         if existing:

@@ -976,7 +976,14 @@
         "steward.validation/0.1": "steward.validation-0.1.schema.json",
         "steward.validations/0.1": "steward.validations-0.1.schema.json",
         "steward.values/0.1": "steward.values-0.1.schema.json",
-        "steward.venue/0.1": "steward.venue-0.1.schema.json"
+        "steward.venue/0.1": "steward.venue-0.1.schema.json",
+        "steward.video/0.1": "steward.video-0.1.schema.json",
+        "steward.video_idea_list/0.1": "steward.video_idea_list-0.1.schema.json",
+        "steward.video_media/0.1": "steward.video_media-0.1.schema.json",
+        "steward.video_plan/0.1": "steward.video_plan-0.1.schema.json",
+        "steward.video_review/0.1": "steward.video_review-0.1.schema.json",
+        "steward.video_status/0.1": "steward.video_status-0.1.schema.json",
+        "steward.video_values/0.1": "steward.video_values-0.1.schema.json"
       },
       "tool_version": "0.20.7"
     }

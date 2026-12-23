@@ -8,6 +8,11 @@
       "name": "bio-steward",
       "source": "./plugin",
       "description": "Bio-STEWARD skills for agent-driven computational-biology research (the steward CLI must be installed); the payload is plugin/: the skills and the manifest only."
+    },
+    {
+      "name": "steward-cuts",
+      "source": "./cuts-plugin",
+      "description": "Steward Cuts, part of Bio-STEWARD: finished short videos from an idea, a story, a case, a description or a research result, made on your own computer after your yes to the script."
     }
   ]
 }

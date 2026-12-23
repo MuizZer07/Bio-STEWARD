@@ -35,6 +35,7 @@ nav:
       - Core: quickstart.md
       - Paper: quickstart-paper.md
       - Talk: quickstart-talk.md
+      - Video: quickstart-video.md
   - What it offers: capabilities.md
   - Worked example: worked-example.md
   - Guides:
@@ -72,6 +73,7 @@ nav:
       - Outline a file before reading it: guides/outline.md
       - Share the machine's slots (RTC): guides/rtc.md
       - Tell the project's story: guides/storyteller.md
+      - Make a research video: guides/video.md
       - Leave a sprint running (unattended sprints): guides/unattended-sprints.md
       - Keep a long run for tonight (the run queue): guides/overnight-runs.md
       - Share reference snapshots: guides/reference-snapshots.md

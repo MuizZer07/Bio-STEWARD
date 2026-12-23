@@ -1,0 +1,548 @@
+{
+  "$defs": {
+    "Disclosure": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "default": "",
+          "title": "Text",
+          "type": "string"
+        },
+        "used": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "title": "Used"
+        }
+      },
+      "required": [
+        "used"
+      ],
+      "title": "Disclosure",
+      "type": "object"
+    },
+    "Disclosures": {
+      "additionalProperties": false,
+      "properties": {
+        "ai_visuals": {
+          "$ref": "#/$defs/Disclosure"
+        },
+        "ai_voice": {
+          "$ref": "#/$defs/Disclosure"
+        },
+        "altered_content_answer": {
+          "anyOf": [
+            {
+              "enum": [
+                "yes",
+                "no"
+              ],
+              "type": "string"
+            },
+            {
+              "enum": [
+                "TBD",
+                "unknown"
+              ],
+              "type": "string"
+            }
+          ],
+          "default": "TBD",
+          "title": "Altered Content Answer"
+        },
+        "own_interest": {
+          "$ref": "#/$defs/Disclosure"
+        }
+      },
+      "title": "Disclosures",
+      "type": "object"
+    },
+    "Output": {
+      "additionalProperties": false,
+      "properties": {
+        "audio": {
+          "default": true,
+          "title": "Audio",
+          "type": "boolean"
+        },
+        "captions": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Captions"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "format": {
+          "enum": [
+            "16:9",
+            "9:16"
+          ],
+          "title": "Format",
+          "type": "string"
+        },
+        "fps": {
+          "exclusiveMinimum": 0,
+          "title": "Fps",
+          "type": "number"
+        },
+        "loudness_lufs": {
+          "anyOf": [
+            {
+              "maximum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Loudness Lufs"
+        },
+        "loudness_tolerance": {
+          "default": 1.0,
+          "exclusiveMinimum": 0,
+          "title": "Loudness Tolerance",
+          "type": "number"
+        },
+        "size": {
+          "items": {
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "title": "Size",
+          "type": "array"
+        }
+      },
+      "required": [
+        "file",
+        "format",
+        "size",
+        "fps"
+      ],
+      "title": "Output",
+      "type": "object"
+    },
+    "Resource": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "identifier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Identifier"
+        },
+        "kind": {
+          "enum": [
+            "paper",
+            "preprint",
+            "repository",
+            "dataset",
+            "documentation"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "show": {
+          "items": {
+            "enum": [
+              "description",
+              "end-screen"
+            ],
+            "type": "string"
+          },
+          "title": "Show",
+          "type": "array"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "pattern": "^https://[^\\s/]+(/\\S*)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Url"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "title"
+      ],
+      "title": "Resource",
+      "type": "object"
+    },
+    "Scene": {
+      "additionalProperties": false,
+      "properties": {
+        "answer_at_s": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Answer At S"
+        },
+        "claims": {
+          "items": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+            "type": "string"
+          },
+          "title": "Claims",
+          "type": "array"
+        },
+        "end_s": {
+          "minimum": 0,
+          "title": "End S",
+          "type": "number"
+        },
+        "id": {
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "default": "narrative",
+          "enum": [
+            "narrative",
+            "quiz"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "default": "",
+          "title": "Label",
+          "type": "string"
+        },
+        "min_pause_s": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Pause S"
+        },
+        "narration": {
+          "default": "",
+          "title": "Narration",
+          "type": "string"
+        },
+        "no_claims_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "No Claims Reason"
+        },
+        "on_screen": {
+          "items": {
+            "type": "string"
+          },
+          "title": "On Screen",
+          "type": "array"
+        },
+        "question_end_s": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Question End S"
+        },
+        "representation": {
+          "enum": [
+            "footage",
+            "data",
+            "illustrative",
+            "invented-data",
+            "prediction",
+            "hypothetical",
+            "fiction"
+          ],
+          "title": "Representation",
+          "type": "string"
+        },
+        "start_s": {
+          "minimum": 0,
+          "title": "Start S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "start_s",
+        "end_s",
+        "representation"
+      ],
+      "title": "Scene",
+      "type": "object"
+    },
+    "VideoClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "no_source_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "No Source Reason"
+        },
+        "origin": {
+          "default": "own",
+          "enum": [
+            "own",
+            "cited"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "pattern": "^((value|claim|cite|contract|doi|pmid|arxiv):\\S.*|https://[^\\s/]+(/\\S*)?)$",
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "status": {
+          "enum": [
+            "proposed",
+            "implemented",
+            "preliminary",
+            "validated",
+            "published",
+            "unknown"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "text",
+        "status"
+      ],
+      "title": "VideoClaim",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "audience": {
+      "anyOf": [
+        {
+          "enum": [
+            "specialist",
+            "technical",
+            "interdisciplinary",
+            "public"
+          ],
+          "type": "string"
+        },
+        {
+          "enum": [
+            "TBD",
+            "unknown"
+          ],
+          "type": "string"
+        }
+      ],
+      "title": "Audience"
+    },
+    "claims": {
+      "items": {
+        "$ref": "#/$defs/VideoClaim"
+      },
+      "title": "Claims",
+      "type": "array"
+    },
+    "content": {
+      "default": "research",
+      "enum": [
+        "research",
+        "general"
+      ],
+      "title": "Content",
+      "type": "string"
+    },
+    "disclosures": {
+      "$ref": "#/$defs/Disclosures"
+    },
+    "duration_s": {
+      "anyOf": [
+        {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        {
+          "enum": [
+            "TBD",
+            "unknown"
+          ],
+          "type": "string"
+        }
+      ],
+      "title": "Duration S"
+    },
+    "duration_tolerance_s": {
+      "default": 1.0,
+      "minimum": 0,
+      "title": "Duration Tolerance S",
+      "type": "number"
+    },
+    "language": {
+      "default": "en",
+      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$",
+      "title": "Language",
+      "type": "string"
+    },
+    "outputs": {
+      "items": {
+        "$ref": "#/$defs/Output"
+      },
+      "title": "Outputs",
+      "type": "array"
+    },
+    "purpose": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "enum": [
+            "TBD",
+            "unknown"
+          ],
+          "type": "string"
+        }
+      ],
+      "title": "Purpose"
+    },
+    "resources": {
+      "items": {
+        "$ref": "#/$defs/Resource"
+      },
+      "title": "Resources",
+      "type": "array"
+    },
+    "scenes": {
+      "items": {
+        "$ref": "#/$defs/Scene"
+      },
+      "title": "Scenes",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.video/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "stage": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "enum": [
+            "TBD",
+            "unknown"
+          ],
+          "type": "string"
+        }
+      ],
+      "default": "TBD",
+      "title": "Stage"
+    },
+    "stage_source": {
+      "default": "proposed",
+      "enum": [
+        "confirmed",
+        "proposed"
+      ],
+      "title": "Stage Source",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "purpose",
+    "audience",
+    "duration_s"
+  ],
+  "title": "VideoPlan",
+  "type": "object"
+}

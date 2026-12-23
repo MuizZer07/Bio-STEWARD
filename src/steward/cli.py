@@ -100,7 +100,7 @@ HELP_GROUPS = """Commands by what you do:
   Plan             plans · benchmark · study · research · timeline · charts · sprint
   Run              run · runs · diff · compare · shards · stage · tokens
   Data and records data · freeze · amend · seal · unseal · integrity · frozen · storage · pins · licence · decisions
-  Papers and talks path · paper · review · validation · talk · docs
+  Papers and talks path · paper · review · validation · talk · video · docs
   Approvals        authorize · spend
   Agents and tasks task (template · brief · dispatch) · agents · session · audit · tidy · notifications · outline
   Projects         exchange · issue · issues · constitution · channel · adoption
@@ -156,7 +156,7 @@ def build_parser() -> argparse.ArgumentParser:
                          "one copy, the others link to it")
     pi.add_argument("--kits", metavar="LIST",
                     help=f"skill bundles to copy with --skills: {', '.join(_bundles())} "
-                         "(default: core, plus paper with --paper, talk with --talk, and the goals' kits)")
+                         "(default: core, plus paper with --paper, talk with --talk, video with --video, and the goals' kits)")
     pi.add_argument("--dry-run", action="store_true", help="print the plan; write nothing")
     pi.add_argument("--format", choices=["text", "json"], default="text",
                     help="with --dry-run: print the plan as versioned JSON")
@@ -164,6 +164,7 @@ def build_parser() -> argparse.ArgumentParser:
                     help="also scaffold a LaTeX paper (paper/ for 'main', papers/NAME/ otherwise)")
 
     pi.add_argument("--talk", metavar="NAME", help="also scaffold a Beamer talk in talks/NAME/")
+    pi.add_argument("--video", metavar="NAME", help="also scaffold a short-video plan in videos/NAME/ (kept private)")
     pi.add_argument("--project", metavar="NAME", help="project name (default: the main repository's directory)")
     pi.add_argument("--templates", metavar="LIST", help="templates to add regardless of profile: contract, prior-work")
     pi.add_argument("--no-prompt", action="store_true",
@@ -1118,6 +1119,44 @@ def build_parser() -> argparse.ArgumentParser:
     iac.add_argument("--use", required=True, choices=["develop", "confirm", "metadata"])
     add_json_format(iac, "integrity access")
 
+    pvid = sub.add_parser("video", parents=[common], help="plan a short research video (its folder stays private)")
+    vsub = pvid.add_subparsers(dest="video_command", required=True, parser_class=_Parser)
+    vp = vsub.add_parser("plan", parents=[common], help="what the plan still needs, the stage ceiling and the scene times")
+    vp.add_argument("name", nargs="?")
+    add_json_format(vp, "video plan")
+    vva = vsub.add_parser("values", parents=[common], help="each number of the script: its source, and how it is shown and said")
+    vva.add_argument("name", nargs="?")
+    vva.add_argument("--write", action="store_true", help="save values.json in the video's folder")
+    add_json_format(vva, "video values", write_option="--write")
+    vme = vsub.add_parser("measure", parents=[common], help="measure the finished files with FFmpeg and record what they were made from")
+    vme.add_argument("name", nargs="?")
+    vme.add_argument("--inputs-unaffected", metavar="REASON", help="the script, a value or the captions changed, but not the picture or sound")
+    vrv = vsub.add_parser("review", parents=[common], help="add a blank review entry for the current files, or write down what the person who watched said")
+    vrv.add_argument("name", nargs="?")
+    vrv.add_argument("--reviewer", metavar="NAME", help="who watched the file; with --words and --answer")
+    vrv.add_argument("--words", metavar="TEXT", help="their exact words")
+    vrv.add_argument("--answer", action="append", default=[], metavar="QUESTION=ANSWER", help="approved, changes-needed or not-applicable; only what they answered")
+    vrv.add_argument("--note", action="append", default=[], metavar="QUESTION=TEXT", help="why, for changes-needed or not-applicable")
+    vrv.add_argument("--file", metavar="FILE", help="the output they watched, when the plan has several")
+    vis = vsub.add_parser("ideas", parents=[common], help="the private list of video ideas, newest first")
+    add_json_format(vis, "video ideas")
+    vid = vsub.add_parser("idea", parents=[common], help="keep a video idea with the finding or study it rests on, or close one")
+    vid.add_argument("text", nargs="?", help="the question or sentence that would open the video")
+    vid.add_argument("--kind", choices=_video_kinds(), help="what kind of video")
+    vid.add_argument("--from", dest="sources", action="append", default=[], metavar="SOURCE", help="a file in the project (it must exist), or doi:, pmid:, arxiv:, claim:, run:, task: or https:// (not looked up)")
+    vid.add_argument("--status", choices=["proposed", "implemented", "preliminary", "validated", "published", "unknown"], help="how sure the finding is")
+    vid.add_argument("--why", metavar="TEXT", help="why it is interesting")
+    vid.add_argument("--length", choices=["short", "long"], help="default: short")
+    vid.add_argument("--drop", metavar="ID", help="the person said no; it is not offered again")
+    vid.add_argument("--used", metavar="ID", help="a video was made from it")
+    vid.add_argument("--note", metavar="TEXT", help="with --drop or --used")
+    vid.add_argument("--another", action="store_true", help="a different question from a source that already has this kind of video")
+    vst = vsub.add_parser("status", parents=[common], help="every video: the checks, the human review, and what is left before publishing")
+    add_json_format(vst, "video status")
+    vpk = vsub.add_parser("package", parents=[common], help="draft the description, the end-screen list and the claim-to-source list")
+    vpk.add_argument("name", nargs="?")
+    vpk.add_argument("--write", action="store_true", help="write the drafts; a file you edited is never replaced")
+
     pt = sub.add_parser("talk", parents=[common], help="PresentationKit helpers")
     tsub = pt.add_subparsers(dest="talk_command", required=True, parser_class=_Parser)
     tstatus = tsub.add_parser("status", parents=[common], help="show talk plans, exports and layout results")
@@ -1336,6 +1375,15 @@ def _dispatch(args: argparse.Namespace) -> int:
             return cmd_diff(args)
         if args.command == "ledger":
             return cmd_ledger_recover(args)
+        if args.command == "video":
+            run = {"plan": cmd_video_plan, "values": cmd_video_values, "package": cmd_video_package,
+                   "measure": cmd_video_measure, "review": cmd_video_review, "status": cmd_video_status,
+                   "ideas": cmd_video_ideas, "idea": cmd_video_idea}[args.video_command]
+            try:
+                return run(args)
+            except (PermissionError, IsADirectoryError) as e:
+                print(f"steward: {e.filename or 'a file'} cannot be read or written ({type(e).__name__})", file=sys.stderr)
+                return EXIT_DATAERR
         if args.command == "talk":
             if args.talk_command == "status":
                 return cmd_publication_status(args)
@@ -1383,7 +1431,7 @@ def cmd_init(args: argparse.Namespace) -> int:
     from .init import bundles
 
     goals = args.goals or []
-    if (goals or args.paper is not None or args.talk is not None) and (root / "steward.toml").is_symlink():  # AF18, AO3: before anything
+    if (goals or any(x is not None for x in (args.paper, args.talk, args.video))) and (root / "steward.toml").is_symlink():  # AF18, AO3: before anything
         print("steward: steward.toml is a link; nothing was set up", file=sys.stderr)
         return EXIT_DATAERR
     if "paper" in goals and args.paper is None:
@@ -1398,15 +1446,31 @@ def cmd_init(args: argparse.Namespace) -> int:
     if args.talk is not None and not re.match(r"^[a-z][a-z0-9_-]{0,31}$", args.talk):
         print("steward: talk NAME must match [a-z][a-z0-9_-]{0,31}", file=sys.stderr)
         return EXIT_USAGE
+    if args.video is not None:
+        import tomllib
+
+        if not re.match(r"^[a-z][a-z0-9_-]{0,31}$", args.video):
+            print("steward: video NAME must match [a-z][a-z0-9_-]{0,31}", file=sys.stderr)
+            return EXIT_USAGE
+        try:  # before anything is written: the table would make an old configuration invalid
+            have = tomllib.loads((root / "steward.toml").read_text(encoding="utf-8")).get("steward")
+            old = isinstance(have, dict) and have.get("schema") == "steward.toml/0.1"
+        except (OSError, ValueError):
+            old = False
+        if old:
+            print("steward: [video] needs schema steward.toml/0.2; change the schema line first", file=sys.stderr)
+            return EXIT_USAGE
     if args.talk is not None and not args.kits:
         kits = kits + ["talk"]
+    if args.video is not None and not args.kits:
+        kits = kits + ["video"]
     templates = [t.strip() for t in (args.templates or "").split(",") if t.strip()]
     templates += [t for g in goals for t in GOALS[g]["templates"] if t not in templates]
     bad = [t for t in templates if t not in ("contract", "prior-work")]
     if bad:
         print(f"steward: unknown template(s) {bad}; choose from contract, prior-work", file=sys.stderr)
         return EXIT_USAGE
-    acts = plan(root, args.profile, args.agents_md, skills, paper=args.paper, kits=kits, talk=args.talk,
+    acts = plan(root, args.profile, args.agents_md, skills, paper=args.paper, kits=kits, talk=args.talk, video=args.video,
                 project=args.project, templates=templates)
     if args.format == "json":  # C7: the plan only; the paths are the repository's, never the toolkit's own
         write_document({
@@ -1414,7 +1478,7 @@ def cmd_init(args: argparse.Namespace) -> int:
             "profile": args.profile, "kits": kits, "goals": goals, "templates": templates,
             "actions": [{"verb": a.verb, "path": a.path, "note": a.note,
                          **({"content": a.content} if a.verb == "print" else {})} for a in acts],
-            "tables": _planned_tables(root, acts, goals, args.paper, args.talk),
+            "tables": _planned_tables(root, acts, goals, args.paper, args.talk, args.video),
             "next": _init_next(goals),
         })
         return EXIT_OK
@@ -1423,7 +1487,7 @@ def cmd_init(args: argparse.Namespace) -> int:
         if a.verb == "print":
             print(a.content)
     if args.dry_run:
-        for t in _planned_tables(root, acts, goals, args.paper, args.talk):
+        for t in _planned_tables(root, acts, goals, args.paper, args.talk, args.video):
             print(f"would append   steward.toml  [{t}]")
         return EXIT_OK
     try:
@@ -1438,14 +1502,16 @@ def cmd_init(args: argparse.Namespace) -> int:
         _cu.register(root, _lc(root))
     except Exception:  # noqa: BLE001 - registration never fails init
         pass
-    if (goals or args.paper is not None or args.talk is not None) and (root / "steward.toml").is_symlink():  # AF18: never extended through a link
+    if (goals or any(x is not None for x in (args.paper, args.talk, args.video))) and (root / "steward.toml").is_symlink():  # AF18: never extended through a link
         print("steward: steward.toml is a link; the goal tables were not added", file=sys.stderr)
         return EXIT_DATAERR
     added = _goal_tables(root, goals)
     if args.paper is not None:  # 0.20.1 (STW-033): an existing steward.toml gains the paper's table too
         added += _paper_table(root, args.paper)
     if args.talk is not None:  # AH15: an existing steward.toml gains the talk's table too
-        added += _talk_table(root, args.talk, paper=args.paper)
+        added += _kit_table(root, "talk", args.talk, paper=args.paper)
+    if args.video is not None:
+        added += _kit_table(root, "video", args.video, paper=args.paper)
     for t in added:
         print(f"append         steward.toml  [{t}]")
     print("Next:\n" + "\n".join(f"  {i}. {st}" for i, st in enumerate(_init_next(goals), start=1)))
@@ -1478,7 +1544,7 @@ def _offer_delegation(args: argparse.Namespace, root: Path) -> int:
 
 
 def _planned_tables(root: Path, acts: list[Any], goals: list[str], paper: str | None,
-                    talk: str | None = None) -> list[str]:
+                    talk: str | None = None, video: str | None = None) -> list[str]:
     """The steward.toml tables a real run would append after its plan (C7): computed, never written."""
     from .records import RecordRefused, read_rel
 
@@ -1492,7 +1558,9 @@ def _planned_tables(root: Path, acts: list[Any], goals: list[str], paper: str | 
     if paper is not None:
         tables += _paper_table(root, paper, planned=made)
     if talk is not None:
-        tables += _talk_table(root, talk, paper=paper, planned=made)
+        tables += _kit_table(root, "talk", talk, paper=paper, planned=made)
+    if video is not None:
+        tables += _kit_table(root, "video", video, paper=paper, planned=made)
     return tables
 
 
@@ -1588,25 +1656,27 @@ def _paper_table(root: Path, name: str, planned: str | None = None) -> list[str]
     return [f"paper.{name}"]
 
 
-def _talk_table(root: Path, name: str, paper: str | None = None, planned: str | None = None) -> list[str]:
+def _kit_table(root: Path, kind: str, name: str, paper: str | None = None, planned: str | None = None) -> list[str]:
+    """Add [talk.NAME] or [video.NAME] to an existing steward.toml."""
     import tomllib
 
     from .fsutil import safe_write
-    from .init import talk_block
+    from .init import talk_block, video_block
     from .records import RecordRefused, read_rel
 
     try:
         current = planned if planned is not None else read_rel(root, "steward.toml").decode("utf-8")
-        talks = tomllib.loads(current).get("talk") or {}
+        data = tomllib.loads(current)
+        tables = data.get(kind) or {}
     except (RecordRefused, ValueError) as e:
-        print(f"steward: steward.toml cannot be extended ({e}); add [talk.{name}] yourself", file=sys.stderr)
+        print(f"steward: steward.toml cannot be extended ({e}); add [{kind}.{name}] yourself", file=sys.stderr)
         return []
-    if name in talks:
+    if name in tables:
         return []
     if planned is None:
-        safe_write(root, "steward.toml", (current.rstrip("\n") + "\n" + talk_block(name, paper)).encode("utf-8"))
-    return [f"talk.{name}"]
-
+        block = {"talk": talk_block, "video": video_block}[kind](name, paper)
+        safe_write(root, "steward.toml", (current.rstrip("\n") + "\n" + block).encode("utf-8"))
+    return [f"{kind}.{name}"]
 
 @functools.lru_cache(maxsize=1)
 def _toolkit_modules() -> list[tuple[str, str]]:
@@ -6111,6 +6181,289 @@ def _talk_ctx(args: argparse.Namespace):
         print(f"steward: talk plan {tt.rel(tt.plan)} is missing or invalid: {str(e).splitlines()[0]}", file=sys.stderr)
         return None
     return root, name, tt, p
+
+
+def _video_ctx(args: argparse.Namespace):
+    """(root, configuration, name, table, plan) of the video a command names, or None after saying why."""
+    import tomllib
+
+    from . import video as vd
+
+    root = _require_root(args)
+    try:
+        cfg = _models.load_config(root)
+    except (ValidationError, ValueError, RecursionError, OSError):
+        print("steward: steward.toml is not valid; run `steward check config`", file=sys.stderr)
+        return None
+    if not cfg.video:
+        print("steward: no [video.<name>] table in steward.toml; `steward init --video NAME` adds one", file=sys.stderr)
+        return None
+    name = args.name or (next(iter(cfg.video)) if len(cfg.video) == 1 else None)
+    if name not in cfg.video:
+        print(f"steward: name a video: {', '.join(sorted(cfg.video))}", file=sys.stderr)
+        return None
+    if name in vd.linked_dirs(root, cfg):
+        print(f"steward: the folder of video {name} ({cfg.video[name].dir}) is a link; name the real folder in steward.toml", file=sys.stderr)
+        return None
+    rel = cfg.video[name].rel(cfg.video[name].plan)
+    try:
+        p = vd.VideoPlan.model_validate(tomllib.loads((root / rel).read_text(encoding="utf-8")))
+    except ValidationError as e:
+        print(f"steward: video plan {rel} is invalid: {_models.format_errors(e)[0]}", file=sys.stderr)
+        return None
+    except (OSError, ValueError, RecursionError) as e:
+        print(f"steward: video plan {rel} is missing or invalid: {str(e).splitlines()[0]}", file=sys.stderr)
+        return None
+    return root, cfg, name, cfg.video[name], p
+
+
+def cmd_video_values(args: argparse.Namespace) -> int:
+    """1.5.0: each number of the script with its key, shown and spoken form. Exit 1 when one is wrong or unavailable."""
+    from . import video as vd
+    from .fsutil import safe_write
+    from .interface import canonical_json
+    from .rules import Ctx
+
+    got = _video_ctx(args)
+    if got is None:
+        return EXIT_USAGE
+    root, cfg, name, vv, p = got
+    vf, comp, errors = vd.registry(Ctx(root=root, config=cfg), name, vv)
+    rows, found = vd.numbers(p, vf, comp)
+    wrong = [d for k, d in found if k in ("fail", "unknown")]
+    doc = vd.values_document(name, p, comp, rows)
+    if wants_json(args):
+        write_json(args, {k: v for k, v in doc.items() if k != "schema"})
+    else:
+        for r in rows:
+            print(f"{r['scene']}  {r['field']}  {r['kind']}  {r['ref']} = {r['shown']}" + (f"  (said: {r['spoken']})" if r["spoken"] else ""))
+        print(f"{len(rows)} marked number(s)")
+        for k, d in found:
+            print(f"{ {'fail': 'wrong', 'open': 'no marker', 'unknown': 'not known', 'listed': 'to read'}[k] }: {d['value']}: {d['message']}")
+    if errors:
+        print("steward: the values registry cannot be read; see `steward check video`", file=sys.stderr)
+    if wrong or errors:
+        if args.write:
+            print("steward: some numbers are wrong or unavailable; nothing written", file=sys.stderr)
+        return 1
+    if args.write:
+        out = vv.rel("values.json")
+        if (root / out).exists() or (root / out).is_symlink():
+            try:
+                old = json.loads((root / out).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                old = None
+            if not isinstance(old, dict) or old.get("schema") != doc["schema"]:
+                print(f"steward: {out} was not written by this command; nothing written. Rename or remove it first.", file=sys.stderr)
+                return 1
+        safe_write(root, out, canonical_json(doc).encode("utf-8"))
+        print(f"wrote {out}")
+    return EXIT_OK
+
+
+def cmd_video_package(args: argparse.Namespace) -> int:
+    """1.5.0: drafts for publishing; written only with --write, and never over an edited file."""
+    from . import video_package as pk
+    from .rules import Ctx
+
+    got = _video_ctx(args)
+    if got is None:
+        return EXIT_USAGE
+    root, cfg, name, vv, p = got
+    files = pk.build(Ctx(root=root, config=cfg), vv, p)
+    if not args.write:
+        for file, text in files.items():
+            print(f"== {vv.rel(file)}\n{text}")
+        print("Nothing was written; add --write.")
+        return EXIT_OK
+    written, kept = pk.write(root, vv, files)
+    if kept == [vv.rel(pk.RECORD)]:
+        print(f"steward: {kept[0]} is not a record of this command; nothing written. Rename or remove it first.", file=sys.stderr)
+        return 1
+    for rel in written:
+        print(f"wrote {rel}")
+    for rel in kept:
+        print(f"kept {rel}: it was edited, or not written by this command. Its new draft is in the output without --write.")
+    if vv.rel(vv.description) in written:
+        print("Edit the description: it starts with TBD. R-20 checks its disclosures.")
+    return EXIT_OK
+
+
+def cmd_video_measure(args: argparse.Namespace) -> int:
+    """1.5.0: measure the finished files with the installed FFmpeg and record their declared inputs."""
+    from . import video_media as vm
+    from .fsutil import canonical_json, safe_write
+    from .rules import Ctx
+
+    reason = args.inputs_unaffected
+    if reason is not None and not reason.strip():
+        print("steward: --inputs-unaffected needs a reason", file=sys.stderr)
+        return EXIT_USAGE
+    got = _video_ctx(args)
+    if got is None:
+        return EXIT_USAGE
+    root, cfg, name, vv, p = got
+    if not p.outputs:
+        print("steward: the plan declares no [[outputs]] yet", file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        rec, done, refused = vm.measure(Ctx(root=root, config=cfg), name, vv, p, " ".join(reason.split()) if reason else None)
+    except vm.ToolMissing as e:
+        print(f"steward: {e}", file=sys.stderr)
+        return 69
+    except vm.MeasureError as e:
+        print(f"steward: {e}", file=sys.stderr)
+        return 1
+    for line in refused:
+        print(f"steward: {line}", file=sys.stderr)
+    if done:
+        safe_write(root, vv.rel(vm.RECORD), canonical_json(rec.model_dump(by_alias=True)).encode("utf-8"))
+        for line in done:
+            print(line)
+        print(f"wrote {vv.rel(vm.RECORD)}: these inputs were current now; it does not show that the renderer used them")
+    return 1 if refused else EXIT_OK
+
+
+def cmd_video_review(args: argparse.Namespace) -> int:
+    """1.5.0: add a blank review entry for the current files, or write down the answers a person gave in the chat."""
+    from . import video_review as vr
+    from . import video as vd
+    from .fsutil import safe_write
+    from .rules import Ctx
+
+    got = _video_ctx(args)
+    if got is None:
+        return EXIT_USAGE
+    root, cfg, name, vv, p = got
+    if not p.outputs:
+        print("steward: the plan declares no [[outputs]] yet", file=sys.stderr)
+        return EXIT_USAGE
+    if args.reviewer is not None or args.words is not None or args.answer or args.note or args.file is not None:
+        try:
+            with vd.writing(root):
+                text, file, left = vr.spoken(Ctx(root=root, config=cfg), name, vv, p, args.file, args.reviewer or "", args.words or "", args.answer,
+                                             args.note)
+                safe_write(root, vv.rel(vr.RECORD), text.encode("utf-8"))
+        except ValueError as e:
+            print(f"steward: {vd.printable(str(e).splitlines()[0])}", file=sys.stderr)
+            return EXIT_USAGE
+        print(f"wrote {vv.rel(vr.RECORD)}: {len(args.answer)} answer(s) of {vd.printable(args.reviewer.strip())} for {file}, with their words")
+        if left:
+            print(f"still open, so ask them: {', '.join(q.replace('_', ' ') for q in left)}")
+        return EXIT_OK
+    with vd.writing(root):
+        text, done, refused = vr.add(Ctx(root=root, config=cfg), name, vv, p)
+        if text is not None:
+            safe_write(root, vv.rel(vr.RECORD), text.encode("utf-8"))
+    for line in refused:
+        print(f"steward: {line}", file=sys.stderr)
+    for line in done:
+        print(line)
+    if text is not None:
+        print(f"wrote {vv.rel(vr.RECORD)}. A person watches each file and answers there, or tells the agent, which writes their words down.")
+    return 1 if refused else EXIT_OK
+
+
+def _video_kinds() -> list[str]:
+    from .video_ideas import KINDS
+
+    return list(KINDS)
+
+
+def cmd_video_ideas(args: argparse.Namespace) -> int:
+    from . import video_ideas as vi
+
+    try:
+        items = vi.rows(vi.load(_require_root(args))[1])
+    except vi.IdeaError as e:
+        print(f"steward: {e}", file=sys.stderr)
+        return 1
+    if wants_json(args):
+        write_json(args, {"ideas": items})
+    else:
+        print(vi.render(items))
+    return EXIT_OK
+
+
+def cmd_video_idea(args: argparse.Namespace) -> int:
+    """1.5.0: keep an idea, or close one. It writes only the private list."""
+    from . import video as vd
+    from . import video_ideas as vi
+
+    root = _require_root(args)
+    if sum(x is not None for x in (args.text, args.drop, args.used)) != 1 or (args.text is not None and not args.kind):
+        print("steward: give a new idea with --kind and --from, or --drop ID, or --used ID", file=sys.stderr)
+        return EXIT_USAGE
+    if (args.note is not None) if args.text is not None else (args.kind or args.sources or args.status or args.why or args.length or args.another):
+        print("steward: --note goes with --drop or --used; the other options go with a new idea", file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        if args.text is not None:
+            new = vi.add(root, args.text, args.kind, args.sources, args.status or "unknown", args.why or "", args.length or "short", args.another)
+            print(f"kept {new} in {vd.IDEAS} (private). Nothing is written or rendered until the person asks for it.")
+        else:
+            vi.close(root, args.drop or args.used, "dropped" if args.drop else "used", args.note or "")
+            print(f"{args.drop or args.used}: {'dropped' if args.drop else 'used'}")
+    except vi.IdeaError as e:
+        print(f"steward: {e}", file=sys.stderr)
+        return 1
+    return EXIT_OK
+
+
+def cmd_video_status(args: argparse.Namespace) -> int:
+    from . import video_review as vr
+
+    doc = vr.document(_require_root(args))
+    if doc is None:
+        print("steward: steward.toml is not valid; run `steward check config`", file=sys.stderr)
+        return EXIT_USAGE
+    if wants_json(args):
+        write_json(args, doc)
+    elif not doc["videos"]:
+        print("no video configured; `steward init --video NAME` adds one")
+    else:
+        print(vr.render(doc))
+    return EXIT_OK
+
+
+def cmd_video_plan(args: argparse.Namespace) -> int:
+    """1.5.0: what the plan still needs. Exit 0 complete, 1 it contradicts itself, 2 unfinished."""
+    from . import talk as tk
+    from . import video as vd
+
+    got = _video_ctx(args)
+    if got is None:
+        return EXIT_USAGE
+    root, cfg, name, vv, p = got
+    rel = vv.rel(vv.plan)
+    missing = vd.missing(p)
+    bad, todo = vd.structure(p)
+    todo = [d for d in todo if d["code"] != "R-16.no_scenes"]  # already in `missing`
+    todo += vd.coverage(p) + vd.unlabelled(p)
+    ceiling = tk.ceiling(p.stage)
+    code = 1 if bad else 2 if missing or todo else EXIT_OK
+    if wants_json(args):
+        write_json(args, {"video": name, "path": rel, "content": p.content, "stage": p.stage, "stage_source": p.stage_source,
+                          "purpose": p.purpose, "audience": p.audience, "duration_s": p.duration_s,
+                          "claim_ceiling": ceiling, "missing": missing,
+                          "scenes": [{"id": s.id, "kind": s.kind, "start_s": s.start_s, "end_s": s.end_s,
+                                      "representation": s.representation, "claims": s.claims} for s in p.scenes],
+                          "problems": bad, "unfinished": todo})
+        return code
+    general = p.content == "general"
+    print(f"video {name}: " + ("general content" if general else f"stage={p.stage} ({p.stage_source})") + f", purpose={p.purpose}, audience={p.audience}, duration={p.duration_s} s")
+    print("missing: " + (", ".join(missing) if missing else "none"))
+    if not general:
+        if p.stage_source != "confirmed":
+            print("stage: NOT CONFIRMED. A person confirms the research stage; never infer it.")
+        print(f"claim ceiling for stage '{p.stage}': {ceiling or 'unknown stage'}")
+    for s in p.scenes:
+        print(f"  {s.start_s:6.1f} to {s.end_s:6.1f} s  {s.id}  {s.kind}, {s.representation}")
+    for word, rows in (("problem", bad), ("unfinished", todo)):
+        for d in rows:
+            print(f"{word}: {d['value']}: {d['message']}")
+    print(vd.SEES_NOT)
+    return code
 
 
 def cmd_talk_plan(args: argparse.Namespace) -> int:

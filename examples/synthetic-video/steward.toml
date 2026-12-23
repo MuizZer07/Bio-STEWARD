@@ -1,0 +1,11 @@
+# steward configuration of the synthetic video example. Everything in this folder is invented.
+[steward]
+schema  = "steward.toml/0.2"
+repo_id = "21fc400f-cfb5-4b7e-b6a5-145984ccafa8"
+project = "synthetic-video"
+profile = "exploratory"
+constitution = "2"
+
+[video.seedling-light]
+dir  = "seedling-light"
+mode = "draft"              # `steward check --final` before publishing

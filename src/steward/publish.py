@@ -35,6 +35,7 @@ import tomllib
 from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Literal
 
 from pydantic import Field
@@ -128,12 +129,20 @@ def _stage_config_ok(stage: Path) -> list[str]:
     return [ln.split("=", 1)[0] for ln in (r.stdout or "").splitlines() if ln and not ALLOWED_STAGE_CONFIG.match(ln)]
 
 
+class Private(list):
+    """The paths that are never published, with the video folders apart: `[publish] video_public` may open those."""
+
+    video: list[str] = []
+
+
 def private_paths(cfg: Any) -> list[str]:
     """AF4: every path that holds this project's private records: the fixed ones, the configured records root,
     the exchange folder and every configured term list."""
     from . import privacy as pv
+    from .video import private_dirs
 
-    out = list(ALWAYS_PRIVATE)
+    out = Private(ALWAYS_PRIVATE)
+    out.video = private_dirs(cfg)
     rec = getattr(getattr(cfg, "paths", None), "records", None)
     if rec:
         out.append(rec.rstrip("/") + "/**")
@@ -164,9 +173,12 @@ def private_id_re(cfg: Any, pub: PublicSection, root: Path | None = None) -> re.
 
 def _public(rel: str, pub: PublicSection, private: list[str]) -> bool:
     from .fsutil import glob_match
+    from .video import in_dirs, is_public
 
     if any(glob_match(rel, p) for p in private + list(pub.exclude)):
         return False
+    if in_dirs(rel, getattr(private, "video", [])) and not is_public(SimpleNamespace(publish=pub), rel):
+        return False  # 1.5.0: a video's folder is private unless [publish] video_public names the file
     return any(glob_match(rel, p) for p in pub.include)
 
 
@@ -220,6 +232,7 @@ def scan_export(root: Path, cfg: Any, files: dict[str, bytes], pub: PublicSectio
     from . import privacy as pv
     from .fsutil import glob_match
     from .records import read_rel
+    from .video import PrivateFiles, is_public, is_record, linked_dirs
 
     lists = lists if lists is not None else pv.load(root, cfg, read=lambda rel: read_rel(root, rel))
     broken = [s.name for s in lists if s.state in ("missing", "unreadable") or s.errors]
@@ -227,14 +240,22 @@ def scan_export(root: Path, cfg: Any, files: dict[str, bytes], pub: PublicSectio
         return [f"term list(s) {', '.join(broken)} cannot be used, so the export cannot be scanned"]
     terms = [t for s in lists for t in s.terms]
     ids = private_id_re(cfg, pub, root)
-    out = []
+    out = [f"[video.{n}]: its folder is a link, so the files in it cannot be kept private; name the real folder"
+           for n in linked_dirs(root, cfg)]
+    private = PrivateFiles(root, cfg)
     for rel, data in sorted(files.items()):
+        if private.copy_of(len(data), lambda: hashlib.sha256(data).hexdigest()):  # its name stays out of the message
+            out.append(f"{rel}: a copy of a file from a private video folder; remove it, or name the original in [publish] video_public")
+            continue
         hits, _ = pv.scan_text(rel, terms, False, honour_marker=False, controlled_access=True)
         if any(h["kind"] == "controlled_access" for h in hits):
             out.append("(a file whose path holds a controlled-access accession)")
             continue
         if hits or (ids and ids.search(rel)):  # AF4: no part of the private path is printed
             out.append("(a file whose path holds a private term or item ID)")
+            continue
+        if is_record(rel, data) and not is_public(cfg, rel):  # 1.5.0: outside every configured video folder
+            out.append(f"{rel}: a video record; keep it in its video's folder, or name it in [publish] video_public")
             continue
         try:
             opaque = b"\x00" in data or (data.decode("utf-8") is None)

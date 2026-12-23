@@ -73,6 +73,7 @@ Config schema: `steward.toml/0.2`. Generated catalogue:
 - **privacy:** R-07 `privacy.denylist`
 - **paper:** R-08 `paper.spec_valid` · R-09 `paper.placeholders` · R-10 `paper.values` · R-11 `paper.displays` · R-12 `paper.build` · R-13 `paper.venue` · R-14 `paper.citations` · R-15 `paper.consistency` · R-77 `paper.citations_verified` · R-85 `paper.data_availability` · R-95 `paper.figure_quality` · R-96 `paper.research_draft`
 - **talk:** R-21 `talk.plan_valid` · R-22 `talk.stage_confirmed` · R-23 `talk.claim_ceiling` · R-24 `talk.values` · R-25 `talk.limitations` · R-26 `talk.structure` · R-27 `talk.figures` · R-28 `talk.visual` · R-29 `talk.language`
+- **video:** R-16 `video.plan_valid` · R-17 `video.claims` · R-18 `video.values` · R-19 `video.labels` · R-20 `video.disclosure` · R-30 `video.captions` · R-97 `video.media` · R-98 `video.review`
 - **run:** R-31 `ledger.integrity` · R-32 `run.records`
 - **policy:** R-33 `policy.baseline`
 - **spend:** R-34 `spend.ledger`

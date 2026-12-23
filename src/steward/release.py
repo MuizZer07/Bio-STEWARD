@@ -7,6 +7,7 @@ Neither establishes that the software is correct; they establish that what ships
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -55,6 +56,59 @@ def members(p: Path) -> list[tuple[str, bytes | None]]:
                 name = m.name.split("/", 1)[1] if "/" in m.name else m.name
                 f = t.extractfile(m) if m.size <= 1 << 20 else None
                 out.append((name, f.read() if f else None))
+    return out
+
+
+def each_member(p: Path) -> Any:
+    """(relative member name, size, a function that opens it), one at a time: nothing is held in memory."""
+    if p.name.endswith((".whl", ".zip")):
+        with zipfile.ZipFile(p) as z:
+            for info in z.infolist():
+                if not info.is_dir():
+                    yield info.filename, info.file_size, lambda info=info: z.open(info)
+    else:
+        with tarfile.open(p) as t:
+            for m in t:
+                if m.isfile():
+                    yield (m.name.split("/", 1)[1] if "/" in m.name else m.name), m.size, lambda m=m: t.extractfile(m)
+
+
+def _video_findings(root: Path, cfg: Any, dist: Path, seen: set[tuple[str, str]]) -> list[dict[str, Any]]:
+    """1.5.0: private video work never ships: a file of a video folder, moved or renamed, or a video record."""
+    from .video import PrivateFiles, is_private, linked_dirs
+
+    from .video import IDEAS
+
+    if not getattr(cfg, "video", None) and getattr(cfg, "publish", None) is None and not (root / IDEAS).exists():
+        return []
+    private = PrivateFiles(root, cfg)
+    out: list[dict[str, Any]] = [{"artifact": "(configuration)", "member": cfg.video[n].dir, "code": "video_folder_linked"}
+                                 for n in linked_dirs(root, cfg)]
+    for art in artifacts(dist):
+        for name, size, opened in each_member(art):
+            if (art.name, name) in seen:
+                continue
+            text = size <= 1 << 20 or (size <= 1 << 24 and name.lower().endswith((".toml", ".json", ".yaml", ".yml", ".jsonl")))
+            data = None
+            if text:
+                with opened() as f:
+                    data = f.read()
+            if is_private(cfg, name, data, root):
+                out.append({"artifact": art.name, "member": name, "code": "video_private"})
+                continue
+
+            @functools.cache
+            def digest(opened: Any = opened, data: bytes | None = data) -> str:
+                h = hashlib.sha256(data or b"")
+                if data is None:
+                    with opened() as f:
+                        while block := f.read(1 << 20):
+                            h.update(block)
+                return h.hexdigest()
+
+            origin = private.copy_of(size, digest)
+            if origin:
+                out.append({"artifact": art.name, "member": name, "code": "video_private", "value": f"a copy of {origin}"})
     return out
 
 
@@ -208,6 +262,7 @@ def audit_for(root: Path, cfg: Any, dist: Path, read=None) -> dict[str, Any]:
     lists = pv.load(root, cfg, read=read)
     out = audit(dist, DEFAULT_EXCLUDE + (rc.exclude if rc else []), lists, bool(priv is None or priv.local_paths),
                 list(priv.allow) if priv else [])
+    out["findings"] += _video_findings(root, cfg, dist, {(f["artifact"], f["member"]) for f in out["findings"]})
     if getattr(cfg, "licence", None) is not None and li.is_undecided(cfg.licence.declared):
         out["findings"].append({"artifact": "(configuration)", "member": "steward.toml",
                                 "code": "licence_undecided", "value": cfg.licence.declared})

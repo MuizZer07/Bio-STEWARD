@@ -1,0 +1,23 @@
+1
+00:00:00,300 --> 00:00:03,200
+Under red light, our seedlings grew 11.2 centimetres.
+
+2
+00:00:03,300 --> 00:00:05,900
+Under blue light, 7.9.
+
+3
+00:00:06,100 --> 00:00:09,000
+Suppose 12 seedlings stand by a window. Which way do they bend?
+
+4
+00:00:14,000 --> 00:00:15,900
+Towards the light.
+
+5
+00:00:16,100 --> 00:00:20,500
+Cells on the dark side grow longer, so the stem bends.
+
+6
+00:00:20,600 --> 00:00:23,500
+This is not a new finding.

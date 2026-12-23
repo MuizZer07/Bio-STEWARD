@@ -1,0 +1,10 @@
+# Every number the video states about the (invented) study comes from a file.
+schema = "steward.values/0.1"
+
+[values.red_cm]
+source  = "results/heights.json"
+pointer = "/red_cm"
+
+[values.blue_cm]
+source  = "results/heights.json"
+pointer = "/blue_cm"

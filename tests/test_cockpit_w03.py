@@ -173,6 +173,8 @@ def project(cli, tmp_path, monkeypatch):
         "## Working agreements\n- none recorded\n\n## Read first\n- the links above\n\n## Signature\n2026-11-01\n",
         encoding="utf-8")
     sh(r, "git", "init", "-q", "-b", "main")
+    sh(r, "git", "config", "maintenance.auto", "false")  # git's own background work would change .git in a test
+    sh(r, "git", "config", "gc.auto", "0")
     commit(r, "start", 30)
     (r / "development/milestones.toml").write_text(
         'schema = "steward.milestones/0.1"\n[[milestone]]\nid = "preprint"\ntitle = "Preprint"\nkind = "other"\n'

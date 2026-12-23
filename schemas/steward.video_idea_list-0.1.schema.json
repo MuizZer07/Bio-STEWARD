@@ -1,0 +1,115 @@
+{
+  "$defs": {
+    "VideoIdea": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "title": "Date",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "idea": {
+          "title": "Idea",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "informative",
+            "quiz",
+            "interactive",
+            "what-if",
+            "story",
+            "myth-check",
+            "comparison"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "length": {
+          "enum": [
+            "short",
+            "long"
+          ],
+          "title": "Length",
+          "type": "string"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "used",
+            "dropped"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "proposed",
+            "implemented",
+            "preliminary",
+            "validated",
+            "published",
+            "unknown"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "why": {
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "date",
+        "idea",
+        "kind",
+        "length",
+        "sources",
+        "status",
+        "why",
+        "state",
+        "note"
+      ],
+      "title": "VideoIdea",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: ideas newest first.",
+  "properties": {
+    "ideas": {
+      "items": {
+        "$ref": "#/$defs/VideoIdea"
+      },
+      "title": "Ideas",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.video_idea_list/0.1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "ideas"
+  ],
+  "title": "VideoIdeas",
+  "type": "object"
+}

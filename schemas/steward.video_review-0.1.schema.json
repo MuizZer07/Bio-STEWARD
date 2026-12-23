@@ -1,0 +1,210 @@
+{
+  "$defs": {
+    "Answer": {
+      "additionalProperties": false,
+      "properties": {
+        "answer": {
+          "default": "",
+          "enum": [
+            "",
+            "approved",
+            "changes-needed",
+            "not-applicable"
+          ],
+          "title": "Answer",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "title": "Answer",
+      "type": "object"
+    },
+    "Answers": {
+      "additionalProperties": false,
+      "properties": {
+        "asset_rights": {
+          "$ref": "#/$defs/Answer"
+        },
+        "captions": {
+          "$ref": "#/$defs/Answer"
+        },
+        "claim_coverage": {
+          "$ref": "#/$defs/Answer"
+        },
+        "label_readability": {
+          "$ref": "#/$defs/Answer"
+        },
+        "narration": {
+          "$ref": "#/$defs/Answer"
+        },
+        "scientific_accuracy": {
+          "$ref": "#/$defs/Answer"
+        },
+        "visual_accuracy": {
+          "$ref": "#/$defs/Answer"
+        }
+      },
+      "title": "Answers",
+      "type": "object"
+    },
+    "Entry": {
+      "additionalProperties": false,
+      "properties": {
+        "answers": {
+          "$ref": "#/$defs/Answers"
+        },
+        "captions": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "const": "",
+              "type": "string"
+            }
+          ],
+          "default": "",
+          "title": "Captions"
+        },
+        "claims": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "const": "",
+              "type": "string"
+            }
+          ],
+          "title": "Claims"
+        },
+        "date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+              "type": "string"
+            }
+          ],
+          "default": "",
+          "title": "Date"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "const": "",
+              "type": "string"
+            }
+          ],
+          "default": "",
+          "title": "Description"
+        },
+        "output": {
+          "title": "Output",
+          "type": "string"
+        },
+        "recorded_by": {
+          "default": "",
+          "enum": [
+            "",
+            "agent"
+          ],
+          "title": "Recorded By",
+          "type": "string"
+        },
+        "reviewer": {
+          "default": "",
+          "title": "Reviewer",
+          "type": "string"
+        },
+        "script": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "const": "",
+              "type": "string"
+            }
+          ],
+          "title": "Script"
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "const": "",
+              "type": "string"
+            }
+          ],
+          "title": "Sha256"
+        },
+        "values": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "const": "",
+              "type": "string"
+            }
+          ],
+          "title": "Values"
+        },
+        "words": {
+          "default": "",
+          "title": "Words",
+          "type": "string"
+        }
+      },
+      "required": [
+        "output",
+        "sha256",
+        "script",
+        "values",
+        "claims"
+      ],
+      "title": "Entry",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "reviews": {
+      "items": {
+        "$ref": "#/$defs/Entry"
+      },
+      "title": "Reviews",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.video_review/0.1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema"
+  ],
+  "title": "ReviewFile",
+  "type": "object"
+}

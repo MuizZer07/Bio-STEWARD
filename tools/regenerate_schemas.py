@@ -17,6 +17,9 @@ from steward.report import Report
 from steward.values import ValuesFile
 from steward.displays import DisplaysFile
 from steward.talk import Prefs, TalkPlan
+from steward.video import VideoPlan
+from steward.video_media import MediaRecord
+from steward.video_review import ReviewFile
 from steward.integrity import DatasetsFile
 from steward.evidence import ClaimsFile
 from steward.review import FindingsFile
@@ -36,6 +39,9 @@ SCHEMAS = {
     "steward.values-0.1.schema.json": ValuesFile,
     "steward.displays-0.1.schema.json": DisplaysFile,
     "steward.talk-0.1.schema.json": TalkPlan,
+    "steward.video-0.1.schema.json": VideoPlan,
+    "steward.video_media-0.1.schema.json": MediaRecord,
+    "steward.video_review-0.1.schema.json": ReviewFile,
     "steward.presentation_prefs-0.1.schema.json": Prefs,
     "steward.datasets-0.1.schema.json": DatasetsFile,
     "steward.claims-0.1.schema.json": ClaimsFile,

@@ -122,8 +122,9 @@ def test_AH16_init_delegation_prompt_tty_guard_and_no_prompt(cli, tmp_path, monk
 def test_AH17_broken_config_summary_folds_dependent_rules(cli, tmp_path):
     """AH17: when R-01 fails, check --summary prints R-01 and one line for dependent UNKNOWN rules; JSON and expanded
     outputs keep every finding."""
+    from steward.models import DORMANT
     from steward.rules import RULES
-    dependent_count = len(RULES) - 1
+    dependent_count = len(RULES) - 1 - len(DORMANT)  # 1.5.0: the video rules are left out without a video
     d = _fresh(tmp_path)
     assert cli("init", "--repo", d)[0] == 0
     cfg = d / "steward.toml"

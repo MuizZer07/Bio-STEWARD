@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "bio-steward"
-version = "1.4.1"
+version = "1.5.0"
 description = "Bio-STEWARD (Scientific Toolkit for Engineering, Workflow Assurance, Reproducibility, and Development): the engineering and integrity layer for agentic computational biology."
 readme = "docs/pypi.md"
 license = "MIT"
@@ -49,6 +49,8 @@ paper = ["pypdf>=4", "Pillow>=10"]
 talk = ["pypdf>=4", "python-pptx>=0.6"]
 # Container checks (0.9.0, REQ-005): compose files are YAML. Without it, R-65 is UNKNOWN.
 containers = ["pyyaml>=6"]
+# The optional video maker (1.5.0), a package of its own in steward-cuts/. The kit never imports it.
+video = ["bio-steward-cuts>=0.1,<0.2"]
 
 [project.scripts]
 steward = "steward.cli:main"
@@ -60,7 +62,9 @@ include = ["/src", "/skills", "/templates", "/schemas", "/tests", "/examples", "
            "/docs/assets", "/docs/sign.html", "/LICENSE",
            "/CHANGELOG.md", "/CITATION.cff", "/release_identity.toml", "/CONSTITUTION.md", "/pyproject.toml"]
 exclude = ["/development", "/.github", "/.steward", "**/.steward", "**/__pycache__", "**/*.pyc", "**/.DS_Store",
-           "**/*.aux", "**/*.fls", "**/*.fdb_latexmk"]
+           "**/*.aux", "**/*.fls", "**/*.fdb_latexmk",
+           "**/videos/**", "**/*.mp4", "**/*.mov", "**/*.webm", "**/*.mkv", "**/*.wav", "**/*.mp3", "**/*.m4a",
+           "**/*.srt", "**/*.vtt", "!/examples/synthetic-video/seedling-light/final.srt"]   # 1.5.0: private video work; tools/video_privacy_check.py reads what was built
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/steward"]

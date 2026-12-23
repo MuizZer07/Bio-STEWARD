@@ -1274,6 +1274,95 @@ _add_tag(READ_COMMANDS["paper values"], "PaperValues", paper=str, path=str, valu
 _add_tag(READ_COMMANDS["paper displays"], "PaperDisplays", paper=str, path=str, displays=list[DisplayStatus])
 _add_tag(READ_COMMANDS["paper citations"], "PaperCitations", paper=str, path=str, verified=int,
          mismatched=list[MismatchedCitation], unverified=list[UnverifiedCitation], problems=list[CitationProblem])
+class VideoScene(TypedDict):
+    id: str
+    kind: Literal["narrative", "quiz"]
+    start_s: float
+    end_s: float
+    representation: Literal["footage", "data", "illustrative", "invented-data", "prediction", "hypothetical", "fiction"]
+    claims: list[str]
+
+
+class VideoFinding(TypedDict):
+    code: str
+    value: str
+    message: str
+
+
+class VideoBlock(TypedDict):
+    rule: str
+    status: Literal["FAIL", "INCOMPLETE", "UNKNOWN"]
+    reason: str
+
+
+class VideoNotApplicable(TypedDict):
+    rule: str
+    reason: str
+
+
+class VideoChecks(TypedDict):
+    state: Literal["clear", "blocked"]
+    blocked_by: list[VideoBlock]
+    not_applicable: list[VideoNotApplicable]
+    for_review: list[VideoFinding]
+
+
+class VideoOutputReview(TypedDict):
+    file: str
+    exists: bool
+    review: Literal["approved", "not approved", "lapsed"]
+    written_by_agent: bool
+    answers: dict[str, str]
+
+
+class VideoReviewState(TypedDict):
+    state: Literal["approved", "not approved", "lapsed"]
+    outputs: list[VideoOutputReview]
+    error: str | None
+
+
+class VideoStatus(TypedDict):
+    name: str
+    path: str
+    mode: Literal["draft", "final"]
+    checks: VideoChecks
+    review: VideoReviewState
+    publication: Literal["ready for your decision to publish", "not ready"]
+
+
+_add_tag(OTHER_SCHEMAS["video status"], "VideosStatus", videos=list[VideoStatus], not_checked=str)
+
+
+class VideoIdea(TypedDict):
+    id: str
+    date: str
+    idea: str
+    kind: Literal["informative", "quiz", "interactive", "what-if", "story", "myth-check", "comparison"]
+    length: Literal["short", "long"]
+    sources: list[str]
+    status: Literal["proposed", "implemented", "preliminary", "validated", "published", "unknown"]
+    why: str
+    state: Literal["open", "used", "dropped"]
+    note: str
+
+
+_add_tag(OTHER_SCHEMAS["video ideas"], "VideoIdeas", ideas=list[VideoIdea])
+
+
+class VideoNumber(TypedDict):
+    scene: str
+    field: Literal["narration", "on_screen", "label"]
+    kind: Literal["value", "invented", "count"]
+    ref: str
+    shown: str
+    spoken: str | None
+
+
+_add_tag(OTHER_SCHEMAS["video values"], "VideoValues", video=str, values=dict[str, str], numbers=list[VideoNumber])
+_add_tag(OTHER_SCHEMAS["video plan"], "VideoPlanStatus", video=str, path=str, content=Literal["research", "general"], stage=str,
+         stage_source=Literal["confirmed", "proposed"], purpose=str, audience=str, duration_s=float | str,
+         claim_ceiling=str | None, missing=list[str], scenes=list[VideoScene], problems=list[VideoFinding],
+         unfinished=list[VideoFinding])
 _add_tag(READ_COMMANDS["talk plan"], "TalkPlanStatus", talk=str, path=str, stage=str,
          stage_source=Literal["confirmed", "proposed"], purpose=str, feedback=str, audience=str, missing=list[str],
          suggestion=TalkSuggestion | None)
@@ -1987,6 +2076,7 @@ _TEXT = " The text view prints the newest entry first."
 _UNDATED = "Order: its lists are not ordered by date; each keeps the order of its source (a file, a declaration, a name)."
 ORDER = {
     "constitution": "Order: articles by number, highest first.",
+    "video_idea_list": "Order: ideas newest first.",
     "hooks_status": "Order: hooks by file modification time, newest first, with missing hooks last and ties by name "
                     "descending. Executable reports whether a regular hook file has an execute bit.",
     "study_fingerprint": "Order: files by modification time, newest first, with unavailable files last and ties "

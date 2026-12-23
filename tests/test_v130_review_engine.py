@@ -10,7 +10,7 @@ import pytest
 from conftest import EXAMPLE, REPO, append, edit
 from steward import engine
 from steward.engine import run_check
-from steward.models import StewardConfig
+from steward.models import DORMANT, StewardConfig, load_config
 from steward.rules import AREAS, RULES
 
 EXAMPLES = sorted(p for p in (REPO / "examples").iterdir() if (p / "steward.toml").is_file())
@@ -109,7 +109,9 @@ def _assert_parity(root):
     rows = _statuses(full)
     present = _present_areas(root)
     mismatches = []
-    for rule in RULES:
+    dormant = set() if load_config(root).video else set(DORMANT)  # 1.5.0 (D5): left out of a full check
+    assert not dormant & set(rows)
+    for rule in (r for r in RULES if r not in dormant):
         own = sorted(a for a, rs in AREAS.items() if rule in rs)
         focused = run_check(root, areas=own, rule=rule)
         if _statuses(focused, rule).get(rule) != rows.get(rule):

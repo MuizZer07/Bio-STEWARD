@@ -38,6 +38,8 @@ def test_marketplace_job_runs_only_when_automated_and_is_otherwise_skipped():
     assert "MARKETPLACE_AUTOMATED" not in jobs["publish-pypi"]["if"]
     assert "MARKETPLACE_AUTOMATED" not in jobs["publish-openvsx"]["if"]
     # a skipped Marketplace job still lets the Release get its assets
+    text = str(jobs["attach-cuts"])  # 1.5.0: the app packages are offered only once their package is on PyPI
+    assert "publish-cuts" in jobs["attach-cuts"]["needs"] and "steward-cuts.mcpb" in text and "steward-cuts" not in str(jobs["attach"])
     assert "needs.publish-marketplace.result == 'skipped'" in jobs["attach"]["if"]
 
 

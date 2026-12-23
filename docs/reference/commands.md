@@ -72,3 +72,4 @@ Every `steward` command with its one-line purpose. `steward COMMAND --help` list
 | `steward unseal` | unseal a dataset with a signed authorization (role becomes spent) |
 | `steward upgrade` | check for a CLI release or install an exact version |
 | `steward validation` | validation records: how a claim was tested by other means, and the outcome |
+| `steward video` | plan a short research video (its folder stays private) |

@@ -40,3 +40,8 @@ skills = ["licence-compliance"]
 budget_words = 60
 decision     = "2026-12-07 — storyteller skill in a new [story] bundle, budget 60"
 skills = ["storyteller"]
+
+[video]
+budget_words = 120
+decision     = "2026-12-22: Steward suggests video ideas during development"
+skills = ["video-planning", "video-review", "steward-cuts", "video-ideas"]

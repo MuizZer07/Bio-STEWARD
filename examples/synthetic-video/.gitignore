@@ -1,0 +1,5 @@
+# what you make on your own computer
+*.mp4
+media.json
+review.toml
+.steward/

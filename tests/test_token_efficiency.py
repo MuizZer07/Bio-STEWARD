@@ -146,7 +146,8 @@ def test_A6_every_rule_has_a_next_action_and_kits_are_shown(cli, example):
     assert set(RULES) == set(NEXT)
     _, text, _ = cli("check", "--repo", example, "--summary")
     # FB-4 / FB-9 (0.8.1): the configured areas, counted, from the configuration and the results
-    assert f"Configured: 9 of {len(AREAS)} areas: config, contract, prior-work, paper, talk, evidence, benchmark, governance, files" in text
+    known = len(AREAS) - 1  # 1.5.0 (D5): `video` is left out without a [video] table
+    assert f"Configured: 9 of {known} areas: config, contract, prior-work, paper, talk, evidence, benchmark, governance, files" in text
     assert "not configured:" in text
     mixed(example)
     _, text, _ = cli("check", "--repo", example, "--summary")

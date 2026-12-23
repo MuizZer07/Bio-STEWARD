@@ -19,6 +19,7 @@ jobs:
     outputs:
       cli-version: ${{ steps.versions.outputs.cli }}
       extension-version: ${{ steps.versions.outputs.extension }}
+      cuts-version: ${{ steps.versions.outputs.cuts }}
       artifact-name: ${{ steps.digests.outputs.name }}
       manifest-sha256: ${{ steps.digests.outputs.manifest-sha256 }}
     steps:
@@ -55,12 +56,13 @@ jobs:
 
           cli = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
           extension = json.loads(Path("editors/vscode/package.json").read_text())["version"]
+          cuts = tomllib.loads(Path("steward-cuts/pyproject.toml").read_text())["project"]["version"]
           if os.environ["GITHUB_REF_NAME"] != f"v{cli}":
               raise SystemExit("The release tag must match the CLI version in pyproject.toml.")
           if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", extension):
               raise SystemExit("Expected a numeric major.minor.patch extension version.")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              print(f"cli={cli}", f"extension={extension}", sep="\n", file=out)
+              print(f"cli={cli}", f"extension={extension}", f"cuts={cuts}", sep="\n", file=out)
           PY
           epoch=$(git log -1 --format=%ct HEAD)
           echo "SOURCE_DATE_EPOCH=$epoch" >> "$GITHUB_ENV"
@@ -69,6 +71,15 @@ jobs:
           mkdir release
           uv build --out-dir release/dist
           uvx twine check release/dist/*
+          uv run --no-project --with pydantic python tools/video_privacy_check.py --dist release/dist
+      - name: Build and check Steward Cuts and its app packages
+        run: |
+          uv build steward-cuts --out-dir release/dist-cuts
+          uvx twine check release/dist-cuts/*
+          uv run --no-project --with pydantic python tools/video_privacy_check.py --dist release/dist-cuts
+          python tools/build_cuts_apps.py --check
+          python tools/build_cuts_apps.py --out release/apps
+          git diff --exit-code
       - name: Build and check the extension
         working-directory: editors/vscode
         run: |
@@ -83,7 +94,7 @@ jobs:
         run: |
           vsix="bio-steward-$EXTENSION_VERSION.vsix"
           cp "../editors/vscode/$vsix" "$vsix"
-          sha256sum dist/*.whl dist/*.tar.gz "$vsix" > SHA256SUMS
+          sha256sum dist/*.whl dist/*.tar.gz dist-cuts/*.whl dist-cuts/*.tar.gz apps/* "$vsix" > SHA256SUMS
           {
             echo '### Release artefacts (SHA-256)'
             echo '~~~text'
@@ -107,12 +118,14 @@ jobs:
     outputs:
       pypi: ${{ steps.versions.outputs.pypi }}
       extension: ${{ steps.versions.outputs.extension }}
+      cuts: ${{ steps.versions.outputs.cuts }}
     steps:
       - name: Compare versions with PyPI and the Marketplace
         id: versions
         env:
           CLI_VERSION: ${{ needs.build.outputs.cli-version }}
           EXTENSION_VERSION: ${{ needs.build.outputs.extension-version }}
+          CUTS_VERSION: ${{ needs.build.outputs.cuts-version }}
         run: |
           python3 - <<'PY'
           import json
@@ -127,17 +140,19 @@ jobs:
                   raise ValueError(f"Unexpected Marketplace version: {version!r}")
               return tuple(map(int, version.split(".")))
 
-          cli = os.environ["CLI_VERSION"]
-          pypi_url = f"https://pypi.org/pypi/bio-steward/{quote(cli, safe='')}/json"
-          try:
-              with urlopen(pypi_url, timeout=30) as response:
-                  if json.load(response)["info"]["version"] != cli:
-                      raise SystemExit("PyPI returned a version other than the one requested.")
-              pypi = False
-          except HTTPError as error:
-              if error.code != 404:
-                  raise
-              pypi = True
+          def new_on_pypi(project, version):
+              try:
+                  with urlopen(f"https://pypi.org/pypi/{project}/{quote(version, safe='')}/json", timeout=30) as response:
+                      if json.load(response)["info"]["version"] != version:
+                          raise SystemExit("PyPI returned a version other than the one requested.")
+                  return False
+              except HTTPError as error:
+                  if error.code != 404:
+                      raise
+                  return True
+
+          cli, cuts = os.environ["CLI_VERSION"], os.environ["CUTS_VERSION"]
+          pypi, cuts_new = new_on_pypi("bio-steward", cli), new_on_pypi("bio-steward-cuts", cuts)
 
           request = Request(
               "https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery",
@@ -163,9 +178,10 @@ jobs:
           newer = version_tuple(extension) > latest
 
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              print(f"pypi={str(pypi).lower()}", f"extension={str(newer).lower()}", sep="\n", file=out)
+              print(f"pypi={str(pypi).lower()}", f"extension={str(newer).lower()}", f"cuts={str(cuts_new).lower()}", sep="\n", file=out)
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               print(f"- PyPI version `{cli}` is {'new' if pypi else 'already published'}.", file=summary)
+              print(f"- Steward Cuts version `{cuts}` is {'new' if cuts_new else 'already published'}.", file=summary)
               published = ".".join(map(str, latest))
               print(f"- Extension version `{extension}`, Marketplace version `{published}`. "
                     f"Publish extension: {'yes' if newer else 'no'}.", file=summary)
@@ -196,6 +212,37 @@ jobs:
           packages-dir: release/dist/
           # The build job checks the metadata with a current twine. v1.13.0's own twine refused Metadata-Version 2.5
           # at upload (v1.3.0); v1.14.3 carries twine 7.0.0 and packaging 26.2.
+          verify-metadata: false
+
+  # 1.5: Steward Cuts, a package of its own. It needs bio-steward of the same release, so that goes first. Its owner adds
+  # a trusted publisher for the PyPI project bio-steward-cuts (this workflow, environment pypi). `attach` does not wait
+  # for it: without that publisher only this job and `attach-cuts` stop, and they can run again.
+  publish-cuts:
+    if: >-
+      github.repository == 'MuizZer07/Bio-STEWARD' && !cancelled() && needs.build.result == 'success' &&
+      needs.decide.result == 'success' && needs.decide.outputs.cuts == 'true' &&
+      (needs.publish-pypi.result == 'success' || needs.publish-pypi.result == 'skipped')
+    needs: [build, decide, publish-pypi]
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.artifact-name }}
+          path: release
+      - name: Verify build digests and distribution inventory
+        working-directory: release
+        env:
+          MANIFEST_SHA256: ${{ needs.build.outputs.manifest-sha256 }}
+        run: |
+          printf '%s  SHA256SUMS\n' "$MANIFEST_SHA256" | sha256sum --check --strict -
+          sha256sum --check --strict SHA256SUMS
+          diff -u <(awk '$2 ~ /^dist-cuts\// { print $2 }' SHA256SUMS | sort) <(find dist-cuts -mindepth 1 | sort)
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: release/dist-cuts/
           verify-metadata: false
 
   # 1.3 (PLAN_v1.3.0_sprints §4.2): Marketplace tokens ended 2026-12-01 and Entra ID needs Azure IDs, so the
@@ -288,7 +335,7 @@ jobs:
         run: |
           printf '%s  SHA256SUMS\n' "$MANIFEST_SHA256" | sha256sum --check --strict -
           sha256sum --check --strict SHA256SUMS
-      - name: Attach the checked VSIX and its checksum
+      - name: Attach the checked VSIX with its checksum
         working-directory: release
         env:
           EXTENSION_VERSION: ${{ needs.build.outputs.extension-version }}
@@ -310,3 +357,41 @@ jobs:
           if ((${#missing[@]})); then
             gh release upload "$GITHUB_REF_NAME" "${missing[@]}" --repo "$GITHUB_REPOSITORY"
           fi
+
+  # The app packages start bio-steward-cuts from PyPI, so they are offered only when it is there.
+  attach-cuts:
+    if: >-
+      github.repository == 'MuizZer07/Bio-STEWARD' && !cancelled() &&
+      needs.build.result == 'success' && needs.decide.result == 'success' &&
+      (needs.publish-cuts.result == 'success' || needs.decide.outputs.cuts == 'false')
+    needs: [build, decide, publish-cuts]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.artifact-name }}
+          path: release
+      - name: Verify build digests
+        working-directory: release
+        env:
+          MANIFEST_SHA256: ${{ needs.build.outputs.manifest-sha256 }}
+        run: |
+          printf '%s  SHA256SUMS\n' "$MANIFEST_SHA256" | sha256sum --check --strict -
+          sha256sum --check --strict SHA256SUMS
+      - name: Attach the app packages of Steward Cuts
+        working-directory: release/apps
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          names=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          mkdir existing
+          for file in steward-cuts.mcpb steward-cuts-skill.zip; do
+            if grep -Fxq -- "$file" <<< "$names"; then
+              gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir existing
+              cmp -- "$file" "existing/$file"
+            else
+              gh release upload "$GITHUB_REF_NAME" "$file" --repo "$GITHUB_REPOSITORY"
+            fi
+          done

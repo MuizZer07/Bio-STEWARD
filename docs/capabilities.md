@@ -13,7 +13,7 @@ Generated from the toolkit itself (`python tools/build_capabilities.py`); the co
 | CI | the [GitHub Action](../action.yml) and [pre-commit hooks](../.pre-commit-hooks.yaml) | — |
 | MCP clients | `steward mcp`: a read-only server over the checks and records | — |
 
-## Agent Skills (26, in 7 kits)
+## Agent Skills (30, in 8 kits)
 
 Install only the kits you use: `steward init --skills DIR --kits core,paper`. Each kit has a word budget, because agents preload every installed skill's description.
 
@@ -78,6 +78,15 @@ Install only the kits you use: `steward init --skills DIR --kits core,paper`. Ea
 |---|---|
 | `storyteller` | Write and keep a project's plain-language STORY.md from its records, every fact linked to its source. Use when asked to explain the project, write its story, or brief a newcomer. |
 
+### video (4)
+
+| Skill | Use it when |
+|---|---|
+| `video-planning` | Plan a short research video from its claims, sources and confirmed stage before writing or rendering it. Use when asked for a video, short or script. |
+| `video-review` | Check a finished video's captions, file record and disclosures, and prepare the human review without answering it. Use before publishing a video. |
+| `steward-cuts` | Make a finished short video from an idea, story, case, description or result, on this computer. Use when asked for a video, short or reel. |
+| `video-ideas` | Offer a short-video idea when a result, finding or study looks surprising during other work. Use also when asked what would make a good video. |
+
 ## Commands by what you do
 
 | Group | Commands |
@@ -86,7 +95,7 @@ Install only the kits you use: `steward init --skills DIR --kits core,paper`. Ea
 | Plan | `plans` · `benchmark` · `study` · `research` · `timeline` · `charts` · `sprint` |
 | Run | `run` · `runs` · `diff` · `compare` · `shards` · `stage` · `tokens` |
 | Data and records | `data` · `freeze` · `amend` · `seal` · `unseal` · `integrity` · `frozen` · `storage` · `pins` · `licence` · `decisions` |
-| Papers and talks | `path` · `paper` · `review` · `validation` · `talk` · `docs` |
+| Papers and talks | `path` · `paper` · `review` · `validation` · `talk` · `video` · `docs` |
 | Approvals | `authorize` · `spend` |
 | Agents and tasks | `task` (`template` · `brief` · `dispatch`) · `agents` · `session` · `audit` · `tidy` · `notifications` · `outline` |
 | Projects | `exchange` · `issue` · `issues` · `constitution` · `channel` · `adoption` |
@@ -94,7 +103,7 @@ Install only the kits you use: `steward init --skills DIR --kits core,paper`. Ea
 
 Every command: `steward COMMAND --help`; the full list: [the command reference](reference/commands.md).
 
-## Rules (90, by area)
+## Rules (98, by area)
 
 | Area | Rules |
 |---|---|
@@ -104,6 +113,7 @@ Every command: `steward COMMAND --help`; the full list: [the command reference](
 | privacy | R-07 `privacy.denylist` |
 | paper | R-08 `paper.spec_valid` · R-09 `paper.placeholders` · R-10 `paper.values` · R-11 `paper.displays` · R-12 `paper.build` · R-13 `paper.venue` · R-14 `paper.citations` · R-15 `paper.consistency` · R-77 `paper.citations_verified` · R-85 `paper.data_availability` · R-95 `paper.figure_quality` · R-96 `paper.research_draft` |
 | talk | R-21 `talk.plan_valid` · R-22 `talk.stage_confirmed` · R-23 `talk.claim_ceiling` · R-24 `talk.values` · R-25 `talk.limitations` · R-26 `talk.structure` · R-27 `talk.figures` · R-28 `talk.visual` · R-29 `talk.language` |
+| video | R-16 `video.plan_valid` · R-17 `video.claims` · R-18 `video.values` · R-19 `video.labels` · R-20 `video.disclosure` · R-30 `video.captions` · R-97 `video.media` · R-98 `video.review` |
 | run | R-31 `ledger.integrity` · R-32 `run.records` |
 | policy | R-33 `policy.baseline` |
 | spend | R-34 `spend.ledger` |

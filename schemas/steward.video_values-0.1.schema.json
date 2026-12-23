@@ -1,0 +1,96 @@
+{
+  "$defs": {
+    "VideoNumber": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "enum": [
+            "narration",
+            "on_screen",
+            "label"
+          ],
+          "title": "Field",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "value",
+            "invented",
+            "count"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "ref": {
+          "title": "Ref",
+          "type": "string"
+        },
+        "scene": {
+          "title": "Scene",
+          "type": "string"
+        },
+        "shown": {
+          "title": "Shown",
+          "type": "string"
+        },
+        "spoken": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Spoken"
+        }
+      },
+      "required": [
+        "scene",
+        "field",
+        "kind",
+        "ref",
+        "shown",
+        "spoken"
+      ],
+      "title": "VideoNumber",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: its lists are not ordered by date; each keeps the order of its source (a file, a declaration, a name).",
+  "properties": {
+    "numbers": {
+      "items": {
+        "$ref": "#/$defs/VideoNumber"
+      },
+      "title": "Numbers",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.video_values/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "values": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Values",
+      "type": "object"
+    },
+    "video": {
+      "title": "Video",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "video",
+    "values",
+    "numbers"
+  ],
+  "title": "VideoValues",
+  "type": "object"
+}

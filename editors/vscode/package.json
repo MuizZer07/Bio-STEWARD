@@ -2,7 +2,7 @@
   "name": "bio-steward",
   "displayName": "Bio-STEWARD",
   "description": "Check research workflows, monitor running work, and review evidence and clearances in VS Code.",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "publisher": "MuizZer07",
   "license": "MIT",
   "icon": "icon.png",
@@ -36,7 +36,7 @@
   ],
   "bioSteward": {
     "minimumCli": "1.0.0",
-    "testedWithCli": "1.4.1"
+    "testedWithCli": "1.5.0"
   },
   "extensionKind": [
     "workspace"

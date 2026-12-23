@@ -52,6 +52,28 @@ RULE_DOCS: dict[str, dict[str, str]] = {
               **{"not": "The cited work says what the text claims."}, scope="project"),
     "R-15": D(checks="Numbers repeated across abstract, text, tables and talk agree.",
               why="Edits update one place and not the others.", **{"not": "The numbers are right."}, scope="project"),
+    "R-16": D(checks="The video plan passes its schema; scenes are in order and end within the planned length; quiz pauses "
+                     "are long enough; claim references and resources are consistent.",
+              why="The video checks read it, and a finished video is costly to change.",
+              **{"not": "The plan is good, a link opens, or the video follows the plan."}, scope="project"),
+    "R-17": D(checks="A person confirmed the research stage; each scene names its claims or says why it has none; each claim "
+                     "has a source that exists and a status that its stage or evidence allows; no current validation "
+                     "record contradicts it.",
+              why="A short video leaves no room for caveats, so an overstated result travels far.",
+              **{"not": "The source supports the claim, or the script states nothing beyond the claims listed."},
+              scope="project"),
+    "R-18": D(checks="Each marked number resolves to a result file, its spoken form is the same number, and invented numbers "
+                     "are in scenes that say so. A number without a marker stops a final video.",
+              why="A number typed into a script or read by a voice goes wrong without anyone noticing.",
+              **{"not": "The result file is right, or the voice says the number as written."}, scope="project"),
+    "R-19": D(checks="Each scene that shows an illustration, invented data, a prediction, a hypothetical or fiction "
+                     "declares an on-screen label.",
+              why="A viewer cannot tell an invented example from a result unless the video says so.",
+              **{"not": "The label is visible or readable in the finished video."}, scope="project"),
+    "R-20": D(checks="Every disclosure question in the plan is answered, and the text of each disclosure in use is in the "
+                     "description.",
+              why="Viewers and platforms expect to be told about AI voices, AI visuals and your own interest.",
+              **{"not": "The disclosures are complete, or meet a platform's policy."}, scope="project"),
     "R-21": D(checks="The talk plan passes its schema.", why="The talk checks read it.", **{"not": "The talk is good."}, scope="project"),
     "R-22": D(checks="The talk's stage (internal, conference, public) was confirmed by a human.",
               why="What may be shown depends on the audience; an agent cannot decide it.",
@@ -70,6 +92,19 @@ RULE_DOCS: dict[str, dict[str, str]] = {
               why="Some slide problems are measurable.", **{"not": "The slides look good."}, scope="project"),
     "R-29": D(checks="Strong wording on slides is listed for human review (advisory).",
               why="Overclaiming words are easy to miss.", **{"not": "The wording is acceptable."}, scope="project"),
+    "R-30": D(checks="Each declared caption file parses (SRT or WebVTT), is in time order, ends within the video and has the "
+                     "words of the script. A different number, or a missing or added \"not\", is a failure.",
+              why="Many people watch without sound, and one wrong word in a caption changes a result.",
+              **{"not": "The captions match the recorded voice, or are easy to read."}, scope="project"),
+    "R-97": D(checks="Each finished file is the one that was measured; its size, frame rate, length, audio and loudness match "
+                     "the plan; and the script, values and captions have not changed since it was recorded.",
+              why="A video is rendered once and published for years; a result that changed later stays wrong in it.",
+              **{"not": "The renderer used those inputs, or the picture shows what the plan says."}, scope="project"),
+    "R-98": D(checks="A review record names a person and holds an answer to every question for the current version of each "
+                     "file. A change to the file, script or values lapses all answers; a change to the captions, description "
+                     "or claims lapses the answers that rest on them.",
+              why="No check sees the picture or hears the voice, so somebody has to watch the video.",
+              **{"not": "The person was right, or a person wrote the record: it is not signed."}, scope="project"),
     "R-31": D(checks="Every ledger is an intact hash chain (no edit, gap or torn tail).",
               why="Ledgers are the record of what ran, was spent and was decided; an agent must not rewrite them.",
               **{"not": "A consistent rewrite of the whole ledger is detected without an anchor."}, scope="project"),
@@ -338,6 +373,6 @@ DYNAMIC_CODES: dict[str, list[str]] = {
     "R-42": ["R-42.terms_unavailable", "R-42.licence_undecided", "R-42.excluded", "R-42.private_term_in_name",
              "R-42.policy_term_in_name", "R-42.controlled_access", "R-42.local_path", "R-42.private_term",
              "R-42.policy_term", "R-42.forbidden_member", "R-42.missing_member", "R-42.missing_artifact",
-             "R-42.version_mismatch", "R-42.reference_not_redistributable"],
+             "R-42.version_mismatch", "R-42.reference_not_redistributable", "R-42.video_private", "R-42.video_folder_linked"],
     "R-88": ["R-88.stale_task", "R-88.contradiction", "R-88.stale_page", "R-88.exchange", "R-88.leftover"],
 }

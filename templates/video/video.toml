@@ -1,0 +1,61 @@
+# Video plan (schema steward.video/0.1). Fill it before writing the script; `steward video plan` lists what is
+# missing. This folder is private: `steward release publish` and the release audit leave it out.
+schema       = "steward.video/0.1"
+purpose      = "TBD"          # what the video is for, e.g. "public-communication"
+audience     = "TBD"          # specialist | technical | interdisciplinary | public
+content      = "research"     # research | general: a story, a case or a description without results of your own; it has no stage
+stage        = "TBD"          # concept | feasibility | development | evaluation | completed | published
+stage_source = "proposed"     # set to "confirmed" once a person confirms the research stage; it is never inferred
+language     = "en"
+duration_s   = "TBD"          # the planned length in seconds
+duration_tolerance_s = 1      # how far the finished file may differ
+
+# [[scenes]]                  # in order; times in seconds
+# id        = "opening"
+# start_s   = 0
+# end_s     = 8
+# narration = "What is said."
+# on_screen = ["What is written on the screen"]
+# representation = "data"     # footage | data | illustrative | invented-data | prediction | hypothetical | fiction
+# label     = ""              # the on-screen label, for every representation but footage and data
+# claims    = ["c1"]          # or, when the scene states no result: no_claims_reason = "…"
+
+# [[scenes]]
+# id        = "question"
+# kind      = "quiz"          # narrative | quiz
+# start_s   = 8
+# end_s     = 20
+# question_end_s = 11         # the question has been asked
+# answer_at_s    = 16         # the answer appears
+# min_pause_s    = 5          # the least time to think between the two
+# narration = "What went wrong here?"
+# representation = "invented-data"
+# label     = "Invented example"
+# no_claims_reason = "A made-up puzzle; it states no result."
+
+# [[claims]]                  # what the video states
+# id      = "c1"
+# text    = "Donor-level splits remove optimistic bias"
+# origin  = "own"             # own | cited
+# status  = "preliminary"     # proposed | implemented | preliminary | validated | published | unknown
+# sources = ["value:auroc"]   # value: | claim: | cite: | contract: | doi: | pmid: | arxiv:
+
+# [[resources]]               # where viewers can read more
+# id    = "code"
+# kind  = "repository"        # paper | preprint | repository | dataset | documentation
+# title = "Analysis code"
+# url   = "https://example.org/code"   # and / or identifier = "doi:…"
+# show  = ["description", "end-screen"]
+
+[disclosures]
+altered_content_answer = "TBD"           # the platform's question on altered or synthetic content: yes | no
+ai_voice     = { used = "TBD" }          # true needs its text: { used = true, text = "The voice is AI-generated." }
+ai_visuals   = { used = "TBD" }
+own_interest = { used = "TBD" }          # e.g. you develop the tool shown
+
+# [[outputs]]                 # one for each file you render
+# file     = "final-16x9.mp4"
+# format   = "16:9"           # 16:9 | 9:16
+# size     = [1920, 1080]
+# fps      = 30
+# captions = "final.srt"      # .srt or .vtt

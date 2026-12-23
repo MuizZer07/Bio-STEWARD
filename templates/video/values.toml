@@ -1,0 +1,8 @@
+# The numbers of this video (schema steward.values/0.1). Each one comes from a result file, never from memory.
+# In the script, write {v:auroc} or {v:auroc|ninety-one percent}. With `paper` set in steward.toml, the paper's
+# registry is used instead of this file.
+schema = "steward.values/0.1"
+
+# [values.auroc]
+# source  = "results/metrics.json"   # from the repository root; .json, .toml or .csv
+# pointer = "/auroc"                 # where the number stands in the file

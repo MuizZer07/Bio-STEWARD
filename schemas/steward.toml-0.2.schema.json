@@ -2079,6 +2079,13 @@
           "default": ".steward/publish",
           "title": "Staging",
           "type": "string"
+        },
+        "video_public": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Video Public",
+          "type": "array"
         }
       },
       "title": "PublishSection",
@@ -3214,6 +3221,57 @@
       },
       "title": "ValidationSection",
       "type": "object"
+    },
+    "VideoSection": {
+      "additionalProperties": false,
+      "description": "One short video (1.5.0, RELEASE_v1.5.0_SPEC section 3). Paths are relative to ``dir``, a folder of its own.",
+      "properties": {
+        "description": {
+          "default": "description.txt",
+          "title": "Description",
+          "type": "string"
+        },
+        "dir": {
+          "title": "Dir",
+          "type": "string"
+        },
+        "mode": {
+          "default": "draft",
+          "enum": [
+            "draft",
+            "final"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "paper": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Paper"
+        },
+        "plan": {
+          "default": "video.toml",
+          "title": "Plan",
+          "type": "string"
+        },
+        "values": {
+          "default": "values.toml",
+          "title": "Values",
+          "type": "string"
+        }
+      },
+      "required": [
+        "dir"
+      ],
+      "title": "VideoSection",
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3768,6 +3826,13 @@
         }
       ],
       "default": null
+    },
+    "video": {
+      "additionalProperties": {
+        "$ref": "#/$defs/VideoSection"
+      },
+      "title": "Video",
+      "type": "object"
     }
   },
   "required": [

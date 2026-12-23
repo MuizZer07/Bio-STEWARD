@@ -78,7 +78,7 @@ def test_U3_both_governance_layers_are_first_class_and_the_start_page_leads_with
     assert (REPO / "docs/guides/single-project.md").is_file() and (REPO / "docs/guides/multi-project.md").is_file()
 
 
-@pytest.mark.parametrize("page", ["quickstart.md", "quickstart-paper.md", "quickstart-talk.md"])
+@pytest.mark.parametrize("page", ["quickstart.md", "quickstart-paper.md", "quickstart-talk.md", "quickstart-video.md"])
 def test_H5_quick_start_commands_run_as_written(cli, tmp_path, monkeypatch, page):
     """S10: each quick start, in a fresh folder, every command as written, ends at the gate outcome it documents."""
     import shlex

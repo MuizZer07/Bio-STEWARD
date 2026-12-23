@@ -1,0 +1,10 @@
+Which light do seedlings prefer? A made-up experiment in 24 seconds. The study, its numbers and its citation are invented.
+
+Sources:
+- https://doi.org/10.5555/12345678
+
+Resources:
+- Seedling heights (invented): https://example.org/seedlings
+
+Disclosures:
+The voice is AI-generated.

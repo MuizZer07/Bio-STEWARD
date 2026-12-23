@@ -3,6 +3,79 @@
 Stable from 1.0.0: what 1.0 keeps fixed until 2.0 is on [the stability page](docs/stability.md). On PyPI from 1.0.1
 (`bio-steward`). Versions follow semantic versioning.
 
+## 1.5.0 (2026-12-23): short videos from an idea
+
+### Short research videos
+- `steward init --video NAME` scaffolds a plan in `videos/NAME/video.toml` and a `[video.NAME]` table. The plan lists the
+ scenes, the claims with their sources, the resources for viewers, the disclosures and the files you will render.
+- `steward video plan [NAME]` shows what the plan still needs, the claim ceiling of the research stage and the scene
+ times (`--format json`: `steward.video_plan/0.1`).
+- R-16 `video.plan_valid`: the plan passes its schema, scenes are in order and end in time, a quiz leaves enough time to
+ think, and claim references and resources are consistent. A PASS does not say that the plan is good or that the
+ video follows it.
+- R-17 `video.claims`: a person confirmed the research stage; each scene names its claims or says why it has none; each
+ claim has a source that exists and a status that the stage or the evidence allows; no current validation record
+ contradicts it. Somebody else's result is marked `origin = "cited"` and needs a citation.
+- R-18 `video.values`: numbers in a script carry a marker. `{v:auroc|ninety-one percent}` takes the number from your
+ results and checks that the spoken words say the same number; `{i:14|fourteen}` is invented and only allowed in a
+ scene that says so; `{n:3|three}` is a plain count, listed for a person. A number with no marker stops a final video.
+ `steward video values [NAME]` lists them all, and `--write` saves `values.json`. Number words are read in English.
+- R-19 `video.labels`: a scene with an illustration, invented data, a prediction, a hypothetical or fiction declares an
+ on-screen label. A missing label stops a final video; in a draft it is unfinished.
+- R-20 `video.disclosure`: each disclosure question in the plan is answered (the platform's question on altered content,
+ AI voice, AI visuals, your own interest), and each disclosure in use is in the description.
+ `steward video package [NAME] --write` drafts the description with sources, resources and disclosures, an end-screen
+ list, and a claim-to-source list for your reviewer. It never replaces a file you edited.
+- R-30 `video.captions`: an SRT or WebVTT file parses, is in time order, ends within the video and has the script's words.
+ A different number, or a missing "not", fails; other different words are listed.
+- R-97 `video.media`: each finished file is the one that was measured, matches the plan (size, frame rate, length, audio,
+ loudness), and its script, values and captions have not changed since. `steward video measure [NAME]` records this
+ with the FFmpeg on your computer; Steward does not include FFmpeg, and no check starts it. The record says which
+ inputs were current, not that the renderer used them.
+- R-98 `video.review`: a person watched each finished file and answered seven questions, from scientific accuracy to
+ asset rights. `steward video review [NAME]` adds a blank entry. After you watched a file, your agent can write down what
+ you said (`--reviewer`, `--words`, `--answer`): only the questions you answered, and marked as written by an agent. When the file, script,
+ values, captions, description or claims change, the answers that rest on them lapse. The record is not signed.
+- `steward video status` shows two separate answers for each video, the checks and the human review. Only when both allow
+ it does it say "ready for your decision to publish".
+- A full check of a project without a video does not run or mention these rules.
+- **A video's folder is private.** `steward release publish` leaves it out, and the release audit refuses an archive that holds
+ it. A video plan or record found anywhere else refuses the publish too. `[publish] video_public` names the files
+ that may be published, for example a synthetic example.
+- **Steward Cuts**, part of Bio-STEWARD: the optional video maker, a package of its own: `uv tool install --with-executables-from bio-steward-cuts "bio-steward[video]"`. You give your agent an idea and
+ say yes to the script; `steward-cuts make` produces the finished short on your computer, in 9:16 and 16:9: voice
+ (Kokoro-82M), animation, captions timed to the voice, countdowns and sound. Nothing is made before the yes, and a changed
+ word, claim, link or number asks again. A picture on which an approved text or label cannot be read is refused. The built-in cards write only words that are in the plan. FFmpeg and espeak-ng are
+ separate programs that you install. English only; tested on macOS.
+- **Steward Cuts in the desktop apps.** A small MCP server (`steward-cuts mcp`, seven tools) with one light skill, packaged for the
+ Claude desktop app, Claude Code and Cowork, and for ChatGPT desktop and Codex. It works without a Steward project. An app can
+ write drawings as shapes, not as code. A chat in a browser cannot use it. The packages `steward-cuts.mcpb` and `steward-cuts-skill.zip`
+ are attached to the GitHub Release.
+- **Stories, cases and descriptions.** `content = "general"` in a plan: no research stage; a stated fact still names a source, which
+ may be a web address. `steward-cuts new NAME --kind story` starts one.
+- **Video ideas.** With the video kit installed, your agent offers a short-video idea when a result, finding or study is
+ surprising: informative, quiz, interactive, what-if, story, myth-check or comparison. `steward video idea` and
+ `steward video ideas` keep a private list, each idea with the evidence it rests on. A dropped idea is not offered again.
+- **Four skills** in a new `video` kit: `video-ideas`, `video-planning`, `steward-cuts` and `video-review`.
+ `steward init --video NAME --skills DIR` copies them. An agent never confirms the research stage, never says yes to a
+ script and never answers the review for you.
+- **A [quick start](docs/quickstart-video.md), a [guide](docs/guides/video.md) and a [synthetic example](examples/synthetic-video/README.md)**
+ with seven one-line edits, each caught by its own rule.
+- The kit itself plans and checks. Only Steward Cuts makes a video, on your computer. Nothing uploads one.
+
+### Fixed
+- `steward check talk` reported R-23 INCOMPLETE for a "validated" claim whose confirmatory contract exists, while the
+ full check passed it. The talk check now reads the contracts too.
+
+### Upgrade notes (from 1.4.x)
+- Nothing changes for a project without a `[video]` table: the same rules, counts and gate as before.
+- `videos/ideas.toml` is now a private file in every project: a file with that name is left out of releases.
+- To start: `steward init --video NAME`. It needs `schema = "steward.toml/0.2"` in `steward.toml`. A `[video.NAME]` table
+ adds its rules to the default gate, which is not eligible until the video is measured and reviewed. A project that lists
+ its rules under `[gates.default]` keeps that list.
+- Older versions of Steward refuse a `steward.toml` with a `[video]` table. Upgrade every machine and CI job first.
+- `steward video measure` needs FFmpeg on your computer. No other command does.
+
 ## 1.4.1 (2026-12-22): a video on the front pages
 
 - The README, the user guide, the PyPI page and the extension's page show a 1-minute video,

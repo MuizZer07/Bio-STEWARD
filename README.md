@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/MuizZer07/Bio-STEWARD/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/MuizZer07/Bio-STEWARD/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="version" src="https://img.shields.io/badge/version-1.4.1%20stable-1d7a4e">
+  <img alt="version" src="https://img.shields.io/badge/version-1.5.0%20stable-1d7a4e">
   <a href="https://pypi.org/project/bio-steward/"><img alt="PyPI" src="https://img.shields.io/pypi/v/bio-steward?label=PyPI&color=1d7a4e"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward"><img alt="VS Code extension" src="https://img.shields.io/badge/VS%20Code-Marketplace-0b6f72"></a>
   <a href="https://www.youtube.com/@ArtificiallyScientific"><img alt="YouTube: Artificially Scientific" src="https://img.shields.io/badge/YouTube-Artificially%20Scientific-4b4fd8?logo=youtube&logoColor=white"></a>
@@ -17,8 +17,8 @@
   <a href="https://doi.org/10.5281/zenodo.24548977"><img alt="DOI" src="https://zenodo.org/badge/DOI/10.5281/zenodo.24548977.svg"></a>
   <img alt="licence" src="https://img.shields.io/badge/licence-MIT-1d7a4e">
   <img alt="tests" src="https://img.shields.io/badge/tests-3000%2B-1d7a4e">
-  <img alt="agent skills" src="https://img.shields.io/badge/Agent%20Skills-26-a6550f">
-  <img alt="rules" src="https://img.shields.io/badge/deterministic%20rules-90-1d2330">
+  <img alt="agent skills" src="https://img.shields.io/badge/Agent%20Skills-30-a6550f">
+  <img alt="rules" src="https://img.shields.io/badge/deterministic%20rules-98-1d2330">
 </p>
 
 <p align="center">
@@ -37,11 +37,11 @@
 > **Your agents move fast. Your science stays checkable.** Bio-STEWARD (Scientific Toolkit for Engineering, Workflow
 > Assurance, Reproducibility, and Development) is a small command-line tool (`steward`, on
 > [PyPI](https://pypi.org/project/bio-steward/)), a [VS Code extension](#-bio-steward-for-vs-code) that shows its
-> verdict in the editor, 26 portable [Agent Skills](https://agentskills.io/), a [GitHub Action](action.yml),
+> verdict in the editor, 30 portable [Agent Skills](https://agentskills.io/), a [GitHub Action](action.yml),
 > [pre-commit hooks](.pre-commit-hooks.yaml) and a [Claude Code plugin](plugin/). It keeps a deterministic record of
 > what was planned, run, frozen, found and claimed, and refuses the controlled operations (runs, unsealing, spend,
-> policy changes) that you did not approve. **Everything it offers** (the agents it works with, its 26 skills by kit,
-> its commands and its 90 rules) is on one page: [docs/capabilities.md](docs/capabilities.md).
+> policy changes) that you did not approve. **Everything it offers** (the agents it works with, its 30 skills by kit,
+> its commands and its 98 rules) is on one page: [docs/capabilities.md](docs/capabilities.md).
 >
 > **Using Bio-STEWARD in your work? Please cite it:** [doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977)
 > (BibTeX and details under [Cite](#-cite)).
@@ -55,6 +55,10 @@
 ## 🎬 Watch: can you spot the three mistakes?
 <p align="center"><a href="https://youtu.be/mqwIC_NfBwI"><img src="editors/vscode/media/readme/video.png" alt="Watch on YouTube: Your AI Agent Made 3 Mistakes. Can You Spot Them? (1 minute)" width="72%"></a></p>
 
+**This video was made with Claude Opus 5.6 and Steward Cuts**, the video maker that is part of Bio-STEWARD. Give it your idea, say
+yes to the script, and the finished short is made on your own computer. You can use it from anywhere you work: the Claude desktop
+app, Claude Code, the ChatGPT desktop app, Codex or a terminal. [How to start](docs/guides/video.md).
+
 More videos and Shorts on AI and biology: [Artificially Scientific](https://www.youtube.com/@ArtificiallyScientific) on YouTube, a channel Muiz Khan makes
 for fun. Fact stays fact, and fiction is labelled as fiction.
 
@@ -63,7 +67,7 @@ for fun. Fact stays fact, and fiction is labelled as fiction.
 |---|---|---|
 | 🐍 **The CLI** (`steward`) | [PyPI: bio-steward](https://pypi.org/project/bio-steward/) | `uv tool install bio-steward` (or `pipx install bio-steward`) |
 | 🧩 **The VS Code extension** | [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) · [Open VSX](https://open-vsx.org/extension/MuizZer07/bio-steward) (VSCodium, Cursor) | search **Bio-STEWARD** in the Extensions view, or `code --install-extension MuizZer07.bio-steward` |
-| 🗂️ **Source, releases, issues** | [GitHub: MuizZer07/Bio-STEWARD](https://github.com/MuizZer07/Bio-STEWARD) · [releases](https://github.com/MuizZer07/Bio-STEWARD/releases) | `uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.4.1"` |
+| 🗂️ **Source, releases, issues** | [GitHub: MuizZer07/Bio-STEWARD](https://github.com/MuizZer07/Bio-STEWARD) · [releases](https://github.com/MuizZer07/Bio-STEWARD/releases) | `uv tool install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.5.0"` |
 | 🎬 **Videos** | [YouTube: Artificially Scientific](https://www.youtube.com/@ArtificiallyScientific) | [the first video (1 minute)](https://youtu.be/mqwIC_NfBwI) |
 | 📑 **Cite it** | [Zenodo: doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977) (every version) | [BibTeX below](#-cite) |
 
@@ -118,8 +122,8 @@ steward check --summary
 ```
 Then just ask your coding agent: **"Run the using-steward skill."** It runs the checks, reads the result and tells you
 what is ready. It is a development tool, never a runtime dependency. Pinning in a requirements file:
-`bio-steward==1.4.1`, or a tag of the public repository: `bio-steward @
-git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.4.1`.
+`bio-steward==1.5.0`, or a tag of the public repository: `bio-steward @
+git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.5.0`.
 
 **Try it on real data** (0.20.0): a public GEO series, GSE7621 (Parkinson's disease substantia nigra, 25 samples),
 fetched with its checksum, its samples checked, a pre-written analysis run, its tables and paper numbers traced:
@@ -241,6 +245,7 @@ context went (reading files, searching, commands, re-reads), from your agents' o
 | **core** | using-steward, task-lifecycle, benchmark-contract, prior-work-grounding, signature-and-attribution, negative-results, run-estimate, no-paid-tests, change-impact, red-team-review, container-release, dependency-upgrade | every project |
 | **paper** | paper-kit, number-crosscheck, figures-and-tables, manuscript-drafting, manuscript-review, submission-readiness | manuscripts |
 | **talk** | presentation-planning, presentation-building, presentation-review | talks |
+| **video** (1.5) | video-ideas, video-planning, steward-cuts, video-review | short research videos, from an idea to a finished file: claims, numbers, captions and your own review |
 | **research** | research-review | literature reviews, novelty, gaps, dead ends |
 | **manage** | progress-audit | "Progress Audit" |
 | **licence** | licence-compliance | dependency licences and third-party notices |
@@ -290,7 +295,7 @@ require_validated` (use the gate field). Each prints one notice on standard erro
 
 | Command | Purpose |
 |---|---|
-| `steward init [--for GOAL] [--paper] [--talk NAME] [--skills DIR --kits …]` | Scaffold the configuration, templates and skills; never overwrites |
+| `steward init [--for GOAL] [--paper] [--talk NAME] [--video NAME] [--skills DIR --kits …]` | Scaffold the configuration, templates and skills; never overwrites |
 | `steward example biology DIR` | A real public GEO series, checked end to end, to try it on |
 | `steward check [AREA…] [--rule R-xx] [--final] [--summary] [--output FILE]` | Evaluate the rules (read-only); `--rule` shows one rule with every detail |
 | `steward report FILE [--format md\|text\|summary] [--rule R-xx]` | Render a saved report |
@@ -321,6 +326,8 @@ require_validated` (use the gate field). Each prints one notice on standard erro
 | `steward validation new\|list\|show` | Validation records of claims, newest first, never edited; a current contradiction stays listed (R-90); `[gates.<name>] require_validated` makes a gate require them |
 | `steward paper status\|values\|displays\|citations\|manifest` | Each paper's readiness and built PDF, and the inputs changed since the saved submission manifest; values registry, display lock, citation record, submission manifest |
 | `steward talk status\|plan\|prefs\|values\|export` | Each talk's plan, export and layout checks; talk planning and export |
+| `steward video plan\|values\|package\|measure\|review\|status\|ideas\|idea` | A short video's plan, numbers, description draft, finished files and human review, and a private list of ideas; it renders nothing |
+| `steward-cuts new\|script\|look\|preview\|make\|setup\|mcp` | **Steward Cuts**, part of Bio-STEWARD (`uv tool install --with-executables-from bio-steward-cuts "bio-steward[video]"`): an idea, a story, a case or a result becomes a finished short on your computer, after your yes to the script |
 | `steward authorize pin\|prepare\|sign\|verify\|pending\|sign-pending` | Signed human approvals, now or later; `pending --format json` gives each waiting payload its exact `sign` command |
 | `steward benchmark splits\|results CONTRACT` | Split overlaps; the results matrix |
 | `steward freeze` / `amend` / `seal` / `unseal` / `integrity status\|access` | Research integrity; who may use a dataset for what |
@@ -339,13 +346,14 @@ require_validated` (use the gate field). Each prints one notice on standard erro
 </details>
 
 <details>
-<summary><b>📐 Rules (90)</b></summary>
+<summary><b>📐 Rules (98)</b></summary>
 
 | Area | Rules |
 |---|---|
 | Configuration and planning | R-01 config · R-02 – R-04 benchmark contract · R-05, R-06 prior-work record · R-07 private-term and controlled-access scan |
 | Paper | R-08 spec and venue · R-09 placeholders · R-10 values · R-11 figures and tables · R-12 build log · R-13 venue rules · R-14 citations · R-15 consistency · R-77 citation records (optional) · R-85 data availability |
 | Talk | R-21 – R-29: plan, stage, claim ceiling, numbers, limitations, structure, figures, visual checks, wording |
+| Video | R-16 plan · R-17 claims, sources and stage ceiling · R-18 numbers, shown and spoken · R-19 on-screen labels · R-20 disclosures · R-30 captions · R-97 finished files · R-98 human review |
 | Runs, approvals, spend | R-31 ledger · R-32 run records · R-33 policy baseline · R-34 spend |
 | Research integrity | R-35 – R-39: frozen sets, dataset roles, sealed use, decisions, contract frozen before its first run |
 | Benchmark | R-45 splits · R-46 dataset hashes · R-47 results · R-48 comparison provenance · R-49 leakage · R-67 power · R-78 LLM evaluation |
@@ -399,7 +407,7 @@ python tools/measure_footprint.py --check
 tools/ci_local.sh                        # the same checks in Linux containers, on a clean export of HEAD
 ```
 
-> **Status: stable, latest release `v1.4.1`.** Tested (3000+ tests on macOS, and on Linux with Python 3.11 and
+> **Status: stable, latest release `v1.5.0`.** Tested (3000+ tests on macOS, and on Linux with Python 3.11 and
 > 3.13). The CLI is on [PyPI](https://pypi.org/project/bio-steward/), the extension on the
 > [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward). Commands, JSON documents, exit codes, configuration keys and rule IDs
 > keep their meaning until 2.0 ([docs/stability.md](docs/stability.md)). See the [changelog](CHANGELOG.md).

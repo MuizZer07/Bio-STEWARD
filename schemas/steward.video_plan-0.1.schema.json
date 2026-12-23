@@ -1,0 +1,197 @@
+{
+  "$defs": {
+    "VideoFinding": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "value",
+        "message"
+      ],
+      "title": "VideoFinding",
+      "type": "object"
+    },
+    "VideoScene": {
+      "additionalProperties": false,
+      "properties": {
+        "claims": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Claims",
+          "type": "array"
+        },
+        "end_s": {
+          "title": "End S",
+          "type": "number"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "narrative",
+            "quiz"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "representation": {
+          "enum": [
+            "footage",
+            "data",
+            "illustrative",
+            "invented-data",
+            "prediction",
+            "hypothetical",
+            "fiction"
+          ],
+          "title": "Representation",
+          "type": "string"
+        },
+        "start_s": {
+          "title": "Start S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "start_s",
+        "end_s",
+        "representation",
+        "claims"
+      ],
+      "title": "VideoScene",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: its lists are not ordered by date; each keeps the order of its source (a file, a declaration, a name).",
+  "properties": {
+    "audience": {
+      "title": "Audience",
+      "type": "string"
+    },
+    "claim_ceiling": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Claim Ceiling"
+    },
+    "content": {
+      "enum": [
+        "research",
+        "general"
+      ],
+      "title": "Content",
+      "type": "string"
+    },
+    "duration_s": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "title": "Duration S"
+    },
+    "missing": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Missing",
+      "type": "array"
+    },
+    "path": {
+      "title": "Path",
+      "type": "string"
+    },
+    "problems": {
+      "items": {
+        "$ref": "#/$defs/VideoFinding"
+      },
+      "title": "Problems",
+      "type": "array"
+    },
+    "purpose": {
+      "title": "Purpose",
+      "type": "string"
+    },
+    "scenes": {
+      "items": {
+        "$ref": "#/$defs/VideoScene"
+      },
+      "title": "Scenes",
+      "type": "array"
+    },
+    "schema": {
+      "const": "steward.video_plan/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "stage": {
+      "title": "Stage",
+      "type": "string"
+    },
+    "stage_source": {
+      "enum": [
+        "confirmed",
+        "proposed"
+      ],
+      "title": "Stage Source",
+      "type": "string"
+    },
+    "unfinished": {
+      "items": {
+        "$ref": "#/$defs/VideoFinding"
+      },
+      "title": "Unfinished",
+      "type": "array"
+    },
+    "video": {
+      "title": "Video",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "video",
+    "path",
+    "content",
+    "stage",
+    "stage_source",
+    "purpose",
+    "audience",
+    "duration_s",
+    "claim_ceiling",
+    "missing",
+    "scenes",
+    "problems",
+    "unfinished"
+  ],
+  "title": "VideoPlanStatus",
+  "type": "object"
+}

@@ -74,6 +74,12 @@ def talk_block(name: str, paper: str | None) -> str:
             f'dir  = "talks/{name}"\nmain = "slides.tex"\n{link}mode = "draft"\n')
 
 
+def video_block(name: str, paper: str | None) -> str:
+    link = f'paper = "{paper}"              # share its values registry and bibliography\n' if paper else ""
+    return (f'\n[video.{name}]                # a short video; its folder is private unless [publish] video_public names a file\n'
+            f'dir  = "videos/{name}"\n{link}mode = "draft"\n')
+
+
 def project_name(root: Path) -> str:
     """The main repository's directory name, also from a linked worktree (AR-02); the directory name otherwise."""
     from .fsutil import git_run
@@ -142,7 +148,7 @@ def _configured_delegation(root: Path) -> tuple[str, list[str]] | None:
 
 
 def render_agents_block(root: Path, skills: list[Path] | None = None,
-                        delegation: tuple[str, list[str]] | None = None) -> str:
+                        delegation: tuple[str, list[str]] | None = None, video: bool = False) -> str:
     """The delimited steward block for AGENTS.md: the base template, plus the [skills] copy note and the
     [delegation] master/workers note when configured."""
     agents_text = template("agents_block.md").rstrip()
@@ -156,7 +162,19 @@ def render_agents_block(root: Path, skills: list[Path] | None = None,
         master, workers = info
         w = f"; workers: {', '.join(f'`{x}`' for x in workers)}" if workers else ""
         agents_text += f"\n- Delegation: master is `{master}` (reviews, merges, keeps signed work){w}."
+    if video or _has_video_ideas(root, skills):
+        agents_text += VIDEO_NOTE
     return _block(AG_BEGIN, AG_END, agents_text)
+
+
+# 1.5.0 (owner, 2026-12-22): only in projects that have the video kit
+VIDEO_NOTE = ("\n- Video ideas: when a result, finding or study surprises you, offer one short-video idea in one line at the end of the "
+              "task (`video-ideas` skill). The human decides.")
+
+
+def _has_video_ideas(root: Path, skills: list[Path] | None) -> bool:
+    dirs = [*(skills or []), *(root / r for r in _configured_skills(root)), root / ".agents/skills", root / ".claude/skills"]
+    return any((d / "video-ideas" / "SKILL.md").is_file() for d in dirs)
 
 
 def sync_agents_block(root: Path) -> bool:
@@ -176,7 +194,7 @@ def sync_agents_block(root: Path) -> bool:
 
 
 def plan(root: Path, profile: str, agents_md: bool, skills: list[Path] | Path | None, paper: str | None = None,
-         kits: list[str] | None = None, talk: str | None = None, project: str | None = None,
+         kits: list[str] | None = None, talk: str | None = None, video: str | None = None, project: str | None = None,
          templates: list[str] | None = None) -> list[Action]:
     acts: list[Action] = []
     if isinstance(skills, Path):
@@ -191,9 +209,14 @@ def plan(root: Path, profile: str, agents_md: bool, skills: list[Path] | Path | 
     else:
         text = Template(template("steward.toml.tmpl")).substitute(
             repo_id=str(uuid.uuid4()), project=json.dumps(project or project_name(root)), profile=profile,
-            paper_block=(paper_block(paper) if paper is not None else "") + (talk_block(talk, paper) if talk else ""),
+            paper_block=(paper_block(paper) if paper is not None else "") + (talk_block(talk, paper) if talk else "")
+            + (video_block(video, paper) if video else ""),
         ) + (skills_block(root, skills) if several else "")
         acts.append(Action("create", "steward.toml", PROFILE_NOTES.get(profile, f"profile {profile}"), text))
+    if video is not None:  # 1.5.0
+        for fname in ("video.toml", "values.toml") if paper is None else ("video.toml",):
+            rel = f"videos/{video}/{fname}"
+            acts.append(Action("skip", rel, "exists") if (root / rel).exists() else Action("create", rel, "video", template(f"video/{fname}")))
     if talk is not None:
         for fname in ("talk.toml", "slides.tex"):
             rel = f"talks/{talk}/{fname}"
@@ -223,7 +246,7 @@ def plan(root: Path, profile: str, agents_md: bool, skills: list[Path] | Path | 
         acts.append(Action("unchanged", ".gitignore", "steward block current") if new == text
                     else Action("update", ".gitignore", "steward block", new))
 
-    ag_block = render_agents_block(root, skills)
+    ag_block = render_agents_block(root, skills, video=bool(skills) and "video" in (kits or []))
     ag = root / "AGENTS.md"
     if not ag.exists():
         acts.append(Action("create", "AGENTS.md", "steward block", "# Agent instructions\n\n" + ag_block))

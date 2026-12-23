@@ -1,6 +1,6 @@
 # The release candidate and last observed public release are distinct until owner publishing completes.
-version = "1.4.1"
-published_version = "1.4.0"
+version = "1.5.0"
+published_version = "1.4.1"
 minimum_cli = "1.0.0"
 keywords = ["computational biology", "bioinformatics", "reproducibility", "scientific workflow", "research integrity", "provenance", "benchmarking", "agent skills"]
 

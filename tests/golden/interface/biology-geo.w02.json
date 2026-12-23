@@ -566,6 +566,16 @@
         "skills": [
           "storyteller"
         ]
+      },
+      {
+        "budget_words": 120,
+        "name": "video",
+        "skills": [
+          "video-planning",
+          "video-review",
+          "steward-cuts",
+          "video-ideas"
+        ]
       }
     ],
     "project": {
@@ -733,6 +743,13 @@
       },
       {
         "bundles": [
+          "video"
+        ],
+        "description": "Make a finished short video from an idea, story, case, description or result, on this computer. Use when asked for a video, short or reel.",
+        "name": "steward-cuts"
+      },
+      {
+        "bundles": [
           "story"
         ],
         "description": "Write and keep a project's plain-language STORY.md from its records, every fact linked to its source. Use when asked to explain the project, write its story, or brief a newcomer.",
@@ -758,6 +775,27 @@
         ],
         "description": "Run and read steward checks. Use in any repository with steward.toml before reporting work ready, or when asked if code, contracts or records are ready.",
         "name": "using-steward"
+      },
+      {
+        "bundles": [
+          "video"
+        ],
+        "description": "Offer a short-video idea when a result, finding or study looks surprising during other work. Use also when asked what would make a good video.",
+        "name": "video-ideas"
+      },
+      {
+        "bundles": [
+          "video"
+        ],
+        "description": "Plan a short research video from its claims, sources and confirmed stage before writing or rendering it. Use when asked for a video, short or script.",
+        "name": "video-planning"
+      },
+      {
+        "bundles": [
+          "video"
+        ],
+        "description": "Check a finished video's captions, file record and disclosures, and prepare the human review without answering it. Use before publishing a video.",
+        "name": "video-review"
       }
     ],
     "tool_version": "(version)"
