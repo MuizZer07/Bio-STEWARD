@@ -40,8 +40,9 @@ work needs their explicit go-ahead for that run and budget.
 ## Now, or later?
 `steward runs estimate --estimate-min M --label L` shows what earlier runs like it took and says when the run is over
 the project's limit. Then ask the human: now, or later? For later, `steward runs add --title "..." --estimate-min M
--- COMMAND` keeps it and starts nothing. In the evening show `steward runs tonight`. The human approves entries; start
-one with `steward run --queue ID` and close it with `steward runs done ID`.
+-- COMMAND` keeps it and starts nothing. In the evening show `steward runs tonight`. The human approves:
+`steward runs approve ID ...` gives the signing link to send. Start one with `steward run --queue ID` and close it with `steward runs done ID`.
+Here or on Google Colab? Show `steward compute options -- COMMAND`; the human chooses. Then `steward runs add --on colab --machine cpu|T4 --output FILE ...`. Over an hour: the job saves its state and starts from it, `--keep STATE`; Steward then goes on from machine to machine by itself.
 
 ## Run it under `steward run`
 ```bash

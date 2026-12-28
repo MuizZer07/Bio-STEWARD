@@ -164,11 +164,11 @@ def test_an_https_push_needs_the_real_host(repo, pub, monkeypatch, key, value, s
         monkeypatch.setenv(f"GIT_CONFIG_{k}", v)
     web = load_config(repo).publish.model_copy(update={"remote": "https://example.org/x.git"})
     with pytest.raises(publish.PublishError, match="not certain") if stops else nullcontext():
-        publish.check_destination(web)
-    publish.check_destination(load_config(repo).publish)  # a local remote uses none of it
+        publish.check_destination(repo, web)
+    publish.check_destination(repo, load_config(repo).publish)  # a local remote uses none of it
     monkeypatch.setenv("GIT_SSL_NO_VERIFY", "1")
     with pytest.raises(publish.PublishError, match="not certain"):
-        publish.check_destination(web)
+        publish.check_destination(repo, web)
 
 
 def test_a_tracked_file_that_gitignore_names_is_sent_too(cli, repo, pub):

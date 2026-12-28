@@ -23,21 +23,23 @@ in one command, and record which one it is on.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import io
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import tarfile
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Literal
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from pydantic import Field
 
@@ -87,7 +89,10 @@ def _git(cwd: Path, *args: str, check: bool = True, author: str | None = None, t
 
     if network:
         env = {k: v for k, v in os.environ.items() if k not in REPOSITORY_ENV}
-        cmd = ["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "submodule.recurse=false"]
+        # 1.7.0: a push sends what its command names, and nothing that the user's settings add: no other tags
+        # (`push.followTags`), signed-push certificates or push options
+        cmd = ["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "submodule.recurse=false",
+               "-c", "push.followTags=false", "-c", "push.gpgSign=false", "-c", "push.recurseSubmodules=no", "-c", "push.pushOption="]
     else:
         env = git_env()
         cmd = ["git", "--no-optional-locks", *[a for c in SAFE_GIT_CONFIG for a in ("-c", c)],
@@ -199,11 +204,40 @@ class Export(dict):
         self.source_commit: str | None = None
 
 
+# 1.7.0: the bytes that git holds, without the changes a .gitattributes asks for in a checkout (line endings, encoding, $Id$).
+# `export-ignore` and `export-subst` still count. info/attributes goes before every .gitattributes.
+EXACT_BYTES = "* -text !eol -ident !filter !working-tree-encoding\n"
+
+
+def _exact(git_dir: Path) -> None:
+    from .fsutil import safe_write
+
+    safe_write(git_dir, "info/attributes", EXACT_BYTES.encode())
+
+
+def _archive(root: Path, commit: str) -> subprocess.CompletedProcess:
+    """`git archive` of a commit with exact bytes, from an empty repository that borrows the objects of `root`: the
+    project's own repository is not changed."""
+    import tempfile
+
+    got = _git(root, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{commit}^{{}}", check=False)
+    if got.returncode != 0:
+        return got
+    sha = got.stdout.strip()
+    objects = _git(root, "rev-parse", "--path-format=absolute", "--git-path", "objects").stdout.rstrip("\n")
+    with tempfile.TemporaryDirectory(prefix="steward-export-") as td:
+        _git(Path(td), "init", "-q", "--bare", f"--object-format={'sha256' if len(sha) == 64 else 'sha1'}")
+        _exact(Path(td))
+        (Path(td) / "objects/info").mkdir(parents=True, exist_ok=True)
+        (Path(td) / "objects/info/alternates").write_bytes(os.fsencode(objects) + b"\n")
+        return _git(Path(td), "archive", "--format=tar", sha, check=False, text=False)
+
+
 def export(root: Path, tag: str, pub: PublicSection, private: list[str]) -> Export:
     """{path: bytes} of the tag's public files (links and submodules are left out)."""
-    r = _git(root, "archive", "--format=tar", tag, check=False, text=False)
+    r = _archive(root, tag)
     if r.returncode != 0:
-        raise PublishError(f"tag {tag} cannot be exported: {r.stderr.decode('utf-8', 'replace').strip()[:200]}")
+        raise PublishError(f"tag {tag} cannot be exported: {(r.stderr if isinstance(r.stderr, str) else r.stderr.decode('utf-8', 'replace')).strip()[:200]}")
     out = Export()
     with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tf:
         for m in tf.getmembers():
@@ -403,7 +437,7 @@ def export_digest(files: dict[str, bytes]) -> str:
 
 
 def publish(root: Path, cfg: Any, tag: str, push: bool = False, dry_run: bool = False, *,
-            confirm: Callable[[str, PublicSection, str], None] | None = None) -> dict[str, Any]:
+            confirm: Callable[[str, PublicSection, Export], None] | None = None) -> dict[str, Any]:
     """Scan the export and build the public commit. Confirm a push against that same export before staging."""
     pub = settings(cfg)
     if pub.mode != "mirror":
@@ -418,19 +452,44 @@ def publish(root: Path, cfg: Any, tag: str, push: bool = False, dry_run: bool = 
                                "remote": pub.remote, "branch": pub.branch, "pushed": False}
     if findings or dry_run:
         return summary
-    if push:
-        if confirm is None:
-            raise PublishError("a push requires release authorization")
-        confirm(export_digest(files), pub, files.source_commit)
-        if resolve_commit(root, f"refs/tags/{tag}") != files.source_commit:
-            raise RefusedBeforeEffect("release tag moved after clearance; prepare a fresh plan")
-    summary["commit"] = _publish_scanned(root, pub, tag, files, push)
+    with one_at_a_time(root):
+        if push:
+            if confirm is None:
+                raise PublishError("a push requires release authorization")
+            confirm(export_digest(files), pub, files)
+            if resolve_commit(root, f"refs/tags/{tag}") != files.source_commit:
+                raise RefusedBeforeEffect("release tag moved after clearance; prepare a fresh plan")
+        summary["commit"] = _publish_scanned(root, pub, tag, files, push)
     summary["pushed"] = push
     return summary
 
 
-def _publish_scanned(root: Path, pub: PublicSection, tag: str, files: dict[str, bytes], push: bool) -> str:
-    """Stage the already scanned export. A caller sending it must first obtain release authority."""
+@contextlib.contextmanager
+def one_at_a_time(root: Path) -> Iterator[None]:
+    """1.7.0: one publication per project, from the checks before the signature is used to the end of the push. Two at once
+    would change the branch, origin or files of the same staging clone under each other."""
+    from .fsutil import owner_lock, release_owner_lock
+
+    lock = owner_lock(root, "publish")
+    if lock is None:
+        raise PublishError("another publication of this project is running, or .steward/owners cannot be written; nothing "
+                           "was done, run again when it is finished")
+    try:
+        yield
+    finally:
+        release_owner_lock(root, "publish", lock)
+
+
+def _open_stage(root: Path, pub: PublicSection) -> Path:
+    """The staging clone, made when it is missing, and checked. It is never removed here: another run may be using it. One
+    that holds no commit yet follows a changed [publish] remote and branch, so a refused first push leaves nothing to clean up."""
+    if (pub.remote or "") != (pub.remote or "").strip():
+        raise PublishError("[publish] remote starts or ends with a space")
+    # 1.7.0: before anything is made, so a wrong name leaves no half-made clone. HEAD and a leading dash are valid refs but
+    # not usable branch names.
+    if pub.branch == "HEAD" or pub.branch.startswith("-") or \
+            _git(root, "check-ref-format", f"refs/heads/{pub.branch}", check=False).returncode != 0:
+        raise PublishError(f"[publish] branch {pub.branch!r} is not a valid branch name")
     stage = stage_dir(root, pub)
     if not (stage / ".git").is_dir():  # AF6: created locally; the network is used only by --push
         if stage.exists():
@@ -438,19 +497,50 @@ def _publish_scanned(root: Path, pub: PublicSection, tag: str, files: dict[str, 
         stage.mkdir(parents=True)
         _git(stage, "init", "-q", "-b", pub.branch)
         _git(stage, "remote", "add", "origin", pub.remote)
-    if (_git(stage, "config", "--get", "remote.origin.url", check=False).stdout or "").strip() != pub.remote:
-        raise PublishError("the staging clone's origin is not [publish] remote; remove .steward staging and publish again")
+    _own_git_folder(stage, pub)
     bad_cfg = _stage_config_ok(stage)
     if bad_cfg:
         raise PublishError(f"the staging clone's configuration has settings steward did not write: {', '.join(bad_cfg)}")
-    _branch_is_built(stage)  # AF3: on every path, before anything is built or sent
-    snap = _refs(stage)  # AK1, AL1: before anything, remote-tracking refs and HEAD included
+    refs = _git(stage, "for-each-ref", "--format=%(refname)", check=False)
+    born = _git(stage, "rev-parse", "--verify", "--quiet", "HEAD", check=False).returncode == 0
+    empty = refs.returncode == 0 and not refs.stdout.strip() and not born
+    if empty and _current(stage) != pub.branch:
+        _git(stage, "symbolic-ref", "HEAD", f"refs/heads/{pub.branch}")
+    if (_git(stage, "config", "--get", "remote.origin.url", check=False).stdout or "").strip() != pub.remote:
+        if not empty:
+            raise PublishError("the staging clone's origin is not [publish] remote; remove .steward staging and publish again")
+        _git(stage, "remote", "remove", "origin", check=False)
+        _git(stage, "remote", "add", "origin", pub.remote)
+    _branch_is_built(stage, pub.branch)  # AF3: on every path, before anything is built or sent
+    return stage
+
+
+def _own_git_folder(stage: Path, pub: PublicSection) -> None:
+    """1.7.0: with a damaged `.git` git goes up and works in the project's own repository. Refuse before that."""
+    got = _git(stage, "rev-parse", "--absolute-git-dir", check=False)
+    if got.returncode != 0 or os.path.realpath(got.stdout.rstrip("\n")) != os.path.realpath(stage / ".git"):
+        raise PublishError(f"{pub.staging} is not a complete staging clone; remove it and run again")
+
+
+def _publish_scanned(root: Path, pub: PublicSection, tag: str, files: dict[str, bytes], push: bool) -> str:
+    """Stage the already scanned export. A caller sending it must first obtain release authority."""
     sent: dict[str, bool] = {}
+    try:
+        return _staged_and_sent(root, pub, tag, files, push, sent)
+    except PublishError as e:
+        if push and not sent:  # 1.7.0: no push was tried, so the outcome is known
+            raise RefusedBeforeEffect(str(e)) from e
+        raise
+
+
+def _staged_and_sent(root: Path, pub: PublicSection, tag: str, files: dict[str, bytes], push: bool, sent: dict[str, bool]) -> str:
+    stage = _open_stage(root, pub)
+    snap = _refs(stage)  # AK1, AL1: before anything, remote-tracking refs and HEAD included
     try:
         remote_tip = _remote_state(stage, pub, tag) if push else None  # AI1: known before any local ref changes
         _stage_and_send(stage, pub, tag, files, push, remote_tip, sent)
     except BaseException as e:
-        if not sent:  # AL1: once the release is public, its local commit and tag are kept
+        if not sent.get("sent"):  # AL1: once the release is public, its local commit and tag are kept
             bad = _restore_refs(stage, snap)  # AK1: a refusal or failure leaves the staging refs as they were
             if bad:
                 raise PublishError(f"{e}; and the staging refs could not be restored ({', '.join(bad[:3])}): remove "
@@ -488,6 +578,7 @@ def _restore_refs(stage: Path, snap: tuple[dict[str, str], str, str]) -> list[st
 
 def _stage_and_send(stage: Path, pub: PublicSection, tag: str, files: "Export", push: bool, remote_tip: str | None,
                     sent: dict[str, bool]) -> None:
+    _exact(stage / ".git")
     have = _git(stage, "rev-parse", "--verify", "--quiet", f"refs/tags/{tag}", check=False).returncode == 0
     if have:
         if not _tree_matches(stage, tag, files):
@@ -521,7 +612,7 @@ def _built(stage: Path) -> set[str]:
         set(_git(stage, "for-each-ref", "--format=%(objectname)", "refs/steward/pushed/", check=False).stdout.split())
 
 
-def _branch_is_built(stage: Path) -> None:
+def _branch_is_built(stage: Path, default: str = "main") -> None:
     """AF3: the staging branch tip is a release commit steward built or sent, and so is every commit below it."""
     born = _git(stage, "rev-parse", "--verify", "--quiet", "HEAD", check=False).returncode == 0
     listed = _git(stage, "for-each-ref", "--format=%(refname)", "refs/heads/", check=False)
@@ -531,7 +622,7 @@ def _branch_is_built(stage: Path) -> None:
     if not heads:  # AF3: an unborn HEAD still has its other branches checked
         return
     built = _built(stage)
-    branch = _current(stage)
+    branch = _current(stage) or default
     history = _git(stage, "rev-list", *heads).stdout.split()  # AF3: every local branch, not only the checked-out one
     remote = _git(stage, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/HEAD", check=False).stdout.strip()
     public = set(_git(stage, "rev-list", f"refs/remotes/origin/{branch}", check=False).stdout.split())
@@ -540,17 +631,49 @@ def _branch_is_built(stage: Path) -> None:
 
 
 def _current(stage: Path) -> str:
-    return (_git(stage, "symbolic-ref", "--short", "HEAD", check=False).stdout or "").strip() or "main"
+    """The branch that is checked out; "" when none is (a detached HEAD)."""
+    return (_git(stage, "symbolic-ref", "--short", "HEAD", check=False).stdout or "").strip()
 
 
-def _check_connection(stage: Path) -> None:
-    """The host of an http(s) remote is the host that answers: no address given by hand, and certificates are checked."""
-    odd = {"GIT_SSL_NO_VERIFY"} if "GIT_SSL_NO_VERIFY" in os.environ else set()
-    rows = _git(stage, "config", "--null", "--get-regexp", r"^http\.(.*\.)?(curloptresolve|sslverify)$", check=False, network=True)
-    for row in rows.stdout.split("\0"):
-        key, _, value = row.partition("\n")  # a key with no value is true
-        if key.endswith("curloptresolve") or (key.endswith("sslverify") and "\n" in row
-                                              and value.strip().lower() not in ("true", "yes", "on", "1")):
+def _setting(stage: Path, *args: str) -> str:
+    """What `git config` answers for a network call in `stage`; "" when nothing is set (git's exit code 1)."""
+    r = _git(stage, "config", *args, check=False, text=False, network=True)
+    if r.returncode not in (0, 1):
+        raise PublishError("the effective push destination is not certain: your git configuration cannot be read "
+                           f"({r.stderr.decode('utf-8', 'replace').strip()[:200]})")
+    return r.stdout.decode("utf-8", "replace")
+
+
+def _resolve_host(entry: str) -> str:
+    """The host of one `http.curloptResolve` entry: [+|-]HOST:PORT[:ADDRESS]."""
+    text = entry.strip().lstrip("+-")
+    host = text[1:].partition("]")[0] if text.startswith("[") else text.partition(":")[0]
+    return host.rstrip(".").lower()
+
+
+def _check_connection(stage: Path, remote: str) -> None:
+    """The host of an http(s) remote is the host that answers: no address given for it by hand, and its certificate is
+    checked. Only what git applies to this remote counts; settings for another host do not stop a push (1.6.1)."""
+    url = re.sub(r"^https?::(?=https?://)", "", remote, flags=re.I)  # git's own spelling of a transport
+    try:
+        parts = urlsplit(url)
+        host = unquote(parts.hostname or "").rstrip(".").lower()
+    except ValueError:
+        host = ""
+    if not host:
+        raise PublishError("[publish] remote is not a web address git can use")
+    # one address can be written in several ways, so for these hosts any entry stops the push
+    many_spellings = not host.isascii() or ":" in host or bool(re.fullmatch(r"(0x[0-9a-f]*|\d+)(\.(0x[0-9a-f]*|\d+))*", host))
+    odd = set()
+    if parts.scheme.lower() == "https":
+        if "GIT_SSL_NO_VERIFY" in os.environ:  # git reads any value, also 0 and an empty one, as off
+            odd.add("GIT_SSL_NO_VERIFY")
+        if _setting(stage, "--bool", "--get-urlmatch", "http.sslVerify", url).strip() == "false":
+            odd.add("http.sslVerify")
+    # git may use several values, and shows only the last one for an address: read them all, for whichever address
+    for row in _setting(stage, "--null", "--get-regexp", r"^http\.(.*\.)?curloptresolve$").split("\0"):
+        key, _, value = row.partition("\n")
+        if value.strip() and (_resolve_host(value) in ("*", "", host) or many_spellings):
             odd.add(key)
     if odd:
         raise PublishError(f"the effective push destination is not certain: {', '.join(sorted(odd))} is set")
@@ -560,12 +683,13 @@ def _check_destination(stage: Path, pub: PublicSection) -> None:
     """Every push URL of `origin`, after the user's rewrites (insteadOf, pushurl), must be the configured remote, and no
     other setting of `origin`, from any configuration, may reach git: `vcs`, `receivepack` and `mirror` also change where
     or what a push sends."""
-    keys = _git(stage, "config", "--name-only", "--get-regexp", r"^remote\.origin\.", check=False, network=True)
-    if odd := sorted({k for k in keys.stdout.split("\n") if k} - {"remote.origin.url", "remote.origin.fetch"}):
+    keys = _setting(stage, "--name-only", "--get-regexp", r"^remote\.origin\.")
+    if odd := sorted({k for k in keys.split("\n") if k} - {"remote.origin.url", "remote.origin.fetch"}):
         raise PublishError(f"the effective push destination is not certain: your git configuration sets {', '.join(odd)}")
-    if urlsplit(pub.remote or "").scheme in ("http", "https"):
-        _check_connection(stage)
-    eff = (_git(stage, "remote", "get-url", "--push", "--all", "origin", check=False, network=True).stdout or "").split("\n")
+    if re.match(r"https?:", pub.remote or "", re.I):
+        _check_connection(stage, pub.remote or "")
+    urls = _git(stage, "remote", "get-url", "--push", "--all", "origin", check=False, text=False, network=True)
+    eff = urls.stdout.decode("utf-8", "replace").split("\n")
     if [u for u in eff if u] != [pub.remote]:
         raise PublishError("the effective push destination is not [publish] remote (a URL rewrite or push URL?)")
 
@@ -623,6 +747,8 @@ def _push(stage: Path, pub: PublicSection, tag: str, remote_tip: str | None, sen
     if remote_tip and remote_tip == commit:  # AH1: the branch already holds it; send the missing tag alone
         # AM2: with the branch at the same commit in one atomic push: a branch that moved since the check makes the
         # branch update a non-fast-forward, which is rejected, and the tag with it
+        _check_destination(stage, pub)
+        sent["tried"] = True
         _git(stage, "push", "-q", "--atomic", f"--force-with-lease=refs/heads/{pub.branch}:{remote_tip}", "origin",
              f"{commit}:refs/heads/{pub.branch}", f"refs/tags/{tag}", network=True)
         sent["sent"] = True
@@ -652,6 +778,8 @@ def _push(stage: Path, pub: PublicSection, tag: str, remote_tip: str | None, sen
         _git(stage, "reset", "-q", "--soft", commit)
     # AG1: both refs, or neither. AM2: only while the public branch is exactly the tip that was checked (the lease
     # never forces anything: the commit always descends from that tip, or the branch must not exist yet)
+    _check_destination(stage, pub)  # 1.6.1: again, on the branch that is checked out now (`includeIf "onbranch:…"`)
+    sent["tried"] = True
     _git(stage, "push", "-q", "--atomic", f"--force-with-lease=refs/heads/{pub.branch}:{remote_tip or ''}", "origin",
          f"{commit}:refs/heads/{pub.branch}", f"refs/tags/{tag}", network=True)
     sent["sent"] = True
@@ -666,8 +794,6 @@ def _record_sent(stage: Path, pub: PublicSection, tag: str, commit: str, branch:
             _git(stage, "update-ref", f"refs/remotes/origin/{pub.branch}", commit)
         _git(stage, "update-ref", f"refs/steward/pushed/{tag}", commit)
     except (PublishError, OSError, subprocess.SubprocessError) as e:
-        import shlex
-
         raise PublishError(f"{tag} is public, but its local record could not be written ({e}); run: git -C "
                            f"{shlex.quote(str(stage))} update-ref refs/steward/pushed/{tag} {commit}") from None  # AM4
 
@@ -822,12 +948,47 @@ def check_preview_branch(branch: str, pub: PublicSection) -> None:
         raise PublishError(f"preview branch {branch!r} refused: it is a release or website branch, or looks like a version")
 
 
-def check_destination(pub: PublicSection) -> None:
-    """The destination check of a push, made before a clearance is consumed."""
+def check_release(root: Path, pub: PublicSection, tag: str, files: Export) -> None:
+    """1.7.0: everything that can be known without the network, before a clearance is consumed: the destination, the
+    version, and the release itself. The commit and tag are built once in the staging clone and its refs put back."""
+    try:
+        semver_key(tag)
+    except ValueError as e:
+        raise PublishError(f"{e}; release order cannot be checked, nothing pushed") from None
+    check_destination(root, pub)
+    stage = stage_dir(root, pub)
+    snap = _refs(stage)
+    try:
+        _stage_and_send(stage, pub, tag, files, False, None, {})
+    except OSError as e:
+        raise PublishError(f"the staging clone cannot be used ({e})") from None
+    finally:
+        bad = _restore_refs(stage, snap)
+    if bad:
+        raise PublishError(f"the staging refs could not be restored ({', '.join(bad[:3])}): remove {pub.staging} and publish again")
+
+
+def check_destination(root: Path, pub: PublicSection) -> None:
+    """The checks of a release push that need no network, made before a clearance is consumed. They run in the real
+    staging clone and on the branch of the push, because git can apply a setting to one folder or branch only (`includeIf`)."""
+    try:
+        stage = _open_stage(root, pub)
+        if (now := _current(stage)) != pub.branch:
+            there = _git(stage, "rev-parse", "--verify", "--quiet", f"refs/heads/{pub.branch}", check=False).returncode == 0
+            cmd = shlex.join(["git", "-C", str(stage), "checkout", *([] if there else ["-B"]), pub.branch])
+            raise PublishError(f"the staging clone is on {f'branch {now}' if now else 'no branch (a detached HEAD)'}, not on "
+                               f"{pub.branch}; switch it with `{cmd}` and run again")
+        _check_destination(stage, pub)
+    except OSError as e:
+        raise PublishError(f"the staging clone cannot be used ({e})") from None
+
+
+def check_preview_destination(pub: PublicSection, branch: str) -> None:
+    """The same for a preview, in a temporary folder and on a branch named as `preview` names them."""
     import tempfile
 
-    with tempfile.TemporaryDirectory(prefix="steward-push-") as td:
-        _git(Path(td), "init", "-q")
+    with tempfile.TemporaryDirectory(prefix="steward-preview-") as td:
+        _git(Path(td), "init", "-q", "-b", branch)
         _git(Path(td), "remote", "add", "origin", pub.remote or "")
         _check_destination(Path(td), pub)
 
@@ -861,6 +1022,7 @@ def preview(root: Path, cfg: Any, ref: str, *, branch: str = PREVIEW_BRANCH, pus
         stage = Path(td)
         try:
             _git(stage, "init", "-q", "-b", branch)
+            _exact(stage / ".git")
             for rel, data in files.items():
                 dest = stage / rel
                 dest.parent.mkdir(parents=True, exist_ok=True)

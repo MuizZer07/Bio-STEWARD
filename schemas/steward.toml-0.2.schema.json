@@ -360,6 +360,59 @@
       "title": "CleanSection",
       "type": "object"
     },
+    "ColabSection": {
+      "additionalProperties": false,
+      "description": "Google Colab in this project (1.7.0). Without this section it is off.",
+      "properties": {
+        "accelerators": {
+          "items": {
+            "enum": [
+              "cpu",
+              "T4",
+              "L4"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Accelerators",
+          "type": "array"
+        },
+        "max_hours": {
+          "default": 6,
+          "exclusiveMinimum": 0,
+          "maximum": 24,
+          "title": "Max Hours",
+          "type": "number"
+        },
+        "upload": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Upload",
+          "type": "array"
+        }
+      },
+      "title": "ColabSection",
+      "type": "object"
+    },
+    "ComputeSection": {
+      "additionalProperties": false,
+      "properties": {
+        "colab": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ColabSection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "ComputeSection",
+      "type": "object"
+    },
     "ContainersSection": {
       "additionalProperties": false,
       "description": "Container build contexts and compose parity (REQ-003, 005; R-64, R-65).",
@@ -3352,6 +3405,17 @@
     },
     "check": {
       "$ref": "#/$defs/CheckSection"
+    },
+    "compute": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ComputeSection"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "containers": {
       "anyOf": [

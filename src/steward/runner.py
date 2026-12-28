@@ -98,7 +98,7 @@ class Limits:
 
 @dataclass
 class Outcome:
-    status: str  # finished | failed | killed | interrupted | refused
+    status: str  # finished | failed | killed | interrupted | refused | lost (a rented machine)
     exit_code: int | None
     duration_s: float
     peak_rss_mb: float
@@ -338,12 +338,13 @@ class StopSignals:
 def execute(cmd: list[str], cwd: Path, limits: Limits, log_path: Path, poll: float = 0.5,
             env: dict[str, str] | None = None, stop: dict[str, int] | None = None,
             control: SprintControl | None = None, *, spawn=None, on_started=None,
-            after: list[str] | None = None) -> Outcome:
+            after: list[str] | None = None, look: Any = None) -> Outcome:
+    """`look`: a log_watch.LogWatch; what it flags is said at once and kept in the outcome, and never stops the job."""
     log_path.parent.mkdir(parents=True, exist_ok=True)
     start = time.monotonic()
 
     def supervise(signals):
-        first = _supervise(cmd, cwd, limits, log_path, poll, start, signals, env, control, spawn, on_started)
+        first = _supervise(cmd, cwd, limits, log_path, poll, start, signals, env, control, spawn, on_started, look=look)
         if after is None or first.status != "finished":
             return first
         paused = first.details.get("paused_s", 0)
@@ -442,7 +443,7 @@ def _kill_group(pgid: int, token: str = "", seen: set[tuple[int, float]] | None 
 
 def _supervise(cmd: list[str], cwd: Path, limits: Limits, log_path: Path, poll: float, start: float,
                stop: dict[str, int], env: dict[str, str] | None = None,
-               control: SprintControl | None = None, spawn=None, on_started=None, *, append: bool = False) -> Outcome:
+               control: SprintControl | None = None, spawn=None, on_started=None, *, append: bool = False, look: Any = None) -> Outcome:
     last_output = time.monotonic() if append else start
     cpu_state: dict[str, Any] = {"at": last_output}
     with open(log_path, "ab" if append else "wb") as log:
@@ -463,7 +464,7 @@ def _supervise(cmd: list[str], cwd: Path, limits: Limits, log_path: Path, poll: 
                 on_started(proc)
             assert proc.stdout is not None
             os.set_blocking(proc.stdout.fileno(), False)  # R20: inside the guarded interval
-            res = _watch(proc, cwd, limits, log, poll, start, stop, cpu_state, last_output, control)
+            res = _watch(proc, cwd, limits, log, poll, start, stop, cpu_state, last_output, control, look)
         except BaseException:
             if control is not None and proc.poll() is None:
                 _terminate(proc, paused=True)
@@ -477,7 +478,7 @@ def _supervise(cmd: list[str], cwd: Path, limits: Limits, log_path: Path, poll: 
 
 def _watch(proc: subprocess.Popen, cwd: Path, limits: Limits, log: Any, poll: float, start: float,
            stop: dict[str, int], cpu_state: dict[str, Any], last_output: float,
-           control: SprintControl | None = None) -> Outcome:
+           control: SprintControl | None = None, look: Any = None) -> Outcome:
     peak = 0.0
     breached = None
     paused_at: float | None = None
@@ -495,13 +496,19 @@ def _watch(proc: subprocess.Popen, cwd: Path, limits: Limits, log: Any, poll: fl
                 if chunk:
                     last_output = time.monotonic()
                     log.write(chunk)
+                    log.flush()  # 1.7.0: whoever reads the log sees what the job said, not what filled a buffer
                     sys.stdout.buffer.write(chunk)
                     sys.stdout.flush()
+                    for flag in look.feed(chunk) if look else ():
+                        print(f"steward: look: {flag['text']}", file=sys.stderr)
             now = time.monotonic()
             if proc.poll() is not None:
                 rest = proc.stdout.read() or b""
                 log.write(rest)
                 sys.stdout.buffer.write(rest)
+                if look:
+                    look.feed(rest)
+                    look.ended(proc.returncode)
                 if "sig" in stop:  # Q32: an interruption that came with the leader's exit is still one
                     breached = f"interrupted by {signal.Signals(stop['sig']).name}"
                 break
@@ -561,6 +568,8 @@ def _watch(proc: subprocess.Popen, cwd: Path, limits: Limits, log: Any, poll: fl
     if paused_at is not None:
         paused_s += now - paused_at
     details = {"paused_s": paused_s, "active_wall_s": duration - paused_s} if paused_s else {}
+    if look and look.flags:
+        details["flags"] = look.flags
     if "sig" in stop:  # DEF-012: the job's own status, or null; a stopped job never reads as a clean exit 0
         return Outcome("interrupted", proc.returncode or None, duration, peak, breached, {**details, "signal": stop["sig"]})
     if breached:
@@ -578,9 +587,12 @@ def recover(ledger: Ledger) -> list[str]:
 
     v = verify(ledger.path)
     done = {e.get("run") for e in v.entries if e.get("kind") in ("outcome", "interrupted")}
+    last = {e.get("run"): e["kind"] for e in v.entries if e.get("kind") in ("remote_requested", "remote_moved", "remote_refused")}
+    elsewhere = {run for run, kind in last.items() if kind == "remote_requested"}  # 1.7.0: a machine may be there; Colab is asked first
+    elsewhere |= {e.get("run") for e in v.entries if e.get("kind") == "remote_next"}  # between two machines: it can go on
     marked = []
     for e in v.entries:
-        if e.get("kind") == "started" and e["run"] not in done:
+        if e.get("kind") == "started" and e["run"] not in done and e["run"] not in elsewhere:
             pid = e.get("pid")
             alive = False
             if isinstance(pid, int):

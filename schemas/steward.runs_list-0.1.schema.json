@@ -136,6 +136,9 @@
           ],
           "title": "Note"
         },
+        "remote": {
+          "$ref": "#/$defs/RemoteSpec"
+        },
         "run": {
           "anyOf": [
             {
@@ -228,6 +231,139 @@
         "approved_until"
       ],
       "title": "QueuedRun",
+      "type": "object"
+    },
+    "RemoteSpec": {
+      "additionalProperties": false,
+      "description": "A run on a rented machine (1.7.0): what the approval covers besides the command and the files.",
+      "properties": {
+        "apt": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Apt",
+          "type": "array"
+        },
+        "fetch": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "Fetch",
+          "type": "array"
+        },
+        "high_mem": {
+          "title": "High Mem",
+          "type": "boolean"
+        },
+        "keep": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Keep",
+          "type": "array"
+        },
+        "larger_model": {
+          "title": "Larger Model",
+          "type": "boolean"
+        },
+        "machine": {
+          "enum": [
+            "cpu",
+            "T4",
+            "L4"
+          ],
+          "title": "Machine",
+          "type": "string"
+        },
+        "machines": {
+          "title": "Machines",
+          "type": "integer"
+        },
+        "max_hours": {
+          "title": "Max Hours",
+          "type": "number"
+        },
+        "max_units": {
+          "title": "Max Units",
+          "type": "number"
+        },
+        "outputs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Outputs",
+          "type": "array"
+        },
+        "provider": {
+          "const": "colab",
+          "title": "Provider",
+          "type": "string"
+        },
+        "requirements": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Requirements"
+        },
+        "second": {
+          "$ref": "#/$defs/SecondChoice"
+        },
+        "upload": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Upload",
+          "type": "array"
+        }
+      },
+      "required": [
+        "provider",
+        "machine",
+        "high_mem",
+        "larger_model",
+        "max_hours",
+        "max_units",
+        "upload",
+        "fetch",
+        "requirements",
+        "apt",
+        "outputs"
+      ],
+      "title": "RemoteSpec",
+      "type": "object"
+    },
+    "SecondChoice": {
+      "additionalProperties": false,
+      "description": "Where the run goes when no machine was free after so many hours; part of the approval (1.7.0).",
+      "properties": {
+        "after_hours": {
+          "title": "After Hours",
+          "type": "number"
+        },
+        "machine": {
+          "enum": [
+            "here",
+            "cpu",
+            "T4",
+            "L4"
+          ],
+          "title": "Machine",
+          "type": "string"
+        }
+      },
+      "required": [
+        "machine",
+        "after_hours"
+      ],
+      "title": "SecondChoice",
       "type": "object"
     }
   },

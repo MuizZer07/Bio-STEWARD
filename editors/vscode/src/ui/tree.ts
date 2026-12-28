@@ -22,6 +22,7 @@ export const COMMANDS: Readonly<Record<NonNullable<ViewNode['command']>, vscode.
   todayList: { command: 'bioSteward.today.openList', title: 'See all…' },
   pullMessages: { command: 'bioSteward.row.exchangePull', title: 'Pull messages' },
   approveRuns: { command: OPEN_ROW_COMMAND, title: 'Put the approval in a terminal' },
+  settleMachine: { command: OPEN_ROW_COMMAND, title: 'Put the command for this machine in a terminal' },
   startRun: { command: OPEN_ROW_COMMAND, title: 'Put the start command in a terminal' },
   setupProject: { command: 'bioSteward.openInitWalkthrough', title: 'Set up this project' },
   runFirstCheck: { command: 'bioSteward.runFirstCheck', title: 'Run your first check' },

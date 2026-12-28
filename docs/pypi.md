@@ -4,7 +4,7 @@
 
 # Bio-STEWARD
 
-Release 1.6.0.
+Release 1.7.0.
 
 **Scientific Toolkit for Engineering, Workflow Assurance, Reproducibility, and Development:** the engineering and
 integrity layer for agentic computational biology. Your agents move fast; your science stays checkable.
@@ -25,6 +25,12 @@ controlled operations (runs, unsealing, spend, policy changes) that you did not 
 
 More videos and Shorts on AI and biology: [Artificially Scientific](https://www.youtube.com/@ArtificiallyScientific) on YouTube, a channel Muiz Khan makes
 for fun. Fact stays fact, and fiction is labelled as fiction.
+
+## Long jobs on Google Colab, while your computer rests
+
+New in 1.7.0. Approve a long job once, and Steward runs it on Google Colab, on a CPU machine or a GPU. If a machine ends, the next one goes on from the state saved on your computer. You set the most hours and units before it starts. Tried for real: a six-hour job, approved once, ran on three machines one after another, and no finished step was lost. [How to connect it](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/colab.md).
+
+<p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/docs/assets/colab-long-jobs.svg" alt="You approve once, up to several Colab machines work one after another, the state is saved on your computer, and the result comes back checked" width="92%"></p>
 
 ## Sign from your phone
 

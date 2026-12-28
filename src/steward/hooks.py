@@ -873,6 +873,10 @@ def run_pre_push(cwd: Path, gate: str, protected: list[str], unconfigured: str, 
 
     top = git_run(cwd, "rev-parse", "--show-toplevel", text=True)
     root = Path(top.stdout.strip()) if top.returncode == 0 else cwd
+    if any(len(p) == 4 and set(p[1]) != {"0"} and p[2].startswith("refs/heads/") for p in map(str.split, lines)):
+        from .study_move import warn_before_push
+
+        warn_before_push(root)  # 1.7.0: files that ignore rules hide are named here, before they are missed
     tee, blocking = _Tee(_sys.stderr), []
     with contextlib.redirect_stderr(tee):
         status = _pre_push(cwd, gate, protected, unconfigured, lines, blocking)

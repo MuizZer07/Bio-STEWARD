@@ -3,6 +3,98 @@
 Stable from 1.0.0: what 1.0 keeps fixed until 2.0 is on [the stability page](docs/stability.md). On PyPI from 1.0.1
 (`bio-steward`). Versions follow semantic versioning.
 
+## 1.7.0 (2026-12-28): Google Colab, and push checks that fit your git settings
+
+### Google Colab, part A: connect and look
+- `steward compute setup colab` lists the steps to connect Google Colab and checks each one it can. It says what Google will ask for before
+ you sign in. You sign in yourself, in Google's own program, once per computer. Steward installs nothing and never reads or keeps the sign-in.
+- `steward compute status` shows the units you have left, what is being used per hour, and every machine still running. What it could not
+ learn is shown as unknown, never as zero. Each problem comes with one next step.
+- Off until `steward.toml` has `[compute.colab]`. Its `upload` list names the only files that may leave the computer, and starts empty.
+- `setup` and `status` only look: they start, rent and stop nothing.
+
+### Google Colab, part B: a recorded run on a rented machine
+- `steward runs add --on colab --machine cpu|T4|L4 --output FILE... -- COMMAND` keeps a run for Colab. A person approves it as usual, and
+ `steward run --queue ID` rents the machine, sets it up, runs the job, brings the outputs back, compares their hashes, stops the machine and asks
+ Colab to confirm that it is gone.
+- **The approval covers** every uploaded file as it is, the command, the machine, the most hours and the most units (usually 8 for a T4 and 2 for a CPU
+ machine). An L4, or `--larger-model`, needs a signature each time. Steward never buys units.
+- **The job goes on without this computer.** `steward compute resume RUN_ID` takes up a run whose steward process ended.
+- **A stop that Colab does not confirm is never silent:** `next`, `runs tonight` and `compute status` repeat it until `steward compute stop RUN_ID` settles
+ it. Steward stops only the machine it recorded for that run.
+- Files outside `[compute.colab] upload`, private terms, local paths, sealed data, links, and the common kinds of keys are refused before a machine is asked for.
+- A run whose machine Google took back is recorded as `lost`, never as a result.
+- **Files come back while the job works:** `runs add --keep FILE` copies a file here about every 5 minutes, checked, beside the run. The job has to save its own state.
+- **Long jobs work in parts, on one approval:** with `--keep`, steward ends the work on a machine after about 2.5 hours, or notices that Colab took it back, and goes on from the saved state on the
+ next one. You approve the number of machines and the hours and units of all together. Never two machines at once, and no further one after a failed job, a stop, or two machines that saved nothing new.
+ `steward compute resume` also takes up a run that stopped between two machines. Tried on the real Colab: a six-hour job on three machines, one approval, with a correct result.
+- **A note for long runs:** two CPU machines were gone about 3 hours after they started, although 8 hours were approved. `runs add --on colab` says so when a run without `--keep` is estimated at near 3 hours or more.
+
+### Google Colab, part C: here or there
+- `steward compute options -- COMMAND` compares this computer and each Colab machine for one job: waiting, set-up, work, units, and a recommendation with its reason. You choose; it
+ starts nothing. A part that nobody measured is unknown, and then there is no total.
+- **No machine free:** steward asks again at growing intervals until the approval ends. An approval still counts if no machine was rented.
+- **A second choice** (`runs add --else here|cpu|T4|L4 --else-after HOURS`) is part of the approval. Without it, a job never moves.
+- Before each request and before the second choice, steward reads the approval, your settings and any ground stop again.
+- The units of running jobs are set aside for all projects on this computer, so two projects cannot be promised the same ones.
+- `steward compute check cpu|T4` rents one machine and releases it at once, to see whether one is free. Only a person can start it.
+
+### Long runs and the work ahead
+- `steward run` flags output that is worth a look: the same failure again and again, a step that keeps starting over, steps that get much slower, and a run that ends without an error code but
+ reports many failures. The rules work here and on the rented machine. **A flag never stops a run.**
+- `steward runs watch RUN_ID` waits quietly until a run ends, says nothing for too long, or raises a flag. One call replaces many looks.
+- `steward sprint estimate ID` shows for each task left how long one attempt may take, which coding agent can do it now, and what can run meanwhile. The ranges come from your own finished tasks;
+ below five it says "unknown". `task brief` tells the agent the usual size of its tasks.
+- The log file of a running job is now up to date at every moment. It lagged behind before.
+
+### A larger model for a batch
+- A recipe in [the Colab guide](docs/guides/colab.md): one file that asks a model a batch of prompts through Ollama, here or on Colab, goes on where it stopped,
+ saves the model's digest with each answer and compares two models on the same prompts.
+
+### Move or close a study
+- `steward study import-record` records where a moved study came from: the source commit, the SHA-256 of every file, and its old freezes and runs as history. They keep their dates and never count as
+ freezes of the new repository. `steward study import-check` names every file that is missing, changed, hidden or not in git.
+- `steward study deletion-list` lists path, size and SHA-256 of what a closed study may delete, and refuses what another study, a frozen set or a committed result still names. It deletes nothing.
+- Files that git leaves out because of ignore rules, your own global rules included, are named by `init`, `freeze`, `frozen record`, `study import-check` and the push hook.
+- New guide: [Move or close a study](docs/guides/move-or-close-a-study.md).
+
+### Approve runs with your passkey
+- `steward runs approve RUN-001 RUN-002` writes the request itself and names the signing link first, the terminal second. At a terminal, `--sign` gives the link.
+- **One signature can cover several runs;** each may start once. A run that changes afterwards does not start. An L4 or a larger model always needs a signature of its own.
+- The signed facts list every run with its machine, hours and units. Steward refuses a signature whose text is not the one it writes itself.
+- **Read again at each start:** the signed tag decides, not what the queue file says about it. Each signed start is also recorded in your own folder, so an
+ older copy of the queue or a second checkout does not start a run twice. This also covers signatures made with 1.6.0.
+- An update that changes the request text ends approvals signed before it (they last 24 hours at most): approve again.
+- `authorize receive` prints the next command. A project without signers names the missing steps in the order that works, and offers the passkey you already have.
+
+### Fixed
+- `steward authorize keys` lists the keys that steward trusts, from your pin, as `authorize verify` and R-33 do. It read `[policy] baseline` before, and could show no key at all.
+ It names the source and the commit, adds the fingerprints, and says when there is no signers file.
+- Since 1.6.0, a push was refused when certificate checks were off for another host only, for example your company's server, or when
+ `http.curloptResolve` named another host. A setting whose address names another host no longer stops a push.
+- A git setting for one folder or branch only (`includeIf`) could stop a push after its signature was used, and stop `release go-public`
+ after it had renamed and created repositories. The checks that need no network now run in the staging folder and on the branch of the push,
+ before the signature is used. A staging clone with another origin, another branch or settings of its own is found at the same time. A
+ refusal by the server can still come after the signature was used.
+- **Only the release's own tag is pushed.** With `push.followTags = true` in your git settings, a release also sent other annotated tags of the staging folder, such as
+ a withdrawn release. Signed-push and push-option settings no longer change a release push either.
+- A file with a line-ending rule in `.gitattributes` (`eol=crlf`) passed the dry run and stopped the release after its signature was used. The export now has the exact
+ bytes that git holds. `export-ignore` still keeps files back.
+- The release commit and tag are built once before the signature is used, so an export equal to the last release, a tag built earlier from other files, or a locked
+ staging folder is found in time. A release that failed before any push is recorded as `failed`, not `unknown`.
+- Two publications of one project at the same time could change the same staging folder. The second one now stops before its signature is used.
+- A wrong `[publish] branch` left a half-made staging folder. The name is now checked first. In a staging folder with a damaged `.git`, git could
+ work in the project's own repository; steward now refuses it.
+- A staging folder that is on no branch (a detached HEAD) is found before the signature is used, and the command that steward suggests has the
+ full path and is quoted.
+- The destination is checked once more right before a release is pushed, on the branch that is then checked out.
+- A git configuration that cannot be read stops a push with a plain message.
+
+### Upgrade notes
+- The `video` extra now also accepts Steward Cuts 0.2, which is not out yet.
+- An older steward refuses a `steward.toml` that has `[compute.colab]`. Upgrade it everywhere the project is used, also its git hooks, before you add the section.
+- After you change `[publish] branch`, the first push names the one command that switches your staging clone to it.
+
 ## 1.6.0 (2026-12-23): sign with what is in your hand
 
 ### Passkey first

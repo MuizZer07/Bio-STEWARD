@@ -62,7 +62,7 @@ def has_task_sections(parsed: dict[str, Any]) -> bool:
     return any(body for name, body in parsed["sections"].items() if name not in SKIP)
 
 
-def brief(text: str, agent: str, repo: Path, git: dict[str, str], *, include_run: bool = True) -> str:
+def brief(text: str, agent: str, repo: Path, git: dict[str, str], *, include_run: bool = True, size: str | None = None) -> str:
     t = parse_task(text)
     a = AGENTS[agent]
     f = t["fields"]
@@ -74,6 +74,8 @@ def brief(text: str, agent: str, repo: Path, git: dict[str, str], *, include_run
     for k in ("Branch", "Dependencies", "Owner", "Reviewer", "GO reference"):
         if f.get(k):
             out.append(f"- **{k}:** {f[k]}")
+    if size:  # 1.7.0: what earlier tasks of this agent took
+        out.append(size)
     out += ["", f"_{a['note']}_", ""]
     for name, body in t["sections"].items():
         if name in SKIP or not body:

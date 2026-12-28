@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "bio-steward"
-version = "1.6.0"
+version = "1.7.0"
 description = "Bio-STEWARD (Scientific Toolkit for Engineering, Workflow Assurance, Reproducibility, and Development): the engineering and integrity layer for agentic computational biology."
 readme = "docs/pypi.md"
 license = "MIT"
@@ -50,7 +50,7 @@ talk = ["pypdf>=4", "python-pptx>=0.6"]
 # Container checks (0.9.0, REQ-005): compose files are YAML. Without it, R-65 is UNKNOWN.
 containers = ["pyyaml>=6"]
 # The optional video maker (1.5.0), a package of its own in steward-cuts/. The kit never imports it.
-video = ["bio-steward-cuts>=0.1,<0.2"]
+video = ["bio-steward-cuts>=0.1,<0.3"]
 
 [project.scripts]
 steward = "steward.cli:main"

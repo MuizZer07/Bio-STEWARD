@@ -4,6 +4,14 @@ The extension has its own version numbers and tags (`vscode-vX.Y.Z`). The builds
 numbered 0.0.x. Since then each extension version names the CLI it was tested with and is built as a `.vsix` that is
 sideloaded in the adopting projects; it goes to the Marketplace only after v1.0. Newest first.
 
+## 1.7.0 (2026-12-28): runs on Google Colab
+
+This extension requires `bio-steward` 1.0.0 or newer and is tested against CLI 1.7.0.
+
+- **A rented machine that nobody looks after** is a red row at the top of Today, with one step: stop it, or bring its results back. The command is put in a terminal; you press Enter.
+- **Tonight** says where each run goes: this computer, or a Colab machine with its most units, and the second choice if you named one.
+- Signing in to Google stays in Google's own program. The extension never handles it.
+
 ## 1.6.0 (2026-12-23): your passkey first
 
 This extension requires `bio-steward` 1.0.0 or newer and is tested against CLI 1.6.0.

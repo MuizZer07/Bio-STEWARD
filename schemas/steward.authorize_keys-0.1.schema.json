@@ -3,6 +3,17 @@
     "SignerKey": {
       "additionalProperties": false,
       "properties": {
+        "fingerprint": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Fingerprint"
+        },
         "hardware": {
           "title": "Hardware",
           "type": "string"
@@ -44,6 +55,37 @@
       "const": "steward.authorize_keys/0.1",
       "title": "Schema",
       "type": "string"
+    },
+    "signers_found": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "1.7.0: false when the baseline has no signers file.",
+      "title": "Signers Found"
+    },
+    "trust_root": {
+      "anyOf": [
+        {
+          "enum": [
+            "user",
+            "env",
+            "working-tree"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "1.7.0: where the baseline and the keys come from: the user's pin, the STEWARD_TRUST_* variables, or [policy] in steward.toml (not pinned).",
+      "title": "Trust Root"
     }
   },
   "required": [

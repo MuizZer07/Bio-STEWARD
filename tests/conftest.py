@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -123,3 +124,23 @@ def confirm_release(monkeypatch):
 def _local_blackout_store(monkeypatch, tmp_path):
     """Keep governed launches isolated from the operator’s local policy."""
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path.resolve() / "user-state"))
+
+
+@pytest.fixture(autouse=True)
+def _own_use_records(request, monkeypatch, tmp_path):
+    """The start of a signed run is recorded in the person's own folder: never the real one in a test."""
+    if request.node.name != "test_owner_config_dir_does_not_follow_the_environment":
+        from steward import authorize
+
+        monkeypatch.setattr(authorize, "owner_config_dir", lambda: tmp_path / "owner-config")
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _no_personal_ignore_rules(tmp_path_factory):
+    """The tester's own global ignore file would change what steward warns about (1.7.0). Everything else in their git settings stays."""
+    mine = os.environ.get("GIT_CONFIG_GLOBAL") or os.path.expanduser("~/.gitconfig")
+    path = tmp_path_factory.mktemp("git") / "config"
+    path.write_text(f'[include]\n\tpath = "{mine}"\n[core]\n\texcludesFile = {os.devnull}\n')
+    with pytest.MonkeyPatch.context() as m:
+        m.setenv("GIT_CONFIG_GLOBAL", str(path))
+        yield

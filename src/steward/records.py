@@ -222,7 +222,7 @@ def read_rel(root: Path, rel: str) -> bytes:
         return b"".join(chunks)
 
 
-def _toml_files(root: Path, rel_dir: str) -> list[str]:
+def _toml_files(root: Path, rel_dir: str, suffix: str = ".toml") -> list[str]:
     """The record files of a folder, listed through a descriptor reached without links (AE1)."""
     import os
 
@@ -238,7 +238,7 @@ def _toml_files(root: Path, rel_dir: str) -> list[str]:
         names = os.listdir(dfd)
     finally:
         os.close(dfd)
-    return sorted(f"{rel_dir.rstrip('/')}/{n}" for n in names if n.endswith(".toml"))
+    return sorted(f"{rel_dir.rstrip('/')}/{n}" for n in names if n.endswith(suffix))
 
 
 def _sha_file(root: Path, rel: str, observe: Any = None) -> str | None:

@@ -324,6 +324,13 @@
           ],
           "schema": "steward.digest/0.1"
         },
+        "compute status": {
+          "argv": [
+            "--format",
+            "json"
+          ],
+          "schema": "steward.compute_status/0.1"
+        },
         "constitution": {
           "argv": [
             "--format",
@@ -892,6 +899,7 @@
         "steward.channel_status/0.1": "steward.channel_status-0.1.schema.json",
         "steward.charts/0.1": "steward.charts-0.1.schema.json",
         "steward.claims/0.1": "steward.claims-0.1.schema.json",
+        "steward.compute_status/0.1": "steward.compute_status-0.1.schema.json",
         "steward.constitution/0.1": "steward.constitution-0.1.schema.json",
         "steward.contract/0.1": "steward.contract-0.1.schema.json",
         "steward.datasets/0.1": "steward.datasets-0.1.schema.json",

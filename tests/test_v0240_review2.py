@@ -187,8 +187,8 @@ def test_a_revoked_signature_no_longer_starts_a_run(cli, repo, monkeypatch):
     monkeypatch.chdir(repo)
     monkeypatch.setattr(rtc, "is_human", lambda: False)
     a = add(cli, "a")
-    obj = cli("runs", "approve", a)[2].split("--object ")[1].split()[0]
-    tag = approve(cli, repo, "run.approve", obj)
+    entry = run_queue.fold(run_queue.read(repo, cfg(repo)))[a]
+    tag = approve(cli, repo, "run.approve", run_queue.digest(entry, run_queue.scripts(repo, entry)))
     assert cli("runs", "approve", a, "--authorization", tag)[0] == 0
     item, _ = run_queue.check_start(repo, cfg(repo), a, [], None, None)
     (repo / "development/revoked.txt").write_text(tag.rsplit("/", 1)[1] + "\n")

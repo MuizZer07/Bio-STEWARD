@@ -2007,7 +2007,7 @@ def r32(ctx: Ctx) -> list[Result]:
             details.append({"code": "R-32.unfinished", "value": run_id, "message": "running or interrupted; steward run --recover"})
             continue
         end = ended[run_id]
-        if end.get("kind") == "interrupted" or end.get("status") in ("failed", "killed"):
+        if end.get("kind") == "interrupted" or end.get("status") in ("failed", "killed", "lost"):
             details.append({"code": f"R-32.{end.get('status', 'interrupted')}", "value": run_id,
                             "message": end.get("breached") or f"exit {end.get('exit_code')}"})
         for out_rel, recorded in sorted((end.get("outputs") or {}).items()):
@@ -2016,9 +2016,9 @@ def r32(ctx: Ctx) -> list[Result]:
             if current != recorded:
                 details.append({"code": "R-32.output_changed", "value": run_id, "path": out_rel})
     status = combine(causes)
-    n_fail = sum(1 for d in details if d["code"] in ("R-32.failed", "R-32.killed", "R-32.interrupted"))
+    n_fail = sum(1 for d in details if d["code"] in ("R-32.failed", "R-32.killed", "R-32.interrupted", "R-32.lost"))
     return [result("R-32", rel, status, "unfinished runs need recovery" if status is Status.INCOMPLETE else
-                   f"{len(started)} run(s) recorded, {n_fail} failed, killed or interrupted (retained)", details, ctx.evidence(rel))]
+                   f"{len(started)} run(s) recorded, {n_fail} failed, killed, interrupted or lost (retained)", details, ctx.evidence(rel))]
 
 
 # ---------------------------------------------------------------- policy baseline (v0.4.1): R-33

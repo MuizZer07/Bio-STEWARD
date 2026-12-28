@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { mcpServers } from '../../src/model/mcpServer';
 import { todaySections } from '../../src/model/todaySections';
 import {
-  approveArgs, offersTonight, parseLastPush, parseTonight, refusedPushRows, startArgs, tonightSection, type ReadyRun,
+  approveArgs, machineArgs, machineRows, offersTonight, parseLastPush, parseTonight, refusedPushRows, startArgs, tonightSection, type ReadyRun,
 } from '../../src/model/tonight';
 import { initialState, type ProjectState, type ViewNode } from '../../src/model/views';
 
@@ -115,5 +115,35 @@ describe('The MCP server for agents', () => {
       contributes: { configuration: { properties: Record<string, { default: unknown; scope: string }> } } };
     const setting = manifest.contributes.configuration.properties['bioSteward.agents.mcpServer'];
     assert.deepEqual([setting.default, setting.scope], [false, 'machine']);
+  });
+});
+
+describe('Rented machines (1.7.0)', () => {
+  const remote = { machine: 'T4', high_mem: false, max_hours: 6, max_units: 8 };
+  it('says where a run runs, and does not ask for its memory here', () => {
+    const [row] = tonightSection([ready([run('RUN-001', { remote: { ...remote, second: { machine: 'here', after_hours: 3 } }, mem_mb: null })])])?.children ?? [];
+    assert.match(row.description ?? '', /^Colab T4, at most 8 units · about 1 h 30 min/);
+    assert.equal(row.icon?.codicon, 'clock');
+    assert.match(row.tooltip ?? '', /If none is free after 3 h: this computer\./);
+    assert.doesNotMatch(row.tooltip ?? '', /Memory/);
+    const [long] = tonightSection([ready([run('RUN-001', { remote: { ...remote, machines: 5 }, mem_mb: null })])])?.children ?? [];
+    assert.match(long.tooltip ?? '', /units, on up to 5 machines one after another\./);
+    assert.equal(parseTonight(JSON.stringify(doc([run('RUN-001', { remote: { ...remote, machine: '$(rm)' } })]))), undefined);
+  });
+
+  it('shows a machine that may still run as one red row, and rebuilds its command', () => {
+    const next = (command: string, title = 'x') => project({ next: { kind: 'ready', doc: { waiting_on_human: [
+      { kind: 'machine', id: 'r1', title, source: 's', command, time: null }] } } } as unknown as Partial<ProjectState>);
+    const [row] = machineRows([next('steward compute stop 20261227T0000Z-ab12')]);
+    assert.deepEqual([row.icon?.tone, row.description, row.command], ['failed', 'Open the stop command', 'settleMachine']);
+    assert.equal(machineRows([next('steward compute resume r-1')])[0].description, 'Open the command that finishes the run');
+    const between = next('steward compute resume r-1', 'run r-1 stopped between two Colab machines; no machine is running, its state is saved');
+    const [waits] = machineRows([between]);
+    assert.deepEqual([waits.label, waits.icon?.tone, waits.command, waits.code], ['Colab job paused', 'warning', 'settleMachine', 'steward compute resume r-1']);
+    for (const bad of ['steward compute stop x; rm -rf ~', 'steward compute stop --none-of-these', 'steward compute stop', 'rm x', 'steward compute setup colab']) {
+      assert.equal(machineArgs(bad), undefined, bad);
+      assert.deepEqual(machineRows([next(bad)]), []);
+    }
+    assert.deepEqual(machineRows([project({})]), []);
   });
 });

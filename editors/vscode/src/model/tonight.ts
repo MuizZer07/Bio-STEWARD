@@ -8,6 +8,16 @@ import type { ProjectState, ViewNode } from './views';
 export const TONIGHT_CLI = '1.4.0';
 export const LAST_PUSH_FILE = '.steward/last-push.json';
 
+// CLI 1.7.0: a run on a rented machine, and the second choice that is part of its approval.
+export interface RemoteRun {
+  readonly machine: string;
+  readonly high_mem: boolean;
+  readonly max_hours: number;
+  readonly max_units: number;
+  readonly machines?: number;
+  readonly second?: { readonly machine: string; readonly after_hours: number };
+}
+
 export interface ReadyRun {
   readonly id: string;
   readonly title: string;
@@ -22,6 +32,7 @@ export interface ReadyRun {
   readonly fits: boolean;
   readonly reasons: readonly string[];
   readonly start_min: number | null;
+  readonly remote?: RemoteRun | null;
   readonly calibration: { readonly runs: number; readonly ratio: number | null; readonly adjusted_min: number | null };
 }
 
@@ -45,6 +56,15 @@ const minutes = (value: unknown): value is number | null => value === null || (t
 const textOrNull = (value: unknown): value is string | null => value === null || text(value);
 const texts = (value: unknown): value is string[] => Array.isArray(value) && value.every(text);
 
+const isRemote = (value: unknown): value is RemoteRun => {
+  const run = value as Partial<RemoteRun> | null;
+  const second = run?.second;
+  return Boolean(run) && typeof run === 'object' && text(run?.machine) && /^[A-Za-z0-9]{1,12}$/.test(run.machine) && typeof run.high_mem === 'boolean'
+    && typeof run.max_hours === 'number' && typeof run.max_units === 'number' && (run.machines === undefined || typeof run.machines === 'number')
+    && (second === undefined || (text(second?.machine) && /^[A-Za-z0-9]{1,12}$/.test(second.machine) && typeof second.after_hours === 'number'));
+};
+const machineName = (machine: string): string => machine === 'here' ? 'this computer' : machine === 'cpu' ? 'Colab CPU' : `Colab ${machine}`;
+
 function json(raw: string): Record<string, unknown> | undefined {
   try {
     const value: unknown = JSON.parse(raw);
@@ -66,7 +86,8 @@ export function parseTonight(raw: string): TonightDocument | undefined {
     && (run.command === null || texts(run.command)) && textOrNull(run.runbook) && minutes(run.estimate_min) && minutes(run.mem_mb)
     && textOrNull(run.slot) && ['none', 'local', 'paid'].includes(run.cost as string) && ['ready', 'approved'].includes(run.state as string)
     && (run.cwd === null || (text(run.cwd) && projectRelativePath(run.cwd))) && typeof run.fits === 'boolean'
-    && texts(run.reasons) && minutes(run.start_min) && run.calibration && minutes(run.calibration.adjusted_min));
+    && texts(run.reasons) && minutes(run.start_min) && run.calibration && minutes(run.calibration.adjusted_min)
+    && (run.remote === undefined || run.remote === null || isRemote(run.remote)));
   return good ? doc as unknown as TonightDocument : undefined;
 }
 
@@ -97,6 +118,13 @@ export function startArgs(id: string): readonly string[] {
   return ['run', '--queue', id];
 }
 
+// 1.7.0: a rented machine that nobody looks after. The command is rebuilt here from two known words and a checked run ID.
+const RENTED = /^steward compute (stop|resume) ([A-Za-z0-9-]{1,80})$/;
+export const machineArgs = (command: string): readonly string[] | undefined => {
+  const found = RENTED.exec(command);
+  return found && !found[2].startsWith('-') ? ['compute', found[1], found[2]] : undefined;
+};
+
 export interface TonightProject { readonly root: string; readonly name: string; readonly state: ProjectState }
 
 export function tonightSection(projects: readonly TonightProject[]): ViewNode | undefined {
@@ -112,18 +140,21 @@ export function tonightSection(projects: readonly TonightProject[]): ViewNode | 
       const when = !run.fits ? 'needs more memory than allowed' : run.start_min === 0 && !beside.length ? 'starts first' : beside.length ? `runs with #${beside.join(' and #')}`
         : run.start_min === null ? 'starts last' : `starts after ${duration(run.start_min)}`;
       const approved = run.state === 'approved';
+      const remote = run.remote ?? undefined;
       const usual = run.calibration.adjusted_min === null ? undefined
         : `Earlier runs like it suggest about ${duration(run.calibration.adjusted_min)}.`;
       return {
         id: `today/tonight/${root}/${run.id}`, kind: 'today-run', root, code: run.id, command: approved ? 'startRun' : 'approveRuns',
         messageKeys: [run.id], folder: run.cwd ?? undefined, label: `${place.get(run.id)}. ${run.title}`,
-        description: [many ? name : undefined, duration(run.estimate_min), when, run.cost === 'paid' ? 'paid' : undefined,
-          approved ? 'approved' : undefined].filter(Boolean).join(' · '),
+        description: [many ? name : undefined, remote && approved ? 'approved' : undefined, remote ? `${machineName(remote.machine)}, at most ${remote.max_units} units` : undefined,
+          `${remote && run.estimate_min !== null ? 'about ' : ''}${duration(run.estimate_min)}`, when, run.cost === 'paid' ? 'paid' : undefined, !remote && approved ? 'approved' : undefined].filter(Boolean).join(' · '),
         icon: approved ? { codicon: 'pass', tone: 'passed' }
-          : !run.fits || run.cost === 'paid' || run.estimate_min === null || run.mem_mb === null ? { codicon: 'warning', tone: 'warning' } : { codicon: 'clock' },
+          : !run.fits || run.cost === 'paid' || run.estimate_min === null || (run.mem_mb === null && !remote) ? { codicon: 'warning', tone: 'warning' } : { codicon: 'clock' },
         tooltip: [run.command ? run.command.join(' ') : `Follow ${run.runbook}`,
           run.cwd ? `Folder: ${run.cwd}.` : undefined,
-          `Memory: ${run.mem_mb === null ? 'unknown' : `${Math.round(run.mem_mb)} MB`}. Slot: ${run.slot ?? 'none'}.`, usual,
+          remote ? `Runs on ${machineName(remote.machine)}${remote.high_mem ? ' with high memory' : ''}, at most ${duration(remote.max_hours * 60)} and ${remote.max_units} units${remote.machines ? `, on up to ${remote.machines} machines one after another` : ''}.${
+            remote.second ? ` If none is free after ${duration(remote.second.after_hours * 60)}: ${machineName(remote.second.machine)}.` : ''}` : undefined,
+          remote ? undefined : `Memory: ${run.mem_mb === null ? 'unknown' : `${Math.round(run.mem_mb)} MB`}. Slot: ${run.slot ?? 'none'}.`, usual,
           run.reasons.length ? `Order: ${run.reasons.join('; ')}.` : undefined,
           run.cost === 'paid' ? 'This run costs money and also needs your signature.' : undefined,
           approved ? 'Click to put the start command in a terminal. It does not press Enter.'
@@ -146,6 +177,31 @@ export function tonightSection(projects: readonly TonightProject[]): ViewNode | 
     description: [`${count} ${count === 1 ? 'run' : 'runs'}`, typeof total === 'number' ? `about ${duration(total)}` : undefined].filter(Boolean).join(' · '),
     tooltip: 'Long runs that are ready and wait for your approval.',
   };
+}
+
+export function machineRows(projects: readonly TonightProject[]): ViewNode[] {
+  return projects.flatMap(({ root, name, state }): ViewNode[] => (state.next?.kind === 'ready' ? state.next.doc.waiting_on_human : [])
+    .flatMap((entry): ViewNode[] => {
+      const args = entry.kind === 'machine' ? machineArgs(entry.command) : undefined;
+      if (!args) return [];
+      const resume = args[1] === 'resume';
+      if (/between two Colab machines/.test(entry.title ?? '')) return [{
+        id: `today/machine/${root}/${args[2]}`, kind: 'today-machine', root, code: entry.command, command: 'settleMachine',
+        label: 'Colab job paused',
+        description: [projects.length > 1 ? name : undefined, 'Show the command that continues it'].filter(Boolean).join(' · '),
+        icon: { codicon: 'debug-pause', tone: 'warning' },
+        tooltip: [`Run ${args[2]} stopped between two machines. No machine is running and no units are used. Its saved state is on this computer.`,
+          'Click to put the command in a terminal. Nothing continues until you press Enter there.'].join('\n'),
+      }];
+      return [{
+        id: `today/machine/${root}/${args[2]}`, kind: 'today-machine', root, code: entry.command, command: 'settleMachine',
+        label: 'Colab may still be using your units',
+        description: [projects.length > 1 ? name : undefined, resume ? 'Open the command that finishes the run' : 'Open the stop command'].filter(Boolean).join(' · '),
+        icon: { codicon: 'error', tone: 'failed' },
+        tooltip: [`The rented machine of run ${args[2]} may still be running.`, resume ? 'Its job was not finished when Bio-STEWARD stopped looking after it. The command takes the run up again, then stops the machine.'
+          : 'The command stops this one machine and asks Colab to confirm it.', 'Click to put the command in a terminal. Nothing stops until you press Enter there.'].join('\n'),
+      }];
+    }));
 }
 
 export function refusedPushRows(projects: readonly TonightProject[], gate: (root: string) => string, now = Date.now()): ViewNode[] {

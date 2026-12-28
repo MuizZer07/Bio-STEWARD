@@ -4,6 +4,7 @@ and `steward diff runs`."""
 from __future__ import annotations
 
 import argparse
+import contextlib
 import re
 import subprocess
 import sys
@@ -266,6 +267,10 @@ def cmd_study(args: argparse.Namespace) -> int:
     root, cfg = _cfg(args)
     if cfg is None:
         return EXIT_USAGE
+    from . import study_move
+
+    if args.study_command in study_move.COMMANDS:  # 1.7.0: a new repository may have no [studies] yet
+        return study_move.command(args, root, cfg)
     if cfg.studies is None:
         print("steward: add a [studies] table to steward.toml (dir = \"development/studies\")", file=sys.stderr)
         return EXIT_USAGE
@@ -712,7 +717,16 @@ def cmd_task(args: argparse.Namespace) -> int:
         print(f"warning: {src} still holds template placeholders in: {', '.join(left)}; fill them before sending",
               file=sys.stderr)
     run_line = br.launch_line(task_text, args.agent, args.output)
-    text = br.brief(task_text, args.agent, root, git, include_run=args.output is None)
+    size = None
+    if (root / "steward.toml").is_file():
+        from .models import load_config
+        from .workload import for_brief
+
+        try:
+            size = for_brief(root, load_config(root), args.agent)
+        except Exception:  # noqa: BLE001 - a brief is complete without it; a bad steward.toml is reported below
+            pass
+    text = br.brief(task_text, args.agent, root, git, include_run=args.output is None, size=size)
     screen_text = text if args.output is None else text + "\n" + run_line
     from . import privacy as pv
     from .cli import _config
@@ -1081,7 +1095,7 @@ def _go_public(root: Path, cfg: Any, args: argparse.Namespace) -> int:
                 raise pb.PublishError(why)
             if pb.resolve_commit(root, f"refs/tags/{tag}") != files.source_commit:
                 raise pb.PublishError("release tag moved since the readiness scan; prepare a fresh plan")
-            pb.check_destination(pub)
+            pb.check_release(root, pub, tag, files)
 
         _confirm_release(root, cfg, args, pb.export_digest(files), pub, tag, owner=args.owner, name=args.name,
                          dev_name=dev, public=args.public, source_commit=files.source_commit,
@@ -1134,7 +1148,11 @@ def cmd_publish(args: argparse.Namespace) -> int:
         return EXIT_USAGE
     if args.release_command == "go-public":
         try:
-            code = _go_public(root, cfg, args)
+            with pb.one_at_a_time(root) if args.apply else contextlib.nullcontext():  # 1.7.0: from the checks to the last step
+                code = _go_public(root, cfg, args)
+        except pb.PublishError as e:
+            print(f"steward: not applied: {e}", file=sys.stderr)
+            code = EXIT_DATAERR
         except BaseException:
             _release_outcome(root, cfg, args, "unknown" if getattr(args, "release_effects_started", False) else "failed")
             raise
@@ -1196,11 +1214,13 @@ def cmd_publish(args: argparse.Namespace) -> int:
 
             print(release_plan.text(root, cfg, args.tag))
             return EXIT_OK
-        def confirm(digest, pub, source_commit):
+        def confirm(digest, pub, files):
+            source_commit = files.source_commit
+
             def before_reserve():  # a predictable refusal never burns the clearance (H3 review)
                 if pb.resolve_commit(root, f"refs/tags/{args.tag}") != source_commit:
                     raise pb.PublishError("release tag moved since the scan; prepare a fresh plan")
-                pb.check_destination(pub)
+                pb.check_release(root, pub, args.tag, files)
 
             _confirm_release(root, cfg, args, digest, pub, args.tag, source_commit=source_commit,
                              before_reserve=before_reserve)
@@ -1255,7 +1275,7 @@ def _preview(root: Path, cfg: Any, args: argparse.Namespace) -> int:
         # 1.6.0 (owner's decision, 2026-12-23): always the signature, as for a release. A program can answer a question at a
         # terminal. Without a clearance this refuses and prints how to prepare one.
         _confirm_release(root, cfg, args, digest, pb.settings(cfg), f"preview:{args.branch}", source_commit=ref,
-                         branch=args.branch, before_reserve=lambda: pb.check_destination(pb.settings(cfg)))
+                         branch=args.branch, before_reserve=lambda: pb.check_preview_destination(pb.settings(cfg), args.branch))
         confirmed = args.branch
     try:
         res = pb.preview(root, cfg, ref, branch=args.branch, push=args.push, confirm_branch=confirmed, expect_digest=digest)

@@ -34,9 +34,19 @@ then run it again with `--authorization TAG`. The signature fits one commit, one
 push goes only to `[publish] remote`, and never to a website or release branch such as `gh-pages` or `main`.
 
 A push stops when your git configuration changes its destination, for example with `url.….insteadOf` (HTTPS to SSH) or any
-`remote.origin.*` setting, even a harmless one such as `prune`. For an https address it also stops when
-`http.curloptResolve` is set or certificate checks are off. Set `[publish] remote` to the address you really use. Steward cannot see a redirect made outside git,
-such as in your SSH configuration, a proxy, a certificate authority of your own or a replaced `git` program.
+`remote.origin.*` setting, even a harmless one such as `prune`. For an https address it also stops when certificate checks are off
+for that address, and for any web address when `http.curloptResolve` gives its host an address by hand. A setting whose address names another host, such as your company's
+own server, does not stop it. Set `[publish] remote` to the address you really use. A push sends the release branch and the release's own tag, whatever `push.followTags` says.
+
+These checks run in the staging folder and on the branch of the push, so a setting that `includeIf` limits to a folder or a branch
+counts too. They run before your signature is used; for a release, its commit and tag are also built once. The check of the destination runs again right before the push. What only the
+server can tell, such as a tag that is already public or a refused sign-in, is seen after the signature is used. One publication of a project runs
+at a time; a second one stops before its signature is used. A preview is staged in a temporary folder.
+A first push that is refused can leave an empty staging clone; it follows your settings when you correct them.
+
+Use an https address: with `http://` nothing checks which computer answers. Steward cannot see a redirect made outside git, such as in your SSH configuration, a proxy, a certificate authority of your own, a
+redirect that your server sends, or a replaced `git` program. It also does not check git settings that name a program for the connection (`core.sshCommand`,
+`GIT_SSH_COMMAND`, `core.gitProxy`) or that add a header (`http.extraHeader`).
 
 ## Publish a release
 ```bash

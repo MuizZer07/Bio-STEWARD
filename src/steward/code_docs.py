@@ -312,6 +312,7 @@ CODE_DOCS: dict[str, str] = {
     "R-32.failed": "a recorded run exited with a failed status",
     "R-32.interrupted": "a recorded run was interrupted before finishing; recover or rerun it",
     "R-32.killed": "a recorded run was killed (for example by a wall-time, memory, or hang limit)",
+    "R-32.lost": "a run on a rented machine ended because its machine was gone (its approved time was over, or the provider took it back); it has no result",
     "R-32.local_slot": "a run used a local slot instead of sharing the repository's permit slots",
     "R-32.output_changed": "a run's recorded output file changed after the run finished",
 

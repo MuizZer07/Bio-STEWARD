@@ -235,7 +235,8 @@
             "task_running",
             "task_ordered",
             "task_review",
-            "task_limited"
+            "task_limited",
+            "machine"
           ],
           "title": "Kind",
           "type": "string"

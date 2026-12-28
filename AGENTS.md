@@ -58,6 +58,14 @@ applications of it; where they differ, the constitution wins.
   - v1.6.0, passkey first (CLI and extension), per [RELEASE_v1.6.0_SPEC](development/design/RELEASE_v1.6.0_SPEC.md), parts A to D
     without B2 (Muiz, 2026-12-23: "yes, add my passkey and go ahead with 1.6.0").
 
+  - v1.7.0, runs on Google Colab, per [RELEASE_v1.7.0_SPEC](development/design/RELEASE_v1.7.0_SPEC.md): sprints 0 to 4,
+    **and of sprint 5 the preparation only** (Muiz, 2026-12-26: "yes, GO for sprint 0"; "GO" for sprint 1; 2026-12-27: "GO for
+    sprint 2, with both rules as suggested"; "Yes and Keep going with the sprints", with open consumer requests added to the release).
+
+  - Steward Cuts 0.2.0, the `film` look, part of 1.7.0: per [RELEASE_cuts_0.2.0_SPEC](development/design/RELEASE_cuts_0.2.0_SPEC.md)
+    (Muiz, 2026-12-27: "1.7.0 should also release an update to the steward cuts"; "GO, install Blender and build the desk clip"; "yes, keep Blender and finish the desk clip").
+    GO so far: slices 1 and 2. Each later slice waits for its own GO.
+
   Granted by Muiz, 2026-11-23 (v0.6.3 and v0.7: "You go ahead with next release with the fixes and our roadmap";
   v0.8: "yes, go ahead with v0.8 after the release"; 0.9.0: "Can we go for 0.9.0 with the deferred ones althogethar
   after 0.8.1 … lets release this and keep working towards our 0.9.0 goals").

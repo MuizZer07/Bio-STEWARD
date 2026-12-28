@@ -208,7 +208,7 @@ export type NodeKind =
   | 'sprint' | 'sprint-task' | 'sprint-task-waiting' | 'sprint-detail' | 'sprint-check' | 'sprint-events' | 'sprint-event'
   | 'today-note' | 'today-project' | 'today-notifications' | 'notification-unread' | 'notification-read'
   | 'today-start' | 'today-tidy' | 'today-see-all' | 'today-resume' | 'today-milestone' | 'today-section' | 'today-item'
-  | 'today-run' | 'today-push'
+  | 'today-run' | 'today-push' | 'today-machine'
   | 'task-note' | 'task-project' | 'task-group' | 'task-file'
   | 'tokens-note' | 'tokens-project' | 'tokens-setup' | 'tokens-total' | 'tokens-task' | 'tokens-model' | 'tokens-group'
   | 'tokens-item' | 'tokens-issue' | 'tokens-use-folder' | 'tokens-empty'
@@ -247,7 +247,7 @@ export interface ViewNode {
     | 'openFile' | 'openTokenSettings' | 'openTaskFile' | 'openDecisionLog' | 'useTokenFolder' | 'startTokenWindow'
     | 'openNotification' | 'upgradeCli' | 'runFirstCheck' | 'installCli' | 'setupProject'
     | 'openFolder' | 'manageTrust' | 'redetectCli' | 'showChecks' | 'todayList' | 'pullMessages' | 'showWorkTask'
-    | 'approveRuns' | 'startRun';
+    | 'approveRuns' | 'startRun' | 'settleMachine';
   // The project root a command acts on (the Today panel shows several projects at once).
   readonly root?: string;
   // The notification ID for `openNotification` and per-item read/unread actions.

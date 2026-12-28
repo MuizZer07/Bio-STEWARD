@@ -193,8 +193,8 @@ def test_one_entry_is_approved_by_signature_once(cli, repo, monkeypatch):
     monkeypatch.chdir(repo)
     monkeypatch.setattr(rtc, "is_human", lambda: False)
     a, b = add(cli, "a"), add(cli, "b")
-    err = cli("runs", "approve", a)[2]
-    obj = err.split("--object ")[1].split()[0]
+    item = run_queue.fold(run_queue.read(repo, load_config(repo)))[a]
+    obj = run_queue.digest(item, run_queue.scripts(repo, item))
     tag = approve(cli, repo, "run.approve", obj)
     assert cli("runs", "approve", b, "--authorization", tag)[0] != 0  # signed for the other entry
     code, _, err = cli("runs", "approve", a, "--authorization", tag)

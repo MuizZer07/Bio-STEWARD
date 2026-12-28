@@ -5,12 +5,15 @@
       "baseline": "cccccccccccccccccccccccccccccccccccccccc",
       "keys": [
         {
+          "fingerprint": "SHA256:/p0CbeE3dk2SyW1OXXsThGc12ezDVD8eGw2/vtztDfk",
           "hardware": "yes",
           "principal": "demo",
           "type": "sk-ssh-ed25519@openssh.com"
         }
       ],
-      "schema": "steward.authorize_keys/0.1"
+      "schema": "steward.authorize_keys/0.1",
+      "signers_found": true,
+      "trust_root": "working-tree"
     }
   },
   "authorize list": {

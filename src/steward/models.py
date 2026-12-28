@@ -309,6 +309,26 @@ class RunSection(Strict):
     slots_dir: str | None = None  # SR-001: a directory shared by checkouts (~ expanded); STEWARD_SLOTS_DIR overrides
 
 
+class ColabSection(Strict):
+    """Google Colab in this project (1.7.0). Without this section it is off."""
+
+    upload: list[str] = Field(default_factory=list)  # the only files that may leave this computer; empty: none
+    accelerators: list[Literal["cpu", "T4", "L4"]] = Field(default_factory=lambda: ["cpu", "T4"], min_length=1)
+    max_hours: float = Field(default=6, gt=0, le=24)
+
+    @field_validator("upload")
+    @classmethod
+    def _inside(cls, v: list[str]) -> list[str]:
+        for pattern in v:
+            if not pattern.strip() or pattern.startswith(("/", "~", "\\")) or ":" in pattern or ".." in pattern.replace("\\", "/").split("/"):
+                raise ValueError(f"{pattern!r} must be a pattern inside the repository")
+        return v
+
+
+class ComputeSection(Strict):
+    colab: ColabSection | None = None
+
+
 class PolicySection(Strict):
     """Signed authorizations and the policy baseline (RELEASE_v0.4_SPEC §3)."""
 
@@ -1050,6 +1070,7 @@ class StewardConfig(Strict):
     talk: dict[str, TalkSection] = Field(default_factory=dict)
     video: dict[str, VideoSection] = Field(default_factory=dict)  # 1.5.0
     run: RunSection | None = None
+    compute: ComputeSection | None = None  # 1.7.0
     policy: PolicySection | None = None
     spend: SpendSection | None = None
     integrity: IntegritySection | None = None

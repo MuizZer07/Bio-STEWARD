@@ -50,6 +50,8 @@ What R-75 catches:
 | Mixed GRCh37 and GRCh38 across studies (`consistent = ["genome"]`) | **INCOMPLETE** `inconsistent_references` |
 | Froze a study with a file not fingerprinted | **FAIL** |
 
+A study that moves to its own repository, or ends: [Move or close a study](move-or-close-a-study.md).
+
 ## Research-direction records (`[research]`, R-76, advisory)
 | Kind | For | Command |
 |---|---|---|

@@ -6,6 +6,8 @@ Bio-STEWARD is a development tool. Your project keeps its own build, test comman
 2. Run `steward init --skills .agents/skills`. An existing `steward.toml` is preserved. Existing AGENTS instructions without a Steward block are preserved unless `--agents-md` is requested. Review the marked AGENTS and gitignore blocks and any newly created records. Configure document, dataset, run and gate settings for the layout you already use.
 3. Run `steward check --summary`. Review the results against the project's existing checks. Add `steward check --summary` as an independent CI command only after reviewing the verdict and required gate. Existing CI remains the source of its own test results. Review any hooks before enabling them.
 
+To bring a study with older freezes and runs from another repository, see [Move or close a study](move-or-close-a-study.md).
+
 ## Remove the integration
 
 First export or retain project decisions, evidence, run records and signed authorization history so the work stays traceable after removal. Review the original dry-run list and the repository diff. Remove only configuration and copies that were introduced for this integration and that you no longer need. For the default setup this includes `steward.toml`, newly created `development/DECISIONS.md`, `development/templates/task.md`, optional contract/prior-work templates, and installed skill folders. The optional paper and talk goals also create their named scaffold files. Keep files that have since become research records.

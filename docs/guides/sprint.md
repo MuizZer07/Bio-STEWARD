@@ -410,6 +410,14 @@ The sprint ledger (`development/sprints/<id>.jsonl`) and the run ledger are writ
 sprint runs, so `git status` shows them changed. Commit them with each merge of a task's branch, and once more with
 the report.
 
+## How long will it take?
+
+`steward sprint estimate day1` lists the tasks left: how long one attempt may take, which coding agent can do it now, and what can run meanwhile. It starts nothing.
+
+- **The range** is the middle 8 of 10 of that agent's finished attempts in this project, and says how many there were. Below five it is unknown, and then there is no total.
+- **It does not know the size of your new task.** A task much larger than the usual ones takes longer; split it.
+- What is left of an agent's plan is not known. Steward learns of a limit when the agent reports one.
+
 ## 4. Report and merge
 `steward sprint report day1` writes `development/sprints/day1-report.md`: each task, its agent, its state, its
 checks, whether its branch is merged (read from git), and the branches still waiting for your merge. Review and merge

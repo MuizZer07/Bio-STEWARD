@@ -25,6 +25,8 @@ steward rtc status                 # slots busy and queued, notices, a ground st
 ```
 - A **ground stop** is active: start nothing; tell the human and wait. Only a person lifts it.
 - A **traffic advisory** names your task: tell the human before you merge; coordinate, never overwrite.
+- `steward compute status`: Colab units and machines. Unknown is not zero. Setup and sign-in are the human's.
+  "May still be running": give the `compute stop` or `compute resume` command it names, at once.
 
 ## 2. Ask for a slot
 ```bash

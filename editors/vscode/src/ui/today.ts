@@ -19,7 +19,7 @@ import { copyText } from './clipboard';
 import { type InboxEntry } from '../model/inbox';
 import { newestFirst } from '../model/order';
 import { handoffRows, inboxRow, tidyRows, todaySections, unreadRows, type TodayList } from '../model/todaySections';
-import { refusedPushRows, startArgs, tonightSection } from '../model/tonight';
+import { machineArgs, machineRows, refusedPushRows, startArgs, tonightSection } from '../model/tonight';
 import { scriptFreeStyle } from '../model/webviewStyle';
 import { escapeHtml } from './explain';
 import { NodeTree } from './tree';
@@ -86,6 +86,16 @@ export function stageRunStart(project: Project, id: string, folder?: string): vs
   return terminal;
 }
 
+export function stageMachine(project: Project, command: string): vscode.Terminal | undefined {
+  const args = machineArgs(command);
+  if (!args) return;
+  const terminal = vscode.window.createTerminal({ name: 'Rented machine', cwd: project.root });
+  terminal.show();
+  terminal.sendText(['steward', ...args].join(' '), false);
+  void vscode.window.showWarningMessage('Press Enter in the terminal. Until then the machine may go on using your units.');
+  return terminal;
+}
+
 const LIST_TITLES: Record<TodayList, string> = { handoffs: 'Where you left off', inbox: 'Needs you', tidy: 'Tidy up' };
 
 export class TodayView implements vscode.Disposable {
@@ -121,7 +131,7 @@ export class TodayView implements vscode.Disposable {
     this.#lists = { handoffs, tidy, inbox: inboxRows };
     this.tree.set(todaySections(this.firstUse(), handoffs, trusted ? includeWatchdog(unreadRows(inbox, available.length > 1, now)) : [],
       trusted && inbox.some((entry) => entry.read), tidy, tidy.length,
-      { push: refusedPushRows(available, this.gate, now), tonight: tonightSection(available) }));
+      { push: [...machineRows(available), ...refusedPushRows(available, this.gate, now)], tonight: tonightSection(available) }));
     for (const [list, panel] of this.#panels) this.#render(list, panel);
   }
 

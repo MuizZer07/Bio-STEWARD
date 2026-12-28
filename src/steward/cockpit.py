@@ -1016,6 +1016,12 @@ def next_doc(root: Path, cfg: Any, now: dt.datetime) -> dict[str, Any]:
         elif q["state"] == "unverified":
             human.append(_entry("signature", q["nonce"], _unverified_title(q), q["path"],
                                 "steward authorize pending", _mtime(root / q["path"])))
+    from . import remote, run_queue
+
+    for r in remote.open_runs(root, run_queue.run_entries(root, cfg)):  # 1.7.0 B: never silent about a machine that uses units
+        human.append(_entry("machine", r["run"], f"run {r['run']} stopped between two Colab machines; no machine is running, its state is saved" if r.get("between")
+                            else f"the Colab machine of run {r['run']} may still be running and using units",
+                            run_queue._section(cfg).ledger, r["command"]))
     if handoff:
         seen: set[str] = set()
         for decision in questions(handoff_text, handoff):

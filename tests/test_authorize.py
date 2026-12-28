@@ -2,6 +2,7 @@
 repository (hardware-key prompts cannot be automated; the tests say so). Skipped without git or ssh-keygen."""
 
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -226,6 +227,38 @@ def test_policy_matches_baseline_and_keys_reported(cli, repo):
     res = one(rep, "R-33")
     assert res["status"] == "PASS" and "R-33.signer" in codes(res)
     assert "hardware-backed: unknown" in cli("authorize", "keys")[1]
+
+
+def test_keys_come_from_the_same_trust_root_as_r33(cli, repo, tmp_path):
+    """The pin holds two keys; the file baseline has no signers file."""
+    path = repo / "development/allowed_signers"
+    path.write_text(path.read_text() + f'phone@example.org namespaces="git" {keygen(tmp_path / "second")}\n')
+    sh(repo, "git", "commit", "-qam", "second key")
+    assert cli("authorize", "pin")[0] == 0
+    pinned = sh(repo, "git", "rev-parse", "HEAD").strip()
+    sh(repo, "git", "checkout", "-q", "--orphan", "released")
+    sh(repo, "git", "rm", "-q", "--cached", "development/allowed_signers")
+    sh(repo, "git", "commit", "-qm", "a release without signers")
+    text = (repo / "steward.toml").read_text()
+    (repo / "steward.toml").write_text(text.replace('baseline = "main"', 'baseline = "released"'))
+    code, out, err = cli("authorize", "keys")
+    assert code == 0 and "Pinned by you" in out and pinned in out, err
+    r33 = [d["message"] for d in one(cli.check(repo)[1], "R-33")["details"] if d["code"] == "R-33.fingerprint"]
+    assert len(r33) == 2 and all(m.split()[0] in out and m.split()[2] in out for m in r33)
+    data = json.loads(cli("authorize", "keys", "--format", "json")[1])
+    assert (data["trust_root"], data["signers_found"], data["baseline"], len(data["keys"])) == ("user", True, pinned, 2)
+
+    (repo.parent / "config-home/trust.toml").unlink()  # not pinned: the file baseline, named, and it has no signers file
+    out = cli("authorize", "keys")[1]
+    assert "Not pinned" in out and "released = " in out and "No signers file" in out and "(none)" not in out
+    data = json.loads(cli("authorize", "keys", "--format", "json")[1])
+    assert (data["trust_root"], data["signers_found"], data["keys"]) == ("working-tree", False, [])
+
+
+def test_keys_with_an_unreadable_pin_say_so(cli, repo):
+    (repo.parent / "config-home/trust.toml").write_text("[")
+    code, out, err = cli("authorize", "keys")
+    assert code == 1 and "cannot be read" in err and "@" not in out
 
 
 def test_no_baseline_is_unknown(cli, repo):

@@ -238,16 +238,19 @@ def signer_lines(signers: bytes) -> list[dict[str, Any]]:
     return out
 
 
-def fingerprints(signers: bytes) -> list[str]:
+def _fingerprint(blob: bytes | None) -> str | None:
     import base64
 
+    return None if blob is None else "SHA256:" + base64.b64encode(hashlib.sha256(blob).digest()).decode().rstrip("=")
+
+
+def fingerprints(signers: bytes) -> list[str]:
     out = []
     for k in signer_lines(signers):
         if k["blob"] is None:
             out.append(f"line {k['line']} is not a readable signer line")
             continue
-        fp = base64.b64encode(hashlib.sha256(k["blob"]).digest()).decode().rstrip("=")
-        out.append(f"{k['principal']} {k['type']} SHA256:{fp}"
+        out.append(f"{k['principal']} {k['type']} {_fingerprint(k['blob'])}"
                    + (" (cert-authority: may name further keys)" if "cert-authority" in k["options"].lower() else ""))
     return out
 
@@ -1012,9 +1015,9 @@ def added_keys(root: Path, cfg: Any, obj: str) -> list[str]:
     return [f for f in fingerprints(data) if f not in old]
 
 
-def signer_keys(text: str) -> list[dict[str, str]]:
+def signer_keys(text: str) -> list[dict[str, Any]]:
     return [{"principal": k["principal"], "type": k["type"],
-             "hardware": "yes" if k["type"].startswith("sk-") else "unknown (software or agent key)"}
+             "hardware": "yes" if k["type"].startswith("sk-") else "unknown (software or agent key)", "fingerprint": _fingerprint(k["blob"])}
             for k in signer_lines(text.encode())]
 
 

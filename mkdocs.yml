@@ -77,9 +77,11 @@ nav:
       - Make a research video: guides/video.md
       - Leave a sprint running (unattended sprints): guides/unattended-sprints.md
       - Keep a long run for tonight (the run queue): guides/overnight-runs.md
+      - Connect Google Colab: guides/colab.md
       - Share reference snapshots: guides/reference-snapshots.md
       - Check performance, figure quality and adoption: guides/sprint8-checks.md
       - Adopt or remove integration: guides/adopt-existing.md
+      - Move or close a study: guides/move-or-close-a-study.md
       - Enforcement boundaries: guides/enforcement.md
       - Progress Audit: guides/progress-audit.md
       - GitHub Action, pre-commit and the plugin: guides/integrations.md

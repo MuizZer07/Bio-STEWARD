@@ -16,6 +16,7 @@ Every `steward` command with its one-line purpose. `steward COMMAND --help` list
 | `steward charts` | the SVG charts this project can draw, each with the command that prints it |
 | `steward check` | evaluate the rules; read-only |
 | `steward compare` | compare two recorded pipeline runs |
+| `steward compute` | cloud compute you already have (Google Colab): connect it, see what is left and running |
 | `steward constitution` | print the Bio-STEWARD constitution (C-1) |
 | `steward data` | public data: fetch with provenance into a study |
 | `steward decisions` | recorded decisions and open questions with their options |

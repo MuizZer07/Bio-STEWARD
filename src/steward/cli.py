@@ -324,7 +324,7 @@ def build_parser() -> argparse.ArgumentParser:
     pu = sub.add_parser("run", parents=[common], help="run a command under resource limits and record it")
     pu.add_argument("--slot", help="concurrency slot from [run] slots")
     pu.add_argument("--wait", action="store_true", help="wait for a free slot instead of refusing")
-    pu.add_argument("--wait-timeout", type=float, metavar="SECONDS", help="wait at most this long for a free slot, then refuse (exit 75)")
+    pu.add_argument("--wait-timeout", type=float, metavar="SECONDS", help="wait at most this long for a free slot, or for a free Colab machine, then stop")
     pu.add_argument("--wall", type=float, metavar="S")
     pu.add_argument("--mem", type=float, metavar="MB")
     pu.add_argument("--hang", type=float, metavar="S", help="kill after S seconds without output")
@@ -571,6 +571,7 @@ def build_parser() -> argparse.ArgumentParser:
     spl.add_argument("--start", help="window start, ISO with time zone (default: now)")
     spl.add_argument("--hours", type=float, default=8.0)
     for name, hlp in (("check", "validate a sprint file"), ("status", "each task's state, from the sprint ledger"),
+                      ("estimate", "how long the tasks left may take, from earlier ones, and which agent can do each now"),
                       ("report", "write and print the sprint's report"), ("signatures", "the signatures the tasks need")):
         x = spsub.add_parser(name, parents=[common], help=hlp)
         x.add_argument("id")
@@ -668,6 +669,9 @@ def build_parser() -> argparse.ArgumentParser:
     stf.add_argument("--write", action="store_true")
     stf.add_argument("--accept", metavar="PATH", help="record a changed file's new bytes on purpose")
     add_json_format(stf, "study fingerprint", write_option="--write")
+    from . import study_move
+
+    study_move.add_parsers(stsub, common)
     pst_ = sub.add_parser("stranger-test", parents=[common],
                           help="a newcomer's first hour with a release, by an agent that has never seen it")
     stsub_ = pst_.add_subparsers(dest="stranger_command", required=True, parser_class=_Parser)
@@ -821,6 +825,9 @@ def build_parser() -> argparse.ArgumentParser:
     from . import run_queue  # 1.4.0 B1, B2: long runs kept for later
 
     run_queue.add_parser(sub, common, _Parser)
+    from . import compute  # 1.7.0 A: Google Colab
+
+    compute.add_parser(sub, common, _Parser)
     pst = sub.add_parser("story", parents=[common],
                          help="the facts the records hold for the project's plain-language story, each with its source")
     pst.add_argument("--for", dest="audience", choices=["newcomer", "paper", "talk", "report"], default="newcomer",
@@ -1294,6 +1301,10 @@ def _dispatch(args: argparse.Namespace) -> int:
             from .run_queue import command
 
             return command(args, _config)
+        if args.command == "compute":
+            from .compute import command
+
+            return command(args, _config)
         if args.command == "researcher":
             from . import researcher_cli
 
@@ -1524,6 +1535,9 @@ def cmd_init(args: argparse.Namespace) -> int:
         added += _kit_table(root, "video", args.video, paper=args.paper)
     for t in added:
         print(f"append         steward.toml  [{t}]")
+    from .study_move import warn_created
+
+    warn_created(root, [a.path for a in acts if a.verb == "create"])  # 1.7.0: a global *.md rule loses them silently
     print("Next:\n" + "\n".join(f"  {i}. {st}" for i, st in enumerate(_init_next(goals), start=1)))
     return _offer_delegation(args, root)
 
@@ -2234,6 +2248,16 @@ def cmd_run(args: argparse.Namespace) -> int:
         args.queue_item, args.slot = item, item["slot"]
         args.label = args.label or item["label"] or args.queue
         args.estimate_min = args.estimate_min if args.estimate_min is not None else item["estimate_min"]
+        if item["remote"]:  # 1.7.0 B: the approval holds the limits; those of this computer do not reach the machine
+            if any(v is not None for v in (args.wall, args.mem, args.hang, args.hang_cpu, args.disk_free, args.socket_timeout)) or args.input or args.output:
+                print("steward: a run on Colab has the hours, units, files and outputs that were approved; leave the limits, --input and --output out",
+                      file=sys.stderr)
+                return EXIT_USAGE
+            if args.metrics and args.metrics not in item["remote"]["outputs"]:
+                print(f"steward: {args.metrics} is not brought back from Colab: only a declared --output of the entry can be --metrics", file=sys.stderr)
+                return EXIT_USAGE
+            args.input, args.output = sorted(item["approval"]["code"] or {}), list(item["remote"]["outputs"])
+            print("steward: this computer's limits ([run] wall, memory, silence) do not apply on Colab; the approved hours and units do", file=sys.stderr)
     if not cmd:
         print("steward: give the command after --, e.g. steward run --wall 600 -- python train.py", file=sys.stderr)
         return EXIT_USAGE
@@ -2267,14 +2291,12 @@ def cmd_run(args: argparse.Namespace) -> int:
     if (grounded := rtc.refuse_if_ground_stop()) is not None:  # RTC N4: no new departures; running jobs continue
         print(f"steward: {grounded}", file=sys.stderr)
         return rtc.EXIT_GROUND_STOP
+    if args.wait_timeout is not None and not 0 <= args.wait_timeout < float("inf"):
+        print("steward: --wait-timeout must be a finite, non-negative number of seconds", file=sys.stderr)
+        return EXIT_USAGE
     if args.slot:
         if args.slot not in rc.slots:
             print(f"steward: unknown slot {args.slot!r}; configured: {', '.join(sorted(rc.slots)) or 'none'}", file=sys.stderr)
-            return EXIT_USAGE
-        import math as _math
-
-        if args.wait_timeout is not None and (not _math.isfinite(args.wait_timeout) or args.wait_timeout < 0):
-            print("steward: --wait-timeout must be a finite, non-negative number of seconds", file=sys.stderr)
             return EXIT_USAGE
         slot = runner.Slot(root, args.slot, rc.slots[args.slot], rc.slots_dir)
         holder = {"project": cfg.steward.project, "label": args.label, "estimate_min": args.estimate_min}
@@ -2329,6 +2351,7 @@ def _undeclared_inputs(root: Path, cmd: list[str], args: argparse.Namespace) -> 
 def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop, inferred=()) -> int:
     import os as _os
     import signal as _signal
+    import time as _time
 
     import psutil as _ps
 
@@ -2356,6 +2379,7 @@ def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop
     inherited = _os.environ.pop(runner.SPRINT_FD, None) if sprint_run else None
     agent = _os.environ.pop(blackouts.SPRINT_AGENT, None) if sprint_run else None
     control = None
+    remote = args.queue_item if args.queue and args.queue_item["remote"] else None
     if inherited is not None:
         pipe = int(inherited)
         _os.set_blocking(pipe, False)
@@ -2394,17 +2418,35 @@ def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop
             # the declared outputs before the command: a later check can tell whether this run wrote them (J6)
             "outputs_before": {o: {"sha256": runner.sha_file(root / o),
                                    "mtime_ns": (root / o).stat().st_mtime_ns if (root / o).is_file() else None} for o in sorted(args.output)},
-            "limits": dict(limits.__dict__), "estimate_min": args.estimate_min, "contract": args.contract,
-            "code": {a: runner.sha_file(root / a) for a in sorted(set(cmd)) if not a.startswith("-") and _in_repo_file(root, cwd, a)},
+            **({"remote": remote["remote"]} if remote else {}),
+            "limits": {} if remote else dict(limits.__dict__), "estimate_min": args.estimate_min, "contract": args.contract,
+            "code": {a: runner.sha_file(root / a) for a in sorted(set(cmd)) if not a.startswith("-") and _in_repo_file(root, cwd, a)
+                     and (not remote or a in args.input)},  # 1.7.0: on a rented machine, only what goes along
         })
         log_rel = f"{rc.logs.rstrip('/')}/{run_id}.log"
+        outcome, tried = None, None
         if "sig" in stop:  # signalled during setup: the job never starts, and the run is still recorded
             outcome = runner.Outcome("interrupted", None, 0.0, 0.0,
                                      f"interrupted by {_signal.Signals(stop['sig']).name} before the job started",
                                      {"signal": stop["sig"]})
-        else:
+        elif remote:
+            from .remote_chain import start
+
+            until = run_queue._until(remote["approval"]).timestamp()
+            outcome = start(root, remote, run_id, stop, lambda kind, body: led.append(kind, {"run": run_id, **body}), root / log_rel, until,
+                            lambda: run_queue.still_approved(root, cfg, remote), lambda: run_queue.still_approved(root, cfg, remote, later=True), args.wait_timeout)
+            if outcome.details["remote"].get("here"):  # the approved second choice: this computer, with its own limits
+                tried, remote = outcome.details["remote"], None
+                if run_queue.scripts(root, args.queue_item) != (args.queue_item["approval"]["code"] or {}):
+                    outcome = runner.Outcome("failed", None, 0.0, 0.0, "a file changed after it was approved")
+                else:
+                    outcome = None
+        if outcome is None:
             try:
+                from .log_watch import LogWatch
+
                 outcome = runner.execute(cmd, cwd, limits, root / log_rel, env=job_env, stop=stop,
+                                         **({} if agent or control else {"look": LogWatch()}),  # an agent's transcript quotes failures all the time
                                          **({"control": control} if control else {}),
                                          **({"spawn": spawn, "on_started": provider_started, "after": after} if agent else {}))
             except blackouts.Refused as e:
@@ -2419,14 +2461,16 @@ def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop
                 outcome = runner.Outcome("failed", None, 0.0, 0.0, f"supervision error: {type(e).__name__}",
                                          {"error": type(e).__name__, "cleanup": "incomplete"})
         metrics, metrics_text = None, None
-        if args.metrics:
-            mp = cwd / args.metrics
+        there = bool(args.queue and args.queue_item["remote"])  # also after the second choice: its files are named from the repository folder
+        if args.metrics and not (remote and args.metrics not in outcome.details.get("remote", {}).get("outputs", {})):
+            mp = (root if there else cwd) / args.metrics  # what came back from a machine is named from the repository folder
             if mp.is_file() and mp.stat().st_size <= 64 * 1024:
                 try:
                     metrics_text = mp.read_text(encoding="utf-8")
                     metrics = json.loads(metrics_text)
                 except (ValueError, UnicodeDecodeError):
                     metrics, metrics_text = None, None
+        flags = outcome.details.get("flags") or ((outcome.details.get("remote") or {}).get("receipt") or {}).get("flags") or []  # 1.7.0
         led.append("outcome", {
             # the text is kept so fractional values compare exactly as written (red-team F1); `metrics` is for reading
             "metrics": metrics, "metrics_text": metrics_text, "metrics_file": args.metrics,
@@ -2434,12 +2478,20 @@ def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop
             "duration_s": round(outcome.duration_s, 3), "peak_rss_mb": round(outcome.peak_rss_mb, 1),
             **{k: round(outcome.details[k], 3) for k in ("paused_s", "active_wall_s") if k in outcome.details},
             "breached": outcome.breached, "log": log_rel, "log_sha256": runner.sha_file(root / log_rel),
+            **({"remote": outcome.details["remote"]} if "remote" in outcome.details else {}),
+            **({"moved": "here", "remote_tried": tried} if tried else {}),
+            **({"flags": flags} if flags else {}),
             **({"cleanup": outcome.details["cleanup"]} if outcome.details.get("cleanup") else {}),  # S1
             **({"launch_refusal": outcome.details["launch_refusal"]} if outcome.status == "refused" else {}),
-            "outputs": {o: runner.sha_file(root / o) for o in sorted(args.output)},
+            "outputs": outcome.details["remote"]["outputs"] if "remote" in outcome.details else {o: runner.sha_file(root / o) for o in sorted(args.output)},
             "outputs_mtime_ns": {o: (root / o).stat().st_mtime_ns if (root / o).is_file() else None for o in sorted(args.output)},
             "actual_min": round(outcome.duration_s / 60, 3),
         })
+        got = outcome.details.get("remote")
+        if there and not tried and (got is None or (got["stop_confirmed"] is None and got["machine"] is None and not got.get("machines"))):  # nothing was rented, nothing ran
+            if run_queue.hand_back(root, cfg, args.queue_item, run_id):
+                print(f"steward: nothing was rented; the approval of {args.queue} still counts, until "
+                      f"{run_queue._until(args.queue_item['approval']):%Y-%m-%d %H:%M} UTC", file=sys.stderr)
     except LedgerError as e:
         print(f"steward: {e}", file=sys.stderr)
         return EXIT_DATAERR
@@ -2453,6 +2505,8 @@ def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop
         return blackouts.EXIT_REFUSED
     print(f"steward: run {run_id} {outcome.status}" + (f" ({outcome.breached})" if outcome.breached else "")
           + f", {outcome.duration_s:.1f} s, peak {outcome.peak_rss_mb:.0f} MB", file=sys.stderr)
+    for f in flags:
+        print(f"steward: worth a look: {f['text']}", file=sys.stderr)
     if outcome.status == "interrupted":  # DEF-002: the job's tree is gone and the slot released; 128 + signal
         return 128 + int(outcome.details.get("signal", 2))
     if "sig" in stop:  # U12 (0.12.0): a signal after the job ended is never swallowed; the outcome stands as recorded
@@ -2462,6 +2516,14 @@ def _run_held(args, root, cfg, rc, led, cmd, params, limits, job_env, slot, stop
     if outcome.status == "killed":
         return runner.EXIT_LIMIT
     return outcome.exit_code if outcome.exit_code is not None else 1
+
+
+def _after_signing(payload: dict[str, str]) -> None:
+    from . import authorize as az
+    from . import run_queue
+
+    if payload.get("action") == run_queue.ACTION and run_queue.signed_ids(payload["scope"]):
+        print(f"Next: steward runs approve --authorization {az.tag_name(payload)}")
 
 
 def cmd_authorize(args: argparse.Namespace) -> int:
@@ -2510,6 +2572,7 @@ def cmd_authorize(args: argparse.Namespace) -> int:
                     else:
                         print(f"Policy object {obj} does not match R-33. Expected {expected}.", flush=True)
             print(f"signed {az.sign(root, args.nonce, data, repo_id=cfg.steward.repo_id)}")  # `data` passed check_digest above
+            _after_signing(payload)
         elif args.auth_command == "phone":
             return _phone(root, cfg, args)
         elif args.auth_command == "receive":
@@ -2517,6 +2580,7 @@ def cmd_authorize(args: argparse.Namespace) -> int:
 
             tag, who = phone.receive(root, cfg, "".join(args.code))
             print(f"signed {tag} by {who}")
+            _after_signing(az.parse(az.decode(az.read_pending(root, tag.rsplit("/", 1)[-1]))) if tag.startswith("steward/auth/") else {})
         elif args.auth_command == "verify":
             exp = az.object_hash(root, args.object) if args.object else None
             v = az.verify(root, cfg, args.tag, action=args.action, expected_object=exp)
@@ -2561,14 +2625,24 @@ def cmd_authorize(args: argparse.Namespace) -> int:
                       f"{az.owner_trust_file()}. Release clearance reads only that file: to release from this checkout, "
                       "pin again with neither variable set", file=sys.stderr)
         elif args.auth_command == "keys":
-            base = az.resolve_baseline(root, cfg.policy.baseline)
-            text = (az.baseline_file(root, base, cfg.policy.allowed_signers) or b"").decode()
-            keys = az.signer_keys(text)
+            trust = az.resolve_trust(root, cfg)  # the same trust root as `authorize verify` and R-33
+            if trust.source == "unreadable":
+                raise az.AuthError("trust_root", "the per-user trust pin cannot be read; repair it or re-pin")
+            base = az.resolve_baseline(root, trust.baseline_ref)
+            signers = trust.signers if trust.source != "working-tree" else az.baseline_file(root, base, cfg.policy.allowed_signers)
+            keys = az.signer_keys((signers or b"").decode("utf-8", errors="replace"))
             if wants_json(args):
-                write_json(args, {"baseline": base, "keys": keys})
+                write_json(args, {"baseline": base, "keys": keys, "trust_root": trust.source, "signers_found": signers is not None})
             else:
-                for k in keys or [{"principal": "(none)", "type": "-", "hardware": "-"}]:
-                    print(f"{k['principal']}  {k['type']}  hardware-backed: {k['hardware']}")
+                print({"user": "Pinned by you on this computer", "env": "Set by STEWARD_TRUST_* in the environment",
+                       "working-tree": "Not pinned: from [policy] baseline in steward.toml"}[trust.source]
+                      + f": {trust.baseline_ref if trust.baseline_ref == base else f'{trust.baseline_ref} = {base}'}")
+                if signers is None:
+                    print(f"No signers file there: {cfg.policy.allowed_signers} is not in that commit")
+                elif not keys:
+                    print("The signers file there names no key")
+                for k in keys:
+                    print(f"{k['principal']}  {k['type']}  {k['fingerprint'] or 'no fingerprint: the line cannot be read'}  hardware-backed: {k['hardware']}")
         elif args.auth_command == "anchor":
             paths = {"runs": (cfg.run.ledger if cfg.run else "development/runs.jsonl"),
                      "authorizations": cfg.policy.ledger, "spend": getattr(getattr(cfg, "spend", None), "ledger", "development/spend.jsonl"),
@@ -2653,8 +2727,8 @@ def _phone(root: Path, cfg: Any, args: argparse.Namespace) -> int:
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
     names = {k["principal"] for k in az.signer_keys(text)}
     who = args.principal or (next(iter(names)) if len(names) == 1 else None)
-    if who is None:
-        print("steward: name the signer with --principal", file=sys.stderr)
+    if who is None and args.existing != "":  # a bare --existing only lists the passkeys, and needs no name
+        print("steward: name the signer: add --principal NAME, the name you sign with in your other projects", file=sys.stderr)
         return EXIT_USAGE
     if args.existing is not None:  # 1.6.0: the passkey the person already uses in another pinned project
         found = signing.existing(cfg)
@@ -2663,7 +2737,7 @@ def _phone(root: Path, cfg: Any, args: argparse.Namespace) -> int:
             print("steward: " + ("no passkey for this signing page is pinned in another of your projects; make one with: "
                                  + signing.ADD_NEW if not found else
                                  "name the passkey, from a project where you sign with it yourself:\n" + _existing_keys(found)
-                                 + f"\nThen: {signing.ADD_EXISTING} FINGERPRINT"), file=sys.stderr)
+                                 + f"\nThen: {signing.ADD_EXISTING} FINGERPRINT" + ("" if who else " --principal NAME")), file=sys.stderr)
             return EXIT_USAGE
         if not re.fullmatch(r"[^\s\"*?!,#]+", who):
             raise az.AuthError("code", "the signer's name must be one plain word, such as an email address")
@@ -2877,7 +2951,11 @@ def _warn_not_carried(root: Path, files: list[str], limit: int = 5) -> None:
     from .carry import travels
 
     why = {"ignored": "ignored by git", "link": "under a symbolic link", "untracked": "not added to git yet"}
-    found = travels(root, files)
+    from .study_move import hidden, warn_hidden
+
+    mine = [h for h in hidden(root, files) if h.personal]  # 1.7.0: only this user's rule hides it; git add says nothing
+    warn_hidden(mine)
+    found = {p: r for p, r in travels(root, files).items() if p not in {h.path for h in mine}}
     for path, reason in list(found.items())[:limit]:
         what = ("add it or ignore it before you push" if reason == "untracked" else
                 "a push check compares it with this checkout; a fresh clone cannot")
@@ -4270,6 +4348,15 @@ def cmd_sprint(args: argparse.Namespace) -> int:
     if sf.sprint.id != args.id:
         print(f"steward: {p.name} declares sprint id {sf.sprint.id!r}; the file name and the id must agree", file=sys.stderr)
         return EXIT_DATAERR
+    if c == "estimate":  # 1.7.0
+        from . import workload
+
+        try:
+            print(workload.estimate(root, cfg, sf, _dt.datetime.now(_dt.timezone.utc)))
+        except (OSError, ValueError) as e:
+            print(f"steward: {e}", file=sys.stderr)
+            return EXIT_DATAERR
+        return EXIT_OK
     if c == "check":
         print(f"{sf.sprint.id}: {len(sf.task)} task(s) in this order: {', '.join(sp.order(sf))}; dispatch "
               f"{sf.sprint.dispatch}; window {sf.sprint.window.start.isoformat()} – {sf.sprint.window.end.isoformat()}")

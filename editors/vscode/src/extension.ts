@@ -32,7 +32,7 @@ import {
 import { registerMcpServer } from './ui/mcpServer';
 import { VerdictStatusBar } from './ui/statusbar';
 import {
-  chooseProject, COPY_BRIEF_COMMAND, copyBrief, LastSeen, offerCliInstall, stageRunStart, TODAY_REFRESH_COMMAND,
+  chooseProject, COPY_BRIEF_COMMAND, copyBrief, LastSeen, offerCliInstall, stageMachine, stageRunStart, TODAY_REFRESH_COMMAND,
   OPEN_TODAY_LIST_COMMAND, OPEN_TODAY_LIST_ROW_COMMAND, TodayView, WHERE_AM_I_COMMAND, WhereAmIView,
 } from './ui/today';
 import { messagePrompts, pullMessages, recordMessages, replyToMessage, type MessagePrompts } from './ui/messageWrites';
@@ -766,6 +766,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
         if (!project || !isTrusted() || !project.state.trusted || !ids.length || !ids.every(isRunId)) return;
         return node.command === 'startRun' ? stageRunStart(project, ids[0], node.folder) : openRunApproval(project, ids);
       }
+      case 'settleMachine': return project && isTrusted() && project.state.trusted && node.code ? stageMachine(project, node.code) : undefined;
       case 'pullMessages': {
         const peer = node.code;
         if (!project || !peer) return;

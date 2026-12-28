@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 300" role="img" aria-labelledby="t"><title id="t">A long job on Google Colab: you approve once, several machines work one after another, the state is saved on your computer, and the result comes back checked</title>
+<rect width="1060" height="300" rx="16" fill="#f7f9fb"/>
+<g font-family="Poppins, Helvetica, Arial, sans-serif" text-anchor="middle">
+<rect x="30" y="40" width="190" height="110" rx="14" fill="#e8f3ec" stroke="#2f9e66" stroke-width="2"/>
+<text x="125" y="76" font-size="20" font-weight="600" fill="#1d2330">You</text><text x="125" y="104" font-size="15" fill="#46505c">approve once: files,</text><text x="125" y="127" font-size="15" fill="#46505c">hours, units</text>
+<path d="M226 95h32m-9-7l9 7l-9 7" fill="none" stroke="#2f9e66" stroke-width="2.5"/>
+<rect x="268" y="28" width="524" height="134" rx="16" fill="none" stroke="#c3cbd5" stroke-width="2" stroke-dasharray="6 5"/>
+<g font-size="17" font-weight="600" fill="#1d2330"><rect x="286" y="50" width="136" height="72" rx="12" fill="#ffffff" stroke="#c3cbd5" stroke-width="2"/><text x="354" y="92">machine 1</text>
+<rect x="462" y="50" width="136" height="72" rx="12" fill="#ffffff" stroke="#c3cbd5" stroke-width="2"/><text x="530" y="92">machine 2</text>
+<rect x="638" y="50" width="136" height="72" rx="12" fill="#ffffff" stroke="#c3cbd5" stroke-width="2"/><text x="706" y="92">machine 3</text></g>
+<path d="M427 86h26m-8-6l8 6l-8 6M603 86h26m-8-6l8 6l-8 6" fill="none" stroke="#2f9e66" stroke-width="2.5"/>
+<text x="530" y="148" font-size="14" fill="#46505c">Google Colab, one machine at a time</text>
+<path d="M798 95h32m-9-7l9 7l-9 7" fill="none" stroke="#2f9e66" stroke-width="2.5"/>
+<rect x="840" y="40" width="190" height="110" rx="14" fill="#e8f3ec" stroke="#2f9e66" stroke-width="2"/>
+<text x="935" y="76" font-size="20" font-weight="600" fill="#1d2330">Result</text><text x="935" y="104" font-size="15" fill="#46505c">back on your computer,</text><text x="935" y="127" font-size="15" fill="#46505c">hashes compared</text>
+<path d="M530 168v26m-7-8l7 8l7-8" fill="none" stroke="#2f9e66" stroke-width="2.5"/>
+<rect x="268" y="202" width="524" height="46" rx="12" fill="#ffffff" stroke="#c3cbd5" stroke-width="2"/>
+<text x="530" y="231" font-size="15" fill="#1d2330">The job’s state is copied to your computer about every 5 minutes</text>
+<text x="530" y="278" font-size="15" fill="#46505c">A machine ends or is lost: the next one goes on from the last saved state.</text></g></svg>

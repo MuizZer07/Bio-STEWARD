@@ -435,6 +435,8 @@ def owner_lock(root: Path, name: str) -> int | None:
         os.close(dfd)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if os.fstat(fd).st_nlink != 1:  # 1.7.0: its last holder removed the name meanwhile; the next one makes a new file
+            raise OSError("the lock file was removed")
         os.ftruncate(fd, 0)
         os.lseek(fd, 0, os.SEEK_SET)
         write_all(fd, json.dumps({"pid": os.getpid(), "created": psutil.Process().create_time()}).encode())

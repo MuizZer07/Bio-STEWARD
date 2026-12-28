@@ -1,0 +1,213 @@
+{
+  "$defs": {
+    "ComputeMachine": {
+      "additionalProperties": false,
+      "properties": {
+        "hardware": {
+          "title": "Hardware",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Name"
+        },
+        "shape": {
+          "title": "Shape",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "hardware",
+        "shape"
+      ],
+      "title": "ComputeMachine",
+      "type": "object"
+    },
+    "OpenRun": {
+      "additionalProperties": false,
+      "description": "A run whose rented machine may still be running with nobody looking after it, and the command that settles it. `between`: no\nmachine is running; the run stopped between two of them and can go on.",
+      "properties": {
+        "between": {
+          "title": "Between",
+          "type": "boolean"
+        },
+        "command": {
+          "title": "Command",
+          "type": "string"
+        },
+        "run": {
+          "title": "Run",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run",
+        "command"
+      ],
+      "title": "OpenRun",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Cloud compute (`steward compute status`, 1.7.0): the units left, the rate now and every machine still running.\nNull means unknown, never none: `machines` is an empty list only when the provider's two answers agree. `problem` is\nnull when everything is known, and `off` when this project has not turned the provider on; then it is not asked.\n`name` is null for a machine that this project did not start. Order: as the provider lists them.",
+  "properties": {
+    "balance": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Balance"
+    },
+    "checked": {
+      "title": "Checked",
+      "type": "string"
+    },
+    "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "machines": {
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/ComputeMachine"
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Machines"
+    },
+    "next": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Next"
+    },
+    "open_runs": {
+      "items": {
+        "$ref": "#/$defs/OpenRun"
+      },
+      "title": "Open Runs",
+      "type": "array"
+    },
+    "problem": {
+      "anyOf": [
+        {
+          "enum": [
+            "off",
+            "missing",
+            "unreadable",
+            "version",
+            "sign_in",
+            "terms",
+            "refused",
+            "no_answer",
+            "machines"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Problem"
+    },
+    "program": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Program"
+    },
+    "provider": {
+      "const": "colab",
+      "title": "Provider",
+      "type": "string"
+    },
+    "rate_per_hour": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Rate Per Hour"
+    },
+    "schema": {
+      "const": "steward.compute_status/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "signed_in": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Signed In"
+    },
+    "supported": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Supported"
+    }
+  },
+  "required": [
+    "schema",
+    "provider",
+    "enabled",
+    "program",
+    "supported",
+    "signed_in",
+    "balance",
+    "rate_per_hour",
+    "machines",
+    "problem",
+    "next",
+    "open_runs",
+    "checked"
+  ],
+  "title": "ComputeStatus",
+  "type": "object"
+}

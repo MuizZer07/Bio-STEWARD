@@ -904,7 +904,8 @@ class NextMilestone(TypedDict):
 
 class NextEntry(TypedDict):
     kind: Literal["signature", "decision", "exchange", "task_waiting", "task_failed", "task_done", "task_running",
-                  "task_ordered", "task_review", "task_limited"]  # D02: the master's review; a wait for a reset
+                  "task_ordered", "task_review", "task_limited",  # D02: the master's review; a wait for a reset
+                  "machine"]  # 1.7.0: a rented machine that may still be running
     id: str
     title: str
     source: str
@@ -1036,6 +1037,7 @@ class SignerKey(TypedDict):
     principal: str
     type: str
     hardware: str
+    fingerprint: NotRequired[str | None]  # 1.7.0; null for a line that cannot be read
 
 
 class SprintCheck(TypedDict):
@@ -1260,7 +1262,10 @@ _add_tag(READ_COMMANDS["authorize pending"], "AuthorizePending", items=list[Pend
                   Field(None, description="1.6.0: a passkey for the signing page is in the pinned trust root (`trusted`), "
                                           "only in another pinned project (`elsewhere`), or in neither (`none`).")))
 _add_tag(READ_COMMANDS["authorize list"], "AuthorizeList", items=list[VerifiedAuthorization | UnverifiedAuthorization])
-_add_tag(READ_COMMANDS["authorize keys"], "AuthorizeKeys", baseline=str, keys=list[SignerKey])
+_add_tag(READ_COMMANDS["authorize keys"], "AuthorizeKeys", baseline=str, keys=list[SignerKey],
+         trust_root=(Literal["user", "env", "working-tree"] | None, Field(None, description="1.7.0: where the baseline and the keys come from: "
+                     "the user's pin, the STEWARD_TRUST_* variables, or [policy] in steward.toml (not pinned).")),
+         signers_found=(bool | None, Field(None, description="1.7.0: false when the baseline has no signers file.")))
 _add_tag(READ_COMMANDS["sprint status"], "SprintStatus", id=str, path=str, window=Window,
          window_state=Literal["not open", "open", "ended"], dispatch=Literal["order", "auto"], tasks=list[SprintTask],
          closed=(SprintClosed | None, Field(None, description="S7 (C04): present only for a closed sprint.")))
@@ -2344,6 +2349,38 @@ class ResearcherDebrief(BaseModel):
     sources: list[str]
 
 
+class SecondChoice(TypedDict):
+    """Where the run goes when no machine was free after so many hours; part of the approval (1.7.0)."""
+    machine: Literal["here", "cpu", "T4", "L4"]
+    after_hours: float
+
+
+class RemoteSpec(TypedDict):
+    """A run on a rented machine (1.7.0): what the approval covers besides the command and the files."""
+    provider: Literal["colab"]
+    machine: Literal["cpu", "T4", "L4"]
+    high_mem: bool
+    larger_model: bool
+    max_hours: float
+    max_units: float
+    upload: list[str]
+    fetch: list[list[str]]
+    requirements: str | None
+    apt: list[str]
+    outputs: list[str]
+    keep: NotRequired[list[str]]
+    machines: NotRequired[int]
+    second: NotRequired[SecondChoice]
+
+
+class OpenRun(TypedDict):
+    """A run whose rented machine may still be running with nobody looking after it, and the command that settles it. `between`: no
+    machine is running; the run stopped between two of them and can go on."""
+    run: str
+    command: str
+    between: NotRequired[bool]
+
+
 class QueuedRun(TypedDict):
     id: str
     title: str
@@ -2366,6 +2403,7 @@ class QueuedRun(TypedDict):
     actual_min: float | None
     note: str | None
     approved_until: str | None
+    remote: NotRequired[RemoteSpec]
 
 
 class RunCalibration(TypedDict):
@@ -2410,10 +2448,42 @@ class RunsTonight(BaseModel):
     memory_cap_mb: int
     queue: str
     waiting: int
+    open_runs: list[OpenRun] = Field(default_factory=list)
+
+
+class ComputeMachine(TypedDict):
+    id: str
+    name: str | None
+    hardware: str
+    shape: str
+
+
+class ComputeStatus(BaseModel):
+    """Cloud compute (`steward compute status`, 1.7.0): the units left, the rate now and every machine still running.
+    Null means unknown, never none: `machines` is an empty list only when the provider's two answers agree. `problem` is
+    null when everything is known, and `off` when this project has not turned the provider on; then it is not asked.
+    `name` is null for a machine that this project did not start. Order: as the provider lists them."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_: Literal["steward.compute_status/0.1"] = Field(alias="schema")
+    provider: Literal["colab"]
+    enabled: bool
+    program: str | None
+    supported: bool | None
+    signed_in: bool | None
+    balance: float | None
+    rate_per_hour: float | None
+    machines: list[ComputeMachine] | None
+    problem: Literal["off", "missing", "unreadable", "version", "sign_in", "terms", "refused", "no_answer", "machines"] | None
+    next: str | None
+    open_runs: list[OpenRun]
+    checked: str
 
 
 for _name, _model in (("researcher status", ResearcherStatus), ("researcher decisions", ResearcherDecisions),
-                      ("researcher debrief", ResearcherDebrief), ("runs list", RunsList), ("runs tonight", RunsTonight)):
+                      ("researcher debrief", ResearcherDebrief), ("runs list", RunsList), ("runs tonight", RunsTonight),
+                      ("compute status", ComputeStatus)):
     SCHEMAS[OTHER_SCHEMAS[_name].replace("/", "-") + ".schema.json"] = _model
 
 for name, fields in {
