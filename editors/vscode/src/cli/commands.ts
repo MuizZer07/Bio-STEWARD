@@ -1,3 +1,4 @@
+import { isModuleId } from '../model/hangar';
 import { signingCode } from './passkey';
 export const CHECK_AREAS = Object.freeze([
   'agents', 'benchmark', 'boundary', 'branches', 'changelog', 'compare', 'config', 'containers',
@@ -53,6 +54,11 @@ function command(prefix: readonly string[], repo = true) {
       return invocation;
     },
   };
+}
+
+function moduleId(value: string): string {
+  if (!isModuleId(value)) throw new Error('Invalid module');
+  return value;
 }
 
 export function isAllowed(invocation: Invocation): boolean {
@@ -386,6 +392,26 @@ export const commands = Object.freeze({
     logOptions(spec, options.logs ?? {});
     return spec.finish();
   },
+  // CLI 1.8.0+ (STW-102): the Hangar. `hangarPlan` only says what would happen; `hangarDo` and `hangarMute` write.
+  hangar: () => jsonCommand(['hangar']),
+  hangarManual: (id: string) => jsonCommand(['hangar', 'manual', moduleId(id)]),
+  hangarPlan(verb: 'on' | 'off' | 'import', id: string): Invocation {
+    const spec = command(['hangar', choice(verb, ['on', 'off', 'import'])]);
+    spec.args.push(moduleId(id));
+    return spec.finish();
+  },
+  // Exactly the plan that the person saw: the CLI refuses when it would now do something else.
+  hangarDo(verb: 'on' | 'off' | 'import', id: string, plan: string): Invocation {
+    if (!/^[0-9a-f]{32}$/.test(plan)) throw new Error('Invalid plan');
+    const spec = command(['hangar', choice(verb, ['on', 'off', 'import'])]);
+    spec.args.push(moduleId(id), '--plan', plan);
+    return spec.finish(true);
+  },
+  hangarMute(id: string, undo = false): Invocation {
+    const spec = command(['hangar', undo ? 'undo' : 'no']);
+    spec.args.push(moduleId(id));
+    return spec.finish(true);
+  },
   researchList: () => jsonCommand(['research', 'list']),
   studyList: () => jsonCommand(['study', 'list']),
   recordPaths: () => jsonCommand(['research', 'map']),
@@ -426,6 +452,13 @@ export const commands = Object.freeze({
     const spec = command(['authorize', 'phone', 'link']);
     spec.args.push(requestNonce(nonce));
     return spec.finish();
+  },
+  // CLI 1.8.0+: the same link with a way back, and then a wait of ten minutes at most until the page brings the
+  // signature. It can store a signed tag, so it needs confirmation.
+  authorizePhoneWait(nonce: string): Invocation {
+    const spec = command(['authorize', 'phone', 'link']);
+    spec.args.push(requestNonce(nonce), '--wait', '--minutes', '10');
+    return spec.finish(true);
   },
   // CLI 1.4.0+: check a code from the signing page and store the signed tag. A write, so it needs confirmation; the
   // CLI refuses a code that no trusted passkey made for this request.

@@ -38,7 +38,7 @@ for fun. Fact stays fact, and fiction is labelled as fiction.
 ## Install
 ```bash
 pipx install bio-steward                                                   # a development tool, from PyPI
-# or pinned to a release tag: pipx install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.7.0"
+# or pinned to a release tag: pipx install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.8.0"
 steward init --skills .agents/skills                                       # configuration, templates and skills
 steward check --summary
 ```
@@ -51,6 +51,13 @@ It is never a runtime dependency of your project.
 | Source, releases, issues | [GitHub: MuizZer07/Bio-STEWARD](https://github.com/MuizZer07/Bio-STEWARD) |
 | Videos | [YouTube: Artificially Scientific](https://www.youtube.com/@ArtificiallyScientific) |
 | Cite it | [doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977) |
+
+## Find a paper's numbers again, or answer your own question
+![A made-up paper: two of its numbers come back, one only with a setting that the paper does not state, one differs](assets/study-page.svg)
+
+The plan is fixed before any result, the settings that a paper leaves open are tried too, and a fixed rule decides. Start with
+[a paper's numbers](guides/reproduce-a-paper.md) or [a question of your own](guides/answer-a-question.md).
+Not sure which tool fits? [The Hangar](guides/hangar.md) looks at your project and suggests.
 
 ## Who it is for
 

@@ -397,6 +397,20 @@
           ],
           "schema": "steward.explain/0.1"
         },
+        "hangar": {
+          "argv": [
+            "--format",
+            "json"
+          ],
+          "schema": "steward.hangar/0.1"
+        },
+        "hangar manual": {
+          "argv": [
+            "--format",
+            "json"
+          ],
+          "schema": "steward.hangar_manual/0.1"
+        },
         "hooks status": {
           "argv": [
             "--format",
@@ -914,6 +928,8 @@
         "steward.explain/0.1": "steward.explain-0.1.schema.json",
         "steward.findings/0.1": "steward.findings-0.1.schema.json",
         "steward.handoffs/0.1": "steward.handoffs-0.1.schema.json",
+        "steward.hangar/0.1": "steward.hangar-0.1.schema.json",
+        "steward.hangar_manual/0.1": "steward.hangar_manual-0.1.schema.json",
         "steward.hooks_status/0.1": "steward.hooks_status-0.1.schema.json",
         "steward.init_plan/0.1": "steward.init_plan-0.1.schema.json",
         "steward.integrity_access/0.1": "steward.integrity_access-0.1.schema.json",

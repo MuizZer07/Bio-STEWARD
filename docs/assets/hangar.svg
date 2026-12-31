@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 330" role="img" aria-label="The Hangar in three parts: suggested for this project, on in this project, and available" font-family="Helvetica,Arial,sans-serif" font-size="13">
+<rect width="860" height="330" rx="12" fill="#ffffff"/>
+<text x="24" y="34" font-size="18" font-weight="bold" fill="#1d2330">Hangar</text><text x="94" y="34" fill="#5b6475">Find tools for this project</text>
+<rect x="24" y="52" width="260" height="258" rx="10" fill="#fdf3ea" stroke="#a6550f"/><text x="38" y="78" font-size="15" font-weight="bold" fill="#a6550f">Suggested for this project</text>
+<rect x="36" y="92" width="236" height="60" rx="8" fill="#ffffff" stroke="#d5dae1"/><text x="48" y="117" font-weight="bold" fill="#1d2330">2 decisions in your own notes</text><text x="48" y="137" fill="#5b6475">Copy them into the decision log</text>
+<rect x="36" y="162" width="236" height="60" rx="8" fill="#ffffff" stroke="#d5dae1"/><text x="48" y="187" font-weight="bold" fill="#1d2330">6 numbers typed into the paper</text><text x="48" y="207" fill="#5b6475">Tie them to your result files</text>
+<rect x="36" y="232" width="236" height="60" rx="8" fill="#ffffff" stroke="#d5dae1"/><text x="48" y="257" font-weight="bold" fill="#1d2330">A long job without a record</text><text x="48" y="277" fill="#5b6475">Start it with limits</text>
+<rect x="300" y="52" width="260" height="258" rx="10" fill="#e8f3ec" stroke="#1d7a4e"/><text x="314" y="78" font-size="15" font-weight="bold" fill="#1d7a4e">On in this project</text>
+<rect x="312" y="92" width="236" height="60" rx="8" fill="#ffffff" stroke="#d5dae1"/><text x="324" y="117" font-weight="bold" fill="#1d2330">Runs</text><text x="324" y="137" fill="#5b6475">14 runs, the last one yesterday</text>
+<rect x="312" y="162" width="236" height="60" rx="8" fill="#ffffff" stroke="#d5dae1"/><text x="324" y="187" font-weight="bold" fill="#1d2330">Signing with a passkey</text><text x="324" y="207" fill="#5b6475">approvals are signed</text>
+<rect x="312" y="232" width="236" height="60" rx="8" fill="#ffffff" stroke="#d5dae1"/><text x="324" y="257" font-weight="bold" fill="#1d2330">The checks</text><text x="324" y="277" fill="#5b6475">always there</text>
+<rect x="576" y="52" width="260" height="258" rx="10" fill="#f4f6f8" stroke="#5b6475"/><text x="590" y="78" font-size="15" font-weight="bold" fill="#5b6475">Available</text>
+<rect x="588" y="92" width="236" height="60" rx="8" fill="#ffffff" stroke="#d5dae1"/><text x="600" y="117" font-weight="bold" fill="#1d2330">Story of the project</text><text x="600" y="137" fill="#5b6475">in plain words, with its sources</text>
+<rect x="588" y="162" width="236" height="60" rx="8" fill="#ffffff" stroke="#d5dae1"/><text x="600" y="187" font-weight="bold" fill="#1d2330">Studies</text><text x="600" y="207" fill="#5b6475">find a paper’s numbers again</text>
+<rect x="588" y="232" width="236" height="60" rx="8" fill="#ffffff" stroke="#d5dae1"/><text x="600" y="257" font-weight="bold" fill="#1d2330">Talks and films</text><text x="600" y="277" fill="#5b6475">share the numbers of the paper</text>
+</svg>

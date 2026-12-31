@@ -302,6 +302,12 @@ def audit_for(root: Path, cfg: Any, dist: Path, read=None) -> dict[str, Any]:
                 else:
                     keep.append(f)
             out["findings"] = keep
+    if rc is not None and rc.unreadable is not None:  # 1.8.0 B4: the audit did not read it, so a person names it
+        from .release_news import _opaque  # the same test as in the signed text and in `release publish`
+
+        out["findings"] += [{"artifact": art.name, "member": name, "code": "unreadable", "value": "too large" if data is None else "binary"}
+                            for art in artifacts(dist) for name, data in members(art)
+                            if (data is None or _opaque(data)) and not any(glob_match(name, g) for g in rc.unreadable)]
     from .references import audit_findings  # 1.3 (H1): non-redistributable reference snapshot files, by hash
 
     out["findings"] += audit_findings(root, cfg, dist, read=read)

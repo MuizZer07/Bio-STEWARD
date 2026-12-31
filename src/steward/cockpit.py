@@ -1022,6 +1022,10 @@ def next_doc(root: Path, cfg: Any, now: dt.datetime) -> dict[str, Any]:
         human.append(_entry("machine", r["run"], f"run {r['run']} stopped between two Colab machines; no machine is running, its state is saved" if r.get("between")
                             else f"the Colab machine of run {r['run']} may still be running and using units",
                             run_queue._section(cfg).ledger, r["command"]))
+    from . import incidents
+
+    for iid, title, source, command in incidents.waiting(root, cfg):  # 1.8.0 A3: a report is not forgotten
+        human.append(_entry("incident", iid, title, source, command, _mtime(root / source)))
     if handoff:
         seen: set[str] = set()
         for decision in questions(handoff_text, handoff):
@@ -1125,8 +1129,19 @@ def next_doc(root: Path, cfg: Any, now: dt.datetime) -> dict[str, Any]:
     td = tidy(root, cfg, now)
     return {"now": iso(now), "project": cfg.steward.project, "resume": resume, "milestone": milestone,
             "waiting_on_human": human, "waiting_on_agents": agents, "since": since,
-            "tidy": {"counts": td["counts"], "total": td["total"], "command": "steward tidy"},
+            "tidy": {"counts": td["counts"], "total": td["total"], "command": "steward tidy"}, "hangar": _tool(root, cfg),
             "notes": notes + td["notes"]}
+
+
+def _tool(root: Path, cfg: Any) -> dict[str, str] | None:
+    """1.8.0 (STW-102): at most one tool that this project could use, in one quiet line. It never stops `steward next`."""
+    from . import hangar
+
+    try:
+        first = next(iter(hangar.suggestions(root, cfg)), None)
+    except Exception:  # noqa: BLE001 - a suggestion is no reason to fail
+        return None
+    return {"module": first["module"], "title": first["title"], "command": "steward hangar"} if first else None
 
 
 def render_next(doc: dict[str, Any], brief: bool = False) -> str:
@@ -1183,6 +1198,8 @@ def render_next(doc: dict[str, Any], brief: bool = False) -> str:
         return "\n".join(out)
     out.append(f"Needs tidying ({t['total']})" + (": " + ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in t["counts"].items() if n)
                                                  + " -> steward tidy" if t["total"] else ": nothing"))
+    if not brief and (tool := doc.get("hangar")):
+        out.append(f"A tool for this: {tool['title']} -> {tool['command']}        (no more of these: steward hangar no all)")
     if brief:
         out.append("Ask before archiving or deleting anything listed; the commands above are suggestions, not orders.")
     else:

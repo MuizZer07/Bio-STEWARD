@@ -66,6 +66,13 @@ applications of it; where they differ, the constitution wins.
     (Muiz, 2026-12-27: "1.7.0 should also release an update to the steward cuts"; "GO, install Blender and build the desk clip"; "yes, keep Blender and finish the desk clip").
     GO so far: slices 1 and 2. Each later slice waits for its own GO.
 
+  - v1.8.0, incident records and what leaves the computer (CLI and extension), per
+    [RELEASE_v1.8.0_SPEC](development/design/RELEASE_v1.8.0_SPEC.md), sprints 1 to 4 (Muiz, 2026-12-30: "then go for sprint 1-4").
+    The release is on hold until it also holds the studies module, per
+    [RELEASE_v1.8.0_STUDIES_SPEC](development/design/RELEASE_v1.8.0_STUDIES_SPEC.md); GO for all slices (Muiz, 2026-12-30:
+    "i agree with your suggestions"; "go for the next step, the python recipes"; "go for the next step, the R check"; "finish all the items from the release plan").
+    Order: 5, 6, 7, then the parts borrowed from LineOrigin (8a, 8b), last. Signatures, push, tag and publishing are not included.
+
   Granted by Muiz, 2026-11-23 (v0.6.3 and v0.7: "You go ahead with next release with the fixes and our roadmap";
   v0.8: "yes, go ahead with v0.8 after the release"; 0.9.0: "Can we go for 0.9.0 with the deferred ones althogethar
   after 0.8.1 … lets release this and keep working towards our 0.9.0 goals").

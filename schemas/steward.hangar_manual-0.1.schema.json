@@ -1,0 +1,145 @@
+{
+  "$defs": {
+    "HangarManual": {
+      "additionalProperties": false,
+      "properties": {
+        "commands": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Commands",
+          "type": "array"
+        },
+        "does": {
+          "title": "Does",
+          "type": "string"
+        },
+        "download": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Download"
+        },
+        "gets": {
+          "title": "Gets",
+          "type": "string"
+        },
+        "gives": {
+          "title": "Gives",
+          "type": "string"
+        },
+        "group": {
+          "title": "Group",
+          "type": "string"
+        },
+        "guide": {
+          "title": "Guide",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "line": {
+          "title": "Line",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "picture": {
+          "title": "Picture",
+          "type": "string"
+        },
+        "say": {
+          "title": "Say",
+          "type": "string"
+        },
+        "seen": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Seen"
+        },
+        "start": {
+          "title": "Start",
+          "type": "string"
+        },
+        "switch": {
+          "anyOf": [
+            {
+              "enum": [
+                "on",
+                "off"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Switch"
+        },
+        "when": {
+          "title": "When",
+          "type": "string"
+        },
+        "words": {
+          "title": "Words",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "group",
+        "line",
+        "when",
+        "gives",
+        "does",
+        "gets",
+        "say",
+        "start",
+        "commands",
+        "guide",
+        "words",
+        "download",
+        "switch",
+        "seen",
+        "picture"
+      ],
+      "title": "HangarManual",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: commands as the card names them. `picture` is an SVG: what goes in, what Steward does, what comes out. The text view prints the newest entry first.",
+  "properties": {
+    "manual": {
+      "$ref": "#/$defs/HangarManual"
+    },
+    "schema": {
+      "const": "steward.hangar_manual/0.1",
+      "title": "Schema",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "manual"
+  ],
+  "title": "HangarManualPage",
+  "type": "object"
+}

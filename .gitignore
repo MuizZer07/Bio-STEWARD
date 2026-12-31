@@ -24,6 +24,7 @@ uv.lock
 # Red-team A5 / C2: a clean checkout must contain everything `steward check` and the tests read.
 !examples/**/*.pdf
 !examples/**/*.lock
+!src/steward/recipes/env/**/*.lock
 !examples/**/*.log
 !tests/fixtures/
 !tests/fixtures/**

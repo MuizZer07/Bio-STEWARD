@@ -1,0 +1,62 @@
+{
+ "inputs": {
+  "table": "table.tsv"
+ },
+ "groups": {
+  "vehicle": [
+   "vehicle1",
+   "vehicle2",
+   "vehicle3",
+   "vehicle4"
+  ],
+  "treated": [
+   "treated1",
+   "treated2",
+   "treated3",
+   "treated4"
+  ]
+ },
+ "comparisons": [
+  {
+   "id": "drug",
+   "case": "treated",
+   "control": "vehicle"
+  }
+ ],
+ "seed": 1,
+ "control_runs": 3,
+ "runs": [
+  {
+   "model": "one",
+   "alpha": "0.1",
+   "filter": "no",
+   "shrink": "no",
+   "fdr": "0.05",
+   "fold": "1.5"
+  },
+  {
+   "model": "two",
+   "alpha": "0.05",
+   "filter": "yes",
+   "shrink": "yes",
+   "fdr": "0.05",
+   "fold": "1.5"
+  }
+ ],
+ "known_r": {"about": "DESeq2 1.40.2 in R 4.3.3, on this example, with the same genes made to change. It shrinks fold changes in another way than PyDESeq2 (type normal).", "within": 1, "control_most": 2, "values": [{"drug.up": 29, "drug.down": 19}, {"drug.up": 29, "drug.down": 19}]},
+ "known": {
+  "about": "25 genes were made to go up and 15 to go down. The known numbers are those of PyDESeq2 called directly, without the recipe. Eight false calls are an unlucky draw: twelve others gave one to four each.",
+  "within": 1,
+  "control_most": 2,
+  "values": [
+   {
+    "drug.up": 29,
+    "drug.down": 19
+   },
+   {
+    "drug.up": 27,
+    "drug.down": 16
+   }
+  ]
+ }
+}

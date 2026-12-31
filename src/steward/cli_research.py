@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import json
 import re
 import subprocess
 import sys
@@ -262,6 +263,10 @@ def cmd_data(args: argparse.Namespace) -> int:
 
 # ---------------------------------------------------------------- steward study
 def cmd_study(args: argparse.Namespace) -> int:
+    if args.study_command == "files":              # needs no project
+        from .study_paper import files
+
+        return files(args.folder)
     from . import records as rc
 
     root, cfg = _cfg(args)
@@ -275,6 +280,10 @@ def cmd_study(args: argparse.Namespace) -> int:
         print("steward: add a [studies] table to steward.toml (dir = \"development/studies\")", file=sys.stderr)
         return EXIT_USAGE
     c = args.study_command
+    from . import study_paper
+
+    if c in study_paper.COMMANDS:  # 1.8.0 (STW-096)
+        return study_paper.command(args, root, cfg)
     if c == "new":
         if not _check_id(args.id):
             return EXIT_USAGE
@@ -414,12 +423,41 @@ def cmd_research(args: argparse.Namespace) -> int:
             return EXIT_USAGE
         kind = "review" if args.kind == "literature-review" else args.kind
         rel = f"{cfg.research.dir.rstrip('/')}/{args.id}.toml"
+        more = {}
+        if kind == "incident":
+            report = args.report
+            if report is not None:
+                from .fsutil import escapes_root
+
+                if escapes_root(report) or not (root / report).is_file() or any(ord(c) < 32 for c in report):
+                    print(f"steward: --report {report}: not a file of this project; give its path from the project folder", file=sys.stderr)
+                    return EXIT_USAGE
+            more["report"] = f"report = {json.dumps(report, ensure_ascii=False)}\n" if report else ""
+        elif args.report is not None:
+            print("steward: --report belongs to an incident record", file=sys.stderr)
+            return EXIT_USAGE
         text = rc.RESEARCH_TEMPLATES[kind].format(id=args.id, title=args.title.replace('"', "'"),
-                                                  today=date.today().isoformat())
+                                                  today=date.today().isoformat(), **more)
         if not _new_file(root, rel, text):
             return EXIT_DATAERR
+        if kind == "incident":
+            print(f"{rel}: created (incident). Check each fact at its source; you propose lessons, the owner decides. "
+                  "For another agent: steward task template incident-review")
+            return EXIT_OK
         print(f"{rel}: created ({kind}); the research-review skill says how to fill it "
               "(install it with: steward init --skills DIR --kits research)")
+        return EXIT_OK
+    if args.research_command == "affected":
+        from . import incidents
+
+        rel, rec = rc.load_research(root, cfg)[0].get(args.id, ("", None))
+        if rec is None or rec.incident is None:
+            print(f"steward: no valid incident record {args.id} (steward research list)", file=sys.stderr)
+            return EXIT_USAGE
+        if not rec.incident.names:
+            print(f"steward: {rel} has no names to look up; add packages, accessions or DOIs to `names`", file=sys.stderr)
+            return EXIT_USAGE
+        print(incidents.affected(root, cfg, rec.incident.names, rel))
         return EXIT_OK
     recs, bad = rc.load_research(root, cfg)
     verdict = {Path(s).stem: (st, d) for s, st, _, d in rc.check_research(root, cfg, rc.today_utc())}
@@ -998,6 +1036,12 @@ def _confirm_release(root: Path, cfg: Any, args: argparse.Namespace, digest: str
         verified = az.verify(root, cfg, auth, action=action, expected_object=obj, require_pinned=True, owner_pin=True)
         if verified.payload["scope"] != scope or az.tag_name(verified.payload) != auth:
             raise az.AuthError("scope", "the signed plan or nonce does not match")
+        from . import release_news
+
+        news = release_news.for_request(root, cfg, scope)  # 1.8.0 B3: read again, never trusted from the request
+        if not release_news.holds(verified.payload.get("summary", ""), news):
+            raise az.AuthError("summary", "the signed text does not say what is new in this release, as Steward finds it now; "
+                                          "prepare the request again")
     except (az.AuthError, LedgerError, OSError, ValueError) as e:
         raise PublishError(f"release authorization refused ({e}). Prepare it with:\n  {prepare}") from None
     if before_reserve is not None:  # H3 review: "review preflight before reserving"

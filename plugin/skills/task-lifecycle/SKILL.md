@@ -66,7 +66,8 @@ Some operations need a **verified** human approval, not a quote: spending past a
 unsealing held-out data, changing policy files. The flow:
 1. You (agent or human) prepare the exact payload: `steward authorize prepare ACTION --object FILE --expires ...`.
 2. Show it to the human, with the way to sign that `prepare` prints first. With a trusted passkey that is always the link:
-   run `steward authorize phone link <nonce>`, send the link, then `steward authorize receive CODE`. Otherwise **they** run
+   run `steward authorize phone link <nonce> --wait` in the background, send the link, and go on only at exit code 0 (if it refuses, or on a remote machine: without `--wait`); a code that
+   they paste goes into `steward authorize receive CODE`. Otherwise **they** run
    `steward authorize sign <nonce>` in their own terminal. Their key prompt is the approval.
 3. Anyone verifies: `steward authorize verify <tag> --object FILE`.
 

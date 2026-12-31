@@ -77,5 +77,17 @@ def steps(root: Path, cfg: Any, tag: str) -> list[tuple[str, str, str]]:
 
 
 def text(root: Path, cfg: Any, tag: str) -> str:
+    from . import release_news
+    from .publish import PublishError, resolve_commit
+
+    news = None
+    if cfg.publish is not None:
+        try:
+            news = release_news.text(root, cfg, resolve_commit(root, f"refs/tags/{tag}"), tag, whole=True)
+        except PublishError:
+            try:  # a preview names a commit
+                return release_news.text(root, cfg, resolve_commit(root, tag), whole=True)
+            except PublishError:
+                pass
     rows = [f"{i}. {name}: {state}\n     {what}" for i, (name, state, what) in enumerate(steps(root, cfg, tag), 1)]
-    return f"Release {tag}, read from this checkout; nothing was changed\n" + "\n".join(rows)
+    return f"Release {tag}, read from this checkout; nothing was changed\n" + "\n".join(rows) + (f"\n\n{news}" if news else "")

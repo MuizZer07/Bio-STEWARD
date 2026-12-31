@@ -64,6 +64,7 @@ Needs tidying (2): 1 stale task, 1 stale page -> steward tidy
   `steward authorize pending`.
 - **Waiting on agents:** sprint tasks running, checking, or ordered and not yet started.
 - **Needs tidying:** the counts of `steward tidy`.
+- **A tool for this:** at most one suggestion from [the Hangar](hangar.md). `steward hangar no all` switches it off. `--brief` leaves it out.
 
 ```mermaid
 flowchart LR

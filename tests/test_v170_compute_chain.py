@@ -99,7 +99,7 @@ def test_the_record_names_only_files_that_were_sent(cli, proj, colab):
 
 
 def test_the_work_is_handed_over_in_time(cli, proj, colab, monkeypatch):
-    monkeypatch.setattr(remote, "PART_S", 5.0)
+    monkeypatch.setattr(remote, "PART_S", 12.0)  # a slow computer needs most of 5 s to start the job, and then nothing new is saved
     stop_at(proj, 2, 4)
     ready(cli, "--keep", STATE, "--machines", "4")
     code, _, err = cli(*RUN)

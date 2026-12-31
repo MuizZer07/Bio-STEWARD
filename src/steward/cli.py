@@ -9,6 +9,7 @@ import argparse
 import functools
 import json
 import os
+import select
 import re
 import shlex
 import subprocess
@@ -96,7 +97,7 @@ class _Parser(argparse.ArgumentParser):
 QUIET_BREAKERS = {"R-75.sample_imbalance", "R-53.undelivered", "R-53.upgrade_available"}  # advice visible in --quiet
 
 HELP_GROUPS = """Commands by what you do:
-  Start            init · example · check · explain · report · interface · skills · next
+  Start            init · hangar · example · check · explain · report · interface · skills · next
   Plan             plans · benchmark · study · research · timeline · charts · sprint
   Run              run · runs · diff · compare · shards · stage · tokens
   Data and records data · freeze · amend · seal · unseal · integrity · frozen · storage · pins · licence · decisions
@@ -672,6 +673,15 @@ def build_parser() -> argparse.ArgumentParser:
     from . import study_move
 
     study_move.add_parsers(stsub, common)
+    from . import study_paper
+
+    study_paper.add_parsers(stsub, common)
+    from . import recipes_run
+
+    recipes_run.add_parser(sub, common)
+    from . import hangar
+
+    hangar.add_parser(sub, common)
     pst_ = sub.add_parser("stranger-test", parents=[common],
                           help="a newcomer's first hour with a release, by an agent that has never seen it")
     stsub_ = pst_.add_subparsers(dest="stranger_command", required=True, parser_class=_Parser)
@@ -700,10 +710,13 @@ def build_parser() -> argparse.ArgumentParser:
     prs = sub.add_parser("research", parents=[common], help="literature reviews, novelty maps, gaps, dead ends")
     rssub = prs.add_subparsers(dest="research_command", required=True, parser_class=_Parser)
     rsn = rssub.add_parser("new", parents=[common], help="create a research record from its template")
-    rsn.add_argument("kind", choices=["review", "literature-review", "novelty", "gaps", "dead-end"],
-                     help="record kind: review (alias: literature-review), novelty, gaps, dead-end")
+    rsn.add_argument("kind", choices=["review", "literature-review", "novelty", "gaps", "dead-end", "incident"],
+                     help="record kind: review (alias: literature-review), novelty, gaps, dead-end, incident")
     rsn.add_argument("id")
     rsn.add_argument("--title", required=True)
+    rsn.add_argument("--report", metavar="FILE", help="incident: the report it is about, a file of this project")
+    rsa = rssub.add_parser("affected", parents=[common], help="where this project's records name what an incident is about; offline")
+    rsa.add_argument("id")
     rsm = rssub.add_parser("map", parents=[common], help="map research records and their references")
     rsm.add_argument("--format", choices=["text", "json", "svg"], default="text",
                      help="print text, versioned JSON or an SVG")
@@ -1044,6 +1057,8 @@ def build_parser() -> argparse.ArgumentParser:
     pha.add_argument("--principal", help="the signer's name (default: the only one there is)")
     phl = phsub.add_parser("link", parents=[common], help="the link for a waiting request, to open on the phone")
     phl.add_argument("nonce", nargs="?", metavar="NONCE")
+    phl.add_argument("--wait", action="store_true", help="wait here until it is signed: the page brings the signature back by itself (an agent runs this in the background)")
+    phl.add_argument("--minutes", type=float, default=None, help="with --wait: how long at most (default 10)")
     phsub.add_parser("check", parents=[common], help="compare the live signing page with the one this version ships")
     arc = asub.add_parser("receive", parents=[common], help="check a code from the phone and store the signed tag")
     arc.add_argument("code", nargs="+", metavar="CODE")
@@ -1335,6 +1350,11 @@ def _dispatch(args: argparse.Namespace) -> int:
             return cmd_validation(args)
         if args.command == "timeline":
             return cmd_timeline(args)
+        if args.command == "hangar":  # 1.8.0 (STW-102)
+            from . import hangar
+
+            root, cfg = _config(args)
+            return EXIT_USAGE if cfg is None else hangar.cmd_hangar(args, root, cfg)
         if args.command == "decisions":
             return cmd_decisions(args)
         if args.command == "charts":
@@ -1359,6 +1379,10 @@ def _dispatch(args: argparse.Namespace) -> int:
             from . import cli_research as cr
 
             return cr.cmd_stranger(args)
+        if args.command == "recipes":  # 1.8.0 (STW-097): needs no project
+            from . import recipes_run
+
+            return recipes_run.cmd_recipes(args)
         if args.command in ("study", "research", "task", "licence", "channel", "data"):
             from . import cli_research as cr
 
@@ -1427,9 +1451,24 @@ def _dispatch(args: argparse.Namespace) -> int:
     except KeyboardInterrupt:
         return 130
     except Exception as e:  # a crash of the tool itself (per-rule errors are already UNKNOWN results)
+        if isinstance(e, BrokenPipeError) and _reader_gone():
+            return 141              # as a shell says it (128 + SIGPIPE); never 0: a check that was cut short did not pass
         print(f"steward: internal error ({type(e).__name__})", file=sys.stderr)
         args.fault_hint(EXIT_SOFTWARE, e)
         return EXIT_SOFTWARE
+
+
+def _reader_gone() -> bool:
+    """True if nobody reads our output any more (`steward ... | head -1`); what is left of it then goes nowhere."""
+    try:
+        look = select.poll()
+        look.register(sys.stdout.fileno(), select.POLLOUT)
+        if not any(event & (select.POLLERR | select.POLLHUP) for _, event in look.poll(0)):
+            return False
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        return True
+    except (AttributeError, OSError, ValueError):   # no poll on Windows, or no real output
+        return False
 
 
 def cmd_init(args: argparse.Namespace) -> int:
@@ -2700,8 +2739,13 @@ def _phone(root: Path, cfg: Any, args: argparse.Namespace) -> int:
         nonce = args.nonce or waiting[0]["nonce"]
         if nonce not in {q["nonce"] for q in waiting}:
             raise az.AuthError("sign", f"request {nonce} does not wait for a signature here")
-        address = phone.link(root, cfg, nonce)
         q = next(q for q in waiting if q["nonce"] == nonce)
+        if args.wait:
+            return _phone_wait(root, cfg, q, 10 if args.minutes is None else args.minutes)
+        if args.minutes is not None:
+            print("steward: --minutes goes with --wait", file=sys.stderr)
+            return EXIT_USAGE
+        address = phone.link(root, cfg, nonce)
         print(f"{q['action']}, valid until {q['expires']}. Open on the phone:\n\n{address}\n\n"
               "Send it as a clickable link, never inside a code block. Then: steward authorize receive CODE")
         try:
@@ -2760,6 +2804,36 @@ def _phone(root: Path, cfg: Any, args: argparse.Namespace) -> int:
              "  1. Be sure that you sign with this passkey yourself in a project named above.\n") +
           "  2. steward authorize prepare policy.change --expires ... --summary \"Add my phone key\", then sign it in the terminal.\n"
           "  3. Commit, bring it to the policy baseline, and run steward authorize pin.")
+    return EXIT_OK
+
+
+def _phone_wait(root: Path, cfg: Any, q: dict[str, Any], minutes: float) -> int:
+    """1.8.0: the link with a way back, and then wait here until the page brings the signature."""
+    from . import authorize as az
+    from . import phone, phone_wait
+
+    if not 0 < minutes <= 60:
+        print("steward: --minutes takes more than 0 and at most 60", file=sys.stderr)
+        return EXIT_USAGE
+    if urlsplit_host(phone.third_page(cfg)) not in {h for _, h in phone.phone_keys(az._verification_signers(root, cfg)[2])}:
+        raise az.AuthError("page", "no passkey is trusted for this page here yet: steward authorize phone add")
+    phone_wait.ready(cfg)
+
+    def say(address: str) -> None:
+        print(f"{q['action']}, valid until {q['expires']}. Open on this computer:\n\n{address}\n\n"
+              f"Send it as a clickable link, never inside a code block. After the signature the page comes back here by itself.\n"
+              f"On a phone the page shows a code instead: steward authorize receive CODE\nWaiting {minutes:g} minutes at most.", flush=True)
+    try:
+        found = phone_wait.wait(root, cfg, q["nonce"], say, minutes * 60)
+    except KeyboardInterrupt:
+        found = None
+    if found is None:
+        still = phone_wait.state(root, q["nonce"])
+        print(f"steward: NOT SIGNED: request {q['nonce']}. " + ("It still waits. Send the link without --wait, or make a new one when the person is there" if still == "waiting" else
+              "It has expired; prepare it again" if still == "expired" else f"Its state is {still}: steward authorize pending"), file=sys.stderr)
+        return 1
+    print(f"signed {found[0]} by {found[1]}\n  {phone_wait.signed_name(root, cfg, found[0])}")
+    _after_signing(q)
     return EXIT_OK
 
 

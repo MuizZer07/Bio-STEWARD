@@ -41,6 +41,9 @@ interface RunOptions {
   signal?: AbortSignal;
   confirm?: (cli: string, args: readonly string[]) => Promise<boolean>;
   beforeSpawn?: () => Promise<boolean>;
+  // STW-104: a command that waits for a person. It has its own time limit, holds none of the shared slots, and what it
+  // has printed so far is handed over as it comes.
+  waits?: { readonly timeoutMs: number; readonly onText: (soFar: string) => void };
 }
 
 interface Request {
@@ -193,7 +196,7 @@ export class CliRunner {
     flights.delete(this.#flight);
   }
 
-  async #run(invocation: Invocation, { signal, confirm, beforeSpawn }: RunOptions): Promise<RunResult> {
+  async #run(invocation: Invocation, { signal, confirm, beforeSpawn, waits }: RunOptions): Promise<RunResult> {
     if (!this.options.isTrusted()) return { kind: 'untrusted' };
     if (signal?.aborted) return { kind: 'cancelled' };
     const args = [...invocation.args];
@@ -224,6 +227,7 @@ export class CliRunner {
     if (!this.options.isTrusted()) return { kind: 'untrusted' };
     if (signal?.aborted) return { kind: 'cancelled' };
     if (this.options.program === 'git') return this.#execute(args, signal);
+    if (waits) return beforeSpawn && !await beforeSpawn() ? { kind: 'unconfirmed' } : this.#execute(args, signal, waits);
     if (!await acquireCliSlot(signal)) return { kind: 'cancelled' };
     try {
       if (beforeSpawn && !await beforeSpawn()) return { kind: 'unconfirmed' };
@@ -235,7 +239,7 @@ export class CliRunner {
     }
   }
 
-  #execute(args: readonly string[], signal?: AbortSignal): Promise<RunResult> {
+  #execute(args: readonly string[], signal?: AbortSignal, waits?: RunOptions['waits']): Promise<RunResult> {
     return new Promise((resolve) => {
       // execFile does not expose detached process groups. On supported hosts
       // (macOS, Linux and WSL), a negative PID signals the whole group.
@@ -274,9 +278,10 @@ export class CliRunner {
         else destination.push(chunk);
       };
       const abort = () => stop({ kind: 'cancelled' });
-      const timer = setTimeout(() => stop({ kind: 'timeout' }), this.#timeoutMs);
+      const timer = setTimeout(() => stop({ kind: 'timeout' }), waits?.timeoutMs ?? this.#timeoutMs);
       signal?.addEventListener('abort', abort, { once: true });
       child.stdout.on('data', capture(stdout));
+      if (waits) child.stdout.on('data', () => { if (!failure) waits.onText(Buffer.concat(stdout).toString('utf8')); });
       child.stderr.on('data', capture(stderr));
       child.on('error', (error) => {
         failure ??= { kind: 'process-error', message: error.message };

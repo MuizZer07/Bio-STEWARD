@@ -66,6 +66,9 @@ OTHER_SCHEMAS = {
     "tidy": "steward.tidy/0.1",
     "notifications": "steward.notifications/0.1",
     "decisions": "steward.decisions/0.1",
+    # 1.8.0 (STW-102)
+    "hangar": "steward.hangar/0.1",
+    "hangar manual": "steward.hangar_manual/0.1",
     "upgrade --check": "steward.upgrade/0.1",
     "issues inbox": "steward.issues_inbox/0.1",
     # 0.22.0 (X03): the attribution ledger per task
@@ -209,6 +212,8 @@ def describe() -> dict[str, Any]:
         "tidy": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["tidy"]},
         "notifications": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["notifications"]},
         "decisions": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["decisions"]},
+        "hangar": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["hangar"]},
+        "hangar manual": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["hangar manual"]},
         "upgrade --check": {"argv": ["--check", "--format", "json"], "schema": OTHER_SCHEMAS["upgrade --check"]},
         "issues inbox": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["issues inbox"]},
         "agents list": {"argv": ["--format", "json"], "schema": OTHER_SCHEMAS["agents list"]},

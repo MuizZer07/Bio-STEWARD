@@ -97,6 +97,8 @@ export type PasskeyStep = 'open' | 'copy' | 'code';
 export interface PasskeyDetails extends SignDetails {
   // The signing page's address, without the request.
   readonly page: string;
+  // CLI 1.8.0: the page that brings the signature back by itself on this computer, and the command that waits for it.
+  readonly waits?: { readonly page: string; readonly line: string };
   // What the command-line tool warned of when it made the link (no trusted passkey here yet, for example).
   readonly warning?: string;
 }
@@ -112,20 +114,23 @@ export function passkeyDialog(details: PasskeyDetails): { readonly title: string
       `Request SHA-256 (verified against the approvals list and the link): ${details.sha256}`,
       '',
       ...(details.warning ? [`The command-line tool warns: ${details.warning}`, ''] : []),
-      `Signing page: ${details.page}`,
+      `Signing page: ${details.waits && details.waits.page !== details.page ? `${details.waits.page} (on another device: ${details.page})` : details.page}`,
       '',
-      'Review and sign the request on the signing page with your passkey. Copy the code it shows and paste it back here. ' +
+      (details.waits ? 'Review and sign the request on the signing page with your passkey. On this computer the page then goes back ' +
+        'to Bio-STEWARD by itself. From another device, copy the code it shows and paste it back here. ' :
+        'Review and sign the request on the signing page with your passkey. Copy the code it shows and paste it back here. ') +
         'The command-line tool checks the code against the request file and the passkeys this project trusts before ' +
         'anything is stored:',
+      ...(details.waits ? [`  ${details.waits.line}`] : []),
       `  ${details.line}`,
     ],
   };
 }
 
-export function signingCodePrompt(): { readonly title: string; readonly prompt: string; readonly mismatch: string; readonly another: string } {
+export function signingCodePrompt(waits = false): { readonly title: string; readonly prompt: string; readonly mismatch: string; readonly another: string } {
   return {
-    title: 'Paste the code from the signing page',
-    prompt: 'After you sign, the page shows a code that starts with SP1. Copy it and paste it here. You can close this ' +
+    title: waits ? 'Waiting for your signature' : 'Paste the code from the signing page',
+    prompt: (waits ? 'Sign on the page in your browser; this box closes by itself. Only if the page shows a code: ' : '') + 'After you sign, the page shows a code that starts with SP1. Copy it and paste it here. You can close this ' +
       `box and come back later: ${PASSKEY_LABEL}, then ${PASSKEY_CODE_BUTTON}.`,
     mismatch: 'A signing code starts with SP1. and is one long word. Copy the whole code from the signing page.',
     another: 'This code is for another request. Paste the code the signing page showed for this one.',

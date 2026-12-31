@@ -236,7 +236,8 @@
             "task_ordered",
             "task_review",
             "task_limited",
-            "machine"
+            "machine",
+            "incident"
           ],
           "title": "Kind",
           "type": "string"
@@ -402,6 +403,31 @@
         "command"
       ],
       "title": "NextTidy",
+      "type": "object"
+    },
+    "NextTool": {
+      "additionalProperties": false,
+      "description": "1.8.0: at most one module of Steward that this project could use.",
+      "properties": {
+        "command": {
+          "title": "Command",
+          "type": "string"
+        },
+        "module": {
+          "title": "Module",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        }
+      },
+      "required": [
+        "module",
+        "title",
+        "command"
+      ],
+      "title": "NextTool",
       "type": "object"
     },
     "PeerAction": {
@@ -701,6 +727,17 @@
   "additionalProperties": false,
   "description": "Order: `waiting_on_human` and `waiting_on_agents` grouped by the kind of record, in the order they are read; each entry's `time` sorts them. `since` newest first (by time, then ID, highest first). The text view prints the newest entry first.",
   "properties": {
+    "hangar": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NextTool"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "milestone": {
       "anyOf": [
         {

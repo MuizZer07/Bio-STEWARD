@@ -1,4 +1,5 @@
 {
+  "hangar": null,
   "milestone": {
     "action": {
       "kind": "open_milestone",
@@ -106,7 +107,7 @@
     },
     "total": 6
   },
-  "tool_version": "1.7.0",
+  "tool_version": "1.8.0",
   "waiting_on_agents": [],
   "waiting_on_human": [
     {

@@ -71,7 +71,7 @@ repository are carried back to the private one by hand.
    name the release itself (the version badge `version-X.Y.Z stable` and the status line "latest release `vX.Y.Z`",
    with no candidate wording). The public repository shows that README until the next release.
    `python tools/check_release_identity.py --final` refuses the commit otherwise.
-   If `docs/sign.html` or `docs/sign-2.html` is new or changed since the last release, also put it on the `gh-pages` branch
+   If `docs/sign.html`, `docs/sign-2.html` or `docs/sign-3.html` is new or changed since the last release, also put it on the `gh-pages` branch
    of the public repository (it holds those files and an empty `.nojekyll` only). People sign on their phones at that address, and
    `steward authorize phone check` compares them with the pages the release ships.
 1. Create the GitHub Release from the public tag. **Publish release** builds the Python distributions and the VSIX,
@@ -105,6 +105,41 @@ portal (step 3), and upload the same VSIX to Open VSX with `ovsx publish`.
 3. Run the intended release command with `--authorization steward/auth/NONCE`. The clearance binds the source tag commit, scanned tree, destination and branch. Go-public includes the exact external steps and visibility.
 
 The executor reads its trust pin only from `~/.config/steward/trust.toml` in the home directory of the account it runs as; `STEWARD_CONFIG_HOME`, `XDG_CONFIG_HOME` and `HOME` are not followed. Pin with `steward authorize pin` as that account with neither variable set. The preflight runs after the signature verifies and before the clearance is reserved, so a predictable refusal leaves it unused. Consumption is recorded before external effects, in the checkout's authorization ledger and in `~/.config/steward/consumed/` of the executor account; either record refuses a replay, so restoring the checkout's ledger does not unlock a used clearance. Each consumed clearance reports its outcome: `completed`, `failed` (refused after consumption, before any external effect), or `unknown` (an effect may have started); none yet means pending. After interruption, inspect the destination and obtain a fresh clearance for the remaining operation. See [Sign ahead, or sign later](signing-ahead.md) for the signing policy. Run the executor as a principal separate from the agent, such as another operating-system account: the owner pin and the use records protect only while the agent cannot write to them. A same-user agent with access to publishing credentials or mutable executor records can bypass local controls.
+
+### What is new, in the text you sign (1.8.0)
+Steward writes the first part of every request to publish or preview a release. The agent cannot leave it out or change it: before the
+release goes on, Steward finds the changes again and refuses a signature on another text. The agent's own words come last, each line
+marked with `>`.
+
+```text
+New since v1.7.0, the last release recorded here as published (its files match its signed approval; the public repository was not asked):
+Dependencies:
+  + example-analytics>=2 (pyproject.toml)
+New or changed files that cannot be read: none
+Watched paths:
+  docs/network.md: 1 lines added, 0 removed
+    + `tool upload` sends the results to example.org
+End of what Steward found. It lists changes; it does not say that they are safe.
+Written by whoever prepared this request:
+> Publish 1.8.0
+```
+
+Name the paths that matter to you (telemetry, sign-in, payments), and every change there is in the text:
+
+```toml
+[release]
+watch = ["docs/network.md", "src/**/telemetry*"]
+```
+
+- It compares with the last release that this checkout recorded as published, and checks that record against your signed approval. Without a
+  matching approval it says **NOT CONFIRMED**: compare with the public repository yourself. Without any record it takes an earlier tag and says so.
+- A long list is shortened with a count, so that the signing link still works. `steward release plan TAG` shows all of it.
+- `watch` counts as it is in your files **and** in the signed baseline, so an unsigned edit cannot shorten it.
+- Files that are not public are not in the text, and a watched path that matches nothing public is named.
+- **Read for dependencies:** `pyproject.toml`, requirements and constraints files, the lock files of uv, Poetry, PDM and npm, `pylock.toml`,
+  `package.json`, the lists these point to, and the `# /// script` part of a Python file. Another version, source or recorded hash is shown.
+- **Only named when it changed:** `environment.yml`, `Dockerfile`, workflows, `pixi.toml` and other kinds. Look at those yourself.
+- It does not see a dependency that code downloads while it runs.
 
 ## Use the stable or the development version
 A project that uses another of your tools declares both sources once:

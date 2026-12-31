@@ -313,6 +313,25 @@ What it measures and what it never prints:
 
 It reads only local files and makes no network call.
 
+## What Steward itself costs to read
+Measured on 1.3; a token is about three quarters of a word.
+
+| What the agent reads | Size |
+|---|---|
+| Always loaded: the AGENTS block and the core kit's skill descriptions | ~390 words (100 + 290) |
+| `steward check --quiet` when nothing needs attention | 14 words |
+| `steward check --summary` (a new project / the worked example) | 250 / 196 words (previous measurement) |
+| `steward check --summary` (1.3 candidate measurement fixture) | 202 words |
+| `steward next --brief` (same fixture) | 23 words |
+| `steward check` (everything, for a human) | ~940 – 1,040 words |
+
+Skills load their full text only when a task needs them; `--summary` lists every result that needs action and
+nothing else, and never cuts one. `steward outline` lists a file's functions or sections with line ranges, when you
+want one part of a large file. No token saving is claimed: in 1.3's trial the guidance to read less did not lower
+tokens per task, so it was not shipped.
+`steward tokens report` shows what your own sessions cost per task, and `steward tokens profile` shows where the
+context went (reading files, searching, commands, re-reads), from your agents' own logs.
+
 [Claude token accounting](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) · [Codex usage event definitions](https://github.com/openai/codex/blob/main/codex-rs/protocol/src/protocol.rs) · [Gemini CLI session record definitions](https://github.com/google-gemini/gemini-cli/blob/main/packages/core/src/services/chatRecordingTypes.ts)
 
 ---

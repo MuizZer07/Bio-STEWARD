@@ -2345,6 +2345,28 @@
           ],
           "title": "Stopping Rule",
           "type": "string"
+        },
+        "unreadable": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Unreadable"
+        },
+        "watch": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Watch",
+          "type": "array"
         }
       },
       "title": "ReleaseSection",
@@ -2422,6 +2444,18 @@
           "default": "development/research",
           "title": "Dir",
           "type": "string"
+        },
+        "incidents": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Incidents"
         },
         "stale_days": {
           "default": 90,

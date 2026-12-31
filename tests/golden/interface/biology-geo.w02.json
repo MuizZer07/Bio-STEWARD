@@ -550,7 +550,8 @@
         "budget_words": 60,
         "name": "research",
         "skills": [
-          "research-review"
+          "research-review",
+          "studies"
         ]
       },
       {
@@ -754,6 +755,13 @@
         ],
         "description": "Write and keep a project's plain-language STORY.md from its records, every fact linked to its source. Use when asked to explain the project, write its story, or brief a newcomer.",
         "name": "storyteller"
+      },
+      {
+        "bundles": [
+          "research"
+        ],
+        "description": "Reproduce a paper's numbers, or answer a question from public expression data, with the plan fixed first. Use when asked for either.",
+        "name": "studies"
       },
       {
         "bundles": [

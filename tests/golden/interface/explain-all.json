@@ -2049,6 +2049,10 @@
           "fix": "a configured term list could not be loaded during the release audit"
         },
         {
+          "code": "R-42.unreadable",
+          "fix": "a release file is binary or too large to scan, and `[release] unreadable` does not name it"
+        },
+        {
           "code": "R-42.version_mismatch",
           "fix": "a built artifact's version differs from the package version"
         },
@@ -3667,11 +3671,19 @@
       "areas": [
         "studies"
       ],
-      "checks": "When a study declares chromosome sizes, VCF and SAM header contigs and BED intervals are checked against the declared genome. Every study record's inputs, results and plan are present and match their recorded sha256; studies that depend on a changed one, and the papers citing them, are stale; the same input in two studies is listed; declared references agree across studies. Sample sheets are checked for complete confounding and strong imbalance. A recorded Bioconductor version has major.minor release form.",
+      "checks": "When a study declares chromosome sizes, VCF and SAM header contigs and BED intervals are checked against the declared genome. Every study record's inputs, results and plan are present and match their recorded sha256; studies that depend on a changed one, and the papers citing them, are stale; the same input in two studies is listed; declared references agree across studies. Sample sheets are checked for complete confounding and strong imbalance. A recorded Bioconductor version has major.minor release form. In a study made from a paper, each number is in its sentence, and the plan was fixed before the results.",
       "codes": [
         {
           "code": "R-75.chromosome_naming",
           "fix": "input files mix incompatible chromosome naming conventions (such as chr1 and 1)"
+        },
+        {
+          "code": "R-75.claims_invalid",
+          "fix": "there is a plan, and its list of numbers is gone"
+        },
+        {
+          "code": "R-75.claims_unfinished",
+          "fix": "a study's list of the paper's numbers is not filled in yet, or holds a mistake, and nothing was fixed or run"
         },
         {
           "code": "R-75.convention_mismatch",
@@ -3722,6 +3734,10 @@
           "fix": "no study records exist yet; create one with steward study new ID"
         },
         {
+          "code": "R-75.plan_changed",
+          "fix": "there are results and no fixed plan"
+        },
+        {
           "code": "R-75.reference_incomplete",
           "fix": "provide contig declarations with lengths or a BED file with intervals to check"
         },
@@ -3732,6 +3748,18 @@
         {
           "code": "R-75.reference_sizes",
           "fix": "provide a readable chromosome-sizes file with unique contig names and positive lengths"
+        },
+        {
+          "code": "R-75.results_changed",
+          "fix": "results that were taken in are gone"
+        },
+        {
+          "code": "R-75.results_old_plan",
+          "fix": "made for an earlier plan; run them again"
+        },
+        {
+          "code": "R-75.results_without_plan",
+          "fix": "no plan was fixed before these results"
         },
         {
           "code": "R-75.sample_confounding",
@@ -3816,19 +3844,51 @@
       "areas": [
         "research"
       ],
-      "checks": "Research-direction records (advisory): literature reviews older than [research] stale_days, reviews without an included source, contributions without their nearest prior work or difference, gaps marked addressed or accepted without a decision, dead-end reviews without a decision.",
+      "checks": "Research-direction records (advisory): literature reviews older than [research] stale_days, reviews without an included source, contributions without their nearest prior work or difference, gaps marked addressed or accepted without a decision, dead-end reviews without a decision. Incident records: facts without a source or the inference mark, a named rule or test that does not exist or is off here, gaps without what was checked, lessons without a recorded decision.",
       "codes": [
+        {
+          "code": "R-76.covered_missing",
+          "fix": "an incident record names a rule or test that does not exist"
+        },
+        {
+          "code": "R-76.covered_off",
+          "fix": "an incident record relies on a rule that is not switched on in this project"
+        },
         {
           "code": "R-76.draft",
           "fix": "a research record is still a draft; replace its template examples and set status = done"
+        },
+        {
+          "code": "R-76.fact_unsourced",
+          "fix": "a fact of an incident record has neither a source nor the inference mark"
+        },
+        {
+          "code": "R-76.gap_unchecked",
+          "fix": "a gap of an incident record does not say what was checked"
         },
         {
           "code": "R-76.invalid",
           "fix": "a research record file could not be parsed or failed schema validation"
         },
         {
+          "code": "R-76.lesson_no_task",
+          "fix": "an adopted lesson of an incident record names no task or specification"
+        },
+        {
+          "code": "R-76.lesson_open",
+          "fix": "a lesson of an incident record waits for the owner's choice"
+        },
+        {
+          "code": "R-76.lesson_undecided",
+          "fix": "a lesson of an incident record names no decision found in the decisions log"
+        },
+        {
           "code": "R-76.no_difference",
           "fix": "a novelty contribution does not state how it differs from prior work"
+        },
+        {
+          "code": "R-76.no_facts",
+          "fix": "an incident record holds no fact"
         },
         {
           "code": "R-76.no_nearest",
@@ -3837,6 +3897,10 @@
         {
           "code": "R-76.no_sources",
           "fix": "no included source"
+        },
+        {
+          "code": "R-76.report_missing",
+          "fix": "the report an incident record names is not in the project"
         },
         {
           "code": "R-76.stale_review",
@@ -3855,10 +3919,10 @@
           "fix": "a research record links to another research record ID that does not exist"
         }
       ],
-      "fix": "re-run a stale review; name the nearest prior work; record the decision on a gap or dead end",
+      "fix": "re-run a stale review; name the nearest prior work; record the decision on a gap, dead end or incident lesson",
       "governance": "project",
       "name": "research.records",
-      "pass_does_not_mean": "That the search was complete, or that a contribution is novel.",
+      "pass_does_not_mean": "That the search was complete, or that a contribution is novel, or that an incident record's facts are right or its named rule really covers the sentence.",
       "rule": "R-76",
       "run": "steward check research --summary",
       "version": 1,

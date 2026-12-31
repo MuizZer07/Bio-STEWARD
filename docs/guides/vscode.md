@@ -342,5 +342,17 @@ repository's Python source tree.
 <!-- 2026-12-03 · 2026-12-03-s1 E3, edit-and-run · Codex (harness version and exact model ID unknown) · OpenAI · VS Code host verification pending. -->
 <!-- 2026-12-01 · UX-16 full reference · Codex (version unknown) · OpenAI · Model ID unknown · Fixture-based drawings and local verification. -->
 
+## The Hangar: which tool would help here
+With CLI 1.8.0 the **Hangar** section shows what [`steward hangar`](hangar.md) finds.
+
+| You see | You can click |
+|---|---|
+| 💡 **Suggested for this project**: three at most, each with its reason | **Preview**, **How it works**, **Not for me** (with Undo) |
+| ✅ **On in this project**: what you use, and since when | **How it works**, **Switch off…** |
+| 🧰 **Available**: all others, by goal | **How it works**, **Switch on…**, and a search over all of them |
+
+A button shows first what would change. After your yes the CLI writes exactly that, or nothing if the project changed meanwhile. The new lines are uncommitted changes, so you can look at them again.
+Today shows the first suggestion as its last row. **Show no suggestions in this project** at the end of the section switches this off.
+
 ## Resource Traffic Control, story and debrief
 The **RTC Board** shows the CLI's slots, cleared permits, holding jobs with expected start when recorded, blackouts and ground stops. Refresh from its toolbar. Preflight shows GO/NO-GO with the fresh gate verdict. **Open Research Story** and **Open Researcher Debrief** are read-only commands from the Command Palette. Their content comes from the local CLI.

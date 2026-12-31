@@ -1,0 +1,102 @@
+{
+ "inputs": {
+  "table": "table.tsv"
+ },
+ "groups": {
+  "control": [
+   "control1",
+   "control2",
+   "control3",
+   "control4",
+   "control5",
+   "control6",
+   "control7",
+   "control8",
+   "control9",
+   "control10"
+  ],
+  "case": [
+   "case1",
+   "case2",
+   "case3",
+   "case4",
+   "case5",
+   "case6",
+   "case7",
+   "case8",
+   "case9",
+   "case10"
+  ]
+ },
+ "comparisons": [],
+ "seed": 1,
+ "control_runs": 5,
+ "runs": [
+  {
+   "per_sample": "no",
+   "least": "0",
+   "fold": "2",
+   "test": "sam",
+   "constant": "tusher",
+   "false_calls": "mean",
+   "fold_change": "log",
+   "fdr": "0.05"
+  },
+  {
+   "per_sample": "no",
+   "least": "0",
+   "fold": "2",
+   "test": "sam",
+   "constant": "zero",
+   "false_calls": "median",
+   "fold_change": "raw",
+   "fdr": "0.05"
+  },
+  {
+   "per_sample": "yes",
+   "least": "0",
+   "fold": "2",
+   "test": "mann-whitney",
+   "cutoff": "fdr",
+   "fdr": "0.01",
+   "fold_change": "log"
+  },
+  {
+   "per_sample": "no",
+   "least": "32",
+   "fold": "2",
+   "test": "z",
+   "cutoff": "expected",
+   "expected_false": "1",
+   "fold_change": "raw"
+  }
+ ],
+ "known": {
+  "about": "30 rows were made to go up and 20 to go down",
+  "within": 2,
+  "control_most": 2,
+  "values": [
+   {
+    "up": 30,
+    "down": 20,
+    "changed": 50
+   },
+   {
+    "up": 30,
+    "down": 20,
+    "changed": 50
+   },
+   {
+    "up": 30,
+    "down": 20,
+    "changed": 50
+   },
+   {
+    "up": 30,
+    "down": 20,
+    "changed": 50,
+    "rows": 590
+   }
+  ]
+ }
+}

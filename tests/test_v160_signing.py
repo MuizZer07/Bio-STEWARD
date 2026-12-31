@@ -148,7 +148,7 @@ def test_the_second_page_knows_every_action_and_the_first_never_changes(cli, tru
     signed = iphone(url, page=ROOT / "docs/sign-2.html")
     assert cli("authorize", "receive", signed["code"])[0] == 0
     assert link(cli, prepared(cli)).startswith(phone.DEFAULT_PAGE + "#")
-    pages = {phone.DEFAULT_PAGE: (ROOT / "docs/sign.html").read_bytes(), phone.SECOND_PAGE: script.encode()}
+    pages = {phone.DEFAULT_PAGE: (ROOT / "docs/sign.html").read_bytes(), phone.SECOND_PAGE: script.encode(), phone.THIRD_PAGE: (ROOT / "docs/sign-3.html").read_bytes()}
     monkeypatch.setattr(phone, "live_page", lambda u: pages[u])
     assert cli("authorize", "phone", "check")[0] == 0
     pages[phone.SECOND_PAGE] = b"changed"

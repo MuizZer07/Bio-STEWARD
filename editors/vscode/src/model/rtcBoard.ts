@@ -69,6 +69,12 @@ export function cliStateKey(cli: PageCli): string {
   return cli.version === undefined ? cli.kind : `${cli.kind}@${cli.version}`;
 }
 
+/** Whether the CLI is ready and at least `version`. A preview of that version counts. */
+export function cliAtLeast(cli: PageCli, version: string): boolean {
+  if (cli.kind !== 'ready' || cli.version === undefined) return false;
+  try { return compareVersions(cli.version.replace(/-.*$/, ''), version) >= 0; } catch { return false; }
+}
+
 /** Whether the CLI is a release that offers the 1.3 pages, so its own error message is the one to show. */
 export function cliOffersPages(cli: PageCli): boolean {
   if (cli.kind !== 'ready' || cli.version === undefined) return false;

@@ -78,3 +78,12 @@ gate's blocking and passed counts. The gate still needs an unwaived passing rule
 
 *Record — 2026-12-03 · 2026-12-03-s1 C3, edit-and-run · Codex (harness version unknown) · OpenAI ·
 exact model ID unknown · Scope is JSON readiness facts and sprint targets.*
+
+## A file the audit cannot read (1.8.0)
+The audit reads text. A binary or very large file is checked by its name only, and R-42 says how many there are. To make each one a decision,
+name the kinds you allow; any other unreadable file then fails R-42:
+
+```toml
+[release]
+unreadable = ["**/*.png", "**/data/*.npz"]     # an empty list allows none; without the setting nothing changes
+```

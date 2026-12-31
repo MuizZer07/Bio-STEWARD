@@ -4,6 +4,15 @@ The extension has its own version numbers and tags (`vscode-vX.Y.Z`). The builds
 numbered 0.0.x. Since then each extension version names the CLI it was tested with and is built as a `.vsix` that is
 sideloaded in the adopting projects; it goes to the Marketplace only after v1.0. Newest first.
 
+## 1.8.0 (2026-12-31): the Hangar, and signing without a code
+
+This extension requires `bio-steward` 1.0.0 or newer and is tested against CLI 1.8.0. The new parts need CLI 1.8.0.
+
+- **Hangar**, a new section: at most three tools that would help in this project, each with the file that caused it; which tools are on; and all others, by goal, with a search. **How it works** explains one on one page.
+  Each button first shows what would change. Only then can you say yes, and the CLI writes exactly what was shown, or nothing. **Not for me** has an Undo.
+- Today shows one suggestion at most, at the end. **Show no suggestions in this project** in the Hangar switches it off.
+- **Sign with passkey** on the same computer: the page brings the signature back by itself and the box closes. From another device, on a remote machine, or with an older CLI, you paste the code as before.
+
 ## 1.7.0 (2026-12-28): runs on Google Colab
 
 This extension requires `bio-steward` 1.0.0 or newer and is tested against CLI 1.7.0.

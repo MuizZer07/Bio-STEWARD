@@ -50,7 +50,7 @@ export function seeAll(list: TodayList): ViewNode {
 
 export function todaySections(start: ViewNode | undefined, handoffs: readonly ViewNode[],
   unread: readonly ViewNode[], hasRead: boolean, tidy: readonly ViewNode[], tidyTotal: number,
-  extra: { readonly push?: readonly ViewNode[]; readonly tonight?: ViewNode } = {}): ViewNode[] {
+  extra: { readonly push?: readonly ViewNode[]; readonly tonight?: ViewNode; readonly tool?: ViewNode } = {}): ViewNode[] {
   const section = (id: string, label: string, children: readonly ViewNode[]): ViewNode => ({
     id: `today/${id}`, kind: 'today-section', label, children, expanded: true,
   });
@@ -74,6 +74,7 @@ export function todaySections(start: ViewNode | undefined, handoffs: readonly Vi
         children: rows('tidy', tidyPreview),
       }]),
     }] : []),
+    ...(extra.tool ? [section('tool', 'A tool for this project', [extra.tool])] : []),
   ];
 }
 
@@ -81,6 +82,17 @@ export interface TodayProject {
   readonly root: string;
   readonly name: string;
   readonly state: ProjectState;
+}
+
+// STW-102: one quiet row at the end, for the first project that has a suggestion. "Not for me" is in the Hangar.
+export function toolRow(projects: readonly TodayProject[]): ViewNode | undefined {
+  for (const project of projects) {
+    const tool = project.state.next?.kind === 'ready' ? project.state.next.doc.hangar : undefined;
+    if (tool) return { id: `today/tool/${project.root}`, root: project.root, kind: 'today-item', command: 'openHangar',
+      label: plainSentence(tool.title) ?? tool.title, ...(projects.length > 1 ? { description: project.name } : {}),
+      tooltip: 'Open the Hangar to see it, or to say that it is not for you.' };
+  }
+  return undefined;
 }
 
 export function handoffRows(projects: readonly TodayProject[]): ViewNode[] {

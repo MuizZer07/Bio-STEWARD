@@ -53,15 +53,19 @@ nav:
       - Map the research record: guides/research-map.md
       - Keep the research record: guides/research-records.md
       - Work with public data: guides/public-data.md
+      - Find a paper's numbers again: guides/reproduce-a-paper.md
+      - From a question to a finished study: guides/answer-a-question.md
       - Record and publish model cards: guides/model-records.md
       - Check table data contracts: guides/data-contracts.md
       - Compare two pipeline runs: guides/pipeline-comparisons.md
       - Govern licences from the first commit: guides/licence.md
       - See the verdict in VS Code: guides/vscode.md
+      - What leaves your computer: guides/what-leaves-your-computer.md
       - Publish stable releases, keep development private: guides/publish.md
       - Run a stranger test before a release: guides/stranger-test.md
       - Delegate to other agents: guides/delegation.md
       - Dispatch a task to another agent: guides/dispatch.md
+      - Find the tool that you forgot (the Hangar): guides/hangar.md
       - Where you are, what is next, what is stale: guides/next-and-tidy.md
       - Read decisions and open questions: guides/decisions.md
       - Upgrade to 1.0: upgrading-to-1.0.md

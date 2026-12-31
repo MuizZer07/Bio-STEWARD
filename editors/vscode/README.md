@@ -2,7 +2,7 @@
 
 # Bio-STEWARD for VS Code
 
-Release 1.7.0.
+Release 1.8.0.
 
 Keep research work checkable and monitor running work inside VS Code and jump straight to the files that need attention: a gene
 symbol a spreadsheet turned into a date, a data table missing a required column, a record a paper still needs.
@@ -60,6 +60,7 @@ The cockpit uses these views:
 | **RTC Board** | Which permits are cleared, holding or stopped? |
 | **Clearances** | Is a request waiting for my signature? (Only if your project uses signed approvals.) |
 | **Papers & Talks** | Did the paper build, and are the slides exported? |
+| **Hangar** | Which tool would help in this project, and what else can Steward do? (CLI 1.8.0) |
 
 ![Papers & Talks: the paper with its built PDF, readiness and submission manifest, and the talk with its exported slides](media/readme/publication.png)
 
@@ -67,7 +68,7 @@ The cockpit uses these views:
 bottom panel. **Where am I?** and **Prepare release** (a checklist of what still blocks a release) open as editor tabs.
 **Open Research Story** and **Open Researcher Debrief** open local record-based views. Worker Availability lists coworker availability and blackouts.
 
-There are 18 views. Tokens has a collapsed Trend section for measured usage over time. Group By is in the Tokens title bar. Timeline shows milestones and drift above the history. Work has a collapsed Past sprints section. Empty sections are hidden.
+There are 19 views. Tokens has a collapsed Trend section for measured usage over time. Group By is in the Tokens title bar. Timeline shows milestones and drift above the history. Work has a collapsed Past sprints section. Empty sections are hidden.
 
 The [full guide](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/vscode.md) shows every view and tool.
 

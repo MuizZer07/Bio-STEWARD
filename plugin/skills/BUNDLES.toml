@@ -29,7 +29,7 @@ skills = ["progress-audit", "resource-traffic-control"]
 [research]
 budget_words = 60
 decision     = "2026-11-24 — research-review skill in a new [research] bundle, budget 60"
-skills = ["research-review"]
+skills = ["research-review", "studies"]
 
 [licence]
 budget_words = 50

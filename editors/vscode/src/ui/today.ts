@@ -18,7 +18,7 @@ import type { Project } from '../project';
 import { copyText } from './clipboard';
 import { type InboxEntry } from '../model/inbox';
 import { newestFirst } from '../model/order';
-import { handoffRows, inboxRow, tidyRows, todaySections, unreadRows, type TodayList } from '../model/todaySections';
+import { handoffRows, inboxRow, tidyRows, todaySections, toolRow, unreadRows, type TodayList } from '../model/todaySections';
 import { machineArgs, machineRows, refusedPushRows, startArgs, tonightSection } from '../model/tonight';
 import { scriptFreeStyle } from '../model/webviewStyle';
 import { escapeHtml } from './explain';
@@ -131,7 +131,7 @@ export class TodayView implements vscode.Disposable {
     this.#lists = { handoffs, tidy, inbox: inboxRows };
     this.tree.set(todaySections(this.firstUse(), handoffs, trusted ? includeWatchdog(unreadRows(inbox, available.length > 1, now)) : [],
       trusted && inbox.some((entry) => entry.read), tidy, tidy.length,
-      { push: [...machineRows(available), ...refusedPushRows(available, this.gate, now)], tonight: tonightSection(available) }));
+      { push: [...machineRows(available), ...refusedPushRows(available, this.gate, now)], tonight: tonightSection(available), tool: toolRow(available) }));
     for (const [list, panel] of this.#panels) this.#render(list, panel);
   }
 

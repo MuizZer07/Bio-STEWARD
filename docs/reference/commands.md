@@ -27,6 +27,7 @@ Every `steward` command with its one-line purpose. `steward COMMAND --help` list
 | `steward explain` | what a rule checks, why, its result codes and fixes |
 | `steward freeze` | freeze protocol files, cohorts and parameters (signed if confirmatory) |
 | `steward frozen` | frozen file sets (agent versions, golden fixtures) |
+| `steward hangar` | what Steward can do for this project: suggestions, what is on, how each module works |
 | `steward hooks` | git hooks |
 | `steward init` | scaffold this repository (never overwrites) |
 | `steward integrity` | integrity status |
@@ -44,6 +45,7 @@ Every `steward` command with its one-line purpose. `steward COMMAND --help` list
 | `steward pins` | pinned dependencies: deprecate, retire (keep the artifact), restore |
 | `steward plans` | project plans, progress and drift |
 | `steward preflight` | check --summary, then one GO or NO-GO line with the first blocking reason |
+| `steward recipes` | the tested recipes for studies: list, show, install, test, remove |
 | `steward references` | shared reference snapshots: record, supersede, verify, status, pin (R-92, R-93) |
 | `steward release` | release manifest, distribution audit and readiness |
 | `steward report` | render an existing JSON report |

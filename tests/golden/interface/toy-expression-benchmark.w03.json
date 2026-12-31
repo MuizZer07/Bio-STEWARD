@@ -1,5 +1,6 @@
 {
   "next": {
+    "hangar": null,
     "milestone": {
       "action": {
         "kind": "open_milestone",
@@ -50,7 +51,7 @@
         "kind": "signature",
         "source": ".steward/pending/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.txt",
         "time": "2026-11-26T00:00:00Z",
-        "title": "spend (scope task=PRJ-001, expires 2026-12-31T00:00:00Z)"
+        "title": "spend (scope task=PRJ-001, expires 2099-12-31T00:00:00Z)"
       },
       {
         "action": {
@@ -152,7 +153,7 @@
         "kind": "approval",
         "source": ".steward/pending/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.txt",
         "time": "2026-11-26T00:00:00Z",
-        "title": "spend waits for a signature (expires 2026-12-31T00:00:00Z)",
+        "title": "spend waits for a signature (expires 2099-12-31T00:00:00Z)",
         "urgent": true
       },
       {

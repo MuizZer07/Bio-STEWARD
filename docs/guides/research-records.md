@@ -59,6 +59,7 @@ A study that moves to its own repository, or ends: [Move or close a study](move-
 | ✨ `novelty` | each contribution, its nearest prior work (also your own papers), how it differs | `steward research new novelty ID …` |
 | 🧩 `gaps` | gaps, flaws, limitations, threats, each with its decision | `steward research new gaps ID …` |
 | 🧭 `dead-end` | negative results, the options with evidence, the decision | `steward research new dead-end ID …` |
+| 🚨 `incident` (1.8.0) | something that happened elsewhere: facts with sources, what covers it here, gaps, lessons | `steward research new incident ID … --report FILE` |
 
 An `ID` is lower case: letters, digits, `.`, `_` or `-`, for example `steward research new review rv001 --title "…"`.
 
@@ -69,9 +70,40 @@ work, and when a dead end has no decision. New records start as `status = "draft
 To see these records with the studies, runs, results, validations and papers they connect to, run `steward research
 map` (0.26.0): dead ends stay in the map, marked. See [Map the research record](research-map.md).
 
+## 🚨 Learn from an incident (1.8.0)
+A package had a security hole, a paper was retracted, a tool did something in secret. What does it mean for **your** project?
+
+```mermaid
+flowchart LR
+  F[You drop a report<br/>in the incident folder] --> N[steward next shows it<br/>at the next session]
+  N --> B[An agent checks the facts<br/>and your own exposure]
+  B --> R[Incident record:<br/>facts, covered, gaps, lessons]
+  R --> D{You decide<br/>each lesson}
+  D -- adopt --> T[task]
+  D -- decline or defer --> L[kept, with the decision]
+```
+
+1. Name a folder for reports. `steward next` then lists each report that has no record, and each record with a lesson you have not decided. Nothing is fetched and no job runs in the background.
+
+   ```toml
+   [research]
+   incidents = "development/incidents"
+   ```
+2. Hand the first look to an agent: `steward task template incident-review`. It opens each source and fills the record.
+3. Ask whether your project uses the thing. Put packages, accessions or DOIs in `names`, then:
+
+   ```bash
+   steward research affected ID       # reads lock files, study records, citations, pins and reference snapshots; offline
+   ```
+   A miss reads **"not found in the records searched"**, with the list. It does not mean that you are safe: installed packages and code are not searched.
+4. Decide each lesson: adopt (with a task), decline or defer, with the decision in your decisions log.
+
+R-76 reports a fact with neither a source nor `inference = true`, a protection that names a rule or test that does not exist **or is switched off here**, a gap that does not say what was
+checked, and a lesson without a decision. A PASS means that the record is complete, not that its facts are right.
+
 ## Hand the work to another agent: briefs
 ```bash
-steward task template analysis-review > development/tasks/AR-001.md       # or review, reverification, literature-review, novelty-check, figure-check
+steward task template analysis-review > development/tasks/AR-001.md       # or review, reverification, literature-review, novelty-check, figure-check, incident-review
 steward task brief development/tasks/AR-001.md --for codex --output brief.md   # codex | gemini | claude | generic
 ```
 The brief is generated from the task file: the goal, scope, rules, acceptance criteria and the repository state, with

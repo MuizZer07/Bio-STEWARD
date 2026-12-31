@@ -260,6 +260,7 @@ def page_exchange(root: Path, cfg: Any) -> tuple[str, list[str]]:
                 head, _ = xc.parse(text)
             except (ValueError, tomllib.TOMLDecodeError):
                 head = {}
+            _raw_scan(root, cfg, "exchange", [head.get(k) for k in ("id", "kind", "title")])  # AE2: as written
             iid = head.get("id", Path(rel).stem)
             rows.append(f"| {_cell(iid)} | {place} | {_cell(head.get('kind'))} | {_cell(head.get('title'))} | "
                         f"{_cell(xc.current(hist.get(iid, [])))} |")
@@ -280,6 +281,7 @@ def page_timeline(root: Path, cfg: Any) -> tuple[str, list[str]]:
         mf = ms.MilestonesFile.model_validate(tomllib.loads(data.decode("utf-8")))
     except Exception:  # noqa: BLE001
         return "The milestones file is not valid.\n", [src]
+    _raw_scan(root, cfg, "timeline", [m.title for m in (mf.milestone if mf else [])])  # AE2: before the titles are escaped
     rows = ["| Milestone | Kind | Due | Outcome |", "|---|---|---|---|"]
     for m in sorted(mf.milestone if mf else [], key=lambda x: x.due):
         rows.append(f"| {_literal(m.title)} | {m.kind} | {m.due.isoformat()} | {_cell(m.outcome.state if m.outcome else None)} |")

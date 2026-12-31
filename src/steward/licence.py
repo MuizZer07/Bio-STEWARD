@@ -282,6 +282,39 @@ def same_licence(a: str, b: str) -> bool:
     return False
 
 
+def third_party(cfg: Any, read) -> list[ThirdParty]:
+    """The items of the declared third-party list; none when the list is not there."""
+    if not cfg.licence.third_party:
+        return []
+    try:
+        return ThirdPartyFile.model_validate(tomllib.loads(read(cfg.licence.third_party).decode("utf-8"))).item
+    except OSError:
+        return []
+
+
+def states_declared(src: str, stated: str, cfg: Any, read) -> bool:
+    """The declared licence, or, in package metadata, the declared one AND those of the third-party items the package
+    carries (1.8.0): PEP 639 wants one expression for all files. Each further licence must be in the list."""
+    if same_licence(stated, cfg.licence.declared):
+        return True
+    if not src.startswith(("pyproject.toml", "package.json", "DESCRIPTION")):
+        return False
+
+    def parts(expr: str) -> list[Any]:
+        try:
+            e = parse_expr(expr)
+        except ValueError:
+            return []
+        flat = lambda x: [q for p in x[1] for q in flat(p)] if not isinstance(x, str) and x[0] == "AND" else [x]  # noqa: E731
+        return flat(e)
+    said, own = parts(stated), parts(cfg.licence.declared)
+    try:
+        others = [p for t in third_party(cfg, read) for p in parts(t.licence)]
+    except ValueError:
+        return False
+    return bool(own) and all(p in said for p in own) and all(p in own or p in others for p in said)
+
+
 def declarations(root: Path, read) -> list[tuple[str, str | None]]:
     """[(source, the licence it states, or None when it states none readable)] for every declaration file present."""
     out: list[tuple[str, str | None]] = []
@@ -410,6 +443,11 @@ def installed(root: Path, globs: list[str]) -> tuple[dict[str, dict[str, Any]], 
     return out, problems
 
 
+# the options of a requirements file that name no package, spelled out (pip accepts shorter forms; those are not read)
+PIP_OPTION = re.compile(r"^\s*(--(hash|index-url|extra-index-url|no-index|find-links|no-binary|only-binary|prefer-binary|pre|"
+                        r"require-hashes|trusted-host|use-feature|config-settings|global-option)(?![\w-])|-[if]\s*\S)")
+
+
 def lock_packages(text: str, rel: str) -> list[tuple[str, str]]:
     """(name, version) of the packages a lockfile pins: uv.lock / poetry.lock ([[package]] tables) or a
     requirements file (name==version lines)."""
@@ -445,6 +483,8 @@ def lock_packages(text: str, rel: str) -> list[tuple[str, str]]:
             raise ValueError(f"{rel}: {line.strip()[:60]} is not pinned with ==")
         elif re.match(r"^\s*(-[rce]|--requirement|--constraint|--editable)|^\s*(\.|/|file:|git\+)", line):  # AF7: -rFILE too
             raise ValueError(f"{rel}: {line.strip()[:60]}: an include, editable or local entry is not a pinned version")
+        elif body.strip(" \t\\") and not PIP_OPTION.match(body):  # 1.8.0 (AF7): never read as nothing
+            raise ValueError(f"{rel}: {line.strip()[:60]}: not understood as a requirement or a pip option")
     return out
 
 
@@ -546,12 +586,7 @@ def code_findings(root: Path, cfg: Any, files: list[str], read) -> tuple[list[di
     """(R-81 findings, R-82 hints). R-81: every declared third-party item and every header that names another
     licence, judged by the policy; R-82: undeclared port markers in code comments."""
     lc = cfg.licence
-    tp: list[ThirdParty] = []
-    if lc.third_party:
-        try:
-            tp = ThirdPartyFile.model_validate(tomllib.loads(read(lc.third_party).decode("utf-8"))).item
-        except OSError:
-            pass
+    tp = third_party(cfg, read)
     declared_paths = [t.path for t in tp]
     exc = exceptions(root, cfg, read)
     findings, hints = [], []
@@ -648,7 +683,7 @@ def release_findings(root: Path, cfg: Any, files: dict[str, bytes]) -> list[str]
         for src, stated in decl:
             if stated is None:
                 out.append(f"R-79: {src} states no identifiable licence")
-            elif not same_licence(stated, cfg.licence.declared):
+            elif not states_declared(src, stated, cfg, read):
                 out.append(f"R-79: {src} states {stated}, not {cfg.licence.declared}")
         rows, problems = inventory(tmp, pub_cfg, read, env_root=root)
         out += [f"R-80: {p}" for p in problems]

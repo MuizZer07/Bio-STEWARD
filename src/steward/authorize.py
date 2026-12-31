@@ -125,7 +125,32 @@ def pin_for_checkout(root: Path | None, *, owner_pin: bool = False) -> str | Non
         return None
     places = {str(Path(root).resolve())} if root is not None else set()
     places |= {str(p) for p in _CHECKOUT_HINT}
-    return next((rid for rid, e in repos.items() if e.get("checkout") in places), None)
+    found = next((rid for rid, e in repos.items() if e.get("checkout") in places), None)
+    if found is None and not owner_pin:  # 1.8.0 (N3, P1): a linked worktree is the same repository
+        here = {r for p in places if (r := _repository(Path(p))) is not None}
+        found = next((rid for rid, e in repos.items() if isinstance(e.get("checkout"), str) and _repository(Path(e["checkout"])) in here), None)
+    return found
+
+
+def _repository(checkout: Path) -> tuple[str, str] | None:
+    """(the git folder that every worktree of this repository shares, this project's place in the checkout), read from
+    the files git keeps, so that it also holds for a submodule and costs no process. None outside a repository."""
+    try:
+        for top in (checkout, *checkout.parents):
+            dot = top / ".git"
+            if dot.is_file():
+                line = dot.read_text(encoding="utf-8").strip()
+                if not line.startswith("gitdir: "):
+                    return None
+                folder = (top / line[len("gitdir: "):]).resolve()
+                common = folder / "commondir"
+                shared = (folder / common.read_text(encoding="utf-8").strip()).resolve() if common.is_file() else folder
+                return (str(shared), checkout.relative_to(top).as_posix()) if shared.is_dir() else None
+            if dot.is_dir():
+                return str(dot.resolve()), checkout.relative_to(top).as_posix()
+    except (OSError, ValueError):
+        return None
+    return None
 
 
 def pinned_trust_exists(cfg: Any, root: Path | None = None) -> str | None:
@@ -380,6 +405,10 @@ def prepare(root: Path, cfg: Any, action: str, obj: str | None, scope: str, budg
             sp.validate_authorization(cfg, budget, scope)
         target = object_hash(root, obj)
         baseline = resolve_baseline(root, resolve_trust(root, cfg).baseline_ref)
+    if action.startswith("release."):  # 1.8.0 B3: Steward says what is new, before the words of whoever asks
+        from . import release_news
+
+        summary = release_news.with_request(release_news.for_request(root, cfg, scope), summary)
     nonce = secrets.token_hex(16)
     fields = {"repo_id": cfg.steward.repo_id, "action": action, "object": target, "scope": scope or "-",
               "budget": budget or "none", "expires": expires, "baseline": baseline,

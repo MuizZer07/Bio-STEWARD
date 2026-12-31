@@ -1,0 +1,64 @@
+schema = "steward.recipe/0.1"
+id = "array-two-groups"
+title = "Two groups of samples on expression arrays"
+about = "SAM (Tusher, Tibshirani and Chu, 2001), the Mann-Whitney test or a plain Z on a normalised table, with the choices that papers often leave out."
+version = "0.2"
+lock = "numpy"
+download_mb = 20
+disk_mb = 40
+memory_mb = 2000
+minutes = 1
+cells = 640000
+inputs = ["table"]
+groups = ["case", "control"]
+measures = ["up", "down", "changed", "rows"]
+control = "The same test with the group labels shuffled"
+control_runs = 20
+cannot = ["raw array files", "present and absent calls", "paired samples", "moderated t-tests such as limma's", "Mann-Whitney or Z with fewer than ten samples a side", "more than two groups", "a table with one row for each gene when the paper counted probe sets"]
+licences = "NumPy: BSD-3-Clause. The tests are written here from the published methods."
+
+[[settings]]
+id = "test"
+text = "The test"
+options = ["sam", "mann-whitney", "z"]
+[[settings]]
+id = "per_sample"
+text = "Each sample brought to the same median first"
+options = ["no", "yes"]
+[[settings]]
+id = "least"
+text = "Rows kept: this value or more in half of the samples of a group; a plain value, never log2; 0 keeps all"
+is_a = "number"
+[[settings]]
+id = "constant"
+only = { test = ["sam"] }
+text = "The constant s0 that SAM adds below the line"
+options = ["tusher", "zero", "median"]
+[[settings]]
+id = "false_calls"
+only = { test = ["sam"] }
+text = "False calls over the regroupings: their mean or their median"
+options = ["mean", "median"]
+[[settings]]
+id = "fold_change"
+text = "Fold change from the log values, or from the values themselves"
+options = ["log", "raw"]
+[[settings]]
+id = "cutoff"
+only = { test = ["mann-whitney", "z"] }
+text = "What limits the calls: the false discovery rate (Benjamini and Hochberg), or the number of false calls to expect"
+options = ["fdr", "expected"]
+[[settings]]
+id = "expected_false"
+only = { cutoff = ["expected"] }
+text = "False calls to expect, at most (p-value times the number of rows)"
+is_a = "number"
+[[settings]]
+id = "fdr"
+only = { test = ["sam"], cutoff = ["fdr"] }
+text = "False discovery rate below"
+is_a = "share"
+[[settings]]
+id = "fold"
+text = "Fold change of at least"
+is_a = "fold"

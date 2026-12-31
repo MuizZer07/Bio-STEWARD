@@ -27,6 +27,8 @@ DEFAULT_PAGE = "https://muizzer07.github.io/Bio-STEWARD/sign.html"
 # go to a second page on the same host; a passkey belongs to the host, so the same one signs there.
 SECOND_PAGE = "https://muizzer07.github.io/Bio-STEWARD/sign-2.html"
 SECOND_PAGE_ACTIONS = ("release.preview",)
+# 1.8.0: also goes back to the Steward that waits on the same computer (phone_wait.py), so that nobody copies a code.
+THIRD_PAGE = "https://muizzer07.github.io/Bio-STEWARD/sign-3.html"
 KEY_TYPE = b"sk-ecdsa-sha2-nistp256@openssh.com"
 SIG_TYPE = b"webauthn-sk-ecdsa-sha2-nistp256@openssh.com"
 TAGGER = "Steward phone signing <phone@localhost>"  # a name or address would travel in the link
@@ -191,13 +193,20 @@ def page(cfg: Any, action: str | None = None) -> str:
     return url
 
 
-def link(root: Path, cfg: Any, nonce: str, when: int | None = None) -> str:
+def third_page(cfg: Any) -> str:
+    """The page that can go back to this computer: the owner's own, or the third one."""
+    return page(cfg) if cfg.policy and cfg.policy.signing_page else THIRD_PAGE
+
+
+def link(root: Path, cfg: Any, nonce: str, when: int | None = None, back: str = "") -> str:
+    """`back`: PORT.WORD of a Steward that waits on this computer; the page adds the address, always 127.0.0.1."""
     data = az.read_pending(root, nonce)
     fields = az.canonical(data)
     if fields["nonce"] != nonce:
         raise AuthError("sign", "the payload's nonce is not the one named")
     az.check_repo_id(fields, cfg.steward.repo_id, root)
-    url = page(cfg, fields["action"]) + "#s=" + _b64(struct.pack(">I", int(time.time()) if when is None else when) + data)
+    url = (third_page(cfg) if back else page(cfg, fields["action"])) + "#s=" + _b64(struct.pack(">I", int(time.time()) if when is None else when) + data)
+    url += f"&back={back}" if back else ""
     if len(url) > LINK_MAX:
         raise AuthError("page", "the request is too long for a link; shorten its summary")
     return url
@@ -280,11 +289,11 @@ def _signature_of(root: Path, tag: str) -> bytes:
 # ---------------------------------------------------------------- the page itself
 def pages(cfg: Any) -> list[tuple[str, tuple[bytes, ...]]]:
     """Each address this project's links use, with the shipped bytes that may stand there. A person's own copy may be
-    either page; only the second one knows every action."""
-    first, second = shipped_page(), shipped_page("sign-2.html")
+    any of them; only the third one knows every action and the way back to the computer."""
+    first, second, third = shipped_page(), shipped_page("sign-2.html"), shipped_page("sign-3.html")
     if cfg.policy and cfg.policy.signing_page:
-        return [(page(cfg), (second, first))]
-    return [(DEFAULT_PAGE, (first,)), (SECOND_PAGE, (second,))]
+        return [(page(cfg), (third, second, first))]
+    return [(DEFAULT_PAGE, (first,)), (SECOND_PAGE, (second,)), (THIRD_PAGE, (third,))]
 
 
 def shipped_page(name: str = "sign.html") -> bytes:

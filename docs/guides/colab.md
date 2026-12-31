@@ -18,6 +18,10 @@ steward compute status           # units left, the rate now, machines still runn
 
 Whether you accepted Colab's terms cannot be seen from here. Google shows that only when a machine is first asked for.
 
+**Tried for real (1.7.0):** a six-hour statistics job, approved once with a passkey, ran on three machines, one after another. It took
+5 h 57 min and 0.47 Colab units, and no finished step was lost. We calculated 3 of its 40 results again on a laptop: identical. The job has to
+save its own state, and a Colab CPU machine can be much slower than your laptop, so compare both first (`steward compute options`).
+
 ## Before you sign in
 
 Google's program asks for wide access: your Google Cloud data and the files it makes in your Drive, besides Colab itself.

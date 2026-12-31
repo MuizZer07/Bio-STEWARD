@@ -1,8 +1,9 @@
+import { cliAtLeast } from './model/rtcBoard';
 import { readBounded, SprintReader } from './sprints';
 // One project (a folder with steward.toml): finds the CLI, runs `steward check`, holds the state the views show.
 // Several projects in one window (S2) are several of these, each with its own runner, report, watcher and
 // timeline (src/projects.ts).
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { homedir } from 'node:os';
 import { lstat, mkdir, open, realpath } from 'node:fs/promises';
@@ -724,6 +725,11 @@ export class Project implements vscode.Disposable {
     });
   }
 
+  // CLI 1.8.0 (STW-102): one change of the Hangar, after the person's yes.
+  hangarWrite(invocation: Invocation, current: () => boolean): Promise<RunResult> {
+    return this.writeMessage(invocation, current, () => Promise.resolve(true));
+  }
+
   // V01: whether the research timeline reads every project the exchange names (several projects are open).
   get allProjects(): boolean {
     return this.options.allProjects?.() ?? false;
@@ -1287,6 +1293,23 @@ export class Project implements vscode.Disposable {
     const runner = this.#runner;
     if (!runner || !this.canSignWithPasskey) return { kind: 'cancelled' };
     return this.#runnerFor(runner.cliPath, 'passkey-link').run(commands.authorizePhoneLink(nonce), { signal: this.#lifetime.signal });
+  }
+
+  // CLI 1.8.0+ (STW-104): the page can bring the signature back by itself. Not when VS Code runs on another machine
+  // than the browser: 127.0.0.1 is then two different computers.
+  get canWaitForPasskey(): boolean {
+    return this.canSignWithPasskey && cliAtLeast(this.#state.cli, '1.8.0') && !vscode.env.remoteName;
+  }
+
+  // Each wait has a flight of its own: a box that is still open for another request never holds this one up.
+  // `steward authorize phone link NONCE --wait`: prints the link, then ends when the request is signed.
+  async waitForPasskey(nonce: string, confirm: () => Promise<boolean>, onText: (soFar: string) => void, signal: AbortSignal): Promise<RunResult> {
+    const runner = this.#runner;
+    if (!runner || !this.canWaitForPasskey) return { kind: 'cancelled' };
+    return this.#runnerFor(runner.cliPath, `passkey-wait ${randomUUID()}`, false).run(commands.authorizePhoneWait(nonce), {
+      signal: AbortSignal.any([signal, this.#lifetime.signal]), waits: { timeoutMs: 11 * 60_000, onText },
+      confirm: async () => await confirm() && runner === this.#runner,
+    });
   }
 
   // CLI 1.4.0+: `steward authorize receive CODE`, after `confirm`. The CLI checks the code against the request file

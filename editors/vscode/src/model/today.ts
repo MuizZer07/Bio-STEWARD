@@ -189,6 +189,7 @@ const KIND_WORDS: Readonly<Record<string, string>> = Object.freeze({
   signature: 'signature', decision: 'decision', exchange: 'message', task_waiting: 'task is waiting for you to start it',
   task_failed: 'task failed', task_done: 'task done', task_running: 'task running', task_ordered: 'start requested',
   task_review: 'task in review', task_limited: 'task paused by usage limit',
+  incident: 'incident to review',
 });
 const SINCE_KIND_WORDS: Readonly<Record<string, string>> = Object.freeze({
   commit: 'commit', decision: 'decision', exchange: 'message', sprint: 'sprint event', release: 'release',

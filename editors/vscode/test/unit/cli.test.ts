@@ -32,6 +32,18 @@ describe('CLI layer', () => {
 
   afterEach(async () => rm(scratch, { recursive: true, force: true }));
 
+  it('hands over what a waiting command has printed, outside the shared slots, and stops it (STW-104)', async () => {
+    const cli = await executable(join(scratch, 'waits'), "console.log('the link'); setTimeout(() => console.log('late'), 60000);");
+    const runner = (flight: string) => new CliRunner({ cli, root, flight, isTrusted: () => true, timeoutMs: 50 });
+    const stop = new AbortController();
+    const seen: string[] = [];
+    let begun = 0;
+    const all = Array.from({ length: 8 }, (_, i) => runner(`w${i}`).run(commands.version(), { signal: stop.signal,
+      waits: { timeoutMs: 8000, onText: (text) => { seen.push(text); if (++begun === 8) stop.abort(); } } }));
+    assert.deepEqual((await Promise.all(all)).map(({ kind }) => kind), Array(8).fill('cancelled'));
+    assert.deepEqual(seen, Array(8).fill('the link\n'));
+  });
+
   async function executable(path: string, code = ''): Promise<string> {
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, '#!/usr/bin/env node\n' + code);
@@ -229,8 +241,8 @@ describe('CLI layer', () => {
     const runner = new CliRunner({ cli, root, isTrusted: () => true });
     const builders = Object.keys(commands);
     assert.deepEqual(builders.sort(), [
-      'agentsStatus', 'auditProgress', 'authorizePendingJson', 'authorizePhoneLink', 'authorizeReceive', 'charts', 'check', 'debrief', 'decisions', 'exchangeNoted',
-      'exchangePull', 'exchangeRespond', 'exchangeStatus', 'explain', 'explainCatalog',
+      'agentsStatus', 'auditProgress', 'authorizePendingJson', 'authorizePhoneLink', 'authorizePhoneWait', 'authorizeReceive', 'charts', 'check', 'debrief', 'decisions', 'exchangeNoted',
+      'exchangePull', 'exchangeRespond', 'exchangeStatus', 'explain', 'explainCatalog', 'hangar', 'hangarDo', 'hangarManual', 'hangarMute', 'hangarPlan',
       'init', 'interface', 'next', 'nextBrief', 'notifications', 'paperStatus', 'path', 'plans', 'recordPaths', 'releaseReadiness', 'report', 'researchList', 'researchMap', 'reviewImpact',
       'reviewLetter', 'reviewStatus', 'rtcStatus', 'runsTonight', 'sessionHistory', 'sessionHistoryShow', 'skillsList', 'sprintList', 'sprintStatus', 'story', 'storyJson', 'studyList', 'talkStatus', 'taskBoard',
       'taskBrief', 'taskDone', 'taskStart', 'tidy', 'timeline', 'timelineEvents', 'tokensProfile', 'tokensReport', 'tokensTrend', 'upgradeCheck',

@@ -230,7 +230,7 @@ NEXT = {
     "R-73": "restore the kept artifact of a retired pin (or the pinned artifact itself); see steward pins status",
     "R-74": "move callers off a deprecated pin; retire an eligible one with a signed approval (steward pins status)",
     "R-75": "restore the recorded file, or accept its new bytes on purpose (steward study fingerprint ID --accept PATH); a missing digest: steward study fingerprint ID --write",
-    "R-76": "re-run a stale review; name the nearest prior work; record the decision on a gap or dead end",
+    "R-76": "re-run a stale review; name the nearest prior work; record the decision on a gap, dead end or incident lesson",
     "R-77": "record the citation (steward paper citations NAME --fetch) or correct the cited title or identifier",
     "R-78": "move a shared study out of tuning or test; use another judge; freeze the prompts; review cases before a cutoff",
     "R-79": "state the same SPDX licence in LICENSE, the package metadata and CITATION.cff",

@@ -293,6 +293,13 @@ def study_files(st: Study) -> list[tuple[str, FileRef]]:
     return out
 
 
+def _present(root: Path, read=None):
+    """A reader that gives None for a file that is not there; a link or a path outside is refused as elsewhere."""
+    def get(rel: str) -> bytes | None:
+        return (read or (lambda r: read_rel(root, r)))(rel) if (root / rel).exists() or (root / rel).is_symlink() else None
+    return get
+
+
 def check_studies(root: Path, cfg: Any, read=None, observe=None) -> list[tuple[str, str, str, list[dict[str, Any]]]]:
     """R-75 rows. `observe` receives file digests, with a subject for chromosome-sizes evidence."""
     studies, bad = load_studies(root, cfg, read)
@@ -338,6 +345,11 @@ def check_studies(root: Path, cfg: Any, read=None, observe=None) -> list[tuple[s
             causes.append("INCOMPLETE")
             details.append({"code": "R-75.no_inputs", "message": "no inputs recorded"})
         for c, d in _conventions(root, st, read):  # 0.20.0 (B3, B4)
+            causes.append(c)
+            details.append(d)
+        from . import study_paper
+
+        for c, d in study_paper.study_details(root, cfg, sid, _present(root, read)):  # 1.8.0 (STW-096)
             causes.append(c)
             details.append(d)
         per[sid] = (causes, details)
@@ -386,6 +398,8 @@ def check_studies(root: Path, cfg: Any, read=None, observe=None) -> list[tuple[s
         reason = {"FAIL": "a recorded file is missing or changed, or a reference is unknown",
                   "INCOMPLETE": "the record is incomplete, stale or inconsistent",
                   "PASS": f"{len(study_files(studies[sid][1]))} recorded file(s) present and unchanged"}[st_]
+        if st_ == "FAIL" and any(d["code"].removeprefix("R-75.") in ("claims_invalid", "plan_changed", "results_without_plan", "results_changed") for d in details):
+            reason = "the paper's numbers, the plan and the results do not fit together"
         if any(detail["code"] == "R-75.sample_confounding" for detail in details):
             reason = "sample design has complete confounding"
         if any(detail["code"] in {"R-75.reference_mismatch", "R-75.reference_sizes"} for detail in details):
@@ -775,11 +789,44 @@ class DeadEnd(Strict):
     rationale: Text | None = None
 
 
+class IncidentFact(Strict):
+    text: Text
+    source: Text | None = None      # where it was read
+    inference: bool = False         # our own conclusion: no source says it
+
+
+class IncidentCovered(Strict):
+    text: Text
+    by: Text                        # a rule (R-81) or a test (path::test_name)
+
+
+class IncidentGap(Strict):
+    text: Text
+    checked: Text | None = None     # what was looked at before saying that something is missing
+
+
+class IncidentLesson(Strict):
+    text: Text
+    choice: Literal["adopt", "decline", "defer"] | None = None  # only once the human decides
+    decision: Text | None = None    # a heading of the decisions log
+    task: Text | None = None        # the task or specification of an adopted lesson
+
+
+class Incident(Strict):
+    """1.8.0 A1: something that happened elsewhere, what of it is known, and what this project learns from it."""
+    report: SafePath | None = None
+    names: list[Text] = Field(default_factory=list)  # packages, package==version, accessions, DOIs to look up here
+    facts: list[IncidentFact] = Field(default_factory=list)
+    covered: list[IncidentCovered] = Field(default_factory=list)
+    gaps: list[IncidentGap] = Field(default_factory=list)
+    lessons: list[IncidentLesson] = Field(default_factory=list)
+
+
 class ResearchRecord(Strict):
     schema_: Literal["steward.research/1"] = Field(alias="schema")
     id: RecordId
     title: Text
-    kind: Literal["review", "novelty", "gaps", "dead-end"]
+    kind: Literal["review", "novelty", "gaps", "dead-end", "incident"]
     status: Literal["draft", "done"] = "done"   # AE8: a record made from a template is a draft until filled in
     date: date
     relates: list[Text] = Field(default_factory=list)   # study ids or paper names
@@ -787,13 +834,14 @@ class ResearchRecord(Strict):
     contributions: list[Contribution] = Field(default_factory=list)
     gaps: list[Gap] = Field(default_factory=list)
     dead_end: DeadEnd | None = None
+    incident: Incident | None = None  # 1.8.0
 
     @model_validator(mode="after")
     def _body(self) -> "ResearchRecord":
         need = {"review": self.review is not None, "novelty": bool(self.contributions), "gaps": bool(self.gaps),
-                "dead-end": self.dead_end is not None}
+                "dead-end": self.dead_end is not None, "incident": self.incident is not None}
         if not need[self.kind]:
-            field = {"review": "[review]", "novelty": "[[contributions]]", "gaps": "[[gaps]]", "dead-end": "[dead_end]"}
+            field = {"review": "[review]", "novelty": "[[contributions]]", "gaps": "[[gaps]]", "dead-end": "[dead_end]", "incident": "[incident]"}
             raise ValueError(f"a {self.kind} record needs {field[self.kind]}")
         return self
 
@@ -815,7 +863,46 @@ def load_research(root: Path, cfg: Any, read=None) -> tuple[dict[str, tuple[str,
     return ok, bad
 
 
-def check_research(root: Path, cfg: Any, today: date, read=None) -> list[tuple[str, str, str, list[dict[str, Any]]]]:
+def _incident_details(root: Path, cfg: Any, x: Incident, rule_on: Any) -> list[dict[str, Any]]:
+    """R-76 for an incident record: complete, never correct. `rule_on(rule)` is True, False or None (no such rule)."""
+    from .review import _decisions_text, decision_heading, test_exists
+
+    out: list[dict[str, Any]] = []
+
+    def add(code: str, n: int | None, message: str) -> None:
+        out.append({"code": f"R-76.{code}", **({"value": n} if n else {}), "message": message})
+    if x.report and not (root / x.report).is_file():
+        add("report_missing", None, f"the report {x.report} is not in the project")
+    if not x.facts:
+        add("no_facts", None, "no fact is recorded")
+    for i, f in enumerate(x.facts, start=1):
+        if not f.source and not f.inference:
+            add("fact_unsourced", i, f"fact {i} has no source; name it, or mark it inference = true")
+    for i, c in enumerate(x.covered, start=1):
+        if re.fullmatch(r"R-\d+", c.by):
+            on = rule_on(c.by)
+            if on is None:
+                add("covered_missing", i, f"covered {i}: there is no rule {c.by}")
+            elif not on:
+                add("covered_off", i, f"covered {i}: {c.by} is not switched on in this project")
+        elif not test_exists(root, c.by):
+            add("covered_missing", i, f"covered {i}: no rule or test {c.by}")
+    for i, g in enumerate(x.gaps, start=1):
+        if not g.checked:
+            add("gap_unchecked", i, f"gap {i} does not say what was checked")
+    log = _decisions_text(root, cfg)
+    for i, n in enumerate(x.lessons, start=1):
+        if n.choice is None:
+            add("lesson_open", i, f"lesson {i} waits for the owner: adopt, decline or defer")
+            continue
+        if not n.decision or not decision_heading(log, n.decision):
+            add("lesson_undecided", i, f"lesson {i} names no decision that is in the decisions log")
+        if n.choice == "adopt" and not n.task:
+            add("lesson_no_task", i, f"lesson {i} is adopted without a task or specification")
+    return out
+
+
+def check_research(root: Path, cfg: Any, today: date, read=None, rule_on=None) -> list[tuple[str, str, str, list[dict[str, Any]]]]:
     recs, bad = load_research(root, cfg, read)
     studies = set(load_studies(root, cfg, read)[0]) if cfg.studies else set()
     known = studies | set(cfg.paper)
@@ -828,7 +915,8 @@ def check_research(root: Path, cfg: Any, today: date, read=None) -> list[tuple[s
                                 "decision with its reason",
                       "novelty": "the contribution and its nearest prior work",
                       "gaps": "each gap or flaw and the decision on it",
-                      "dead-end": "the negative results, what others did at the same wall, the options and the decision"}
+                      "dead-end": "the negative results, what others did at the same wall, the options and the decision",
+                      "incident": "the facts with their sources, what covers it here, the gaps and the lessons"}
             details.append({"code": "R-76.draft", "message": "a draft: fill " + fields.get(r.kind, "the template's "
                             "fields") + ", then set status = \"done\""})
         if r.review is not None:
@@ -848,6 +936,13 @@ def check_research(root: Path, cfg: Any, today: date, read=None) -> list[tuple[s
                 details.append({"code": "R-76.undecided_gap", "value": i, "message": f"{g.kind} {i} is {g.status} without a decision"})
         if r.dead_end is not None and r.dead_end.decision is None:
             details.append({"code": "R-76.undecided_dead_end", "message": "no decision yet: stop, pivot, reframe or continue"})
+        if r.incident is not None:
+            if rule_on is None:
+                from .engine import rule_is_on
+
+                def rule_on(rule: str) -> bool | None:
+                    return rule_is_on(root, rule)
+            details += _incident_details(root, cfg, r.incident, rule_on)
         unknown = [x for x in r.relates if x not in known]
         if unknown:
             details.append({"code": "R-76.unknown_relation", "value": ", ".join(unknown)})
@@ -926,6 +1021,34 @@ results = ["the negative results under review: runs, studies, records"]
 option = "Reframe the question as …"
 evidence = ["doi:10.0000/example"]
 ''',
+    "incident": '''schema = "steward.research/1"
+id = "{id}"
+title = "{title}"
+kind = "incident"
+status = "draft"      # set to "done" once the examples below are replaced
+date = {today}
+
+[incident]
+{report}names = []            # to look up here: a package, package==version, an accession, a DOI (steward research affected {id})
+
+[[incident.facts]]
+text = "What happened, one fact each"
+source = "https://…"  # where you read it; for your own conclusion: inference = true
+
+[[incident.covered]]
+text = "What already protects this project"
+by = "R-76"           # a rule that is on here, or a test: tests/test_x.py::test_name
+
+[[incident.gaps]]
+text = "What does not"
+checked = "What was looked at before saying so"
+
+[[incident.lessons]]
+text = "What to change"
+# choice = "adopt"    # adopt | decline | defer: only once the human decides
+# decision = "2026-01-31"   # its heading in the decisions log
+# task = "T-1"        # for adopt: the task or specification
+''',
 }
 
 
@@ -933,7 +1056,7 @@ def research_page(root: Path, cfg: Any) -> str:
     recs, _ = load_research(root, cfg)
     if not recs:
         return "No research records.\n"
-    icon = {"review": "📚", "novelty": "✨", "gaps": "🧩", "dead-end": "🧭"}
+    icon = {"review": "📚", "novelty": "✨", "gaps": "🧩", "dead-end": "🧭", "incident": "🚨"}
     out = ["| | Record | Kind | Date | Summary |", "|---|---|---|---|---|"]
     for rid, (_, r) in sorted(recs.items(), key=lambda kv: kv[1][1].date, reverse=True):
         if r.review:
@@ -942,6 +1065,8 @@ def research_page(root: Path, cfg: Any) -> str:
             summary = f"{len(r.contributions)} contribution(s)"
         elif r.gaps:
             summary = f"{sum(g.status == 'open' for g in r.gaps)} open of {len(r.gaps)}"
+        elif r.incident:
+            summary = f"{sum(n.choice is None for n in r.incident.lessons)} open of {len(r.incident.lessons)} lesson(s)"
         else:
             summary = f"decision: {r.dead_end.decision or 'pending'}"
         out.append(f"| {icon[r.kind]} | {_md(r.title)} | {r.kind} | {r.date} | {_md(summary)} |")
@@ -964,12 +1089,18 @@ class CitationsFile(Strict):
 
 def norm_title(t: str) -> str:
     """Titles compared as their case-folded words in any script: punctuation, braces, accent marks and spacing never
-    decide (AE4: a title in Chinese, Arabic or Greek keeps its words)."""
+    decide (AE4: a title in Chinese, Arabic or Greek keeps its words). A mark is left out only in the scripts where it is
+    an accent or an optional point; elsewhere it is part of the word: a vowel in Hindi, a tone in Thai (1.8.0). A mark that stands alone is punctuation."""
     import unicodedata
 
-    t = unicodedata.normalize("NFKD", re.sub(r"[{}\\]", "", t or ""))
-    t = "".join(c for c in t if not unicodedata.combining(c)).casefold()
-    return " ".join(w for w in re.findall(r"\w+", t) if w != "_")
+    out, optional = [], True
+    for c in unicodedata.normalize("NFKD", re.sub(r"[{}\\]", "", t or "")):
+        if unicodedata.category(c).startswith("M"):
+            out.append("" if optional or "\ufe00" <= c <= "\ufe0f" else c)
+            continue
+        optional = not c.isalnum() or unicodedata.name(c, "").startswith(("LATIN", "GREEK", "CYRILLIC", "ARABIC", "HEBREW"))
+        out.append(c if c.isalnum() or c == "_" else " ")
+    return " ".join(w for w in "".join(out).casefold().split() if w != "_")
 
 
 DOI_URL = re.compile(r"^https?://(?:dx\.)?doi\.org/(10\.\d{4,9}/\S+)$", re.I)
@@ -1103,6 +1234,7 @@ def check_llm_eval(root: Path, cfg: Any, ev: Any, read, prompts_state: tuple[str
         return "FAIL", "the cases file lacks its columns", [{"code": "R-78.columns", "value": ", ".join(missing) or "(no rows)"}]
     # one entry per case: the same ID twice with another split or group is a contradiction (AE3)
     cases: dict[str, tuple[str, str, str]] = {}
+    dates: dict[str, set[str]] = {}
     conflicts, blank_ids, blank_groups = set(), 0, set()
     for r in rows:
         cid = (r[ev.id_column] or "").strip()
@@ -1115,14 +1247,15 @@ def check_llm_eval(root: Path, cfg: Any, ev: Any, read, prompts_state: tuple[str
         if split in ("tune", "dev", "test") and not group:
             blank_groups.add(cid)
         prev = cases.get(cid)
-        if prev is not None and prev[:2] != (split, group):
+        dates.setdefault(cid, set()).add(pub)
+        if prev is not None and prev[:2] != (split, group) or len(dates[cid] - {""}) > 1:  # 1.8.0 (AE3): a second date is a contradiction too
             conflicts.add(cid)
-        cases.setdefault(cid, (split, group, pub))
+        cases[cid] = (*(prev or (split, group))[:2], "" if "" in dates[cid] else pub)  # a row without its date leaves the case undated
     if blank_ids:
         add("blank_id", "FAIL", value=blank_ids, message="rows without a case ID")
     if conflicts:
         add("id_conflict", "FAIL", value=", ".join(sorted(conflicts)[:10]),
-            message=f"{len(conflicts)} case ID(s) recorded with different splits or groups")
+            message=f"{len(conflicts)} case ID(s) recorded with different splits, groups or dates")
     if blank_groups:
         add("blank_group", "INCOMPLETE", value=len(blank_groups),
             message="cases without a group: leakage between tuning and test cannot be told")

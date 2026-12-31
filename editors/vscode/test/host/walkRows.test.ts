@@ -463,7 +463,7 @@ describe('Walk every Bio-STEWARD row', function () {
 
   it('test_s111_e2_walks_every_contributed_view_and_sprint_activity', async function () {
     try {
-      assert.deepEqual([...api.walkTrees.keys(), 'bioSteward.approvals', 'bioSteward.rtc'].sort(), manifestViews.sort());
+      assert.deepEqual([...api.walkTrees.keys(), 'bioSteward.approvals', 'bioSteward.rtc', 'bioSteward.hangar'].sort(), manifestViews.sort());
       for (const project of api.projects) {
         await vscode.commands.executeCommand('bioSteward.selectProject', project.root);
         await vscode.commands.executeCommand(PANELS.today.refresh);
@@ -612,8 +612,17 @@ describe('Walk every Bio-STEWARD row', function () {
     const virtual = feedback.find(([uri]) => uri.scheme === PROBLEM_SCHEME);
     assert.ok(virtual);
     try {
-      const summary = await vscode.window.showTextDocument(virtual[0]);
-      assert.ok(summary.document.getText().includes(finding.reason));
+      // A re-read of the project gives the finding a new address; the old one then says that the finding has changed.
+      let summary = await vscode.window.showTextDocument(virtual[0]);
+      for (let tries = 0; tries < 5 && !summary.document.getText().includes(finding.reason); tries++) {
+        assert.match(summary.document.getText(), /^This finding has changed\./);
+        await until(() => published().some(([uri]) => uri.scheme === PROBLEM_SCHEME && uri.toString() !== summary.document.uri.toString()),
+          'A changed finding should have a new readable Problems target');
+        const next = published().find(([uri]) => uri.scheme === PROBLEM_SCHEME && uri.toString() !== summary.document.uri.toString());
+        assert.ok(next);
+        summary = await vscode.window.showTextDocument(next[0]);
+      }
+      assert.ok(summary.document.getText().includes(finding.reason), summary.document.getText());
       for (const path of machine) assert.ok(summary.document.getText().includes(path));
 
       // Use a mounted source tree so each command carries a row recognised by the same resolver as a normal click.

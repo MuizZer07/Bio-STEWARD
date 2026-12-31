@@ -1,0 +1,11 @@
+Papers: this would happen
+  remove   .agents/skills/submission-readiness/SKILL.md
+  remove   .agents/skills/number-crosscheck/SKILL.md
+  remove   .agents/skills/figures-and-tables/SKILL.md
+  remove   .agents/skills/manuscript-drafting/SKILL.md
+  remove   .agents/skills/manuscript-review/SKILL.md
+Stays: .agents/skills/paper-kit, because it is not the copy of this version (somebody changed it, or an older Steward wrote it). Remove it yourself if you do not need it
+Your own files and records stay.
+
+Nothing was written. To do it: steward hangar off paper --yes
+Plan 719c09070b3599c9259ca982eef153f2

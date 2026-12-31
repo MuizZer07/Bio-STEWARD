@@ -13,7 +13,7 @@ Generated from the toolkit itself (`python tools/build_capabilities.py`); the co
 | CI | the [GitHub Action](../action.yml) and [pre-commit hooks](../.pre-commit-hooks.yaml) | — |
 | MCP clients | `steward mcp`: a read-only server over the checks and records | — |
 
-## Agent Skills (30, in 8 kits)
+## Agent Skills (31, in 8 kits)
 
 Install only the kits you use: `steward init --skills DIR --kits core,paper`. Each kit has a word budget, because agents preload every installed skill's description.
 
@@ -60,11 +60,12 @@ Install only the kits you use: `steward init --skills DIR --kits core,paper`. Ea
 | `progress-audit` | Audit a project's progress and usefulness when the human says "Progress Audit" - evidence from steward audit progress, ranked improvements, then an offer to plan a sprint with its signatures. |
 | `resource-traffic-control` | Share the machine's run slots with other jobs and agents - ask for a slot, wait in the queue, read steward rtc status; never stop another job or touch a ground stop. |
 
-### research (1)
+### research (2)
 
 | Skill | Use it when |
 |---|---|
 | `research-review` | Keep literature reviews, novelty maps, gap and flaw lists and dead-end reviews as checkable records. Use for a literature review, a novelty or overlap check, gaps or flaws, or negative results. |
+| `studies` | Reproduce a paper's numbers, or answer a question from public expression data, with the plan fixed first. Use when asked for either. |
 
 ### licence (1)
 
@@ -91,7 +92,7 @@ Install only the kits you use: `steward init --skills DIR --kits core,paper`. Ea
 
 | Group | Commands |
 |---|---|
-| Start | `init` · `example` · `check` · `explain` · `report` · `interface` · `skills` · `next` |
+| Start | `init` · `hangar` · `example` · `check` · `explain` · `report` · `interface` · `skills` · `next` |
 | Plan | `plans` · `benchmark` · `study` · `research` · `timeline` · `charts` · `sprint` |
 | Run | `run` · `runs` · `diff` · `compare` · `shards` · `stage` · `tokens` |
 | Data and records | `data` · `freeze` · `amend` · `seal` · `unseal` · `integrity` · `frozen` · `storage` · `pins` · `licence` · `decisions` |

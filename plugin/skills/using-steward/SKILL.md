@@ -60,6 +60,9 @@ Use `steward task dispatch TASK --to auto` or `agent = "auto"` in sprints. Run `
 [the delegation companion](../task-lifecycle/delegation.md) for expiry and refusals. The master keeps
 `steward sprint accept`, merging and anything needing a signature.
 
+## Which tool fits
+`steward hangar` suggests modules; `hangar manual NAME` explains one. Use `on`, `off` or `import` with `--yes` only after the person agreed.
+
 ## Adopting, cleaning up, signing while away
 [adopting.md](adopting.md) (parity first, then removal); [away-and-cleanup.md](away-and-cleanup.md).
 

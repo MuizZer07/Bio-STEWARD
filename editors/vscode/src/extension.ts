@@ -46,6 +46,7 @@ import { ResearchMapViews } from './ui/researchMap';
 import { WorkerAvailabilityView } from './ui/workerAvailability';
 import { cliStateKey, pageText } from './model/rtcBoard';
 import { RtcBoardView } from './ui/rtcBoard';
+import { HANGAR_ACT, HANGAR_FIND, HANGAR_REFRESH, HANGAR_VIEW, HangarView } from './ui/hangar';
 import { AgentWorkspaceViews } from './ui/agentWorkspace';
 import { offeredGrouping, projectsOfferTrendPeriods } from './model/agentWorkspace';
 import { RecordsView } from './ui/records';
@@ -387,6 +388,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
 
   let session: Session | undefined;
   const rtcBoard = new RtcBoardView(() => session?.selection.active, isTrusted);
+  const hangar = new HangarView(() => session?.selection.active, isTrusted);
+  context.subscriptions.push(hangar, vscode.window.registerWebviewViewProvider(HANGAR_VIEW, hangar),
+    vscode.commands.registerCommand(HANGAR_REFRESH, () => hangar.refresh()),
+    vscode.commands.registerCommand(HANGAR_FIND, () => hangar.find()),
+    vscode.commands.registerCommand(HANGAR_ACT, (action: unknown, id: unknown, page: unknown) => hangar.act(action, id, page)));
   context.subscriptions.push(rtcBoard, vscode.window.registerWebviewViewProvider('bioSteward.rtc', rtcBoard),
     vscode.commands.registerCommand('bioSteward.rtc.refresh', () => rtcBoard.refresh()),
     ...(['story', 'debrief'] as const).map(kind => vscode.commands.registerCommand(`bioSteward.${kind}.open`, async () => {
@@ -757,6 +763,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       case 'runFirstCheck': return project && runFirstCheck(project);
       case 'showChecks': return project && openProjectChecks(project);
       case 'setupProject': return project && setupProject(project);
+      case 'openHangar':
+        if (project && session?.projects.includes(project)) session.selection.select(project);
+        return vscode.commands.executeCommand(`${HANGAR_VIEW}.focus`);
       case 'todayList': return today.showList(node.code, node.nextItemId, node.messageKeys);
       case 'showWorkTask': return project && node.sprintTarget && revealWorkTask(project, node.sprintTarget);
       case 'openNotification': return notificationsBell.openDetails(session?.projects ?? [], isTrusted(), node);
@@ -946,7 +955,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
         const key = cliStateKey(project.state.cli);
         if (key !== cliKey) {
           cliKey = key;
-          if (project === session?.selection.active) void rtcBoard.refresh();
+          if (project === session?.selection.active) { void rtcBoard.refresh(); void hangar.refresh(true); }
         }
         updateProblems();
         updateApprovalsContext();
@@ -966,6 +975,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     disposables.push(selection, selection.onDidChange((project) => {
       render();
       void rtcBoard.refresh();
+      void hangar.refresh(true);
       if (work.view.visible && detectedProjects.has(project)) void sprints.get(project)?.refreshNow();
       if (workerAvailability.view.visible && isTrusted()) void project.refreshWorkerAvailability();
     }));
@@ -1541,6 +1551,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       log.info('Workspace trust granted');
       diskChanged();
       void rtcBoard.refresh();
+      void hangar.refresh(true);
       for (const live of session?.sprints.values() ?? []) live.schedule();
       void Promise.all((session?.projects ?? []).map((project) => project.detect()));
     }),

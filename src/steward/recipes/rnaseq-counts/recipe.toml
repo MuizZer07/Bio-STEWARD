@@ -1,0 +1,45 @@
+schema = "steward.recipe/0.1"
+id = "rnaseq-counts"
+title = "Genes that differ, from a table of read counts"
+about = "PyDESeq2, the Python version of DESeq2, for one or more comparisons, with the choices that papers often leave out."
+version = "0.2"
+lock = "expression"
+download_mb = 100
+disk_mb = 270
+memory_mb = 4000
+minutes = 10
+cells = 780000
+inputs = ["table"]
+groups = []
+comparisons = true
+measures = ["{comparison}.up", "{comparison}.down", "{comparison}+{comparison}.up", "{comparison}+{comparison}.down"]
+control = "The first comparison again, with half of each group on either side"
+control_pairs = "The first comparison again, with treated and untreated exchanged for half of the donors"
+control_runs = 10
+cannot = ["reads that are not counted yet", "normalised values such as FPKM or TPM", "a batch in the model (the same donors on both sides: yes, name them)", "numbers of R's DESeq2 to the last gene"]
+licences = "PyDESeq2: MIT. Its packages are permissive; the lock file names each."
+
+[[settings]]
+id = "model"
+text = "One model of all samples, or one for each comparison"
+options = ["one", "two"]
+[[settings]]
+id = "alpha"
+text = "The alpha that decides which genes are filtered by their mean count"
+options = ["0.1", "0.05"]
+[[settings]]
+id = "filter"
+text = "Genes with fewer than 10 reads removed first"
+options = ["no", "yes"]
+[[settings]]
+id = "shrink"
+text = "Fold changes shrunk (apeGLM)"
+options = ["no", "yes"]
+[[settings]]
+id = "fdr"
+text = "Adjusted p-value below"
+is_a = "share"
+[[settings]]
+id = "fold"
+text = "Fold change above"
+is_a = "fold"

@@ -4,6 +4,9 @@ A review, a re-verification or an implementation can go to another agent: one th
 task brief` writes the prompt; `steward task dispatch` also runs it, the way each agent needs when nobody is at the
 keyboard, and keeps the report.
 
+**Your project's text goes to that agent's company:** the brief, and every file the agent then reads. See
+[What leaves your computer](what-leaves-your-computer.md).
+
 ```bash
 steward task template analysis-review --output development/tasks/AR-001.md  # scripts, notebooks, tables, figures
 steward task template review --output development/tasks/T-007.md            # software/release diff review
@@ -13,7 +16,7 @@ steward task dispatch development/tasks/T-007.md --to antigravity --inline   # w
 ```
 
 Available brief templates (`steward task template`): `analysis-review`, `review`, `reverification`,
-`literature-review`, `novelty-check`, and `figure-check`. In each template, **GO reference** points to the
+`literature-review`, `novelty-check`, `figure-check` and `incident-review`. In each template, **GO reference** points to the
 `development/DECISIONS.md` entry giving the human go-ahead for the task. `steward task brief` exits `64` if the file
 has no task sections, warns on stderr if template placeholders (such as `…`, `ANALYSIS`, `VERSION`, or `DATE`) are
 still unfilled (or exits `64` without writing when `--strict` is passed), and with `--output FILE` writes only the

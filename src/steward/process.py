@@ -1506,6 +1506,7 @@ def r76(ctx: Ctx) -> list[Result]:
     """Research-direction records (advisory): stale reviews, contributions without their nearest work, undecided
     gaps and dead ends."""
     from . import records as rc
+    from .engine import rule_is_on
 
     assert ctx.config is not None
     if ctx.config.research is None:
@@ -1515,7 +1516,7 @@ def r76(ctx: Ctx) -> list[Result]:
             ctx.snapshot[rel] = rc.read_rel(ctx.root, rel)
         ctx.inputs[rel] = hashlib.sha256(ctx.snapshot[rel]).hexdigest()
         return ctx.snapshot[rel]
-    rows = rc.check_research(ctx.root, ctx.config, rc.today_utc(), safe)
+    rows = rc.check_research(ctx.root, ctx.config, rc.today_utc(), safe, lambda r: rule_is_on(ctx.root, r, ctx.snapshot))
     if not rows:
         return [result("R-76", ctx.config.research.dir, Status.PASS, "no research records yet")]
     return [result("R-76", subj, Status[st], why, d) for subj, st, why, d in rows]
@@ -1667,7 +1668,7 @@ def r79(ctx: Ctx) -> list[Result]:
         if stated is None:
             causes.append(Status.INCOMPLETE)
             details.append({"code": "R-79.unreadable", "path": src, "message": "states no licence that can be identified"})
-        elif not li.same_licence(stated, lc.declared):
+        elif not li.states_declared(src, stated, ctx.config, _licence_read(ctx)):
             causes.append(Status.FAIL)
             details.append({"code": "R-79.mismatch", "path": src, "value": stated,
                             "message": f"states {stated}, not the declared {lc.declared}"})

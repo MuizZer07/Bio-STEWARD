@@ -1,0 +1,24 @@
+{
+  "manual": {
+    "commands": [
+      "paper"
+    ],
+    "does": "compares each number, figure and citation",
+    "download": null,
+    "gets": "a list of what no longer agrees",
+    "gives": "your text and result files",
+    "group": "Write and present",
+    "guide": "docs/guides/paper.md",
+    "id": "paper",
+    "line": "Tie every number in a paper to the result file it comes from.",
+    "name": "Papers",
+    "picture": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 720 150\" role=\"img\" aria-label=\"You give: your text and result files; Steward: compares each number, figure and citation; You get: a list of what no longer agrees\" font-family=\"system-ui, sans-serif\">\n<rect width=\"720\" height=\"150\" rx=\"10\" fill=\"#ffffff\"/>\n<rect x=\"20\" y=\"20\" width=\"200\" height=\"110\" rx=\"10\" fill=\"#f4f6f8\" stroke=\"#5b6475\"/>\n<text x=\"120\" y=\"44\" text-anchor=\"middle\" font-size=\"13\" font-weight=\"bold\" fill=\"#5b6475\">You give</text>\n<text x=\"120\" y=\"66\" text-anchor=\"middle\" font-size=\"14\" fill=\"#1d2330\">your text and result</text>\n<text x=\"120\" y=\"84\" text-anchor=\"middle\" font-size=\"14\" fill=\"#1d2330\">files</text>\n<rect x=\"260\" y=\"20\" width=\"200\" height=\"110\" rx=\"10\" fill=\"#e8f3ec\" stroke=\"#1d7a4e\"/>\n<text x=\"360\" y=\"44\" text-anchor=\"middle\" font-size=\"13\" font-weight=\"bold\" fill=\"#1d7a4e\">Steward</text>\n<text x=\"360\" y=\"66\" text-anchor=\"middle\" font-size=\"14\" fill=\"#1d2330\">compares each number,</text>\n<text x=\"360\" y=\"84\" text-anchor=\"middle\" font-size=\"14\" fill=\"#1d2330\">figure and citation</text>\n<path d=\"M226 75h22m-8 -6l8 6l-8 6\" fill=\"none\" stroke=\"#1d7a4e\" stroke-width=\"2\"/>\n<rect x=\"500\" y=\"20\" width=\"200\" height=\"110\" rx=\"10\" fill=\"#f4f6f8\" stroke=\"#5b6475\"/>\n<text x=\"600\" y=\"44\" text-anchor=\"middle\" font-size=\"13\" font-weight=\"bold\" fill=\"#5b6475\">You get</text>\n<text x=\"600\" y=\"66\" text-anchor=\"middle\" font-size=\"14\" fill=\"#1d2330\">a list of what no longer</text>\n<text x=\"600\" y=\"84\" text-anchor=\"middle\" font-size=\"14\" fill=\"#1d2330\">agrees</text>\n<path d=\"M466 75h22m-8 -6l8 6l-8 6\" fill=\"none\" stroke=\"#1d7a4e\" stroke-width=\"2\"/>\n</svg>\n",
+    "say": "Set up our paper with Steward, and tie its numbers to our results.",
+    "seen": null,
+    "start": "steward init --paper",
+    "switch": "on",
+    "when": "You write a preprint, a paper or a thesis.",
+    "words": 181
+  },
+  "schema": "steward.hangar_manual/0.1"
+}

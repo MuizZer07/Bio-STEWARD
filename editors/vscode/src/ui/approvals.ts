@@ -16,7 +16,7 @@ import type { Project } from '../project';
 import { payloadRead, readPendingPayload, readQueueCode, type PayloadText } from '../pendingPayload';
 import { authorizePruneArgs } from '../cli/commands';
 import { boundSigningCommand, signingEnvironment } from '../cli/signing';
-import { codeNonce, parsePhoneLink, signingCode, toolWords } from '../cli/passkey';
+import { codeNonce, parsePhoneLink, waitingPage, signingCode, toolWords } from '../cli/passkey';
 import type { RunResult } from '../cli/runner';
 import { approveArgs } from '../model/tonight';
 
@@ -419,7 +419,8 @@ export interface PasskeyHooks {
   typeName?: (action: string) => Promise<string | undefined>;
   openPage?: (url: string) => Promise<boolean>;
   copyLink?: (url: string) => Promise<void>;
-  askCode?: (nonce: string) => Promise<string | undefined>;
+  // `signed`: the page brought the signature back by itself, so the box closes (CLI 1.8.0).
+  askCode?: (nonce: string, signed?: AbortSignal) => Promise<string | undefined>;
   // What the person is told at the end (the tool's own words on a refusal).
   tell?: (kind: 'stored' | 'refused', text: string) => void;
 }
@@ -439,12 +440,15 @@ export async function choosePasskeyStep(details: PasskeyDetails): Promise<Passke
   return answer === PASSKEY_OPEN_BUTTON ? 'open' : answer === PASSKEY_COPY_BUTTON ? 'copy' : answer === PASSKEY_CODE_BUTTON ? 'code' : undefined;
 }
 
-export async function askSigningCode(nonce: string): Promise<string | undefined> {
-  const box = signingCodePrompt();
+export async function askSigningCode(nonce: string, signed?: AbortSignal): Promise<string | undefined> {
+  const box = signingCodePrompt(Boolean(signed));
+  if (signed?.aborted) return undefined;
+  const close = new vscode.CancellationTokenSource();
+  signed?.addEventListener('abort', () => close.cancel(), { once: true });
   return vscode.window.showInputBox({
     title: box.title, prompt: box.prompt, placeHolder: 'SP1.…', ignoreFocusOut: true,
     validateInput: (value) => (!signingCode(value) ? box.mismatch : codeNonce(value) !== nonce ? box.another : undefined),
-  });
+  }, close.token);
 }
 
 function tellPasskey(kind: 'stored' | 'refused', text: string): void {
@@ -476,8 +480,10 @@ export async function signCardWithPasskey(projects: readonly Project[], view: Ap
   const warning = made.kind === 'completed' ? toolWords(made.stderr.replace(/^steward: warning: /, '')) : '';
   const { action, summary, expires } = binding.fields;
   const line = `${cli} authorize receive CODE --repo ${project.root}`;
+  const back = project.canWaitForPasskey ? waitingPage(link.page) : undefined;
   const details: PasskeyDetails = { project: project.name, action, summary, expires, nonce: binding.item.nonce,
-    sha256: payload.sha256, line, page: link.page, ...(warning ? { warning } : {}) };
+    sha256: payload.sha256, line, page: link.page,
+    ...(back ? { waits: { page: back, line: `${cli} authorize phone link ${binding.item.nonce} --wait --minutes 10 --repo ${project.root}` } } : {}), ...(warning ? { warning } : {}) };
   const step = await (hooks.choose ?? choosePasskeyStep)(details);
   if (!step) return undefined;
   if (needsTypedName(action) && await (hooks.typeName ?? typeActionName)(action) !== action) return undefined;
@@ -492,35 +498,100 @@ export async function signCardWithPasskey(projects: readonly Project[], view: Ap
     await approvalUnavailable(projects, view, index);
     return undefined;
   }
-  if (step === 'open') {
-    const opened = await (hooks.openPage ?? ((url: string) => Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(url, true)))))(link.url);
-    if (!opened) {
-      tell('refused', 'Bio-STEWARD could not open the signing page in a browser. Choose Copy link and open it yourself.');
-      return undefined;
-    }
-  } else if (step === 'copy') {
-    await (hooks.copyLink ?? ((url: string) => Promise.resolve(vscode.env.clipboard.writeText(url))))(link.url);
-    vscode.window.setStatusBarMessage('Bio-STEWARD: The signing link is copied. Open it on the device that holds your passkey.', 15000);
-  }
-  const code = signingCode(await (hooks.askCode ?? askSigningCode)(binding.item.nonce));
-  if (!code) return undefined;
-  // The code names its request: one made for another request is never passed on, whatever the box let through.
-  if (codeNonce(code) !== binding.item.nonce) {
-    tell('refused', `Bio-STEWARD: ${signingCodePrompt().another}`);
-    return undefined;
-  }
-  const result = await project.receivePasskeyCode(code, stands);
-  if (result.kind === 'unconfirmed') {
+  // CLI 1.8.0: Steward waits while the box stands open. Without its link (the page is not there, for example) it is as before.
+  const waiting = step === 'open' && back
+    ? await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Bio-STEWARD: Preparing the signing link…' },
+      () => startWait(project, binding.item.nonce, payload.sha256, back, stands, log)) : undefined;
+  if (waiting === 'unavailable') {
     await approvalUnavailable(projects, view, index);
     return undefined;
   }
-  if (result.kind === 'completed' && result.exitCode === 0) {
-    tell('stored', `Bio-STEWARD: ${toolWords(result.stdout) || 'the signature is stored'}.`);
-  } else {
-    const why = result.kind === 'completed' ? toolWords(result.stderr) || `exit ${result.exitCode}` : result.kind;
-    tell('refused', `Bio-STEWARD: the code was not accepted and nothing was signed. The command-line tool says: ${why}`);
+  try {
+    if (step === 'open') {
+      const opened = await (hooks.openPage ?? ((url: string) => Promise.resolve(vscode.env.openExternal(vscode.Uri.parse(url, true)))))(waiting?.url ?? link.url);
+      if (!opened) {
+        tell('refused', 'Bio-STEWARD could not open the signing page in a browser. Choose Copy link and open it yourself.');
+        return undefined;
+      }
+    } else if (step === 'copy') {
+      await (hooks.copyLink ?? ((url: string) => Promise.resolve(vscode.env.clipboard.writeText(url))))(link.url);
+      vscode.window.setStatusBarMessage('Bio-STEWARD: The signing link is copied. Open it on the device that holds your passkey.', 15000);
+    }
+    const typed = await (hooks.askCode ?? askSigningCode)(binding.item.nonce, waiting?.signed);
+    // The page may bring the signature in the very second in which the person closes the box or pastes the code.
+    const brought = async (): Promise<PasskeyOutcome | undefined> => {
+      const result = await waiting?.settled();
+      if (!waiting || !result) return undefined;
+      tell('stored', `Bio-STEWARD: ${toolWords(result.stdout.slice(result.stdout.indexOf('\nsigned ') + 1)) || 'the signature is stored'}.`);
+      return { project, step, url: waiting.url, result };
+    };
+    const code = signingCode(typed);
+    if (!code || waiting?.signed.aborted) return await brought();
+    // The code names its request: one made for another request is never passed on, whatever the box let through.
+    if (codeNonce(code) !== binding.item.nonce) {
+      tell('refused', `Bio-STEWARD: ${signingCodePrompt().another}`);
+      return undefined;
+    }
+    const result = await project.receivePasskeyCode(code, stands);
+    if (result.kind === 'unconfirmed') {
+      const stored = await brought();   // the request may be gone because the page has just brought its signature
+      if (stored) return stored;
+      await approvalUnavailable(projects, view, index);
+      return undefined;
+    }
+    if (result.kind === 'completed' && result.exitCode === 0) {
+      tell('stored', `Bio-STEWARD: ${toolWords(result.stdout) || 'the signature is stored'}.`);
+    } else {
+      const stored = await brought();
+      if (stored) return stored;
+      const why = result.kind === 'completed' ? toolWords(result.stderr) || `exit ${result.exitCode}` : result.kind;
+      tell('refused', `Bio-STEWARD: the code was not accepted. The command-line tool says: ${why}`);
+    }
+    return { project, step, ...(step === 'code' ? {} : { url: waiting?.url ?? link.url }), result };
+  } finally {
+    waiting?.stop();
   }
-  return { project, step, ...(step === 'code' ? {} : { url: link.url }), result };
+}
+
+export interface PasskeyWait {
+  readonly url: string;
+  // Fires when the request is signed.
+  readonly signed: AbortSignal;
+  // What the command-line tool said when the request was signed; it gets three more seconds to say it.
+  settled(): Promise<Completed | undefined>;
+  stop(): void;
+}
+
+type Completed = Extract<RunResult, { kind: 'completed' }>;
+
+// Start `steward authorize phone link NONCE --wait` and hand back its link, or nothing when it gives none.
+// 'unavailable': the request no longer stands, so no page may open for it.
+export async function startWait(project: Project, nonce: string, sha256: string, page: string, stands: () => Promise<boolean>,
+  log?: (text: string) => void): Promise<PasskeyWait | 'unavailable' | undefined> {
+  const end = new AbortController();
+  const signed = new AbortController();
+  const state: { stored?: Completed; gone?: boolean } = {};
+  let over: Promise<void> = Promise.resolve();
+  const url = await new Promise<string | undefined>((resolve) => {
+    const late = setTimeout(() => resolve(undefined), 40_000);
+    over = project.waitForPasskey(nonce, stands, (soFar) => {
+      const whole = soFar.slice(0, soFar.lastIndexOf('\n') + 1);
+      if (!/^\s*https:\/\//m.test(whole)) return;
+      const found = parsePhoneLink(whole, sha256, true);
+      clearTimeout(late);
+      resolve(found?.page === page ? found.url : undefined);   // another link than the one that was named: not this way
+    }, end.signal).then((result) => {
+      if (result.kind === 'completed' && result.exitCode === 0) { state.stored = result; signed.abort(); }
+      else if (result.kind === 'unconfirmed') state.gone = true;
+      else if (result.kind === 'completed') log?.(`[${project.name}] The signing page brings nothing back: ${toolWords(result.stderr)}`);
+      clearTimeout(late);
+      resolve(undefined);
+    });
+  });
+  if (state.gone) return 'unavailable';
+  if (!url) { end.abort(); return undefined; }
+  return { url, signed: signed.signal, stop: () => end.abort(),
+    settled: async () => { await Promise.race([over, new Promise((done) => setTimeout(done, 3000))]); return state.stored; } };
 }
 
 export function openApprovalCleanup(project: Project): vscode.Terminal | undefined {

@@ -51,3 +51,8 @@ released yet, so these documents are recorded here instead. They were printed by
 The unit suite `test/unit/tokensT8.test.ts` reads them and checks each against the repository's schema when the
 schema is there. When the extension pins a released 1.3 CLI, `scripts/fixtures.mjs` should generate the equivalent
 outputs into `test/fixtures/` and these files can go.
+
+## `hangar/` (STW-102)
+
+Output of CLI 1.8.0 before its release, on a made-up project with two decisions in a file of its own and a small paper:
+`steward hangar`, `hangar manual paper` and `next` as JSON, and what `hangar import decisions`, `hangar on checks` and `hangar off paper` (one skill changed by hand) print.

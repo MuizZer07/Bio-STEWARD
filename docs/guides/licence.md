@@ -66,7 +66,7 @@ pins this one ships it onward is that project's decision, made in its own `[lice
 ## What is checked
 | Rule | Checks |
 |---|---|
-| R-79 | LICENSE, pyproject.toml, package.json, DESCRIPTION and CITATION.cff state the declared licence |
+| R-79 | LICENSE, pyproject.toml, package.json, DESCRIPTION and CITATION.cff state the declared licence; the package files may add `AND` the licence of an item in `third_party` that the package carries (`MIT AND CC-BY-4.0`) |
 | R-80 | every dependency's licence (License-Expression, classifiers, the licence field) against the policy; unknown is UNKNOWN, never a pass; weak copyleft passes with its obligation where the policy allows; a public project's third-party notices name every dependency; a lockfile change names what it added or upgraded |
 | R-81 | items in `third_party` and files whose `SPDX-License-Identifier:` or `Derived-from:` header names another licence |
 | R-82 | advisory: comments such as "ported from" or "adapted from" in files with no declaration |

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { describe, it } from 'mocha';
+import Module from 'node:module';
+import { after, before, describe, it } from 'mocha';
 import { parsePending, type PendingDocument, type PendingItem } from '../../src/model/full';
 import { commands } from '../../src/cli/commands';
-import { codeNonce, parsePhoneLink, signingCode, toolWords } from '../../src/cli/passkey';
+import { codeNonce, parsePhoneLink, waitingPage, signingCode, toolWords } from '../../src/cli/passkey';
 import { approvalsHtml, bindJsonCard, PASSKEY_COMMAND, passkeyDialog, CARD_COMMANDS } from '../../src/model/approvals';
 
 const NONCE = 'ab'.repeat(16);
@@ -29,6 +30,18 @@ describe('Sign with passkey (CLI 1.4.0)', () => {
     }
     assert.equal(parsePhoneLink(printed(`${PAGE}#s=${'!'.repeat(40)}`), sha), undefined, 'not base64url');
     assert.equal(parsePhoneLink(printed(`${PAGE}#add`), sha), undefined, 'the page that makes a key');
+  });
+
+  it('takes a link with a way back only from a Steward that waits (CLI 1.8.0)', () => {
+    const back = `${link()}&back=50123.${'A'.repeat(22)}`;
+    assert.deepEqual(parsePhoneLink(printed(back), sha, true), { url: back, page: PAGE });
+    assert.equal(parsePhoneLink(printed(back), sha), undefined, 'nobody waits');
+    assert.equal(parsePhoneLink(printed(link()), sha, true), undefined, 'no way back');
+    for (const bad of ['&back=80.x', `&back=50123.${'A'.repeat(22)}@evil.example`, `&back=50123.${'A'.repeat(22)}&back=1`, '&next=x']) {
+      assert.equal(parsePhoneLink(printed(link() + bad), sha, true), undefined, bad);
+    }
+    const made = commands.authorizePhoneWait(NONCE);
+    assert.deepEqual([made.args, made.confirmation], [['authorize', 'phone', 'link', NONCE, '--wait', '--minutes', '10'], true]);
   });
 
   it('takes a pasted code without its spaces and line breaks, and nothing that is not a code', () => {
@@ -66,6 +79,10 @@ describe('Sign with passkey (CLI 1.4.0)', () => {
       assert.ok(text.includes(words), words);
     }
     assert.equal(text.includes('warns'), false);
+    const waits = passkeyDialog({ ...details, waits: { page: 'https://example.org/other.html', line: '/bin/steward authorize phone link N --wait' } }).detail.join('\n');
+    for (const words of ['Signing page: https://example.org/other.html', `on another device: ${PAGE}`, 'phone link N --wait', details.line]) assert.ok(waits.includes(words), words);
+    assert.equal(waitingPage('https://muizzer07.github.io/Bio-STEWARD/sign-2.html'), 'https://muizzer07.github.io/Bio-STEWARD/sign-3.html');
+    assert.equal(waitingPage('https://example.org/own.html'), 'https://example.org/own.html');
     assert.equal(/sends nothing/.test(text), false, 'no promise about a page the project configuration names');
     assert.ok(dialog.detail.length <= 12, 'a short modal');
     assert.ok(passkeyDialog({ ...details, warning: 'no phone key is trusted' }).detail.join('\n').includes('The command-line tool warns: no phone key is trusted'));
@@ -116,5 +133,51 @@ describe('Sign with passkey (CLI 1.4.0)', () => {
     for (const other of [undefined, null, 'none', 'elsewhere', 'something newer']) assert.equal(first(page(other)), false, String(other));
     assert.ok(page('elsewhere').includes('phone add --existing') && page('none').includes('phone add'));
     assert.equal(page('trusted', false).includes('Sign with passkey'), false, 'a CLI that cannot make links offers none');
+  });
+});
+
+// The wait itself (CLI 1.8.0), with a stand-in for the editor and for the project.
+describe('Waiting for the signature', () => {
+  type Load = (request: string, ...more: unknown[]) => unknown;
+  type Wait = Parameters<typeof import('../../src/ui/approvals').startWait>[0]['waitForPasskey'];
+  const loader = Module as unknown as { _load: Load };
+  const real = loader._load;
+  let startWait: typeof import('../../src/ui/approvals').startWait;
+  before(() => {
+    const anything: unknown = new Proxy(class { }, { get: (target, key) => key === 'prototype' ? target.prototype : anything });
+    loader._load = function load(request, ...more) { return request === 'vscode' ? anything : real.call(this, request, ...more); };
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    startWait = (require('../../src/ui/approvals') as typeof import('../../src/ui/approvals')).startWait;
+  });
+  after(() => { loader._load = real; });
+
+  const back = `&back=50123.${'A'.repeat(22)}`;
+  const begin = (wait: Wait) => startWait({ name: 'Example', waitForPasskey: wait } as unknown as Parameters<typeof startWait>[0],
+    NONCE, sha, PAGE, () => Promise.resolve(true));
+
+  it('hands back the link of the named page, and says "signed" only when the tool ended well', async () => {
+    for (const exitCode of [0, 1]) {
+      let end!: () => void;
+      const wait = await begin((_nonce, _confirm, onText) => {
+        onText(printed(link() + back));
+        return new Promise((done) => { end = () => done({ kind: 'completed', exitCode, stdout: 'signed x', stderr: '' } as Awaited<ReturnType<Wait>>); });
+      });
+      assert.ok(wait && wait !== 'unavailable');
+      assert.deepEqual([wait.url, wait.signed.aborted], [link() + back, false]);
+      end();
+      assert.equal(Boolean(await wait.settled()), exitCode === 0);
+      assert.equal(wait.signed.aborted, exitCode === 0);
+    }
+  });
+
+  it('gives up at once on another page, and opens nothing for a request that is gone', async () => {
+    let stopped = false;
+    assert.equal(await begin((_nonce, _confirm, onText, signal) => {
+      signal.addEventListener('abort', () => { stopped = true; });
+      onText(printed(link(body, 'https://evil.example/sign.html') + back));
+      return new Promise(() => { /* it would wait for ten minutes */ });
+    }), undefined);
+    assert.equal(stopped, true);
+    assert.equal(await begin(() => Promise.resolve({ kind: 'unconfirmed' })), 'unavailable');
   });
 });

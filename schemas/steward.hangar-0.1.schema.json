@@ -1,0 +1,206 @@
+{
+  "$defs": {
+    "HangarModule": {
+      "additionalProperties": false,
+      "properties": {
+        "download": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Download"
+        },
+        "group": {
+          "title": "Group",
+          "type": "string"
+        },
+        "guide": {
+          "title": "Guide",
+          "type": "string"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "line": {
+          "title": "Line",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "on": {
+          "title": "On",
+          "type": "boolean"
+        },
+        "seen": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Seen"
+        },
+        "switch": {
+          "anyOf": [
+            {
+              "enum": [
+                "on",
+                "off"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Switch"
+        },
+        "words": {
+          "title": "Words",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "group",
+        "line",
+        "on",
+        "seen",
+        "switch",
+        "words",
+        "download",
+        "guide"
+      ],
+      "title": "HangarModule",
+      "type": "object"
+    },
+    "HangarMuted": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "title": "At",
+          "type": "string"
+        },
+        "module": {
+          "title": "Module",
+          "type": "string"
+        },
+        "why": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Why"
+        }
+      },
+      "required": [
+        "module",
+        "at",
+        "why"
+      ],
+      "title": "HangarMuted",
+      "type": "object"
+    },
+    "HangarSuggestion": {
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "title": "Command",
+          "type": "string"
+        },
+        "file": {
+          "title": "File",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "on",
+            "import"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "module": {
+          "title": "Module",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "why": {
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "module",
+        "kind",
+        "title",
+        "why",
+        "file",
+        "command"
+      ],
+      "title": "HangarSuggestion",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order: `suggestions` the most certain first, three at most; `modules` as the package lists them, by group; `not_for_me` by module (A to Z). A suggestion comes from fixed signs in files; `file` is the one that caused it. The text view prints the newest entry first.",
+  "properties": {
+    "modules": {
+      "items": {
+        "$ref": "#/$defs/HangarModule"
+      },
+      "title": "Modules",
+      "type": "array"
+    },
+    "not_for_me": {
+      "items": {
+        "$ref": "#/$defs/HangarMuted"
+      },
+      "title": "Not For Me",
+      "type": "array"
+    },
+    "project": {
+      "title": "Project",
+      "type": "string"
+    },
+    "schema": {
+      "const": "steward.hangar/0.1",
+      "title": "Schema",
+      "type": "string"
+    },
+    "suggestions": {
+      "items": {
+        "$ref": "#/$defs/HangarSuggestion"
+      },
+      "title": "Suggestions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema",
+    "project",
+    "suggestions",
+    "modules",
+    "not_for_me"
+  ],
+  "title": "Hangar",
+  "type": "object"
+}

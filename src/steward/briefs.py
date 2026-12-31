@@ -89,7 +89,7 @@ def brief(text: str, agent: str, repo: Path, git: dict[str, str], *, include_run
     return "\n".join(out).rstrip() + "\n"
 
 
-TEMPLATES = ("analysis-review", "review", "reverification", "literature-review", "novelty-check", "figure-check")
+TEMPLATES = ("analysis-review", "review", "reverification", "literature-review", "novelty-check", "figure-check", "incident-review")
 
 
 # a template's own placeholders: a value that is (or starts with) "…", "… (e.g. …)", a checklist slot "- [ ] …",

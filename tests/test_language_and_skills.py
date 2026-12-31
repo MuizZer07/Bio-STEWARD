@@ -20,7 +20,7 @@ CORE_SKILLS = sorted([
 ])
 EXPECTED_SKILLS = [
     "benchmark-contract", "change-impact", "container-release", "dependency-upgrade", "negative-results", "no-paid-tests", "figures-and-tables", "licence-compliance", "manuscript-drafting", "manuscript-review", "number-crosscheck", "paper-kit",
-    "presentation-building", "presentation-planning", "presentation-review", "prior-work-grounding", "progress-audit", "red-team-review", "research-review", "resource-traffic-control", "run-estimate", "signature-and-attribution", "storyteller", "submission-readiness", "task-lifecycle",
+    "presentation-building", "presentation-planning", "presentation-review", "prior-work-grounding", "progress-audit", "red-team-review", "research-review", "resource-traffic-control", "run-estimate", "signature-and-attribution", "storyteller", "studies", "submission-readiness", "task-lifecycle",
     "using-steward", "video-ideas", "steward-cuts", "video-planning", "video-review",
 ]
 

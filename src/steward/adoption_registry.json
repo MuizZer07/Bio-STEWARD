@@ -28,10 +28,10 @@
       ]
     }
   ],
-  "digest": "b2e44bd397282d775ba86437c515e46df5f1814770e448415860adb55f49735f",
+  "digest": "6848e3ac1f85849efde408d35c7776db3046ec6522505d2bb9bd43f99b2619f2",
   "inventory": {
     "command_groups": [
-      "  Start            init · example · check · explain · report · interface · skills · next",
+      "  Start            init · hangar · example · check · explain · report · interface · skills · next",
       "  Plan             plans · benchmark · study · research · timeline · charts · sprint",
       "  Run              run · runs · diff · compare · shards · stage · tokens",
       "  Data and records data · freeze · amend · seal · unseal · integrity · frozen · storage · pins · licence · decisions",
@@ -72,7 +72,8 @@
         "manuscript-review"
       ],
       "research": [
-        "research-review"
+        "research-review",
+        "studies"
       ],
       "story": [
         "storyteller"
@@ -405,6 +406,7 @@
       "signature-and-attribution": "Sign substantive work with date, harness, provider and exact model ID, unknowns as unknown. Use when finishing a document, report, task, review or commit.",
       "steward-cuts": "Make a finished short video from an idea, story, case, description or result, on this computer. Use when asked for a video, short or reel.",
       "storyteller": "Write and keep a project's plain-language STORY.md from its records, every fact linked to its source. Use when asked to explain the project, write its story, or brief a newcomer.",
+      "studies": "Reproduce a paper's numbers, or answer a question from public expression data, with the plan fixed first. Use when asked for either.",
       "submission-readiness": "Prepare a preprint, conference or journal submission with final-mode checks, the venue checklist and a clean package. Use when a paper is close to submission or a deadline.",
       "task-lifecycle": "Spec, hold for a recorded GO, implement, get independent review, never self-approve. Use when starting, implementing or reviewing a task, or when a human grants or withholds a GO.",
       "using-steward": "Run and read steward checks. Use in any repository with steward.toml before reporting work ready, or when asked if code, contracts or records are ready.",
@@ -414,5 +416,5 @@
     }
   },
   "schema": "steward.capability_registry/0.1",
-  "tool_version": "1.7.0"
+  "tool_version": "1.8.0"
 }

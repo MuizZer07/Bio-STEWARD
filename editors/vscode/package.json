@@ -2,7 +2,7 @@
   "name": "bio-steward",
   "displayName": "Bio-STEWARD",
   "description": "Check research workflows, monitor running work, and review evidence and clearances in VS Code.",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "publisher": "MuizZer07",
   "license": "MIT",
   "icon": "icon.png",
@@ -36,7 +36,7 @@
   ],
   "bioSteward": {
     "minimumCli": "1.0.0",
-    "testedWithCli": "1.7.0"
+    "testedWithCli": "1.8.0"
   },
   "extensionKind": [
     "workspace"
@@ -1077,6 +1077,26 @@
         "enablement": "isWorkspaceTrusted"
       },
       {
+        "command": "bioSteward.hangar.refresh",
+        "title": "Refresh Hangar",
+        "category": "Bio-STEWARD",
+        "icon": "$(refresh)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.hangar.find",
+        "title": "Find a Tool (Hangar)",
+        "category": "Bio-STEWARD",
+        "icon": "$(search)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "bioSteward.hangar.act",
+        "title": "Hangar Action",
+        "category": "Bio-STEWARD",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
         "command": "bioSteward.story.open",
         "title": "Open Research Story",
         "category": "Bio-STEWARD",
@@ -1148,6 +1168,14 @@
           "contextualTitle": "Bio-STEWARD",
           "visibility": "collapsed",
           "when": "bioSteward.shell.publication"
+        },
+        {
+          "id": "bioSteward.hangar",
+          "type": "webview",
+          "name": "Hangar",
+          "contextualTitle": "Bio-STEWARD",
+          "when": "bioSteward.shell.project",
+          "visibility": "collapsed"
         }
       ],
       "bioStewardTools": [
@@ -1965,6 +1993,16 @@
           "command": "bioSteward.rtc.refresh",
           "when": "view == bioSteward.rtc",
           "group": "navigation"
+        },
+        {
+          "command": "bioSteward.hangar.find",
+          "when": "view == bioSteward.hangar",
+          "group": "navigation@1"
+        },
+        {
+          "command": "bioSteward.hangar.refresh",
+          "when": "view == bioSteward.hangar",
+          "group": "navigation@2"
         }
       ],
       "commandPalette": [
@@ -2471,6 +2509,10 @@
         {
           "command": "bioSteward.approvals.prune",
           "when": "isWorkspaceTrusted && bioSteward.canPruneApprovals"
+        },
+        {
+          "command": "bioSteward.hangar.act",
+          "when": "false"
         }
       ],
       "editor/title": [

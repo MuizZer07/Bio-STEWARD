@@ -89,7 +89,7 @@ def _pending(root):
     from steward.models import load_config
 
     payload = {"repo_id": load_config(root).steward.repo_id, "action": "spend", "object": "sha256:" + "0" * 64, "scope": "task=PRJ-001",
-               "budget": "10 USD", "expires": "2026-12-31T00:00:00Z", "baseline": "main", "nonce": NONCE}
+               "budget": "10 USD", "expires": "2099-12-31T00:00:00Z", "baseline": "main", "nonce": NONCE}
     (root / ".steward/pending").mkdir(parents=True, exist_ok=True)
     pending = root / f".steward/pending/{NONCE}.txt"
     pending.write_text(az.render(payload, "the baseline run"), encoding="utf-8")

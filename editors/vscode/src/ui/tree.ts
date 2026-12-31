@@ -19,6 +19,7 @@ export const COMMANDS: Readonly<Record<NonNullable<ViewNode['command']>, vscode.
   redetectCli: { command: 'bioSteward.redetect', title: 'Re-detect the command-line tool' },
   showWorkTask: { command: OPEN_ROW_COMMAND, title: 'Open this task in Work' },
   showChecks: { command: 'bioSteward.showOverview', title: 'Open Checks' },
+  openHangar: { command: OPEN_ROW_COMMAND, title: 'Open the Hangar' },
   todayList: { command: 'bioSteward.today.openList', title: 'See all…' },
   pullMessages: { command: 'bioSteward.row.exchangePull', title: 'Pull messages' },
   approveRuns: { command: OPEN_ROW_COMMAND, title: 'Put the approval in a terminal' },

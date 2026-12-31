@@ -1,0 +1,36 @@
+schema = "steward.recipe/0.1"
+id = "pathways"
+title = "Gene sets at the top or the bottom of a ranked list"
+about = "GSEApy's preranked test, on the genes ranked by their test statistic."
+version = "0.1"
+lock = "expression"
+download_mb = 100
+disk_mb = 270
+memory_mb = 2000
+minutes = 2
+cells = 780000
+inputs = ["gene_sets"]
+lists = true
+groups = []
+measures = ["{list}.{gene set}"]
+control = "The first list again, with the gene names shuffled"
+control_runs = 10
+cannot = ["choose or download a gene set collection", "translate gene names between species", "tests on a list of chosen genes (over-representation)"]
+licences = "GSEApy: BSD-3-Clause. A gene set collection has its own licence, which you accept with its provider."
+
+[[settings]]
+id = "weight"
+text = "How much the size of the statistic counts"
+options = ["1", "0"]
+[[settings]]
+id = "min_size"
+text = "Smallest gene set"
+is_a = "whole"
+[[settings]]
+id = "max_size"
+text = "Largest gene set"
+is_a = "whole"
+[[settings]]
+id = "fdr"
+text = "False discovery rate below"
+is_a = "share"

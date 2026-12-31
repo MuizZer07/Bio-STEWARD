@@ -1,0 +1,14 @@
+# What the package carries of others, for `[licence] third_party` in steward.toml (R-79, R-81). NOTICE.md says more.
+schema = "steward.third-party/1"
+
+[[item]]
+path = "src/steward/_lineorigin/data/table.tsv"
+licence = "MIT AND CC-BY-4.0"
+source = "LineOrigin 0.5.0, docs/table.tsv, with calls of Costa 2026 (MIT), Wilder 2026 and Rodrigues 2026 (CC BY 4.0)"
+kind = "data"
+
+[[item]]
+path = "src/steward/_lineorigin/*.py"
+licence = "MIT"
+source = "LineOrigin 0.5.0"
+kind = "vendored"

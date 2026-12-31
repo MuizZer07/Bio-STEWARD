@@ -74,6 +74,8 @@ otherwise it prints the process to stop there. Agents never release another job'
 During a sprint, `rtc status` warns when two tasks that are running or in review change the same files:
 `traffic advisory (file overlap): S T2 and T5 both change 3 file(s) (…)`. It is advice before merge, never a gate.
 
+A 75-second playback of a planted fault, with the board: [the worked example](../assets/rtc-demo.svg).
+
 ## Agents
 
 Install the `resource-traffic-control` skill (`--kits manage`): it tells an agent to read `rtc status` before

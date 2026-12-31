@@ -303,6 +303,11 @@ def test_what_can_be_known_without_the_network_never_uses_the_clearance(cli, xpr
     if trouble == "identical":
         gsh(xproj, "git", "tag", "-a", "v0.9.0", "-m", "x", "v1.0.0^{commit}")
         publish.publish(xproj, load_config(xproj), "v0.9.0", push=True, confirm=lambda *a: None)
+        from steward import release_news  # 1.8.0: v0.9.0 is what the text compares with, so the request is made after it
+
+        payload = xproj / f".steward/pending/{nonce}.txt"
+        fields = authorize.parse(payload.read_text())
+        payload.write_text(authorize.render(fields, release_news.for_request(xproj, load_config(xproj), fields["scope"])))
     else:
         publish.check_destination(xproj, load_config(xproj).publish)
     if trouble == "other-tag":

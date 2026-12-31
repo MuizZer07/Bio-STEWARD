@@ -254,6 +254,23 @@ def evaluate_rules(ctx: Ctx, selected: list[str], *,
     return results
 
 
+def rule_is_on(root: Path, rule: str, snapshot: dict[str, bytes] | None = None) -> bool | None:
+    """Does this project use the rule? False when its own result is NOT_APPLICABLE; None when there is no such rule.
+    Whether the rule passes is another question (1.8.0 A2)."""
+    if rule not in RULE_FUNCS:
+        return None
+    if rule in ("R-01", "R-76"):  # the caller is R-76 itself
+        return True
+    token = _CURRENT_RULE.set(rule)
+    try:
+        ctx = Ctx(root=root, snapshot=snapshot if snapshot is not None else {})
+        first = ["R-01", "R-02", "R-03", "R-04", "R-05", "R-06"]  # the settings and records that every other rule reads
+        rows = [r for r in evaluate_rules(ctx, [*first, *([rule] if rule not in first else [])]) if r.rule == rule]
+    finally:
+        _CURRENT_RULE.reset(token)
+    return any(r.status is not Status.NOT_APPLICABLE for r in rows)
+
+
 def run_check(root: Path, areas: list[str] | None = None, gate: str = "default", final: bool = False,
               rule: str | None = None, exclude: tuple[str, ...] = (), *,
               on_fault: Callable[[Exception | str], None] | None = None,

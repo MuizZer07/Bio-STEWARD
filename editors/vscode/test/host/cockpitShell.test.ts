@@ -29,16 +29,16 @@ function sidebar(api: TestApi): string[] {
 }
 
 describe('Cockpit shell', function () {
-  it('uses six plain sidebar titles and preserves the old view commands', async function () {
+  it('uses seven plain sidebar titles and preserves the old view commands', async function () {
     if (scenario !== 'cockpit') this.skip();
     this.timeout(90_000);
     const api = await extension().activate();
     await until(() => api.approvalsVisible, 'the CLI to report a waiting approval');
     const titles = sidebar(api);
-    assert.deepEqual(titles, ['Today', 'Preflight', 'Work', 'RTC Board', 'Clearances', 'Papers & Talks']);
+    assert.deepEqual(titles, ['Today', 'Preflight', 'Work', 'RTC Board', 'Clearances', 'Papers & Talks', 'Hangar']);
     const allViews = Object.values(extension().packageJSON.contributes.views).flat() as { name: string }[];
     assert.ok(allViews.every(({ name }) => !name.includes('·')));
-    assert.equal(allViews.length, 18);
+    assert.equal(allViews.length, 19);
     const registered = await vscode.commands.getCommands(true);
     for (const old of Object.keys(MERGED_VIEWS)) {
       assert.ok(registered.includes(`bioSteward.${old}.refresh`));

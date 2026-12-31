@@ -104,6 +104,27 @@ def test_V5_license_and_package_metadata_must_agree(cli, xproj):
     assert r["status"] == "FAIL" and "R-79.mismatch" in codes(r)
 
 
+def test_a_package_that_carries_a_declared_item_names_both_licences(cli, xproj):
+    """1.8.0: `MIT AND CC-BY-4.0` in the package metadata, when the third-party list has an item under the second one."""
+    def r79():
+        return _r(cli.check(xproj, "licence")[1], "R-79")
+
+    _setup(xproj, extra='third_party = "carried.toml"\n')
+    (xproj / "pyproject.toml").write_text('[project]\nname = "fixture"\nlicense = "MIT AND CC-BY-4.0"\n')
+    assert r79()["status"] == "FAIL"                                    # no list
+    listed = 'schema = "steward.third-party/1"\n[[item]]\npath = "table.tsv"\nsource = "elsewhere"\nkind = "data"\nlicence = "%s"\n'
+    (xproj / "carried.toml").write_text(listed % "Apache-2.0")
+    assert r79()["status"] == "FAIL"                                    # another licence than the listed one
+    (xproj / "carried.toml").write_text(listed % "MIT AND CC-BY-4.0")
+    assert r79()["status"] == "PASS"
+    for wrong in ("CC-BY-4.0", "MIT OR CC-BY-4.0", "MIT AND CC-BY-4.0 AND GPL-3.0-only"):
+        (xproj / "pyproject.toml").write_text(f'[project]\nname = "fixture"\nlicense = "{wrong}"\n')
+        assert r79()["status"] == "FAIL", wrong
+    (xproj / "pyproject.toml").write_text('[project]\nname = "fixture"\nlicense = "MIT"\n')
+    (xproj / "CITATION.cff").write_text("license: MIT AND CC-BY-4.0\n")
+    assert r79()["status"] == "FAIL"                                    # the project itself is under one
+
+
 def test_V6_a_valid_exception_passes_listed_and_an_expired_one_fails(cli, xproj):
     future = dt.date.today() + dt.timedelta(days=30)
     _setup(xproj, extra='exceptions = "development/licence-exceptions.toml"\n')

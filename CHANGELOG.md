@@ -3,6 +3,67 @@
 Stable from 1.0.0: what 1.0 keeps fixed until 2.0 is on [the stability page](docs/stability.md). On PyPI from 1.0.1
 (`bio-steward`). Versions follow semantic versioning.
 
+## 1.8.0 (2026-12-31): find a paper's numbers again, see what is new before you sign, and learn from incidents
+
+### Find a paper's numbers again
+- `steward study from-paper`, `claims`, `plan --fix`, `go` and `page`: list a paper's numbers with their sentences, fix the plan, run every setting with a tested recipe, and get one page with each number beside the one
+ found and a verdict ([guide](docs/guides/reproduce-a-paper.md)). `steward study results` takes in numbers of your own analysis instead.
+- Three recipes, in Python: expression arrays (SAM, Mann-Whitney or a plain Z), read counts (PyDESeq2) and pathways (GSEApy). `steward recipes` lists, shows, installs, tests and removes them. Steward's own dependencies stay two; a recipe's
+ packages are downloaded only after a yes, into a folder of their own.
+- `steward study go ID --r`: DESeq2 in R as a second check for read counts. It shows three ways, and the person chooses: the R that is on the computer, a separate R that Steward downloads after a yes, or a Google Colab machine.
+ R is not part of Steward. The page shows both programs side by side.
+- A number that is not in its sentence, or a sentence that is not in the paper, is refused. Results are refused without a fixed plan, or when a setting or the control is missing.
+- `steward study from-question`: write beforehand what yes, no and "the data cannot say" would mean, run every setting, and let a fixed rule decide ([guide](docs/guides/answer-a-question.md)). `study samples` shows who is in
+ each group, so that you can look; `study draft` writes a text whose numbers come from the results.
+- `steward study what-if ID SETTING=VALUE`: what another cut-off or method would change, without changing the verdict.
+- **Which tumour is it?** For mouse tumour data named MC38, `study = "GSE…"` at an input looks up which of the four tumours of that name it is, before the plan is fixed. Two different ones stop the plan until you say why.
+- **Each donor compared with themselves** (`rnaseq-counts` 0.2, Python and R): name the donor of each sample in the plan (`donors.D1 = ["s1", "s2"]`). Samples that do not pair are refused, and the control exchanges treated and untreated within half of the donors.
+- `steward study files FOLDER`: pairs, copies, empty or mixed read files, and damage in the first 256 KB of each, in seconds. Both use code and a table borrowed from [LineOrigin](https://github.com/MuizZer07/LineOrigin), of the same owner; nothing goes over the network.
+- R-75 reports a list that changed after the plan, and results that no plan came before. Studies without such a list are checked as before.
+
+### The Hangar: find the tool that you forgot
+- `steward hangar` shows which of Steward's 34 tools would help in this project (three at most, each with the file that caused it), which ones are on, and what else there is ([guide](docs/guides/hangar.md)).
+- `steward hangar import decisions` and `import paper` take in what you did by hand. They show everything first, and your own file stays as it is.
+- `steward hangar on`, `off`, `manual` and `no` (not for me). `steward next` shows the first suggestion in one line; `steward hangar no all` stops that.
+
+### What leaves your computer
+- One page lists every way out: what goes, to whom, with which command, and how to switch it off ([What leaves your computer](docs/guides/what-leaves-your-computer.md)). It says plainly that
+ `task dispatch` and `sprint` give project text to the agent's company. A test reads our own source and fails on a way out that is not in the list.
+
+### The text you sign for a release says what is new
+- Steward writes the first part of every request for `release publish`, `release preview` and `release go-public`: new and changed dependencies, new and changed files that cannot be read, and changes under
+ `[release] watch`, with the added lines. It compares with the last release recorded as published, checks that record against your signed approval, and says so when it cannot. A signature on another text is refused, unused.
+- A long list is shortened with a count; `steward release plan TAG` shows all of it.
+- `[release] unreadable = [...]` (off by default): a release file that the audit cannot read fails R-42 unless one of these patterns names it.
+
+### Sign with one click
+- `steward authorize phone link --wait`: you click the link, read, and use Touch ID; the page brings the signature back to Steward on this computer, and the agent goes on. Nobody copies a code there; on a phone the page copies the code by itself after Face ID, if the browser allows it, and you paste it.
+ On the computer the page then closes its own tab, if the browser allows it; an iPhone and an iPad did not
+ ([guide](docs/guides/sign-on-your-phone.md#on-the-same-computer-nothing-to-copy)). What is checked does not change, and the page shows once more what you signed.
+- A third signing page, `sign-3.html`, for the way back. The two older ones have not changed.
+
+### Incident records
+- `steward research new incident ID --title … [--report FILE]`: what happened elsewhere, with a source for each fact, what already covers it here, the gaps, and the lessons you decide. R-76 checks that the record is
+ complete; a protection that names a rule which is switched off here is reported.
+- `[research] incidents = "FOLDER"`: `steward next` lists each report without a record and each lesson without a decision. Nothing is fetched and no job runs.
+- `steward research affected ID` looks for the packages, accessions and DOIs of an incident in your lock files, study records, citations, pins and reference snapshots, offline. A miss reads "not found in the records searched".
+- A brief for another agent: `steward task template incident-review`.
+
+### Fixed
+- `steward … | head -1` no longer ends in "internal error". It ends with exit code 141 (or 120, when Python itself notices it), never 0: a check that was cut short did not pass.
+
+Found when 37 old review findings were read again:
+- In a second checkout made with `git worktree add`, an unsigned edit could detach the pinned policy, and the pre-push hook could let a commit without `steward.toml` pass. A pin now counts for every checkout of the repository.
+- The project site refuses a protected term in a milestone, or in the ID, kind or title of an exchange item, before it is formatted.
+- R-78: two publication dates for one test case are a contradiction, and a date beside an empty one counts as no date. The first one used to win.
+- R-77: titles that differ only in Hindi vowels, Thai tones or Japanese voicing marks are no longer equal. Accents still do not decide.
+- R-80: a line of a requirements file that is not understood is named. It used to be skipped, so a list could read as empty and pass.
+
+### Upgrade notes
+- An older steward calls a record of the kind `incident` invalid, and refuses a `steward.toml` with `[release] watch`, `[release] unreadable` or `[research] incidents`. Upgrade it everywhere the project is used, also its git hooks, first.
+- A release request signed with 1.7.0 still verifies, but 1.8.0 does not publish with it: its text does not say what is new. Prepare it again; such a request lives for one hour.
+- R-77, R-78 and R-80 can now report a problem that was there before (see Fixed). In a linked worktree, R-33 can fail where it was silent.
+
 ## 1.7.0 (2026-12-28): Google Colab, and push checks that fit your git settings
 
 ### Google Colab, part A: connect and look

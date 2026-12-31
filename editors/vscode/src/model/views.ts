@@ -246,7 +246,7 @@ export interface ViewNode {
   readonly command?: 'runCheck' | 'showLog' | 'checkSkills' | 'installSkills' | 'resume' | 'showTimeline'
     | 'openFile' | 'openTokenSettings' | 'openTaskFile' | 'openDecisionLog' | 'useTokenFolder' | 'startTokenWindow'
     | 'openNotification' | 'upgradeCli' | 'runFirstCheck' | 'installCli' | 'setupProject'
-    | 'openFolder' | 'manageTrust' | 'redetectCli' | 'showChecks' | 'todayList' | 'pullMessages' | 'showWorkTask'
+    | 'openFolder' | 'manageTrust' | 'redetectCli' | 'showChecks' | 'todayList' | 'openHangar' | 'pullMessages' | 'showWorkTask'
     | 'approveRuns' | 'startRun' | 'settleMachine';
   // The project root a command acts on (the Today panel shows several projects at once).
   readonly root?: string;

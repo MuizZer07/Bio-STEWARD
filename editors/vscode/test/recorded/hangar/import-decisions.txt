@@ -1,0 +1,19 @@
+Decisions: this would happen
+  add to   development/DECISIONS.md  2 decisions
+notes/decisions.md: not touched. Keep writing in one place only from now on: development/DECISIONS.md
+
+--- development/DECISIONS.md
+
+## 2026-10-02: Leave out sample 7
+- **Taken from:** notes/decisions.md, line 3, on 2026-12-30; its words are unchanged, its headings are bold lines here.
+
+Its label did not match the sheet.
+
+## 2026-11-15: Use the 5 % cut-off
+- **Taken from:** notes/decisions.md, line 6, on 2026-12-30; its words are unchanged, its headings are bold lines here.
+
+The same as in the first paper.
+
+
+Nothing was written. To do it: steward hangar import decisions --yes
+Plan 57d67a30f6353efb0620e051cf1018d1

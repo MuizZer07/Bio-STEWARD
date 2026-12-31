@@ -4,7 +4,7 @@
 
 # Bio-STEWARD
 
-Release 1.7.0.
+Release 1.8.0.
 
 **Scientific Toolkit for Engineering, Workflow Assurance, Reproducibility, and Development:** the engineering and
 integrity layer for agentic computational biology. Your agents move fast; your science stays checkable.
@@ -25,6 +25,12 @@ controlled operations (runs, unsealing, spend, policy changes) that you did not 
 
 More videos and Shorts on AI and biology: [Artificially Scientific](https://www.youtube.com/@ArtificiallyScientific) on YouTube, a channel Muiz Khan makes
 for fun. Fact stays fact, and fiction is labelled as fiction.
+
+## Does that paper's number come back?
+
+New in 1.8.0. Start with a paper and its public data. Your agent lists the numbers with their sentences, and you look at them and at the samples. The plan is fixed before any result, one command runs it, also with the settings that the paper leaves open, and one page shows each printed number beside the one found. It also takes a question of your own, and answers yes, no, or "the data cannot say"; finding nothing is a "no" only if a result that is already known does come out. It takes tables (expression arrays, RNA read counts) and gene sets, not raw reads. For mouse data named MC38 it looks up [which of the four tumours of that name](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/reproduce-a-paper.md#which-tumour-is-it) they hold. [A paper's numbers](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/reproduce-a-paper.md) · [your own question](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/answer-a-question.md).
+
+<p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/docs/assets/study-page.svg" alt="A made-up paper: two of its numbers come back, one only with a setting that the paper does not state, one differs" width="80%"></p>
 
 ## Long jobs on Google Colab, while your computer rests
 
@@ -56,6 +62,8 @@ The watchdog, coworker blackouts, sprint worktree modes and Resource Traffic Con
 | A paid API loop running overnight | the spend guard (R-34) |
 | Reviews, decisions and dead ends lost in a chat | research records (R-76) |
 
+Not sure what you need? `steward hangar` (new in 1.8.0) looks at your project and suggests [the tools that would help](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/hangar.md).
+
 ## Get Bio-STEWARD
 | | Where |
 |---|---|
@@ -79,7 +87,9 @@ Then ask your coding agent: **"Run the using-steward skill."**
 A PASS means your files agree with the rules you declared; it does not establish that a result holds. Bio-STEWARD is
 a development tool, never a runtime dependency.
 
+**Private by default:** [what leaves your computer, and when](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/what-leaves-your-computer.md).
+
 **Links:** [documentation](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/index.md) ·
 [VS Code extension](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) ·
 [changelog](https://github.com/MuizZer07/Bio-STEWARD/blob/main/CHANGELOG.md) ·
-[source](https://github.com/MuizZer07/Bio-STEWARD) · MIT licence
+[source](https://github.com/MuizZer07/Bio-STEWARD) · MIT licence; one table in it is partly CC BY 4.0, see THIRD_PARTY_NOTICES.md

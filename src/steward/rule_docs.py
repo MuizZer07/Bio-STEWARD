@@ -232,15 +232,19 @@ RULE_DOCS: dict[str, dict[str, str]] = {
                      "present and match their recorded sha256; studies "
                      "that depend on a changed one, and the papers citing them, are stale; the same input in two studies is "
                      "listed; declared references agree across studies. Sample sheets are checked for complete confounding "
-                     "and strong imbalance. A recorded Bioconductor version has major.minor release form.",
+                     "and strong imbalance. A recorded Bioconductor version has major.minor release form. In a study "
+                     "made from a paper, each number is in its sentence, and the plan was fixed before the results.",
               why="A reanalysis or a reviewer needs to know exactly which data, references and tools produced a result, "
                   "and which papers go stale when they change.",
               **{"not": "That the data or references are the right ones for the question."}, scope="project"),
     "R-76": D(checks="Research-direction records (advisory): literature reviews older than [research] stale_days, reviews "
                      "without an included source, contributions without their nearest prior work or difference, gaps "
-                     "marked addressed or accepted without a decision, dead-end reviews without a decision.",
+                     "marked addressed or accepted without a decision, dead-end reviews without a decision. "
+                     "Incident records: facts without a source or the inference mark, a named rule or test that does not "
+                     "exist or is off here, gaps without what was checked, lessons without a recorded decision.",
               why="What was searched, found and decided while developing a project should outlive the chat it happened in.",
-              **{"not": "That the search was complete, or that a contribution is novel."}, scope="project"),
+              **{"not": "That the search was complete, or that a contribution is novel, or that an "
+                        "incident record's facts are right or its named rule really covers the sentence."}, scope="project"),
     "R-77": D(checks="For a paper that declares a citations record: every bibliography entry with a DOI or PMID has a "
                      "record, and the recorded title it resolves to is the cited title.",
               why="Made-up or mismatched citations are a documented failure of AI-assisted writing.",
@@ -373,6 +377,6 @@ DYNAMIC_CODES: dict[str, list[str]] = {
     "R-42": ["R-42.terms_unavailable", "R-42.licence_undecided", "R-42.excluded", "R-42.private_term_in_name",
              "R-42.policy_term_in_name", "R-42.controlled_access", "R-42.local_path", "R-42.private_term",
              "R-42.policy_term", "R-42.forbidden_member", "R-42.missing_member", "R-42.missing_artifact",
-             "R-42.version_mismatch", "R-42.reference_not_redistributable", "R-42.video_private", "R-42.video_folder_linked"],
+             "R-42.unreadable", "R-42.version_mismatch", "R-42.reference_not_redistributable", "R-42.video_private", "R-42.video_folder_linked"],
     "R-88": ["R-88.stale_task", "R-88.contradiction", "R-88.stale_page", "R-88.exchange", "R-88.leftover"],
 }

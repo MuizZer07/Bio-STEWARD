@@ -4,11 +4,11 @@ build-backend = "hatchling.build"
 
 [project]
 name = "bio-steward"
-version = "1.7.0"
+version = "1.8.0"
 description = "Bio-STEWARD (Scientific Toolkit for Engineering, Workflow Assurance, Reproducibility, and Development): the engineering and integrity layer for agentic computational biology."
 readme = "docs/pypi.md"
-license = "MIT"
-license-files = ["LICENSE"]
+license = "MIT AND CC-BY-4.0"   # the code is MIT; one table of others in it is CC BY 4.0 (THIRD_PARTY_NOTICES.md)
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md", "src/steward/_lineorigin/licences/*.txt"]
 authors = [{ name = "Muiz Khan" }]
 requires-python = ">=3.11"
 dependencies = ["pydantic>=2.6,<3", "psutil>=5.9"]
@@ -59,7 +59,7 @@ steward = "steward.cli:main"
 # never development/ (plans, decisions, assessments) or local state. `steward release audit` checks the result.
 [tool.hatch.build.targets.sdist]
 include = ["/src", "/skills", "/templates", "/schemas", "/tests", "/examples", "/tools", "/README.md", "/docs/pypi.md",
-           "/docs/assets", "/docs/sign.html", "/docs/sign-2.html", "/LICENSE",
+           "/docs/assets", "/docs/sign.html", "/docs/sign-2.html", "/docs/sign-3.html", "/LICENSE", "/THIRD_PARTY_NOTICES.md",
            "/CHANGELOG.md", "/CITATION.cff", "/release_identity.toml", "/CONSTITUTION.md", "/pyproject.toml"]
 exclude = ["/development", "/.github", "/.steward", "**/.steward", "**/__pycache__", "**/*.pyc", "**/.DS_Store",
            "**/*.aux", "**/*.fls", "**/*.fdb_latexmk",
@@ -76,6 +76,7 @@ packages = ["src/steward"]
 "CONSTITUTION.md" = "steward/_bundled/CONSTITUTION.md"
 "docs/sign.html" = "steward/_bundled/sign.html"
 "docs/sign-2.html" = "steward/_bundled/sign-2.html"
+"docs/sign-3.html" = "steward/_bundled/sign-3.html"
 "examples/biology-geo" = "steward/_bundled/examples/biology-geo"
 
 [tool.pytest.ini_options]

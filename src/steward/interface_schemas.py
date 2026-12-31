@@ -762,6 +762,58 @@ SCHEMAS["steward.validation-0.1.schema.json"] = ValidationFile
 _add_tag(OTHER_SCHEMAS["validation list"], "Validations", dir=str, records=list[ValidationRecordDoc],
          claims=list[ValidatedClaim], contradictions=list[str], invalid=list[ValidationInvalid])
 _add_tag(OTHER_SCHEMAS["decisions"], "Decisions", entries=list[RecordedDecision], open_decisions=list[OpenDecision])
+
+
+class HangarSuggestion(TypedDict):
+    module: str
+    kind: Literal["on", "import"]
+    title: str
+    why: str
+    file: str
+    command: str
+
+
+class HangarModule(TypedDict):
+    id: str
+    name: str
+    group: str
+    line: str
+    on: bool
+    seen: str | None
+    switch: Literal["on", "off"] | None
+    words: int
+    download: str | None
+    guide: str
+
+
+class HangarMuted(TypedDict):
+    module: str
+    at: str
+    why: str | None
+
+
+class HangarManual(TypedDict):
+    id: str
+    name: str
+    group: str
+    line: str
+    when: str
+    gives: str
+    does: str
+    gets: str
+    say: str
+    start: str
+    commands: list[str]
+    guide: str
+    words: int
+    download: str | None
+    switch: Literal["on", "off"] | None
+    seen: str | None
+    picture: str
+
+
+_add_tag(OTHER_SCHEMAS["hangar"], "Hangar", project=str, suggestions=list[HangarSuggestion], modules=list[HangarModule], not_for_me=list[HangarMuted])
+_add_tag(OTHER_SCHEMAS["hangar manual"], "HangarManualPage", manual=HangarManual)
 _add_tag(OTHER_SCHEMAS["upgrade --check"], "Upgrade", installed_version=str, latest_version=str | None,
          source=Literal["exchange", "pypi"] | None, install_method=Literal["uv-tool", "pipx", "pip", "channel", "unknown"],
          install_source=(Literal["index", "git", "direct"] | None, None),
@@ -905,7 +957,8 @@ class NextMilestone(TypedDict):
 class NextEntry(TypedDict):
     kind: Literal["signature", "decision", "exchange", "task_waiting", "task_failed", "task_done", "task_running",
                   "task_ordered", "task_review", "task_limited",  # D02: the master's review; a wait for a reset
-                  "machine"]  # 1.7.0: a rented machine that may still be running
+                  "machine",  # 1.7.0: a rented machine that may still be running
+                  "incident"]  # 1.8.0: an incident report without a record, or a lesson without a decision
     id: str
     title: str
     source: str
@@ -960,9 +1013,16 @@ class Notification(TypedDict):
     milestone_title: NotRequired[str]
 
 
+class NextTool(TypedDict):
+    """1.8.0: at most one module of Steward that this project could use."""
+    module: str
+    title: str
+    command: str
+
+
 _add_tag(OTHER_SCHEMAS["next"], "Next", tool_version=str, now=str, project=str, resume=Resume | None,
          milestone=NextMilestone | None, waiting_on_human=list[NextEntry], waiting_on_agents=list[NextEntry],
-         since=list[SinceEntry], tidy=NextTidy, notes=list[str])
+         since=list[SinceEntry], tidy=NextTidy, hangar=(NextTool | None, None), notes=list[str])
 _add_tag(OTHER_SCHEMAS["tidy"], "Tidy", tool_version=str, now=str, thresholds=TidyThresholds, items=list[TidyItem],
          counts=TidyCounts, total=int, notes=list[str])
 _add_tag(OTHER_SCHEMAS["notifications"], "Notifications", tool_version=str, now=str, days=int,
@@ -2108,6 +2168,9 @@ ORDER = {
     "channel_status": "Order: channels by name (A to Z).",
     "decisions": "Order: `entries` newest first by date (entries of one date in file order); `open_decisions` in "
                  "file order." + _TEXT,
+    "hangar": "Order: `suggestions` the most certain first, three at most; `modules` as the package lists them, by group; "
+              "`not_for_me` by module (A to Z). A suggestion comes from fixed signs in files; `file` is the one that caused it." + _TEXT,
+    "hangar_manual": "Order: commands as the card names them. `picture` is an SVG: what goes in, what Steward does, what comes out." + _TEXT,
     "diff_runs": "Order: runs as the run ledger records them, oldest first." + _TEXT,
     "exchange_status": "Order: items by folder, then by file name (A to Z); then the items whose file was removed, "
                        "by ID; then the peers' items." + _TEXT,

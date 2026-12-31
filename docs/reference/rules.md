@@ -1252,6 +1252,7 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
   - `R-42.reference_not_redistributable`: a release file or archive member has the hash of a reference snapshot file whose source may not be redistributed (no or unknown)
   - `R-42.shipped_secret`: a secret-like file or pattern was found inside a built distribution
   - `R-42.terms_unavailable`: a configured term list could not be loaded during the release audit
+  - `R-42.unreadable`: a release file is binary or too large to scan, and `[release] unreadable` does not name it
   - `R-42.version_mismatch`: a built artifact's version differs from the package version
   - `R-42.video_folder_linked`: a video's folder is a link, so the files in it cannot be told from public ones
   - `R-42.video_private`: a distribution archive holds a file of a video's private folder, or a video record
@@ -1346,16 +1347,25 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
 
 *project governance · rule version 1*
 
-- **Checks:** Research-direction records (advisory): literature reviews older than [research] stale_days, reviews without an included source, contributions without their nearest prior work or difference, gaps marked addressed or accepted without a decision, dead-end reviews without a decision.
+- **Checks:** Research-direction records (advisory): literature reviews older than [research] stale_days, reviews without an included source, contributions without their nearest prior work or difference, gaps marked addressed or accepted without a decision, dead-end reviews without a decision. Incident records: facts without a source or the inference mark, a named rule or test that does not exist or is off here, gaps without what was checked, lessons without a recorded decision.
 - **Why:** What was searched, found and decided while developing a project should outlive the chat it happened in.
-- **A PASS does not mean:** That the search was complete, or that a contribution is novel.
-- **Fix:** re-run a stale review; name the nearest prior work; record the decision on a gap or dead end
+- **A PASS does not mean:** That the search was complete, or that a contribution is novel, or that an incident record's facts are right or its named rule really covers the sentence.
+- **Fix:** re-run a stale review; name the nearest prior work; record the decision on a gap, dead end or incident lesson
 - **Result codes:**
+  - `R-76.covered_missing`: an incident record names a rule or test that does not exist
+  - `R-76.covered_off`: an incident record relies on a rule that is not switched on in this project
   - `R-76.draft`: a research record is still a draft; replace its template examples and set status = done
+  - `R-76.fact_unsourced`: a fact of an incident record has neither a source nor the inference mark
+  - `R-76.gap_unchecked`: a gap of an incident record does not say what was checked
   - `R-76.invalid`: a research record file could not be parsed or failed schema validation
+  - `R-76.lesson_no_task`: an adopted lesson of an incident record names no task or specification
+  - `R-76.lesson_open`: a lesson of an incident record waits for the owner's choice
+  - `R-76.lesson_undecided`: a lesson of an incident record names no decision found in the decisions log
   - `R-76.no_difference`: a novelty contribution does not state how it differs from prior work
+  - `R-76.no_facts`: an incident record holds no fact
   - `R-76.no_nearest`: a novelty contribution names no nearest prior-work source
   - `R-76.no_sources`: no included source
+  - `R-76.report_missing`: the report an incident record names is not in the project
   - `R-76.stale_review`: a literature review is older than [research] stale_days and due for an update
   - `R-76.undecided_dead_end`: no decision yet: stop, pivot, reframe or continue
   - `R-76.undecided_gap`: a recorded gap or flaw is marked addressed or accepted without a decision
@@ -1586,12 +1596,14 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
 
 *project governance · rule version 1*
 
-- **Checks:** When a study declares chromosome sizes, VCF and SAM header contigs and BED intervals are checked against the declared genome. Every study record's inputs, results and plan are present and match their recorded sha256; studies that depend on a changed one, and the papers citing them, are stale; the same input in two studies is listed; declared references agree across studies. Sample sheets are checked for complete confounding and strong imbalance. A recorded Bioconductor version has major.minor release form.
+- **Checks:** When a study declares chromosome sizes, VCF and SAM header contigs and BED intervals are checked against the declared genome. Every study record's inputs, results and plan are present and match their recorded sha256; studies that depend on a changed one, and the papers citing them, are stale; the same input in two studies is listed; declared references agree across studies. Sample sheets are checked for complete confounding and strong imbalance. A recorded Bioconductor version has major.minor release form. In a study made from a paper, each number is in its sentence, and the plan was fixed before the results.
 - **Why:** A reanalysis or a reviewer needs to know exactly which data, references and tools produced a result, and which papers go stale when they change.
 - **A PASS does not mean:** That the data or references are the right ones for the question.
 - **Fix:** restore the recorded file, or accept its new bytes on purpose (steward study fingerprint ID --accept PATH); a missing digest: steward study fingerprint ID --write
 - **Result codes:**
   - `R-75.chromosome_naming`: input files mix incompatible chromosome naming conventions (such as chr1 and 1)
+  - `R-75.claims_invalid`: there is a plan, and its list of numbers is gone
+  - `R-75.claims_unfinished`: a study's list of the paper's numbers is not filled in yet, or holds a mistake, and nothing was fixed or run
   - `R-75.convention_mismatch`: a study input's chromosome naming disagrees with the declared convention
   - `R-75.duplicate_input`: the same input file or accession digest appears in more than one study
   - `R-75.file_changed`: a fingerprinted study input, plan, or result changed on disk
@@ -1604,9 +1616,13 @@ Every rule `steward check` evaluates, by area. `steward explain R-xx` prints the
   - `R-75.matrix_unrecorded`: a sample-sheet matrix file is not fingerprinted in the study record
   - `R-75.no_inputs`: no inputs recorded
   - `R-75.none`: no study records exist yet; create one with steward study new ID
+  - `R-75.plan_changed`: there are results and no fixed plan
   - `R-75.reference_incomplete`: provide contig declarations with lengths or a BED file with intervals to check
   - `R-75.reference_mismatch`: check the input's contig names and lengths or interval bounds against the declared genome
   - `R-75.reference_sizes`: provide a readable chromosome-sizes file with unique contig names and positive lengths
+  - `R-75.results_changed`: results that were taken in are gone
+  - `R-75.results_old_plan`: made for an earlier plan; run them again
+  - `R-75.results_without_plan`: no plan was fixed before these results
   - `R-75.sample_confounding`: condition groups are completely confounded with a batch or covariate factor
   - `R-75.sample_duplicate`: a sample ID appears more than once in the sample sheet
   - `R-75.sample_field_missing`: a required column is missing from the sample sheet

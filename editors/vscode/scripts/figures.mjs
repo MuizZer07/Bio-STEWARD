@@ -424,7 +424,7 @@ function panelsFigure() {
   const height = 365;
   return svg(width, height, `<rect width="${width}" height="${height}" rx="10" fill="${C.side}"/>
 ${columns.join('\n')}`,
-    'The 18 views in the sidebar and bottom Panel, plus editor tabs. The Panel opens one tool at a time.');
+    'The 19 views in the sidebar and bottom Panel, plus editor tabs. The Panel opens one tool at a time.');
 }
 
 function cockpitFigure() {

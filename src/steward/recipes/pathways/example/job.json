@@ -1,0 +1,39 @@
+{
+ "inputs": {
+  "drug": "list.csv",
+  "gene_sets": "sets.gmt"
+ },
+ "groups": {},
+ "comparisons": [],
+ "seed": 1,
+ "control_runs": 5,
+ "runs": [
+  {
+   "weight": "1",
+   "min_size": "15",
+   "max_size": "500",
+   "fdr": "0.05"
+  },
+  {
+   "weight": "0",
+   "min_size": "15",
+   "max_size": "500",
+   "fdr": "0.05"
+  }
+ ],
+ "known": {
+  "about": "one set lies at the top of the list and one at the bottom; the others were drawn at random",
+  "within": 0,
+  "control_most": 1,
+  "values": [
+   {
+    "drug.TOP": "up",
+    "drug.BOTTOM": "down"
+   },
+   {
+    "drug.TOP": "up",
+    "drug.BOTTOM": "down"
+   }
+  ]
+ }
+}

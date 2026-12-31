@@ -293,7 +293,7 @@ describe('Approvals cards and ✍ Sign (U04b)', () => {
       assert.ok(outcome && outcome.step === 'code' && outcome.url === undefined);
       assert.ok(outcome.result.kind === 'completed' && outcome.result.exitCode !== 0, JSON.stringify(outcome.result));
       assert.deepEqual(told.map(([kind]) => kind), ['refused']);
-      assert.match(told[0][1], /nothing was signed/);
+      assert.match(told[0][1], /the code was not accepted/);
       // A code for another request never reaches the CLI.
       const other = `SP1.${Buffer.alloc(116, 7).toString('base64url')}`;
       assert.equal(await api.approvals.signWithPasskey(...args(), { choose: async () => 'code', tell, askCode: async () => other }), undefined);

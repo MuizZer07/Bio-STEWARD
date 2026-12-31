@@ -1,0 +1,29 @@
+{
+  "hangar": {
+    "command": "steward hangar",
+    "module": "decisions",
+    "title": "Copy 2 decisions from notes/decisions.md into the decision log"
+  },
+  "milestone": null,
+  "notes": [],
+  "now": "2026-12-31T01:36:46Z",
+  "project": "my-project",
+  "resume": null,
+  "schema": "steward.next/0.1",
+  "since": [],
+  "tidy": {
+    "command": "steward tidy",
+    "counts": {
+      "contradiction": 0,
+      "exchange": 0,
+      "leftover": 0,
+      "memory": 0,
+      "stale_page": 0,
+      "stale_task": 0
+    },
+    "total": 0
+  },
+  "tool_version": "1.7.0",
+  "waiting_on_agents": [],
+  "waiting_on_human": []
+}

@@ -1,0 +1,316 @@
+# What leaves the computer. The page docs/guides/what-leaves-your-computer.md is built from this file, and
+# tests/test_v180_ways_out.py fails when our source has a place that is not in it. See tools/ways_out.py.
+#
+# [[way]]    something can go out: what, to whom, when, and how to avoid it
+# [[local]]  the search found the place, and nothing goes out there: why
+# sites      "file::function::kind", with " x2" for two of the same
+
+intro = """
+# What leaves your computer
+
+Bio-STEWARD has no account, no server of its own and no usage data. `steward check`, `init` and `report` work without a
+network. **Some commands do connect**, each one because you or your coding agent ran it. They are all on this page.
+
+```mermaid
+flowchart LR
+  S["steward on your computer"] --> L["check · init · report<br/>next · paper values · freeze"]
+  S --> A["task dispatch · sprint"] --> AI["the company of<br/>the coding agent"]
+  S --> C["runs on Colab"] --> G["Google"]
+  S --> P["release publish · preview"] --> R["your public repository"]
+  S --> D["data fetch · citations<br/>upgrade · exchange"] --> O["archives, PyPI,<br/>another project's git server"]
+  L --> N["nothing goes out"]
+  classDef stay fill:#e8f3ec,stroke:#2f9e66,color:#1d2330;
+  classDef out fill:#fff3e2,stroke:#d28a2e,color:#1d2330;
+  class L,N stay;
+  class AI,G,R,O out;
+```
+
+**The largest one is easy to miss:** `steward task dispatch` and `steward sprint` give your project's text to the company
+that runs the coding agent. So does the agent you work with yourself, with everything it reads.
+
+Every request also shows the other side your internet address, as any request does.
+"""
+
+outro = """
+## What this page does not cover
+
+- **Your own commands.** `steward run`, `steward stage`, the checks and commands of a sprint, `pins restore` and the test command of a
+  release start what you or your project wrote. What those programs send is up to them.
+- **Hidden code.** A test reads Bio-STEWARD's own source and stops when a new network call, a new program or a new place that
+  starts a program is not in the list behind this page. It does not read the packages we depend on, and it would not find
+  code written to be missed.
+- **The VS Code extension** makes no network request of its own; a test blocks its network. It starts `steward`, so this page counts
+  for the commands you start there.
+
+This page is built from [`tools/ways_out.toml`](https://github.com/MuizZer07/Bio-STEWARD/blob/main/tools/ways_out.toml).
+Something missing? [Report it](https://github.com/MuizZer07/Bio-STEWARD/issues).
+"""
+
+[[groups]]
+id = "agents"
+title = "To the company of a coding agent"
+text = "The project text goes to Anthropic (Claude Code), OpenAI (Codex), Google (Antigravity) or Meta (Muse Code), under your agreement with that company. Do not dispatch a project whose data or terms forbid it."
+
+[[groups]]
+id = "colab"
+title = "To Google Colab"
+text = "No file and no job goes there until you add `[compute.colab]` to `steward.toml`. See [Connect Google Colab](colab.md)."
+
+[[groups]]
+id = "release"
+title = "To your public repository"
+text = "Each push needs a signature that fits exactly these files. The files are first searched for private terms, local paths and licence problems. See [Publish stable releases](publish.md)."
+
+[[groups]]
+id = "lookup"
+title = "Lookups and downloads"
+
+[[groups]]
+id = "cuts"
+title = "Steward Cuts, the video maker"
+text = "A separate program with its own [privacy page](../steward-cuts-privacy.md)."
+
+# ------------------------------------------------------------------ coding agents
+[[way]]
+group = "agents"
+what = "The task's brief, and then every file the agent reads in its copy of the project"
+to = "The company of the agent named with `--to`; `auto` picks one from `[delegation]`"
+when = "`steward task dispatch`"
+off = "`steward task brief` only writes the text; `--dry-run` starts nothing; `--inline` sends only the documents the task names"
+sites = ["src/steward/cli_research.py::_dispatch::starts a program", "src/steward/dispatch.py::command::program codex",
+         "src/steward/dispatch.py::agy_path::program agy", "src/steward/delegation.py::<module>::program muse x2"]
+
+[[way]]
+group = "agents"
+what = "The same, for every task of the sprint, also while you are away if you approved an unattended sprint"
+to = "The company of each task's agent"
+when = "`steward sprint start`, after your go"
+off = "Give no go; `agent = \"shell\"` runs a command without a coding agent"
+sites = ["src/steward/sprint.py::_launch::starts a program", "src/steward/sprint.py::claude_argv::program claude",
+         "src/steward/sprint.py::codex_argv::program codex"]
+
+[[way]]
+group = "agents"
+what = "A question about its version and whether you are signed in. The agent's own program answers, and may ask its company"
+to = "The program of each installed agent"
+when = "`steward agents setup`"
+off = "Do not use delegation"
+sites = ["src/steward/delegation.py::_run::starts a program", "src/steward/delegation.py::<module>::program agy",
+         "src/steward/delegation.py::<module>::program claude", "src/steward/delegation.py::<module>::program codex x2"]
+
+[[way]]
+group = "agents"
+what = "What Steward prints, and each file the agent opens"
+to = "The company of the agent you work with"
+when = "A coding agent runs `steward`, or uses its MCP server"
+off = "Run `steward` yourself in a terminal"
+sites = []
+
+# ------------------------------------------------------------------ Colab
+[[way]]
+group = "colab"
+what = "The files the run names (for `steward study go --r colab`: the table of counts, the names of samples and groups, which samples share a donor, the settings), if `[compute.colab] upload` allows them and no private term is found in them; and the command to run"
+to = "A rented Google machine"
+when = "`steward run --queue`, after you approved the run"
+off = "Keep `upload` empty (the default), or leave out `[compute.colab]`; `--stay` keeps one job here"
+sites = ["src/steward/compute.py::_ask::starts a program", "src/steward/compute.py::find::program colab"]
+
+[[way]]
+group = "colab"
+what = "Questions about units left and machines running, and requests to rent or stop a machine. Google's program handles the sign-in"
+to = "Google"
+when = "`steward compute setup`, `status`, `stop` and `check`; runs on Colab, also between two machines of one approved run"
+off = "Leave out `[compute.colab]`; only `steward compute setup colab` asks before that, to see whether you are signed in"
+sites = ["src/steward/compute.py::<module>::import socket", "src/steward/compute.py::_online::uses create_connection"]
+
+[[way]]
+group = "colab"
+what = "From the rented machine, not from yours: the public inputs and Python packages that the run names"
+to = "The addresses in the approved run; PyPI"
+when = "A run on Colab starts"
+off = "Name no `--fetch` and no `--requirements`"
+sites = ["src/steward/remote_driver.py::<module>::import urllib.request", "src/steward/remote_driver.py::fetch::uses urlopen",
+         "src/steward/remote_driver.py::work::program pip", "src/steward/remote_driver.py::run::starts a program"]
+
+# ------------------------------------------------------------------ releases
+[[way]]
+group = "release"
+what = "The public files of a tag, as one commit, and the tag"
+to = "The repository in `[publish] remote`"
+when = "`steward release publish TAG --push`"
+off = "Leave out `--push`: the release is then only built on your computer"
+sites = ["src/steward/publish.py::_push::git push x2", "src/steward/publish.py::_remote_state::git ls-remote",
+         "src/steward/publish.py::_remote_state::git fetch", "src/steward/publish.py::_advertised::git ls-remote",
+         "src/steward/publish.py::_git::starts a program"]
+
+[[way]]
+group = "release"
+what = "The public files of a commit that is not released yet"
+to = "A branch of the same repository. Anyone can read it until you delete it"
+when = "`steward release preview COMMIT --push`"
+off = "Leave out `--push`"
+sites = ["src/steward/publish.py::preview::git push"]
+
+[[way]]
+group = "release"
+what = "Requests to make or rename a repository and, with `--public`, to make it public; then the release"
+to = "GitHub, through its program `gh`"
+when = "`steward release go-public --apply`"
+off = "Without `--apply` it only shows the plan"
+sites = ["src/steward/golive.py::plan::program gh x2", "src/steward/golive.py::preflight::program gh x2",
+         "src/steward/golive.py::preflight::starts a program", "src/steward/golive.py::public_exists::program gh x2",
+         "src/steward/golive.py::public_exists::starts a program", "src/steward/golive.py::run_step::starts a program",
+         "src/steward/golive.py::make_public::program gh"]
+
+# ------------------------------------------------------------------ lookups
+[[way]]
+group = "lookup"
+what = "The accession or address, and an ordinary download"
+to = "GEO, ENA, ArrayExpress, Zenodo, or the address you give"
+when = "`steward data fetch`, also with `--dry-run`, which asks for the list of files"
+off = "Download the files yourself and record them in the study"
+sites = ["src/steward/biodata.py::<module>::import urllib.request", "src/steward/biodata.py::_urlopen::uses urlopen"]
+
+[[way]]
+group = "lookup"
+what = "The DOI of one paper, to get its open full text"
+to = "NCBI (PubMed Central)"
+when = "`steward study from-paper --fetch`"
+off = "Download the paper yourself and use `--text`"
+sites = []
+
+[[way]]
+group = "lookup"
+what = "The names of the packages a recipe needs, as with any installation. Nothing about your study"
+to = "PyPI, and GitHub when uv has to fetch Python itself"
+when = "`steward recipes install --yes` and `steward study go --yes`, the first time"
+off = "Leave out `--yes`; run the analysis yourself and use `steward study results`"
+sites = ["src/steward/recipes_run.py::_uv::program uv", "src/steward/recipes_run.py::_uv::starts a program"]
+
+[[way]]
+group = "lookup"
+what = "The names of the packages for DESeq2 in R, as with any installation. Nothing about your study"
+to = "Anaconda.org (the conda-forge and bioconda channels) and Bioconductor.org"
+when = "`steward study go --r install --yes` and `steward recipes install --r --yes`, the first time"
+off = "Leave out `--yes`, or use `--r here`"
+sites = ["src/steward/recipes_r.py::_fetch::import http.client", "src/steward/recipes_r.py::_fetch::import urllib.request", "src/steward/recipes_r.py::_fetch::uses urlopen", "src/steward/recipes_r.py::_run::starts a program"]
+
+[[way]]
+group = "lookup"
+what = "The DOI or PubMed ID of each work the paper cites. Together they say what an unpublished paper is about"
+to = "Crossref and NCBI"
+when = "`steward paper citations --fetch`"
+off = "Leave out `--fetch`, and record the titles by hand"
+sites = ["src/steward/records.py::fetch_title::import urllib.request", "src/steward/records.py::fetch_title::uses urlopen x2"]
+
+[[way]]
+group = "lookup"
+what = "A git fetch, with the sign-in that git or SSH already has for that server"
+to = "The git server of a project in `[exchange.peers]` that has a `url`"
+when = "`steward exchange pull`, `receive` and `announce`; `steward exchange status --fetch`; a notice about a reference snapshot"
+off = "Give the peer a `path` on your computer instead of a `url`"
+sites = ["src/steward/exchange.py::peer_revision::git fetch", "src/steward/exchange.py::peer_revision::starts a program"]
+
+[[way]]
+group = "lookup"
+what = "A question about the newest version"
+to = "PyPI"
+when = "`steward upgrade --check --online`"
+off = "Leave out `--online`"
+sites = ["src/steward/upgrade.py::<module>::import urllib.request", "src/steward/upgrade.py::pypi_version::uses urlopen"]
+
+[[way]]
+group = "lookup"
+what = "An ordinary install"
+to = "PyPI, or the source you wrote in `[[channel]]`"
+when = "`steward upgrade --to`, after a yes in the terminal; `steward channel use --yes`"
+off = "Run your package manager yourself"
+sites = ["src/steward/upgrade.py::command::starts a program", "src/steward/publish.py::run_installer::starts a program",
+         "src/steward/publish.py::installer_command::program pip", "src/steward/publish.py::installer_command::program pipx",
+         "src/steward/publish.py::installer_command::program uv"]
+
+[[way]]
+group = "lookup"
+what = "A request for the signing page. The text you sign stays in the part of the link that a browser does not send"
+to = "GitHub Pages, or your own `[policy] signing_page`"
+when = "You open a signing link; `steward authorize phone check`; `steward authorize phone link --wait`. If you send yourself the link in a chat, that chat's company gets the text too; the link also stays in the browser's history"
+off = "`steward authorize sign` in a terminal"
+sites = ["src/steward/phone.py::live_page::import urllib.request x2", "src/steward/phone.py::live_page::uses urlopen"]
+
+# ------------------------------------------------------------------ Steward Cuts
+[[way]]
+group = "cuts"
+what = "An ordinary download of the voice files, about 120 MB, once"
+to = "GitHub"
+when = "The first video with a voice, after your yes"
+off = "Say no; there is then no voice"
+sites = ["steward-cuts/src/steward_cuts/voice.py::fetch::import http.client",
+         "steward-cuts/src/steward_cuts/voice.py::fetch::import urllib.request",
+         "steward-cuts/src/steward_cuts/voice.py::fetch::uses urlopen"]
+
+# ------------------------------------------------------------------ found, and nothing goes out
+[[local]]
+why = "Runs a command that you or your project wrote; what it sends is up to it (the page says so)"
+sites = ["src/steward/cli.py::_run_held.spawn::starts a program", "src/steward/runner.py::_supervise::starts a program",
+         "src/steward/sprint.py::_run::starts a program", "src/steward/sprint.py::_one_check::starts a program",
+         "src/steward/cli.py::cmd_stage::starts a program",
+         "src/steward/pins.py::restore::starts a program", "src/steward/release.py::test_report::starts a program"]
+
+[[local]]
+why = "Waits for your own browser on 127.0.0.1, for one signature; no other computer reaches it, and it sends only its answer to that browser"
+sites = ["src/steward/phone_wait.py::<module>::import http.server x2", "src/steward/phone_wait.py::<module>::import http.client"]
+
+[[local]]
+why = "Runs a recipe of Bio-STEWARD in its own environment, on files here; the recipes make no request"
+sites = ["src/steward/recipes_run.py::test::starts a program", "src/steward/study_go.py::_run_step::starts a program",
+         "src/steward/study_go.py::_run_r::starts a program", "src/steward/recipes_r.py::_own::starts a program"]
+
+[[local]]
+why = "Adds a run to the queue on this computer. What a Colab run sends, once it is signed and started, stands under Google Colab"
+sites = ["src/steward/study_colab.py::prepare::starts a program", "src/steward/study_colab.py::prepare::program colab"]
+
+[[local]]
+why = "git in this repository, with no command that talks to another one"
+sites = ["src/steward/fsutil.py::git_run::starts a program x2", "src/steward/hooks.py::_staged_git::starts a program",
+         "src/steward/study_move.py::_as_the_user::starts a program", "src/steward/sprint.py::_commit_stopped::starts a program",
+         "src/steward/cli_research.py::cmd_example::starts a program x4"]
+
+[[local]]
+why = "The reviewer's copy: git copies this repository from its folder on this computer"
+sites = ["src/steward/dispatch.py::review_clone::git fetch", "src/steward/dispatch.py::review_clone::starts a program"]
+
+[[local]]
+why = "Reads git's settings with the user's own configuration; no request is made"
+sites = ["src/steward/publish.py::_check_destination::git with network=True", "src/steward/publish.py::_setting::git with network=True"]
+
+[[local]]
+why = "A program that reads or makes files here: ssh-keygen, pdftotext, pdfinfo, pdftoppm, pandoc, cffconvert, ffmpeg, espeak-ng, caffeinate, nvidia-smi"
+sites = ["src/steward/authorize.py::_check_signature::starts a program x2", "src/steward/paper_quality.py::figure_pdf::starts a program x2",
+         "src/steward/rules.py::_docx_text::starts a program", "src/steward/rules.py::pdf_author::starts a program",
+         "src/steward/rules.py::pdf_page_count::starts a program", "src/steward/rules.py::pdf_text::starts a program",
+         "src/steward/rules.py::r42::starts a program", "src/steward/talk_sources.py::_pdf_pages::starts a program",
+         "src/steward/video_media.py::_run::starts a program", "src/steward/remote_chain.py::awake::starts a program",
+         "src/steward/remote_driver.py::machine::starts a program",
+         "steward-cuts/src/steward_cuts/make.py::tools::starts a program", "steward-cuts/src/steward_cuts/render.py::_ffmpeg::starts a program",
+         "steward-cuts/src/steward_cuts/render.py::write::starts a program", "steward-cuts/src/steward_cuts/voice.py::phonemes::starts a program"]
+
+[[local]]
+why = "Keynote on this Mac writes a PDF"
+sites = ["src/steward/talk_sources.py::export_keynote::program osascript", "src/steward/talk_sources.py::export_keynote::starts a program"]
+
+[[local]]
+why = "pip lists the packages of the rented machine; it downloads nothing"
+sites = ["src/steward/remote_driver.py::packages::program pip", "src/steward/remote_driver.py::packages::starts a program"]
+
+[[local]]
+why = "Steward starts itself or a tool of this project: the schema check, and the maker of a video"
+sites = ["src/steward/release_readiness.py::document::starts a program", "src/steward/release_readiness.py::schemas::starts a program",
+         "steward-cuts/src/steward_cuts/mcp.py::Cuts._begin::starts a program"]
+
+[[local]]
+why = "A list of commands that a sprint refuses or recognises, a choice of names in the command line, a table of settings, or a type; nothing is started"
+sites = ["src/steward/sprint.py::<module>::git submodule", "src/steward/sprint.py::<module>::program gh x4",
+         "src/steward/sprint.py::<module>::program npm x2", "src/steward/sprint.py::<module>::program uv",
+         "src/steward/sprint.py::<module>::starts a program", "src/steward/sprint.py::_refused_words::program uv",
+         "src/steward/cli.py::build_parser::program codex x3",
+         "src/steward/release_news.py::<module>::program uv"]

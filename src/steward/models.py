@@ -436,6 +436,8 @@ class ReleaseSection(Strict):
     acks: str = "development/fingerprint-acks.jsonl"
     protected: list[str] = Field(default_factory=lambda: ["main"])  # branches the pre-push hook protects
     artifact: list[ArtifactRule] = Field(default_factory=list)  # 0.9.0 B1
+    watch: list[str] = Field(default_factory=list)  # 1.8.0 B3: public paths whose changes a person sees before signing
+    unreadable: list[str] | None = None  # 1.8.0 B4: when set, a file the audit cannot read fails unless one of these names it
     bundles: str = "dist/bundles"
     shipped_secret: list[ShippedSecret] = Field(default_factory=list)  # REQ-006  # 0.9.0 B8: `steward release bundle` writes here; the manifest records them
     checks: ReleaseChecks = Field(default_factory=ReleaseChecks)
@@ -719,6 +721,7 @@ class ResearchSection(Strict):
     Checked by R-76 (advisory)."""
     dir: SafePath = "development/research"
     stale_days: int = Field(default=90, ge=1)  # a literature review older than this is due for a re-run
+    incidents: SafePath | None = None         # 1.8.0 A3: the folder of incident reports; `steward next` lists what waits there
 
 
 class PinsSection(Strict):

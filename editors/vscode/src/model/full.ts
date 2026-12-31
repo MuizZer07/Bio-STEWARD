@@ -85,6 +85,8 @@ export interface NextDocument {
   // P03 (CLI 0.24.0): what changed since the last session handoff, newest first. Absent on older CLIs.
   readonly since?: readonly SinceEntry[];
   readonly tidy: { readonly counts: Readonly<Record<string, number>>; readonly total: number; readonly command: string };
+  // STW-102 (CLI 1.8.0): at most one tool that this project could use. Absent on older CLIs.
+  readonly hangar?: { readonly module: string; readonly title: string; readonly command: string } | null;
   readonly notes: readonly string[];
 }
 
@@ -112,6 +114,7 @@ const validateNext = ajv.compile<NextDocument>(object(
     tidy: object(['counts', 'total', 'command'], {
       counts: { type: 'object', additionalProperties: count }, total: count, command: text,
     }),
+    hangar: { type: ['object', 'null'], required: ['module', 'title', 'command'], properties: { module: text, title: text, command: text } },
     notes: texts,
   }));
 

@@ -1,0 +1,554 @@
+# The modules of Bio-STEWARD, one card each: `steward hangar`, `steward hangar manual ID` and the Hangar in VS Code read this file (STW-102).
+# Every command, every skill and every table of steward.toml stands in exactly one card or a test fails.
+# `table` is what `hangar on` adds to steward.toml. Words: short, for a person who has never seen Steward.
+
+[[module]]
+id = "story"
+name = "Storyteller"
+group = "Write and present"
+line = "Explain the project in plain words, each fact linked to its record."
+when = "New people ask what this project is, or you come back after weeks."
+gives = "your records"
+does = "writes the story and links every fact"
+gets = "one page that anyone understands"
+say = "Write our project's story with Steward."
+start = "steward story"
+commands = ["story"]
+tables = ["story"]
+skills = ["storyteller"]
+guide = "docs/guides/storyteller.md"
+table = "[story]\n"
+
+[[module]]
+id = "paper"
+name = "Papers"
+group = "Write and present"
+line = "Tie every number in a paper to the result file it comes from."
+when = "You write a preprint, a paper or a thesis."
+gives = "your text and result files"
+does = "compares each number, figure and citation"
+gets = "a list of what no longer agrees"
+say = "Set up our paper with Steward, and tie its numbers to our results."
+start = "steward init --paper"
+commands = ["paper"]
+tables = ["paper", "paper_figures", "research_draft"]
+skills = ["paper-kit", "submission-readiness", "number-crosscheck", "figures-and-tables", "manuscript-drafting", "manuscript-review"]
+guide = "docs/guides/paper.md"
+
+[[module]]
+id = "review"
+name = "Reviews of a paper"
+group = "Write and present"
+line = "One file for each reviewer comment, and the answer letter made from them."
+when = "The reviews came back."
+gives = "the reviewers' comments"
+does = "keeps each comment with its answer and change"
+gets = "a letter where nothing is forgotten"
+say = "Start a review round for our paper."
+start = "steward review --help"
+commands = ["review"]
+tables = []
+skills = []
+guide = "docs/guides/review-rounds.md"
+
+[[module]]
+id = "path"
+name = "Way to publication"
+group = "Write and present"
+line = "See which step of the paper waits for what, from prior work to review."
+when = "You do not know what the paper still needs."
+gives = "the records you have"
+does = "puts them on one path"
+gets = "the next missing step"
+say = "Show me the path to our publication."
+start = "steward path"
+commands = ["path"]
+tables = ["path"]
+skills = []
+guide = "docs/guides/publication-path.md"
+
+[[module]]
+id = "references"
+name = "Reference snapshots"
+group = "Write and present"
+line = "Several projects use the same checked list of papers."
+when = "More than one project cites the same literature."
+gives = "a checked list"
+does = "gives it a fixed version"
+gets = "the same facts everywhere"
+say = "Share our references as a snapshot."
+start = "steward references --help"
+commands = ["references"]
+tables = ["references"]
+skills = []
+guide = "docs/guides/reference-snapshots.md"
+
+[[module]]
+id = "talk"
+name = "Talks"
+group = "Write and present"
+line = "Plan and check slides that share the paper's numbers."
+when = "You prepare a talk, a poster or a demo."
+gives = "a plan and your results"
+does = "keeps the numbers in step with the paper"
+gets = "slides that claim no more than you know"
+say = "Plan a talk about our results."
+start = "steward init --talk NAME"
+commands = ["talk"]
+tables = ["talk"]
+skills = ["presentation-planning", "presentation-building", "presentation-review"]
+guide = "docs/quickstart-talk.md"
+
+[[module]]
+id = "video"
+name = "Short videos"
+group = "Write and present"
+line = "Turn a result into a short film that anyone understands."
+when = "A result surprised you, and others should see it."
+gives = "an idea"
+does = "writes, draws, speaks and checks the film"
+gets = "a finished short video on your computer"
+say = "Make a short video about this result."
+start = "steward init --video NAME"
+commands = ["video"]
+tables = ["video"]
+skills = ["video-planning", "video-review", "steward-cuts", "video-ideas"]
+guide = "docs/guides/video.md"
+download = "about 120 MB for the voice, once, at the first video"
+
+[[module]]
+id = "site"
+name = "Project site"
+group = "Write and present"
+line = "A web page of the project, made from its records."
+when = "Others should follow the project without asking you."
+gives = "your records"
+does = "builds the pages, and leaves out what is private"
+gets = "a small web site"
+say = "Build our project site."
+start = "steward docs --help"
+commands = ["docs"]
+tables = ["docs"]
+skills = []
+guide = "docs/guides/project-site.md"
+
+[[module]]
+id = "decisions"
+name = "Decisions"
+group = "Decisions and tasks"
+line = "Each decision with its date, the exact words and what follows from it."
+when = "You ask yourself why something was done this way."
+gives = "what you decide, in your words"
+does = "keeps it in one log that is never rewritten"
+gets = "an answer to \"who decided that, and when?\""
+say = "Record this decision."
+start = "steward decisions"
+commands = ["decisions", "constitution"]
+tables = ["governance"]
+skills = []
+guide = "docs/guides/decisions.md"
+
+[[module]]
+id = "tasks"
+name = "Tasks and plans"
+group = "Decisions and tasks"
+line = "Tasks with a clear goal, a yes to start, and a check at the end."
+when = "Several things run at once, or agents do part of the work."
+gives = "an idea"
+does = "writes a short brief, waits for your yes"
+gets = "work that somebody else has checked"
+say = "Make a task for this and wait for my GO."
+start = "steward task template review"
+commands = ["task", "plans", "outline"]
+tables = ["tasks"]
+skills = []
+guide = "docs/guides/dispatch.md"
+
+[[module]]
+id = "today"
+name = "Today and timeline"
+group = "Decisions and tasks"
+line = "Where you left off, what changed, what waits for you."
+when = "You open the project after a break."
+gives = "your records"
+does = "sorts them by what matters now"
+gets = "one screen with the next step"
+say = "What is next in this project?"
+start = "steward next"
+commands = ["next", "timeline", "charts", "notifications", "researcher"]
+tables = []
+skills = []
+guide = "docs/guides/next-and-tidy.md"
+
+[[module]]
+id = "tidy"
+name = "Tidying up"
+group = "Decisions and tasks"
+line = "Find stale tasks, old pages and unused files; you decide what goes."
+when = "The project feels full."
+gives = "the project folder"
+does = "lists what looks old, with the reason"
+gets = "a list, and nothing deleted without you"
+say = "What can we tidy up?"
+start = "steward tidy"
+commands = ["tidy", "storage"]
+tables = ["tidy", "storage"]
+skills = []
+guide = "docs/guides/next-and-tidy.md"
+table = "[tidy]\n"
+
+[[module]]
+id = "sessions"
+name = "Agent sessions"
+group = "Decisions and tasks"
+line = "Who did what, with which model, and a handover for the next session."
+when = "Different agents or models work here."
+gives = "the work of a session"
+does = "signs it and writes the handover"
+gets = "the next agent starts where this one ended"
+say = "Close this session with a handover."
+start = "steward session --help"
+commands = ["session", "agents", "audit"]
+tables = ["session", "agents"]
+skills = ["progress-audit"]
+guide = "docs/guides/progress-audit.md"
+
+[[module]]
+id = "delegation"
+name = "Work for other agents"
+group = "Decisions and tasks"
+line = "Give a task to another agent, also overnight, and check it yourself."
+when = "A task is well described, and you want it done while you sleep."
+gives = "a brief"
+does = "starts the other agent within limits you set"
+gets = "finished work that waits for your review"
+say = "Give this task to another agent."
+start = "steward sprint --help"
+commands = ["sprint"]
+tables = ["delegation", "unattended"]
+skills = []
+guide = "docs/guides/delegation.md"
+
+[[module]]
+id = "projects"
+name = "Projects that talk"
+group = "Decisions and tasks"
+line = "Requests and answers between your projects, as files."
+when = "One project needs something from another."
+gives = "a request"
+does = "delivers it and keeps the answer beside it"
+gets = "nothing lost in a chat"
+say = "Ask the other project for this."
+start = "steward exchange --help"
+commands = ["exchange", "issue", "issues"]
+tables = ["exchange"]
+skills = []
+guide = "docs/guides/multi-project.md"
+
+[[module]]
+id = "runs"
+name = "Runs and overnight queue"
+group = "Runs and compute"
+line = "Start long jobs with limits, a record and a fair queue."
+when = "A script runs for hours, or two jobs fight for memory."
+gives = "a command"
+does = "runs it within limits and writes down how it ended"
+gets = "a record of every run, also of the failed ones"
+say = "Run this with Steward and tell me when it ends."
+start = "steward run -- COMMAND"
+commands = ["run", "runs", "rtc", "shards"]
+tables = ["run"]
+skills = ["resource-traffic-control"]
+guide = "docs/guides/overnight-runs.md"
+table = "[run]\n"
+
+[[module]]
+id = "compute"
+name = "Google Colab"
+group = "Runs and compute"
+line = "Rent a machine for one job; you approve it first, and it is switched off after."
+when = "Your computer is too small for a job."
+gives = "a job and your approval"
+does = "rents, runs, brings the results back"
+gets = "the results, and what it cost"
+say = "Can this run on Colab?"
+start = "steward compute setup colab"
+commands = ["compute"]
+tables = ["compute"]
+skills = []
+guide = "docs/guides/colab.md"
+
+[[module]]
+id = "spending"
+name = "Spending limits"
+group = "Runs and compute"
+line = "No paid call past the limit that you signed."
+when = "Agents may use paid services."
+gives = "a limit"
+does = "counts, and stops at the limit"
+gets = "no surprise on the bill"
+say = "Set a spending limit for this."
+start = "steward spend --help"
+commands = ["spend"]
+tables = ["spend"]
+skills = []
+guide = "docs/guides/signing-ahead.md"
+
+[[module]]
+id = "tokens"
+name = "Tokens"
+group = "Runs and compute"
+line = "What your coding agents used, by task and by day."
+when = "You wonder where the tokens go."
+gives = "the agents' own logs on this computer"
+does = "adds them up"
+gets = "a table and a trend"
+say = "How many tokens did this week take?"
+start = "steward tokens report"
+commands = ["tokens"]
+tables = ["tokens"]
+skills = []
+guide = "docs/guides/tokens.md"
+
+[[module]]
+id = "studies"
+name = "Studies"
+group = "Studies and data"
+line = "Find a paper's numbers again, or answer a question from public data."
+when = "You want to know whether a published number holds."
+gives = "a paper or a question"
+does = "fixes the plan, runs every setting, compares"
+gets = "one page with a verdict for each number"
+say = "Can we find this paper's numbers again?"
+start = "steward study from-paper NAME --title TITLE"
+commands = ["study", "recipes", "data"]
+tables = ["studies", "data"]
+skills = ["studies"]
+guide = "docs/guides/reproduce-a-paper.md"
+table = "[studies]\ndir = \"development/studies\"\n"
+download = "40 to 270 MB for a recipe, once, when you first run one"
+
+[[module]]
+id = "research"
+name = "Research records"
+group = "Studies and data"
+line = "What others did, what is open, what did not work."
+when = "You plan a study, or claim that something is new."
+gives = "papers and failed tries"
+does = "keeps them as records that can be checked"
+gets = "no work done twice"
+say = "Do a literature review and keep it as a record."
+start = "steward research --help"
+commands = ["research"]
+tables = ["research"]
+skills = ["research-review"]
+guide = "docs/guides/research-records.md"
+table = "[research]\ndir = \"development/research\"\n"
+
+[[module]]
+id = "benchmark"
+name = "Fair comparisons"
+group = "Studies and data"
+line = "Fix data, splits and measures before you see a result."
+when = "You compare methods or train a model."
+gives = "the plan of a comparison"
+does = "checks for leaks, such as one donor on both sides"
+gets = "a result that others will believe"
+say = "Write a benchmark contract for this comparison."
+start = "steward init --for benchmark"
+commands = ["benchmark", "stage"]
+tables = ["benchmark", "stages", "stages_ledger", "accrual"]
+skills = []
+guide = "docs/guides/benchmark.md"
+
+[[module]]
+id = "compare"
+name = "Old against new"
+group = "Studies and data"
+line = "Compare two runs or two versions of a pipeline."
+when = "You changed something and ask what moved."
+gives = "two runs"
+does = "lists what differs"
+gets = "a record of the change"
+say = "Compare this run with the last one."
+start = "steward diff --help"
+commands = ["diff", "compare"]
+tables = []
+skills = []
+guide = "docs/guides/pipeline-comparisons.md"
+
+[[module]]
+id = "models"
+name = "Model records"
+group = "Studies and data"
+line = "What a trained model was made from, and what it may be used for."
+when = "You trained or took over a model."
+gives = "the model and its data"
+does = "keeps its record and checks it"
+gets = "a card that agrees with the files"
+say = "Write a record for this model."
+start = "steward check models"
+commands = []
+tables = ["model"]
+skills = []
+guide = "docs/guides/model-records.md"
+
+[[module]]
+id = "validation"
+name = "Checked claims"
+group = "Studies and data"
+line = "How a claim was tested by other means, and what came out."
+when = "A claim matters, and one experiment is not enough."
+gives = "a claim and its test"
+does = "keeps the outcome beside the claim"
+gets = "claims with their proof, or without"
+say = "Record how we validated this claim."
+start = "steward validation list"
+commands = ["validation"]
+tables = ["validation"]
+skills = []
+guide = "docs/guides/validation-records.md"
+
+[[module]]
+id = "signing"
+name = "Signing with a passkey"
+group = "Protect and approve"
+line = "What matters needs your Face ID or Touch ID; a \"yes\" in a chat does not count."
+when = "Agents work here, and some steps cannot be taken back."
+gives = "a request from an agent"
+does = "shows you exactly what you approve"
+gets = "an approval that nobody can fake for you"
+say = "Set up signing with my passkey."
+start = "steward authorize phone add"
+commands = ["authorize", "ledger"]
+tables = ["policy"]
+skills = []
+guide = "docs/guides/sign-on-your-phone.md"
+
+[[module]]
+id = "integrity"
+name = "Locked plans and held-out data"
+group = "Protect and approve"
+line = "Lock a plan, and keep test data closed until the end."
+when = "Nobody should look at the test data too early."
+gives = "a plan or data"
+does = "locks it, and shows every later change"
+gets = "proof that the plan came first"
+say = "Lock this plan before we look at the results."
+start = "steward freeze --help"
+commands = ["freeze", "amend", "seal", "unseal", "integrity", "frozen"]
+tables = ["integrity", "evidence", "frozen"]
+skills = []
+guide = "docs/guides/integrity.md"
+
+[[module]]
+id = "privacy"
+name = "Privacy and forbidden words"
+group = "Protect and approve"
+line = "Names, patient data and secret words never leave by accident."
+when = "The project holds something private."
+gives = "a list of words, kept private"
+does = "looks through every file"
+gets = "a warning before it is too late"
+say = "Check that nothing private is in here."
+start = "steward check privacy"
+commands = []
+tables = ["privacy", "terms", "boundary"]
+skills = []
+guide = "docs/guides/publish.md"
+
+[[module]]
+id = "licence"
+name = "Licences"
+group = "Protect and approve"
+line = "Which licences your packages and copied code have, and whether they fit."
+when = "You add a package, copy code or go public."
+gives = "your lock file and your code"
+does = "compares each licence with your rules"
+gets = "a list, and the notices you must ship"
+say = "Check our licences."
+start = "steward licence inventory"
+commands = ["licence"]
+tables = ["licence"]
+skills = ["licence-compliance"]
+guide = "docs/guides/licence.md"
+
+[[module]]
+id = "pins"
+name = "Pinned versions"
+group = "Protect and approve"
+line = "Keep an old version of a tool, a prompt or a model that results depend on."
+when = "A result depends on one exact version."
+gives = "a file and its version"
+does = "keeps a copy and watches it"
+gets = "the old result can be made again"
+say = "Pin this version."
+start = "steward pins --help"
+commands = ["pins"]
+tables = ["pin", "pins", "dependencies"]
+skills = []
+guide = "docs/guides/pins.md"
+
+[[module]]
+id = "checks"
+name = "The checks"
+group = "Check and release"
+line = "Fixed rules look through the project; one line says GO or NO-GO."
+when = "Before you say that something is ready."
+gives = "the project"
+does = "checks it, changes nothing"
+gets = "what fails, and how to repair it"
+say = "Is this ready?"
+start = "steward check --summary"
+commands = ["check", "preflight", "explain", "report", "hooks"]
+tables = ["steward", "paths", "check", "gates", "report"]
+skills = ["using-steward", "task-lifecycle", "benchmark-contract", "prior-work-grounding", "signature-and-attribution", "negative-results", "run-estimate", "no-paid-tests", "change-impact", "red-team-review", "container-release", "dependency-upgrade"]
+guide = "docs/guides/single-project.md"
+
+[[module]]
+id = "release"
+name = "Releases"
+group = "Check and release"
+line = "Nothing goes out that you have not seen and signed."
+when = "You publish code, a package or a version."
+gives = "a version"
+does = "checks it, says what is new, waits for you"
+gets = "a release you can stand behind"
+say = "Prepare a release."
+start = "steward release --help"
+commands = ["release", "stranger-test"]
+tables = ["release", "publish", "stranger_test", "changelog", "branches", "containers"]
+skills = []
+guide = "docs/guides/release.md"
+
+[[module]]
+id = "repro"
+name = "Same result again"
+group = "Check and release"
+line = "Run it again and compare the outputs with the first time."
+when = "Others will run your code."
+gives = "commands and their outputs"
+does = "runs them again and compares"
+gets = "proof, or the first difference"
+say = "Does our result come out again?"
+start = "steward repro --help"
+commands = ["repro"]
+tables = ["repro"]
+skills = []
+guide = "docs/reference/commands.md"
+
+[[module]]
+id = "toolkit"
+name = "Steward itself"
+group = "Check and release"
+line = "Set up, update, connect to your agent, and find what else there is."
+when = "You begin, or something new came out."
+gives = "your project"
+does = "sets up what you choose"
+gets = "a kit that fits"
+say = "What can Steward do for this project?"
+start = "steward hangar"
+commands = ["init", "example", "skills", "upgrade", "channel", "interface", "mcp", "adoption", "hangar"]
+tables = ["skills", "channel"]
+skills = []
+guide = "docs/guides/vscode.md"

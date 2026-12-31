@@ -103,7 +103,8 @@ def test_the_page_is_one_self_contained_file_that_may_not_call_out():
 def test_a_phone_signature_is_an_ordinary_authorization(cli, trusted, iphone, action):
     nonce = prepared(cli, action, summary="Zürich ünï – line\nsecond line")
     signed = iphone(link(cli, nonce))
-    assert signed["fields"]["action"] == action and signed["fields"]["summary"] == "Zürich ünï – line\nsecond line"
+    assert signed["fields"]["action"] == action and signed["fields"]["summary"].endswith("> Zürich ünï – line\n> second line" if action.startswith("release.") else "Zürich ünï – line\nsecond line")
+    assert action.startswith("release.") or signed["fields"]["summary"].startswith("Zürich")  # 1.8.0: Steward's own text first
     code, out, err = cli("authorize", "receive", signed["code"])
     assert code == 0, err
     tag = f"steward/auth/{nonce}"
