@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-CGRkBv9FDpvpWLmwlDeVZU7D0rUg6avwML98xmwGUNU='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-GtwnjN3hj4E8i90XxspDz5M70Xoi5KCDQ+Jo03+9upU='; base-uri 'none'; form-action 'none'">
 <title>Sign a Steward request</title>
 <style>
 :root { color-scheme: light dark; --bg: #fff; --ink: #1b1f24; --soft: #5b6470; --line: #d9dee4; --card: #f5f7f9; --go: #17713f; --warn: #8a3b00; --warnbg: #fff2e2; }
@@ -164,6 +164,23 @@ function until(iso) {
 const REST = 1500, LOOK = 2500; // milliseconds: before the button wakes, and to read once more what was signed
 let drawn = null;
 const same = () => location.hash === drawn;
+// Where a code is needed. A phone lets a page copy only in answer to a tap, and Face ID comes in between: so the copy is asked for at the tap, and filled after it.
+const copyLater = (words) => { try { return navigator.clipboard.write([new ClipboardItem({ "text/plain": words.then((t) => new Blob([t], { type: "text/plain" })) })]).then(() => true, () => false); } catch { return Promise.resolve(false); } };
+const copyNow = async (text) => { try { await navigator.clipboard.writeText(text); return true; } catch { return false; } };
+// Browsers let a page close only its own tab, and only one that was opened for it. A tap, a key or the wheel keeps it open.
+const closing = () => {
+  const note = el("p", { className: "soft" }, "This page closes by itself in 3 seconds, if your browser allows it. Tap it to keep it open."), stay = (text) => { note.textContent = text; };
+  const timer = setTimeout(() => { if (!note.isConnected) return; close(); setTimeout(stay, 700, "You can close this page now."); }, 3000);
+  for (const sign of ["pointerdown", "keydown", "wheel"]) addEventListener(sign, () => { clearTimeout(timer); stay("This page stays open."); }, { once: true });
+  document.querySelector("#app h1").after(note);
+};
+// The code of the last signature, for this browser only: the same link shows it again, and only for the very request that was signed. It is no secret and works once.
+const KEPT = "steward-signed";
+const keep = (f, text) => { const k = { request: JSON.stringify(f), code: text }; history.replaceState(k, ""); try { localStorage.setItem(KEPT, JSON.stringify(k)); return true; } catch { return false; } };
+const kept = (f) => { const fits = (k) => k && k.request === JSON.stringify(f) && typeof k.code === "string" && /^SP1\.[\w-]+$/.test(k.code); if (fits(history.state)) return history.state.code; try { const k = JSON.parse(localStorage.getItem(KEPT)); return fits(k) ? k.code : null; } catch { return null; } };
+const forget = () => { history.replaceState(null, ""); try { localStorage.removeItem(KEPT); } catch { /* it holds nothing */ } };
+// In a tab of its own the last page takes the place of this one, so that it may close itself; else Back leads here.
+const goBack = (back, text, safe) => { if (history.length === 1 && safe) location.replace(wayBack(back, text)); else location.assign(wayBack(back, text)); };
 const changed = () => { if (drawn === null) return start(); if (!same()) show(el("h1", null, "The link changed"), el("p", { className: "warn" }, "Another request came while this page was open. Close this page, and open the link again from where you got it.")); };
 
 function review(req, back) {
@@ -172,7 +189,7 @@ function review(req, back) {
   const read = el("input", { type: "checkbox" }), mustRead = GRAVE.includes(f.action);
   const go = el("button", { type: "button" }, "Sign with passkey");
   const failed = el("p", { className: "warn", hidden: true });
-  let awake = 0, busy = false;
+  let awake = 0, busy = false, tried = false;
   const asleep = () => busy || performance.now() < awake;
   const rest = () => { awake = performance.now() + REST; ready(); setTimeout(ready, REST + 20); };
   const over = () => Date.parse(f.expires) <= Date.now();
@@ -181,18 +198,30 @@ function review(req, back) {
   go.onclick = async () => {
     if (over() || !same() || asleep()) return ready();
     busy = true;
+    let give, refuse;
+    const words = new Promise((yes, no) => { give = yes; refuse = no; });
+    words.catch(() => {});
     go.disabled = true; failed.hidden = true;
     try {
-      const text = await sign(req, location.hostname, location.origin);
-      if (!same()) return changed();   // what was signed is no longer what the link says: nothing leaves this page
+      const signing = sign(req, location.hostname, location.origin);
+      const copied = waits(back) || tried ? null : copyLater(words);   // after a failure without it: the passkey comes first
+      tried = true;
+      const text = await signing;
+      if (!same()) { refuse(); return changed(); }   // what was signed is no longer what the link says: nothing leaves this page
+      const safe = keep(f, text);
       if (waits(back)) {
-        history.replaceState({ code: text, nonce: f.nonce }, "");  // if nobody waits there any more, Back shows the code
         show(el("h1", null, `You signed: ${verb}`), el("dl", { className: "card" }, ...row("Project", f.repo_id), ...row("Exact object", f.object), ...(f.scope === "-" ? [] : row("Applies to", f.scope)), ...(f.budget !== "none" || f.action === "spend" ? row("Spending limit", f.budget) : []), ...row("Request", f.nonce.slice(0, 8))),
           el("p", null, "This page now goes back to Steward on this computer."));
-        return setTimeout(() => { if (!same()) return changed(); signed(text, "Signed. Now paste the code"); location.assign(wayBack(back, text)); }, LOOK);
+        return setTimeout(() => { if (!same()) return changed(); signed(text, "Signed. Now paste the code"); goBack(back, text, safe); }, LOOK);
       }
+      give(text);
       signed(text, "Signed. Now paste the code");
+      if (await copied || await copyNow(text)) {
+        const box = document.querySelector("#app textarea");
+        if (same() && box && box.value === text) { document.querySelector("#app h1").textContent = "Signed and copied. Now paste it"; document.querySelector("#app button").textContent = "Copied. Copy again"; closing(); }
+      }
     } catch (e) {
+      refuse(e);
       failed.textContent = e.name === "NotAllowedError" ? "Not signed. It was cancelled, or this device has no signing key." : `Not signed: ${e.message}.`;
       failed.hidden = false; busy = false; ready();
     }
@@ -200,10 +229,16 @@ function review(req, back) {
   const signed = (text, title) => code(title, text,
         el("p", null, "Copy this code and paste it where you started: the chat with your agent, or the box in VS Code. Your computer checks it before anything counts as approved."),
         el("p", { className: "soft" }, `${verb} · ${visible(f.repo_id)} · request ${f.nonce.slice(0, 8)}. The code works once, for this request only.`));
-  if (history.state && typeof history.state.code === "string" && history.state.nonce === f.nonce) {
-    signed(history.state.code, "Signed. Now paste the code");
+  const before = kept(f);
+  if (before) {
+    signed(before, "Signed. Now paste the code");
     const again = el("button", { type: "button" }, "Not accepted? Sign again");
-    again.onclick = () => { history.replaceState(null, ""); start(); };
+    again.onclick = () => { forget(); start(); };
+    if (waits(back)) {
+      const send = el("button", { type: "button" }, "Send it to Steward again");
+      send.onclick = () => { if (!same()) return changed(); goBack(back, before, true); };
+      document.getElementById("app").append(send);
+    }
     return document.getElementById("app").append(again);
   }
   show(el("p", { className: "soft" }, `Sign a Steward request · ${location.hostname}`), el("h1", null, verb),
@@ -215,7 +250,8 @@ function review(req, back) {
     el("h2", null, "The agent's note"), el("p", { className: "soft" }, "Written by the agent and not checked. If it does not agree with the facts above, do not sign."),
     el("div", { className: "note" }, visible(f.summary) || "(nothing)"),
     mustRead ? el("label", { className: "check" }, read, el("span", null, "I expected this request, and the project and the action are right.")) : null,
-    waits(back) ? el("p", { className: "soft" }, "After you sign, this page goes back to Steward on this computer. You copy nothing.") : null,
+    waits(back) ? el("p", { className: "soft" }, "After you sign, this page goes back to Steward on this computer. You copy nothing.")
+      : el("p", { className: "soft" }, "One step follows: after you sign, this page shows a code, already copied if your browser allows it. Paste it where you got this link. The page cannot send it for you."),
     go, failed, el("p", { className: "soft" }, "Not what you expected? Close this page. Nothing is signed."));
 }
 
