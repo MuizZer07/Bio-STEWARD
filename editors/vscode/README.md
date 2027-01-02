@@ -2,14 +2,14 @@
 
 # Bio-STEWARD for VS Code
 
-Release 1.8.0.
+Release 1.8.1.
 
-Keep research work checkable and monitor running work inside VS Code and jump straight to the files that need attention: a gene
-symbol a spreadsheet turned into a date, a data table missing a required column, a record a paper still needs.
-Start with **Quick setup**; you add checks for your own project as you go.
-The same sidebar tells you what needs you today, what work is open and what waits for your approval.
+AI agents make mistakes that look right. Bio-STEWARD checks their work against rules you set, and this extension shows the result
+where you work: a gene symbol that a spreadsheet turned into a date, a table without a required column, a number in the paper that no
+longer matches its result file. Click a problem and the file opens at the line.
+The same sidebar tells you what needs you today, what is running and what waits for your signature.
 
-![The Bio-STEWARD sidebar after a first check: Today says two check problems need attention, Checks names them, Work shows tasks in review or blocked, and the status bar says 2 problems](media/readme/sidebar.png)
+![The Bio-STEWARD sidebar after a first check: Today says two check problems need attention, Preflight names them, Work shows tasks in review or blocked, and the status bar says 2 problems](media/readme/sidebar.png)
 
 ## Watch: can you spot the three mistakes?
 
@@ -43,14 +43,14 @@ code or data.
 
 ### 3. Run your first check
 
-Choose **Run your first check** in **Today**, or **Run Check** in the **Checks** toolbar. **Checks** opens with the
+Choose **Run your first check** in **Today**, or **Run Check** in the **Preflight** toolbar. **Preflight** opens with the
 result in a sentence and the problems first. Click a problem to open the file at the line it names.
 
-![Checks after a full check: a gene symbol that a spreadsheet turned into a date blocks the project, and clicking the problem opens results/top_genes.tsv at the reported line](media/readme/checks.png)
+![Preflight after a full check: a gene symbol that a spreadsheet turned into a date blocks the project, and clicking the problem opens results/top_genes.tsv at the reported line](media/readme/checks.png)
 
 ## What else you see
 
-The cockpit uses these views:
+The sidebar has seven sections. A section without content stays hidden:
 
 | View | Answers |
 |---|---|
@@ -66,21 +66,30 @@ The cockpit uses these views:
 
 **More tools…** opens plans, Timeline, decisions, research records and more, one at a time in the
 bottom panel. **Where am I?** and **Prepare release** (a checklist of what still blocks a release) open as editor tabs.
-**Open Research Story** and **Open Researcher Debrief** open local record-based views. Worker Availability lists coworker availability and blackouts.
+**Open Research Story** tells the project in plain language, and **Open Researcher Debrief** says what happened while you were away. Both come from your own records.
 
-There are 19 views. Tokens has a collapsed Trend section for measured usage over time. Group By is in the Tokens title bar. Timeline shows milestones and drift above the history. Work has a collapsed Past sprints section. Empty sections are hidden.
+## From the command line, or through your agent
+
+The command-line tool does more than the sidebar shows. Ask your coding agent, or run it yourself:
+
+- **Find a published paper's numbers again**, or answer your own question from public data, with the plan fixed before any result
+  ([guide](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/reproduce-a-paper.md)).
+- **Run long jobs on Google Colab** after one signature. **Tonight** in Today lists the runs that are ready
+  ([guide](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/colab.md)).
 
 The [full guide](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/vscode.md) shows every view and tool.
 
 ## Safe by design
 
-- **Local only.** No network requests, no telemetry, no AI calls.
+- **Local only.** The extension makes no network requests and no AI calls, and has no telemetry. A command you start from it may
+  connect: [what leaves your computer](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/what-leaves-your-computer.md).
 - **Nothing runs in an untrusted workspace.** In Restricted Mode the extension runs no project commands.
 - **You decide every change.** Setup, replies and skill installs ask before they write. Checks save their reports
   automatically.
 - **Signing stays with you.** **Sign in terminal** shows the exact request first, then opens a visible terminal where
   you sign that one request with your own key. **Sign with passkey** (CLI 1.4.0) opens the signing page in your browser
-  instead: you sign there with Face ID, your fingerprint or a security key and paste the code back.
+  instead: you sign there with Face ID, your fingerprint or a security key. On the same computer the page brings the
+  signature back by itself (CLI 1.8.0); from another device you paste a code.
 - **The command-line tool decides every result**; the extension only shows it.
 
 ## Settings you may want
@@ -93,8 +102,8 @@ The [full guide](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/
 
 ## Requirements
 
-- The Bio-STEWARD command-line tool, `bio-steward` 1.0.0 or newer. Version 1.1 or newer lets you reply to messages
-  from other projects without leaving VS Code.
+- The Bio-STEWARD command-line tool, `bio-steward` 1.0.0 or newer. The newest version is best: the Hangar and signing without a
+  code need 1.8.0.
 - VS Code 1.100 or newer on the desktop, including Remote SSH, WSL and dev containers.
 
 ## Links

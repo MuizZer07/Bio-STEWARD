@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "bio-steward"
-version = "1.8.0"
+version = "1.8.1"
 description = "Bio-STEWARD (Scientific Toolkit for Engineering, Workflow Assurance, Reproducibility, and Development): the engineering and integrity layer for agentic computational biology."
 readme = "docs/pypi.md"
 license = "MIT AND CC-BY-4.0"   # the code is MIT; one table of others in it is CC BY 4.0 (THIRD_PARTY_NOTICES.md)

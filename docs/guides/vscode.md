@@ -1,11 +1,11 @@
 # Bio-STEWARD in VS Code
 
-Bio-STEWARD 1.1 shows the results of your project checks, open work and waiting approvals beside your code.
-The extension runs the Bio-STEWARD command-line tool you installed. The tool supplies the results and the extension presents them.
+The extension shows the results of your project checks, open work and waiting approvals beside your code.
+It runs the Bio-STEWARD command-line tool you installed. The tool supplies the results and the extension presents them.
 
 <picture>
   <source srcset="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/sidebar.png">
-  <img src="../../editors/vscode/media/readme/sidebar.png" alt="The five Bio-STEWARD sidebar views and the check status in the status bar">
+  <img src="../../editors/vscode/media/readme/sidebar.png" alt="The Bio-STEWARD sidebar sections and the check status in the status bar">
 </picture>
 
 ## Install and run your first check
@@ -13,8 +13,8 @@ The extension runs the Bio-STEWARD command-line tool you installed. The tool sup
 Use VS Code 1.100 or newer on desktop, with Remote SSH, WSL or a dev container if needed. On Windows, use WSL.
 The tool runs on the host where the files live. Browser-only workspaces such as vscode.dev and github.dev cannot run it.
 
-1. Install `bio-steward` 1.0.0 or newer. The 1.3 extension adds the RTC board, research story and debrief. Older supported CLIs show an unavailable view when they do not offer a command.
-   Use 1.1 or newer for in-editor replies and recording responses as noted, and for approval cleanup.
+1. Install `bio-steward`. The extension works with 1.0.0 or newer; a view that needs a newer tool says so. The newest version is best:
+   the Hangar and signing without a code need 1.8.0.
 
    ```sh
    uv tool install bio-steward
@@ -28,8 +28,8 @@ The tool runs on the host where the files live. Browser-only workspaces such as 
    In **Today**, choose **Set up this project** and **Quick setup** to preview the files with defaults.
    Confirm the preview to create them. **Custom setup…** opens the setup walkthrough, where you can choose goals,
    a workflow profile and optional Agent Skills before confirming. If the folder already has `steward.toml`, skip setup.
-3. Choose **Run your first check** from **Today**. A completed run opens **Checks**. Custom setup runs the first
-   check for you. After that, use **Run Check** in the Checks toolbar.
+3. Choose **Run your first check** from **Today**. A completed run opens **Preflight**. Custom setup runs the first
+   check for you. After that, use **Run Check** in the Preflight toolbar.
 
 If Today offers to install the tool, choose an installer to put the command in a visible terminal for review and
 execution. Select **Re-detect** when it finishes. The extension looks on `PATH` and in pipx and uv tool folders unless
@@ -40,15 +40,19 @@ you supply `bioSteward.cliPath` in user settings. It skips repository-local virt
 | View | When it appears | What it shows |
 |---|---|---|
 | **Today** | Always | A next step, a refused push, your last handoff, unread items under **Needs you**, **Tonight** and **Tidy up**. |
-| **Checks** | After setup | The full check verdict and its age, blockers first, then folded **Other findings** and **Passed checks** when present. |
+| **Preflight** (the checks) | After setup | The full check verdict and its age, blockers first, then folded **Other findings** and **Passed checks** when present. |
 | **Work** | Tasks, a sprint or milestones are present | A running sprint, blocked or review-ready tasks before other open tasks, and the next milestone if available. |
-| **Approvals** | An approval waits or a signature could not be verified | Requests to review, with actions for signing, history and cleanup. |
+| **RTC Board** | After setup | Jobs that run, wait or are stopped on this computer ([Resource Traffic Control](rtc.md)). |
+| **Clearances** (the approvals) | An approval waits or a signature could not be verified | Requests to review, with actions for signing, history and cleanup. |
 | **Papers & Talks** | A paper or talk is configured | Paper builds and readiness, review rounds, and talk plans, exports and layout checks. |
+| **Hangar** | After setup, with CLI 1.8.0 | [Which tool would help here](#the-hangar-which-tool-would-help-here). |
+
+Some messages and commands still say **Checks** for Preflight and **Approvals** for Clearances. They mean the same sections.
 
 ### Today and Where am I?
 
 **Getting started** follows the project's state from installation through the first check. After the first check the
-same row is headed **Project status**. **Run a new check** runs the named project's full check and opens Checks.
+same row is headed **Project status**. **Run a new check** runs the named project's full check and opens Preflight.
 When the command-line tool is too old, **Update** opens the guided installer picker. **Where you left off** opens the handoff. **Needs you** shows up to three unread
 items ordered by urgency, with **See all…** for the full list, including read items. Related adoption responses can
 share a row. Opening a message marks it read. Use **Mark All Read** in the Today toolbar to clear the unread list.
@@ -77,10 +81,10 @@ command-line data, **Open saved handoff** opens a file summary with an **Open ra
 **Copy brief for your agent** copies project context and next steps. **Update handoff** opens a
 terminal to record where you left off. The tab opens on request.
 
-### Checks, Problems and the status bar
+### Preflight, Problems and the status bar
 
 The status bar summarizes the selected group of checks (called a gate in the command-line tool). Select it to open
-**Checks**. If the tool is missing, it takes you to **Today**. The bell appears only when unread items are waiting
+**Preflight**. If the tool is missing, it takes you to **Today**. The bell appears only when unread items are waiting
 and opens **Needs you**. Check summaries use plain words. Detailed gate labels use **Passed** and **Blocked**.
 
 <picture>
@@ -129,11 +133,11 @@ blocked until you explicitly resume it. Select an active worker to open its task
 `steward agents status --availability --format json`. It asks you to update the command-line tool when that
 response is missing from its interface.
 
-### Approvals
+### Clearances
 
 The view reads `steward authorize pending --all-projects --format json`. Today, the full inbox, and notification actions open the
 same approval card. The request title opens a summary with the scope and reason. If a request changes, the
-extension tells you and refreshes Approvals. **See exactly what you approve** on either page opens the
+extension tells you and refreshes the view. **See exactly what you approve** on either page opens the
 local request read-only. **Technical details** holds fields such as the hash and tag. An unverified signature
 offers **See why it failed**. Open a peer's project to review and sign its local request.
 
@@ -148,6 +152,10 @@ offers **See why it failed**. Open a peer's project to review and sign its local
    type the action's name as well.
 3. The visible terminal runs the hash-bound signing command. Complete the command-line tool's prompt with your own
    key. If the request changed, the command-line tool refuses to sign it.
+
+**Or sign with a passkey.** When the project trusts your passkey, the card shows **Sign with passkey** first. The signing page opens in your
+browser, and you sign with Face ID, your fingerprint or a security key. With CLI 1.8.0 the page brings the signature back by itself on
+the same computer; from another device, paste the code it shows. [Set up a passkey](sign-on-your-phone.md).
 
 **Show history** opens past approvals in an editor tab. **Clean up** starts the command-line tool's interactive
 cleanup in a visible terminal. It lists the pending request files it can remove and asks before deletion.
@@ -293,7 +301,7 @@ Command Palette.
   reports automatically. Setup and skills previews show the proposed changes before confirmation.
 - Most webviews use a script-free content policy with escaped text. Charts render the tool's SVG as an image.
   The PDF viewer uses bundled scripts with a restricted content policy and a 50 MiB input limit.
-- Signing runs only in a visible terminal after confirmation. The extension checks the request against the queue
+- **Sign in terminal** runs only in a visible terminal after confirmation. The extension checks the request against the queue
   and passes its expected SHA-256 to the tool. The terminal handles your key's passphrase, agent prompt or hardware touch.
 
 ## What it does not do

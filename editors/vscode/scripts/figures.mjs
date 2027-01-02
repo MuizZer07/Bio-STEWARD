@@ -148,6 +148,12 @@ ${rows.join('\n')}`,
   };
 }
 
+// The section titles come from the manifest, so a figure shows the names a reader sees in the sidebar.
+function viewTitle(id) {
+  const { views: groups } = JSON.parse(readFileSync(join(here, 'package.json'), 'utf8')).contributes;
+  return Object.values(groups).flat().find((view) => view.id === id).name;
+}
+
 function checkStatus(state) {
   const { words, icon, tone } = shell.verdict(state);
   return { text: `$(${icon}) ${words}`, tone };
@@ -181,7 +187,7 @@ function activityBar(height) {
 function overview() {
   const state = views.withReport(ready(), report('geo-fail-date-symbol'));
   const width = 760;
-  const p = panel({ x: 48, y: 30, width: width - 48, title: 'Checks', nodes: checkRows(state), actions: '▷  …' });
+  const p = panel({ x: 48, y: 30, width: width - 48, title: viewTitle('bioSteward.overview'), nodes: checkRows(state), actions: '▷  …' });
   const sb = checkStatus(state);
   const h = 30 + p.height + 22;
   const body = `${activityBar(h)}
@@ -190,16 +196,16 @@ ${p.body}
 <rect x="0" y="${30 + p.height}" width="${width}" height="22" fill="${C.status}"/>
 ${statusItem(56, 30 + p.height, sb)}`;
   return svg(width, h, body,
-    'Drawing of Checks and the status bar, rendered by the extension\'s view model from the fixture report of the GEO example with a seeded fault (not a screenshot).');
+    'Drawing of Preflight and the status bar, rendered by the extension\'s view model from the fixture report of the GEO example with a seeded fault (not a screenshot).');
 }
 
 function results() {
   const state = views.withReport(ready(), report('toy-unknown-contract'));
   const width = 760;
   const expand = (node) => node.kind === 'result' && node.ref?.status === 'FAIL';
-  const p = panel({ x: 0, y: 0, width, title: 'Checks', nodes: checkRows(state), expand, actions: '▷  …' });
+  const p = panel({ x: 0, y: 0, width, title: viewTitle('bioSteward.overview'), nodes: checkRows(state), expand, actions: '▷  …' });
   return svg(width, p.height, p.body.replace(`width="${width}" height="${p.height}" fill="${C.side}"`, `width="${width}" height="${p.height}" rx="10" fill="${C.side}"`),
-    'Drawing of Checks with blockers first, rendered by the extension\'s view model from the toy benchmark\'s fixture report with seeded faults (not a screenshot).');
+    'Drawing of Preflight with blockers first, rendered by the extension\'s view model from the toy benchmark\'s fixture report with seeded faults (not a screenshot).');
 }
 
 function statusBar() {
@@ -261,12 +267,12 @@ const MARKER = `<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" marke
 function howItWorks() {
   const width = 960;
   const body = `${MARKER}
-${box(20, 20, 250, 128, 'VS Code: Bio-STEWARD', ['Today · Approvals · Tasks · Tokens', 'Overview · Results · Problems · Sprint', 'Decisions · Drift · Agent Skills', 'status bar: gate, freshness, countdown'], C.accent)}
+${box(20, 20, 250, 128, 'VS Code: Bio-STEWARD', ['Today · Preflight · Work', 'RTC Board · Clearances', 'Papers & Talks · Hangar · Tools', 'status bar: gate, freshness, countdown'], C.accent)}
 ${box(370, 20, 220, 128, 'Allow-listed runner', ['one typed builder per command;', 'no shell; --repo; timeout;', 'cancel kills the process tree'])}
 ${box(690, 20, 250, 128, 'Your steward CLI', ['bio-steward 1.0.0 or newer,', 'installed by you (pipx, uv, pip);', 'it decides every status and gate'], C.passed)}
 ${box(20, 216, 250, 128, 'Validation', ['JSON checked against the bundled', 'steward.report/0.1 schema, with', 'size and path limits; otherwise', '"unreadable", never a partial view'])}
 ${box(690, 216, 250, 128, 'Report file', ['.steward/report.json when git', 'ignores it (you and your agents', 'read one report); otherwise the', 'extension\'s own storage'])}
-${box(370, 216, 220, 128, 'Never', ['no network requests, no AI,', 'no telemetry; it never signs:', 'your key does, in a terminal;', 'Restricted Mode runs nothing'], C.failed)}
+${box(370, 216, 220, 128, 'Never', ['no network requests, no AI,', 'no telemetry; it never signs:', 'your key or passkey does;', 'Restricted Mode runs nothing'], C.failed)}
 ${arrow(270, 84, 368, 84, 'Run Check')}
 ${arrow(590, 84, 688, 84, 'steward check')}
 ${arrow(815, 148, 815, 214, 'writes')}
@@ -368,10 +374,12 @@ function sidebarFigure() {
     // A researcher's first screen: the project's own decision waits, not another team's defect report or adoptions.
     { title: 'Today', nodes: sampleToday(state, false, (entry) => entry.item?.kind !== 'exchange').nodes,
       actions: '✓  ⟳  …' },
-    { title: 'Checks', nodes: checkRows(state), actions: '▷' },
+    { title: viewTitle('bioSteward.overview'), nodes: checkRows(state), actions: '▷' },
     { title: 'Work', nodes: work, actions: '…' },
-    { title: 'Approvals', nodes: [], collapsed: true, actions: '' },
+    { title: viewTitle('bioSteward.rtc'), nodes: [], collapsed: true, actions: '' },
+    { title: viewTitle('bioSteward.approvals'), nodes: [], collapsed: true, actions: '' },
     { title: 'Papers & Talks', nodes: [], collapsed: true, actions: '' },
+    { title: viewTitle('bioSteward.hangar'), nodes: [], collapsed: true, actions: '' },
   ].map((input) => {
     const rendered = panel({ x, y, width: width - x, ...input });
     y += rendered.height + 1;
@@ -383,7 +391,7 @@ ${activityBar(y)}
 ${panels.join('\n')}
 <rect x="0" y="${y}" width="${width}" height="22" fill="${C.status}"/>
 ${statusItem(x, y, checkStatus(state))}`,
-    'After the first check: Today says what needs you, Checks names the two problems, and Work shows the tasks that are in review or blocked.');
+    'After the first check: Today says what needs you, Preflight names the two problems, and Work shows the tasks that are in review or blocked.');
 }
 
 async function checksFigure() {
@@ -396,7 +404,7 @@ async function checksFigure() {
     existsSync(join(here, '..', '..', 'examples', 'biology-geo', path)) ? path : undefined);
   const width = 760;
   const split = 448;
-  const p = panel({ x: 0, y: 0, width: split, title: 'Checks', nodes, selected: blocker.id });
+  const p = panel({ x: 0, y: 0, width: split, title: viewTitle('bioSteward.overview'), nodes, selected: blocker.id });
   const detail = result.details.find(({ path }) => path === anchor.path);
   const lines = wrap(detail.message, 44);
   return svg(width, p.height, `<rect width="${width}" height="${p.height}" rx="10" fill="${C.side}"/>
@@ -631,7 +639,7 @@ function cli10Figure() {
   parts.push(heading(8, 20, `Command-line tool version ${minimum} or newer`, C.passed));
   parts.push(heading(rx + 8, 20, 'The installed version is too old (0.27.0)', C.warning));
   const good = views.withReport(ready(), report('geo'));
-  const left = panel({ x: 0, y: 32, width: colW, title: 'Checks', nodes: checkRows(good).slice(0, 1), actions: '▷  …' });
+  const left = panel({ x: 0, y: 32, width: colW, title: viewTitle('bioSteward.overview'), nodes: checkRows(good).slice(0, 1), actions: '▷  …' });
   parts.push(left.body);
   let ly = 32 + left.height;
   parts.push(`<rect x="0" y="${ly}" width="${colW}" height="22" fill="${C.status}" stroke="${C.border}"/>`);
@@ -640,7 +648,7 @@ function cli10Figure() {
   const old = { ...views.initialState(true), cli: { kind: 'too-old', version: '0.27.0', minimum } };
   const blocked = [views.upgradeRequiredNode(ROOT, minimum)];
   let ry = 32;
-  for (const title of ['Checks', 'Work', 'Handoffs', 'Approvals']) {
+  for (const title of [viewTitle('bioSteward.overview'), 'Work', 'Handoffs', viewTitle('bioSteward.approvals')]) {
     const p = panel({ x: rx, y: ry, width: colW, title, nodes: blocked, actions: '⟳  ?' });
     parts.push(p.body);
     ry += p.height + 6;

@@ -3,6 +3,21 @@
 Stable from 1.0.0: what 1.0 keeps fixed until 2.0 is on [the stability page](docs/stability.md). On PyPI from 1.0.1
 (`bio-steward`). Versions follow semantic versioning.
 
+## 1.8.1 (2027-01-01): the public pages say what Steward does today
+
+Only pages, help texts and pictures changed. Commands, rules, settings and results are those of 1.8.0.
+
+- The PyPI page, the user guide, the recipes, the extension's README and the text that Zenodo shows now describe finding a paper's numbers again, your own question,
+ signing with a passkey on a phone or a Mac, and long jobs on Google Colab.
+- "Works with" said that Steward does not run analyses or fetch data. It has done both, within limits, and the page now says where the border is.
+- The VS Code guide, help and pictures use the names of the sidebar: Preflight and Clearances, and also the RTC Board and the Hangar.
+- The examples for the GitHub Action and pre-commit named versions 0.20.6 and 0.16.0; they name this release. The CI guide installs from PyPI and
+ asks for no token.
+- Steward Cuts for the Claude directory linked to a privacy page and a guide that were not there; both links now lead to this repository.
+
+### Upgrade notes
+- Nothing to do in a project. From a version before 1.8.0, read the notes of 1.8.0 too.
+
 ## 1.8.0 (2026-12-31): find a paper's numbers again, see what is new before you sign, and learn from incidents
 
 ### Find a paper's numbers again

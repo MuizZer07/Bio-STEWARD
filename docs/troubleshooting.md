@@ -21,7 +21,7 @@ Every code with its fix: the [rule reference](reference/rules.md).
 
 ## Installing without network access
 
-`uv pip install "bio-steward @ git+…"` resolves its dependencies (pydantic and a few others) from PyPI. In a sandbox
+`uv tool install bio-steward` downloads the tool and its dependencies (pydantic, psutil and what they need) from PyPI. In a sandbox
 without network, point uv at a cache that already holds them (`UV_CACHE_DIR=… uv pip install --offline …`), or
 install from a wheel built where the network is available (`uv build --wheel`, then `uv pip install dist/*.whl`).
 

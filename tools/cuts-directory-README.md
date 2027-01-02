@@ -35,4 +35,4 @@ It is tested on macOS. The voice speaks English.
 - The program sends none of them anywhere, has no account and collects no usage data. It never uploads or posts a video.
 - What you write to Claude, and the previews that Claude looks at, go to Claude like the rest of your conversation.
 
-[Privacy](https://muizzer07.github.io/Bio-STEWARD/steward-cuts-privacy/) · [Questions and problems](https://github.com/MuizZer07/Bio-STEWARD/issues) · MIT licence
+[Privacy](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/steward-cuts-privacy.md) · [Questions and problems](https://github.com/MuizZer07/Bio-STEWARD/issues) · MIT licence

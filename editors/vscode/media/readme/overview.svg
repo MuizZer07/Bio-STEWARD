@@ -6,7 +6,7 @@
 <path d="M12 2.5 4.5 5.5v6c0 4.6 3.1 8.6 7.5 10 4.4-1.4 7.5-5.4 7.5-10v-6L12 2.5Z"/><path d="m8.5 12 2.5 2.5 4.5-5" stroke-linecap="round"/></g>
 <text x="58" y="20" fill="#bbbbbb" font-size="11" font-weight="700">BIO-STEWARD</text>
 <rect x="48" y="30" width="712" height="122" fill="#181818"/>
-<text x="56" y="47" fill="#bbbbbb" font-size="11" font-weight="700">⌄  Checks</text>
+<text x="56" y="47" fill="#bbbbbb" font-size="11" font-weight="700">⌄  Preflight</text>
 <text x="748" y="47" fill="#9d9d9d" font-size="12" text-anchor="end">▷  …</text>
 <text x="71" y="71.5" fill="#f48771" font-weight="700" font-size="12.5">✗</text><text x="88" y="71" fill="#cccccc">2 problems block this project<tspan dx="7" fill="#9d9d9d">NO-GO · checked 5 minutes ago</tspan></text>
 <text x="71" y="93.5" fill="#f48771" font-weight="700" font-size="12.5">✗</text><text x="88" y="93" fill="#cccccc">Studies records<tspan dx="7" fill="#9d9d9d">Failed</tspan></text>
@@ -15,6 +15,6 @@
 <rect x="0" y="152" width="760" height="22" fill="#181818"/>
 <rect x="56" y="152" width="100" height="22" fill="#c72e0f"/>
 <text x="66" y="167" fill="#ffffff" font-size="12">✗ 2 problems</text>
-<text x="16" y="196" font-size="11.5" fill="#8b949e">Drawing of Checks and the status bar, rendered by the extension's view model from the fixture report of the GEO</text>
+<text x="16" y="196" font-size="11.5" fill="#8b949e">Drawing of Preflight and the status bar, rendered by the extension's view model from the fixture report of the GEO</text>
 <text x="16" y="212" font-size="11.5" fill="#8b949e">example with a seeded fault (not a screenshot).</text>
 </svg>

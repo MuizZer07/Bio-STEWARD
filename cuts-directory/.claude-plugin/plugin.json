@@ -16,9 +16,9 @@
   ],
   "displayName": "Steward Cuts",
   "icon": "./.claude-plugin/icon.png",
-  "privacyPolicyUrl": "https://muizzer07.github.io/Bio-STEWARD/steward-cuts-privacy/",
+  "privacyPolicyUrl": "https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/steward-cuts-privacy.md",
   "supportUrl": "https://github.com/MuizZer07/Bio-STEWARD/issues",
-  "documentationUrl": "https://muizzer07.github.io/Bio-STEWARD/quickstart-video/",
+  "documentationUrl": "https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/quickstart-video.md",
   "network": {
     "hosts": [
       "pypi.org",

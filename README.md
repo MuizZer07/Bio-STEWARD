@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/MuizZer07/Bio-STEWARD/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/MuizZer07/Bio-STEWARD/actions/workflows/ci.yml/badge.svg"></a>
-  <img alt="version" src="https://img.shields.io/badge/version-1.8.0%20stable-1d7a4e">
+  <img alt="version" src="https://img.shields.io/badge/version-1.8.1%20stable-1d7a4e">
   <a href="https://pypi.org/project/bio-steward/"><img alt="PyPI" src="https://img.shields.io/pypi/v/bio-steward?label=PyPI&color=1d7a4e"></a>
   <a href="https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward"><img alt="VS Code extension" src="https://img.shields.io/badge/VS%20Code-Marketplace-0b6f72"></a>
   <a href="https://www.youtube.com/@ArtificiallyScientific"><img alt="YouTube: Artificially Scientific" src="https://img.shields.io/badge/YouTube-Artificially%20Scientific-4b4fd8?logo=youtube&logoColor=white"></a>
@@ -124,7 +124,7 @@ steward example biology my-example && cd my-example && steward check --summary
 
 The extension shows the CLI's results where you work, so install both.
 
-<p align="center"><img src="editors/vscode/media/readme/overview.png" alt="Bio-STEWARD for VS Code: the Overview panel with the gate verdict, the counts and the results, and the status bar" width="80%"></p>
+<p align="center"><img src="editors/vscode/media/readme/overview.png" alt="Bio-STEWARD for VS Code: the Preflight section with the gate verdict, the counts and the results, and the status bar" width="80%"></p>
 
 ## 🎬 Watch: can you spot the three mistakes?
 <p align="center"><a href="https://youtu.be/mqwIC_NfBwI"><img src="editors/vscode/media/readme/video.png" alt="Watch on YouTube: Your AI Agent Made 3 Mistakes. Can You Spot Them? (1 minute)" width="66%"></a></p>
@@ -173,7 +173,7 @@ python tools/measure_footprint.py --check
 tools/ci_local.sh                        # the same checks in Linux containers, on a clean export of HEAD
 ```
 
-> **Status: stable, latest release `v1.8.0`.** Tested (5000+ tests on macOS, and on Linux with Python 3.11 and
+> **Status: stable, latest release `v1.8.1`.** Tested (5000+ tests on macOS, and on Linux with Python 3.11 and
 > 3.13). The CLI is on [PyPI](https://pypi.org/project/bio-steward/), the extension on the
 > [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward). See the [changelog](CHANGELOG.md).
 

@@ -1,16 +1,17 @@
 # Bio-STEWARD in CI, and the approval key
 
-Step by step, for a project that adopts the toolkit. `OWNER/REPO` is the toolkit's repository and `vX.Y.Z` the tag
-you pin; replace both. Each step says what happens when it is missing.
+Step by step, for a project that adopts the toolkit. Replace `X.Y.Z` with the version you pin. Each step says what happens when it
+is missing. On GitHub, [the action](guides/integrations.md#github-action) does sections 1 and 2 for you.
 
 ## 1. Install in CI
-The toolkit is public on GitHub; pin a release tag:
+The toolkit is public on PyPI, so no token is needed. Pin a version:
 ```bash
-pipx install "git+https://github.com/MuizZer07/Bio-STEWARD.git@vX.Y.Z"
+pipx install "bio-steward==X.Y.Z"
+# or from a release tag: pipx install "git+https://github.com/MuizZer07/Bio-STEWARD.git@vX.Y.Z"
 ```
 
 ### From a private fork or mirror
-A private repository needs a token to install from. Use a fine-grained personal access token, never a classic one.
+Only if you install from a private copy, here `OWNER/REPO`: it needs a token. Use a fine-grained personal access token, never a classic one.
 
 1. **Create the token** (GitHub → Settings → Developer settings → Fine-grained tokens):
    - resource owner: the account or organisation that owns `OWNER/REPO`;
@@ -43,10 +44,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install the toolkit (isolated, pinned to a tag)
-        env:
-          STEWARD_INSTALL_TOKEN: ${{ secrets.STEWARD_INSTALL_TOKEN }}
-        run: pipx install "git+https://x-access-token:${STEWARD_INSTALL_TOKEN}@github.com/OWNER/REPO.git@vX.Y.Z"
+      - name: Install the toolkit (isolated, pinned to a version)
+        run: pipx install "bio-steward==X.Y.Z"
       - name: Check the gate
         env:   # only when [policy] is used (section 3): the trust root comes from secrets, not from the repository
           STEWARD_TRUST_BASELINE: ${{ secrets.STEWARD_TRUST_BASELINE }}

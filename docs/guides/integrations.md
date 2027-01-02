@@ -16,7 +16,7 @@ jobs:
           fetch-tags: true
           persist-credentials: false              # the token is not left in the checkout
       - id: steward
-        uses: MuizZer07/Bio-STEWARD@v0.20.6      # pin a tag you reviewed, or its commit SHA
+        uses: MuizZer07/Bio-STEWARD@v1.8.1      # pin a tag you reviewed, or its commit SHA
         with:
           gate: default                           # or routine, release, submission …
           final: "false"                          # "true" or "false" only; "true" for a submission's final checks
@@ -35,8 +35,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2, pinned by commit
         with: {name: steward-report, path: "${{ steps.steward.outputs.report }}"}
   ```
-- **While the repository is private**, the action can be used only by repositories that the owner's Actions sharing
-  settings allow; installing it needs no token beyond that.
+- The action is public: using it needs no token.
 - Every third-party action here, and inside the Bio-STEWARD action (`actions/setup-python` v6.3.0), is pinned by its
   commit and runs on Node 24. Pin Bio-STEWARD itself by a reviewed tag or its commit SHA too.
 
@@ -45,7 +44,7 @@ jobs:
 # .pre-commit-config.yaml (pre-commit 3.2 or newer; Python 3.11 or newer for the hook)
 repos:
   - repo: https://github.com/MuizZer07/Bio-STEWARD
-    rev: v0.16.0
+    rev: v1.8.1
     hooks:
       - id: steward-check
 ```
@@ -58,5 +57,9 @@ pushed tip) come from `steward hooks install`. Use one or the other for commits,
 The repository can be added as a plugin marketplace (`.claude-plugin/marketplace.json`); installing `bio-steward`
 installs the curated payload in `plugin/`: the skills and the plugin manifest only, generated from `skills/` by
 `tools/build_plugin.py` (the tests check it is current). The `steward` command must be installed too. Adding the
-marketplace itself clones the repository, development records included, into Claude Code's marketplace folder; the
-installed plugin contains none of them.
+marketplace clones the public repository into Claude Code's marketplace folder; the installed plugin holds the payload only.
+
+```bash
+claude plugin marketplace add MuizZer07/Bio-STEWARD
+claude plugin install bio-steward@bio-steward
+```

@@ -22,18 +22,20 @@ Bio-STEWARD shows what the `steward` CLI found in your project. It does not chec
 model and it uses no network. Every panel reads what the CLI prints (the report that **Run Check** produces, or
 another of its outputs), or a file the CLI or you wrote. Nothing runs in a workspace you have not trusted.
 
-The sidebar opens with **Today**. A folder with a project configuration also has **Checks**. **Work** appears
-when there are task, sprint or milestone records. **Approvals** appears when the CLI finds a waiting approval
-or an unverified signature. The extension checks for local approval files before asking the CLI.
+The sidebar opens with **Today**. A folder with a project configuration also has **Preflight** (the checks), the **RTC Board** and
+the **Hangar**. **Work** appears when there are task, sprint or milestone records. **Clearances** (the approvals) appears when the CLI
+finds a waiting approval or an unverified signature. The extension checks for local approval files before asking the CLI.
 **Papers & Talks** appears when the project configures a paper or talk.
 
 | Sidebar view | What can I find there? |
 |---|---|
 | Today | What needs my attention? |
-| Checks | Did the project pass its checks? |
+| Preflight | Did the project pass its checks? |
 | Work | What is underway, and what is due next? |
-| Approvals | What needs my review? |
+| RTC Board | Which jobs run, wait or are stopped on this computer? |
+| Clearances | What needs my signature? |
 | Papers & Talks | What is ready to share? |
+| Hangar | Which tool would help in this project? |
 
 Use **More tools…** from Today, the Checks menu or the Command Palette. Search by name or description. A tool opens
 in **Bio-STEWARD Tools** in the bottom Panel, and **Close** dismisses the current tool. **Where am I?** and
@@ -140,7 +142,7 @@ With CLI 1.4.0, a card also offers **Sign with passkey** (first on the card with
 add` makes one). The modal shows the same request and three ways on: **Open signing page** opens the page in your
 browser with the request, **Copy link for another device** gives you the link for a device that holds the passkey, and **Paste existing code**
 is for a request you signed already. You sign on the page with Face ID, your fingerprint, a passcode or a
-security key, and paste the code it shows (it starts with `SP1.`). The extension runs `steward authorize receive CODE
+security key. With CLI 1.8.0, on the same computer, the page brings the signature back by itself. Otherwise paste the code it shows (it starts with `SP1.`). The extension runs `steward authorize receive CODE
 --repo ROOT`; the CLI checks the code against the request file and the trusted passkeys and tells you what it stored
 or why it refused. The extension checks first that the link holds the request the card shows, and passes on only a
 code made for that request.

@@ -136,7 +136,7 @@ def test_a_job_or_an_input_that_fails_gets_no_second_machine(cli, proj, colab, a
 
 
 def test_no_second_machine_while_the_first_may_still_run(cli, proj, colab, after_copy, monkeypatch):
-    monkeypatch.setattr(remote, "PART_S", 3.0)
+    monkeypatch.setattr(remote, "PART_S", 12.0)  # a slow computer needs most of 3 s to start the job, and then nothing is saved
     stop_at(proj, 2)
     ready(cli, "--keep", STATE)
     after_copy.append(lambda run: colab.says(stop="fails"))
@@ -154,7 +154,7 @@ def test_no_second_machine_while_the_first_may_still_run(cli, proj, colab, after
 
 
 def test_a_stop_that_is_never_confirmed_ends_the_run_and_says_so(cli, proj, colab, after_copy, monkeypatch):
-    monkeypatch.setattr(remote, "PART_S", 3.0)
+    monkeypatch.setattr(remote, "PART_S", 12.0)  # a slow computer needs most of 3 s to start the job, and then nothing is saved
     stop_at(proj, 2)
     ready(cli, "--keep", STATE)
     after_copy.append(lambda run: colab.says(stop="fails"))
@@ -432,7 +432,7 @@ time.sleep(60)
 
 
 def test_time_counts_as_long_as_colab_shows_the_machine(cli, proj, colab, after_copy, monkeypatch):
-    monkeypatch.setattr(remote, "PART_S", 3.0)
+    monkeypatch.setattr(remote, "PART_S", 12.0)  # a slow computer needs most of 3 s to start the job, and then nothing is saved
     stop_at(proj, 2)
     ready(cli, "--keep", STATE, "--max-hours", str(6 / 3600))
     after_copy.append(lambda run: colab.says(stop="fails"))

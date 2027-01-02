@@ -1,8 +1,15 @@
 # Changelog: Bio-STEWARD for VS Code
 
-The extension has its own version numbers and tags (`vscode-vX.Y.Z`). The builds before the roadmap to v1.0 were
-numbered 0.0.x. Since then each extension version names the CLI it was tested with and is built as a `.vsix` that is
-sideloaded in the adopting projects; it goes to the Marketplace only after v1.0. Newest first.
+Each version names the command-line tool it was tested with. It is on the
+[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward) and on
+[Open VSX](https://open-vsx.org/extension/MuizZer07/bio-steward). Newest first.
+
+## 1.8.1 (2027-01-01): the pages name the sections as the sidebar does
+
+This extension requires `bio-steward` 1.0.0 or newer and is tested against CLI 1.8.1. It works as 1.8.0 did; only texts and pictures changed.
+
+- The README, the help and the pictures use the names that the sidebar shows: **Preflight** for the checks, **Clearances** for the
+  requests that wait for your signature, and also the **RTC Board** and the **Hangar**.
 
 ## 1.8.0 (2026-12-31): the Hangar, and signing without a code
 

@@ -25,7 +25,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 SKILL, GUIDE, OUT = ROOT / "skills/steward-cuts", ROOT / "steward-cuts/src/steward_cuts/guide", ROOT / "cuts-plugin"
 DIRECTORY = ROOT / "cuts-directory"
-README, ICON, PRIVACY = ROOT / "tools/cuts-directory-README.md", ROOT / "docs/assets/logo-1024.png", "https://muizzer07.github.io/Bio-STEWARD/steward-cuts-privacy/"
+README, ICON, PRIVACY = ROOT / "tools/cuts-directory-README.md", ROOT / "docs/assets/logo-1024.png", "https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/steward-cuts-privacy.md"
 INSTALL = 'install it after their yes: the command\n(`uv tool install --with-executables-from bio-steward-cuts "bio-steward[video]"`), FFmpeg, espeak-ng, 120 MB of voice files.'
 ABOUT = ("Steward Cuts, part of Bio-STEWARD: finished short videos from an idea, a story, a case, a description or a research result, made on your "
          "own computer after your yes to the script.")
@@ -95,7 +95,7 @@ def directory(pins: bytes) -> dict[str, bytes]:
                                      "--no-python-downloads", f"{root}/server.py"]}
     both = plugin()
     manifest = {**json.loads(both[".claude-plugin/plugin.json"]), "displayName": "Steward Cuts", "icon": "./.claude-plugin/icon.png", "privacyPolicyUrl": PRIVACY,
-                "supportUrl": f"{HOME}/issues", "documentationUrl": "https://muizzer07.github.io/Bio-STEWARD/quickstart-video/",
+                "supportUrl": f"{HOME}/issues", "documentationUrl": "https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/quickstart-video.md",
                 "network": {"hosts": ["pypi.org", "files.pythonhosted.org", "github.com", "release-assets.githubusercontent.com"]}}
     files = {n: b for n, b in both.items() if n == "LICENSE" or n.startswith("skills/")}
     text = files["skills/steward-cuts/SKILL.md"].decode()

@@ -16,8 +16,9 @@ science stays checkable.</p>
 Cite it: [doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977) (every version; see
 [CITATION.cff](https://github.com/MuizZer07/Bio-STEWARD/blob/main/CITATION.cff)).
 
-Bio-STEWARD keeps a deterministic record of what was planned, run, frozen, found and claimed, and refuses what you
-did not approve. It checks files, never the science: a PASS means your files agree with the rules you declared.
+AI agents now write the code, run the analysis and draft the paper. They are fast, and they make mistakes that look right.
+Bio-STEWARD checks their work against rules you set, asks for your signature before the steps that matter, and keeps the record.
+It checks files, never the science: a PASS means your files agree with the rules you declared.
 
 ## Start here: ask your assistant
 In a repository with Bio-STEWARD installed, say to your coding agent (Claude Code, Codex, Cursor or similar):
@@ -38,7 +39,7 @@ for fun. Fact stays fact, and fiction is labelled as fiction.
 ## Install
 ```bash
 pipx install bio-steward                                                   # a development tool, from PyPI
-# or pinned to a release tag: pipx install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.8.0"
+# or pinned to a release tag: pipx install "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.8.1"
 steward init --skills .agents/skills                                       # configuration, templates and skills
 steward check --summary
 ```
@@ -58,6 +59,12 @@ It is never a runtime dependency of your project.
 The plan is fixed before any result, the settings that a paper leaves open are tried too, and a fixed rule decides. Start with
 [a paper's numbers](guides/reproduce-a-paper.md) or [a question of your own](guides/answer-a-question.md).
 Not sure which tool fits? [The Hangar](guides/hangar.md) looks at your project and suggests.
+
+## Sign from anywhere, and let long jobs run
+![The agent sends a link, you read the request and use Face ID, the code goes back through the chat and Steward checks it](assets/phone-signing.svg)
+
+When publishing a release, opening held-out data or going past a spending limit goes through Steward, it needs [your signature](guides/sign-on-your-phone.md): read the request on your phone or Mac and use Face ID
+or Touch ID. Sign once for a long job, and it can run on [Google Colab](guides/colab.md) while your computer rests.
 
 ## Who it is for
 
@@ -110,15 +117,18 @@ Not sure which tool fits? [The Hangar](guides/hangar.md) looks at your project a
 | 🤖 | LLM test cases public before the model's stated training cutoff | `[llm_eval]`, R-78 |
 | 📚 | a citation that resolves to another paper | citation records, R-77 |
 | 🔒 | a held-out set read early, a protocol changed after results | freeze and seal, R-35 – R-39 |
+| 🧬 | a gene symbol that a spreadsheet turned into a date | data contracts, R-83 |
 | 🧭 | decisions, reviews and dead ends lost in a chat | research records, R-76 |
 
 ## Where next
 - [Upgrade to 1.0](upgrading-to-1.0.md) and [what 1.0 promises](stability.md): commands, JSON documents, exit codes,
   configuration keys and rule IDs keep their meaning until 2.0; the two deprecated forms and their replacements.
-- See the agents' work over time (0.27.0): [release readiness](guides/release.md#release-readiness-one-checklist-before-you-tag),
+- [What leaves your computer](guides/what-leaves-your-computer.md): every way out, and how to avoid it.
+- [Make a short video](guides/video.md) from an idea or a result, with Steward Cuts.
+- See the agents' work over time: [release readiness](guides/release.md#release-readiness-one-checklist-before-you-tag),
   [token trends](guides/tokens.md#see-the-trend-0270), [sprint history](guides/sprint.md#browse-sprint-history) and
   [handoff history](guides/single-project.md#read-session-handoff-history).
-- [Map the research record](guides/research-map.md) (0.26.0): questions, studies, runs, results, validations and
+- [Map the research record](guides/research-map.md): questions, studies, runs, results, validations and
   papers in one graph, drawn as an SVG; [the chart index](guides/charts.md) lists every chart the CLI draws.
 - [Delegate to other agents](guides/delegation.md): set up a master and workers, with automatic fallback on usage limits.
 - [Recipes](recipes.md): the common jobs, step by step.

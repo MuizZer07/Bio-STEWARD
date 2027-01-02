@@ -26,8 +26,8 @@ says which parts an agent wrote. An agent never approves, merges or signs.
 
 ## What to expect (response promise)
 Bio-STEWARD has one maintainer. Issues and pull requests get a first response within **7 days** (security reports
-within **3 days**). A reported false PASS is triaged first. Decisions are recorded in `development/DECISIONS.md`.
-Other people may triage when the maintainer names them there.
+within **3 days**). A reported false PASS is triaged first. The changelog names what
+was decided and fixed.
 
 ## Licence
 By contributing you agree that your contribution is licensed under the [MIT licence](LICENSE).

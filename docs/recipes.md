@@ -2,6 +2,27 @@
 
 Each recipe is something you can ask your agent to do; the commands show what it runs.
 
+=== "Find a paper's numbers again"
+
+    1. `steward study from-paper my-paper --title "The paper" --doi 10.… --fetch` (or `--text paper.pdf`) starts the list.
+    2. Your agent fills in the list; `steward study claims my-paper` looks for each sentence and number in the paper. **You read it.**
+    3. `steward study plan my-paper --fix`, then commit: fixed before any result.
+    4. `steward study go my-paper` says what will run, its size and its time; add `--yes "your words"` to run it.
+    5. `steward study page my-paper` writes the page: each printed number beside the one found. [The guide](guides/reproduce-a-paper.md).
+
+=== "Answer your own question"
+
+    1. `steward study from-question my-question "Does the drug lower these genes?"`
+    2. Your agent proposes data and checks; **you decide** what yes, no and "the data cannot say" mean.
+    3. `steward study samples my-question` shows who is in each group. Look yourself.
+    4. Fix the plan, run it and read the page, as for a paper. [The guide](guides/answer-a-question.md).
+
+=== "Run a long job on Google Colab"
+
+    1. `steward compute setup colab` lists the steps to connect, and which are done.
+    2. Add `[compute.colab]` to `steward.toml` with the only files that may leave your computer.
+    3. Queue the run, look at `steward runs tonight`, and approve it once. [The guide](guides/colab.md).
+
 === "Reanalyse a GEO study"
 
     1. `steward init --for reanalysis` (adds `[studies]` and `[research]` to steward.toml)

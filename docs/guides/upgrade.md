@@ -26,9 +26,9 @@ steward upgrade --check --online --format json
 
 ```console
 $ steward upgrade --check
-Installed version 0.27.0 (uv-tool) from Git
-Newest known version 1.0.1 (exchange)
-Install command uv tool install --no-config --force 'bio-steward @ git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.1'
+Installed version 1.8.0 (uv-tool) from Git
+Newest known version 1.8.1 (exchange)
+Install command uv tool install --no-config --force 'bio-steward @ git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.8.1'
 ```
 
 The check reads the project's received toolkit release notices (`exchange/inbox/`) by default. A notice counts only
@@ -56,7 +56,7 @@ The JSON result (`steward.upgrade/0.1`) reports:
   "channel": null,
   "command": null,
   "install_method": "unknown",
-  "installed_version": "1.0.0",
+  "installed_version": "1.8.1",
   "latest_version": null,
   "note": null,
   "schema": "steward.upgrade/0.1",
@@ -75,8 +75,8 @@ An editable install is updated through its checkout or environment.
 ## Install
 
 ```bash
-steward upgrade --to 1.0.1
-steward upgrade --to 0.27.0 --allow-downgrade
+steward upgrade --to 1.8.1
+steward upgrade --to 1.8.0 --allow-downgrade
 ```
 
 Run `--to` in an interactive terminal: it prints the exact command and runs it in the foreground only after you type
@@ -104,5 +104,5 @@ upgrades only while that folder still exists and holds the new version. If it wa
 once from a stable source, and `steward upgrade` can then follow it:
 
 ```bash
-uv tool install --force bio-steward    # from PyPI; or a tag: "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.0.1"
+uv tool install --force bio-steward    # from PyPI; or a tag: "git+https://github.com/MuizZer07/Bio-STEWARD.git@v1.8.1"
 ```

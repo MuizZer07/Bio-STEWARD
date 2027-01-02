@@ -1,10 +1,10 @@
 cff-version: 1.2.0
 message: "If you use Bio-STEWARD in your work, please cite the software as below."
 title: "Bio-STEWARD: Scientific Toolkit for Engineering, Workflow Assurance, Reproducibility, and Development"
-abstract: "The engineering and integrity layer for agentic computational biology: deterministic checks for studies, data, benchmarks, papers and agent work, signed approvals and research records, with portable Agent Skills for Claude Code, Codex and Gemini."
+abstract: "The engineering and integrity layer for agentic computational biology: deterministic checks for studies, data, benchmarks, papers and agent work; finding a published paper's numbers again, or answering a question from public expression data, with the plan fixed before any result; signed approvals, long runs on Google Colab and research records; with portable Agent Skills for Claude Code, Codex and Gemini, and a VS Code extension."
 type: software
-version: 1.8.0
-date-released: 2026-12-31
+version: 1.8.1
+date-released: 2027-01-01
 doi: 10.5281/zenodo.24548977
 identifiers:
   - type: doi

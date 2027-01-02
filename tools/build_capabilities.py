@@ -24,7 +24,7 @@ AGENTS = [
      "`steward task brief --for gemini`"),
     ("Any agent that reads `AGENTS.md`", "`steward init` writes the steward block into `AGENTS.md`",
      "`steward task brief --for generic`"),
-    ("CI", "the [GitHub Action](../action.yml) and [pre-commit hooks](../.pre-commit-hooks.yaml)", "—"),
+    ("CI", "the [GitHub Action](https://github.com/MuizZer07/Bio-STEWARD/blob/main/action.yml) and [pre-commit hooks](https://github.com/MuizZer07/Bio-STEWARD/blob/main/.pre-commit-hooks.yaml)", "—"),
     ("MCP clients", "`steward mcp`: a read-only server over the checks and records", "—"),
 ]
 

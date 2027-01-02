@@ -4,7 +4,7 @@
 
 # Bio-STEWARD
 
-Release 1.8.0.
+Release 1.8.1.
 
 **Scientific Toolkit for Engineering, Workflow Assurance, Reproducibility, and Development:** the engineering and
 integrity layer for agentic computational biology. Your agents move fast; your science stays checkable.
@@ -13,9 +13,10 @@ integrity layer for agentic computational biology. Your agents move fast; your s
 [![VS Code extension](https://img.shields.io/badge/VS%20Code-Marketplace-0b6f72)](https://marketplace.visualstudio.com/items?itemName=MuizZer07.bio-steward)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24548977.svg)](https://doi.org/10.5281/zenodo.24548977)
 
-`steward` is a small command-line tool with portable Agent Skills, a GitHub Action, pre-commit hooks and a Claude Code
-plugin. It keeps a deterministic record of what was planned, run, frozen, found and claimed, and refuses the
-controlled operations (runs, unsealing, spend, policy changes) that you did not approve.
+**AI agents now write the code, run the analysis and draft the paper. They are fast, and they make mistakes that look right.**
+`steward` checks their work against rules you set, asks for your signature before the steps that matter, and keeps the record.
+It runs on your own computer, with any coding agent. 98 rules in plain code; no AI judges the result. It comes with 31 portable
+Agent Skills, a GitHub Action, pre-commit hooks and a Claude Code plugin.
 
 <p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/docs/assets/demo.svg" alt="steward check catching a leaked donor, a changed GEO input and contaminated LLM test cases" width="92%"></p>
 
@@ -34,13 +35,13 @@ New in 1.8.0. Start with a paper and its public data. Your agent lists the numbe
 
 ## Long jobs on Google Colab, while your computer rests
 
-New in 1.7.0. Approve a long job once, and Steward runs it on Google Colab, on a CPU machine or a GPU. If a machine ends, the next one goes on from the state saved on your computer. You set the most hours and units before it starts. Tried for real: a six-hour job, approved once, ran on three machines one after another, and no finished step was lost. [How to connect it](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/colab.md).
+Approve a long job once, and Steward runs it on Google Colab, on a CPU machine or a GPU. If a machine ends, the next one goes on from the state saved on your computer. You set the most hours and units before it starts. Tried for real: a six-hour job, approved once, ran on three machines one after another, and no finished step was lost. [How to connect it](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/colab.md).
 
 <p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/docs/assets/colab-long-jobs.svg" alt="You approve once, up to several Colab machines work one after another, the state is saved on your computer, and the result comes back checked" width="92%"></p>
 
-## Sign from your phone
+## Sign from your phone or your Mac
 
-New in 1.4.0. An agent that needs your approval sends you a link. You read exactly what you approve on your iPhone, use Face ID, and paste a code back. Steward checks it against that one request and stores an ordinary signature. New in 1.6.0: one passkey for all your projects, on your Mac too. [How it works](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/sign-on-your-phone.md).
+An agent that needs your approval sends you a link. You read exactly what you approve, on your iPhone or your Mac, and use Face ID or Touch ID. On the computer where the agent waits, the page brings the signature back by itself (new in 1.8.0); from a phone you paste a code. Steward checks it against that one request and stores an ordinary signature. One passkey can serve all your projects. [How it works](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/sign-on-your-phone.md).
 
 <p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/docs/assets/phone-signing.svg" alt="The agent sends a link, you read the request and use Face ID, the code goes back through the chat and Steward checks it" width="92%"></p>
 
@@ -48,7 +49,9 @@ Long runs can wait in a queue. In the evening, `steward runs tonight` shows what
 
 ## Safe to leave running
 
-The watchdog, coworker blackouts, sprint worktree modes and Resource Traffic Control track running and holding work. Researcher availability, execution envelopes, decision inboxes and debriefs support unattended sprints. Shared reference snapshots, the story, figure-quality checks, bounded checks and offline capability discovery maintain evidence. Signed release clearance binds a reviewed release plan. Each release is checked by public CI before it is published.
+- **Several agents at once:** tasks with your yes before the start and a review by another agent ([how](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/delegation.md)).
+- **Limits:** a run stops at the memory, time, hang or disk limit you set, and jobs on one computer wait for a free slot ([how](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/rtc.md)).
+- **While you are away:** questions wait in one list, and a debrief says what happened ([how](https://github.com/MuizZer07/Bio-STEWARD/blob/main/docs/guides/unattended-sprints.md)).
 
 ## What it catches
 | Failure | Caught by |
@@ -73,7 +76,7 @@ Not sure what you need? `steward hangar` (new in 1.8.0) looks at your project an
 | **Videos** | [YouTube: Artificially Scientific](https://www.youtube.com/@ArtificiallyScientific) |
 | **Cite it** | [doi:10.5281/zenodo.24548977](https://doi.org/10.5281/zenodo.24548977) |
 
-<p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/overview.png" alt="Bio-STEWARD for VS Code: the Overview panel with the gate verdict, counts and results, and the status bar" width="88%"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/MuizZer07/Bio-STEWARD/main/editors/vscode/media/readme/overview.png" alt="Bio-STEWARD for VS Code: the Preflight section with the gate verdict, counts and results, and the status bar" width="88%"></p>
 
 ## Quick start
 ```bash
